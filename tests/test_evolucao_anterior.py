@@ -25,7 +25,7 @@ class LerEvolucao(unittest.TestCase):
         self.assertEqual(leitos["99"]["exame_fisico"], l["exame_fisico"])
         self.assertEqual(leitos["99"]["plano_anterior"], l["conduta"])
         self.assertEqual(leitos["99"]["laboratorio_anterior"], l["laboratorio"])  # sem a linha CLCR do motor
-        self.assertEqual(leitos["99"]["peso"], l["peso"])  # o peso passa de um dia para o outro com fonte e data
+        self.assertEqual(leitos["99"]["peso"], l["peso"])  # o peso passa de um dia para o outro
 
     def test_peso_da_linha_do_bloco(self):
         texto = """LEITO 11 — FULANA
@@ -37,7 +37,7 @@ Peso: 70 kg
         leitos, _ = EA.ler(texto.splitlines())
         self.assertEqual(leitos["11"]["peso"], {"kg": 66.5, "altura_cm": 153, "fonte": "balança, leito",
                                                 "data": "30/10/2026"})
-        self.assertNotIn("peso", leitos["12"])  # sem fonte e data não passa adiante
+        self.assertEqual(leitos["12"]["peso"], {"kg": 70})  # 29/11/2026: só o kg já passa adiante
 
     def test_formato_da_admissao_e_varios_leitos(self):
         texto = """02 - FULANO FICTÍCIO

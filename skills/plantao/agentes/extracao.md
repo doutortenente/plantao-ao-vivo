@@ -32,7 +32,7 @@ Um arquivo por leito, `$W/agentes/extracao-LXX.json`: um objeto `leito` do contr
 | `leito`, `nome`, `idade_sexo` | Do cabeçalho da prescrição ou da folha. |
 | `admissao_uti` | dd/mm/aaaa só se a data estiver escrita; senão, `dia_uti` como escrito. |
 | `alergia` | Tarja e campo "Alergias e Restrições" da prescrição e evolução; sem saber, `"?"`. |
-| `peso` | Caçar: evolução, nutrição, EcoTT, folha. `kg`, `altura_cm`, `fonte`, `data` do documento. |
+| `peso` | Caçar: evolução, nutrição, EcoTT, folha. `kg` e `altura_cm`. |
 | `dispositivos`, `sup_o2`, `dieta`, `evacuacao` | Como escrito; data só se escrita. |
 | `vitais` | Série por hora da folha (`{"07": 146, …}`); duas leituras = lista; ilegível = `"?"`. |
 | `ganhos`, `perdas` | Células por hora, nomes do `CANON` do motor; `conferencia_enfermagem` = rodapé. |
@@ -70,5 +70,5 @@ Em 28/11/2026 saíram 207 itens para conferir: ninguém confere 207. Por leito:
 
 ## Relatório final
 
-Curto: por leito, onde estavam as páginas (controle e prescrição), o que ficou `"?"`, peso achado (fonte) e
+Curto: por leito, onde estavam as páginas (controle e prescrição), o que ficou `"?"`, peso achado e
 alergias. Confirmar que os arquivos são JSON válido (`python3 -m json.tool`).

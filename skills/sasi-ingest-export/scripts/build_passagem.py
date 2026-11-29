@@ -329,14 +329,15 @@ def _eh_vm(sup):
 
 # ── peso: o que depende dele (peso.py e bic.py fazem a conta; aqui só o texto) ───────────────────────────────────
 def _calc_peso(leito, meta, vm):
-    """Linha 'Peso: …' do bloco e os dados para a ficha. Sem peso com fonte e data -> (None, {}, [])."""
+    """Linha 'Peso: …' do bloco e os dados para a ficha. Sem peso -> (None, {}, [])."""
     p = PESO.ler(leito)
     if not p:
         return None, {}, []
     avisos = []
     idade, sexo = PESO.idade_sexo(leito.get("idade_sexo"))
     dados = {"peso": p, "idade": idade, "sexo": sexo, "pp": None, "vc": None}
-    partes = [f"Peso: {_fmt(p['kg'])} kg ({p['fonte']}, {p['data']})"]
+    origem = ", ".join(x for x in (p["fonte"], p["data"]) if x)
+    partes = [f"Peso: {_fmt(p['kg'])} kg" + (f" ({origem})" if origem else "")]
     if not sexo:
         avisos.append("`idade_sexo` fora do formato \"90F\": peso predito e ClCr não calculados")
     if p["altura_cm"]:
@@ -567,10 +568,16 @@ def compute_leito(leito, meta=None):
 
 
 def compactar(linhas):
-    """Bloco de sinais vitais + balanço numa linha só, itens separados por " | " (pedido de 02/11/2026). O motor
-    guarda as linhas separadas em `secoes` (a ficha-cola lê item a item); quem imprime a evolução compacta."""
-    linhas = [l.strip() for l in linhas if l and l.strip()]
-    return [" | ".join(linhas)] if linhas else []
+    """Bloco de sinais vitais + balanço como a evolução imprime: um item por linha (29/11/2026: o Dr. desfez à mão a
+    linha única de 02/11 nos leitos 02 e 03), com o débito urinário na linha da diurese. O motor guarda as linhas em
+    `secoes` (a ficha-cola lê item a item); quem imprime a evolução passa por aqui."""
+    out = []
+    for l in (l.strip() for l in linhas if l and l.strip()):
+        if l.startswith("Débito urinário") and out and out[-1].startswith("Diurese"):
+            out[-1] += " | " + l
+            continue
+        out.append(l)
+    return out
 
 
 def render_leito(leito, meta=None):

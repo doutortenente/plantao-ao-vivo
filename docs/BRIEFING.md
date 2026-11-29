@@ -23,7 +23,7 @@ LEITO XX — Nome Completo — Dn UTI — DD/MM/AAAA TURNO
 ## Sinais vitais + balanço [24 h]:
 PAS: max - min mmHg [flag] | PAD: max - min mmHg [flag] | PAM: max - min mmHg [flag] | FC: max - min bpm [flag] | FR: max - min rpm [flag] | SpO2: max - min % (suporte se AA/cateter) | TAX: max - min ºC [flag] | Dx: v1 / v2 / v3 mg/dl [flag] | Dieta: ... | Evacuação: ... | Diurese: ... ml | BH: ± ... ml
 
-(02/11/2026: o bloco inteiro numa linha só, itens separados por " | ", nesta ordem. Quando houver, entram no lugar deles, na mesma linha: "Sup O2: ..." logo depois do Dx (SÓ se VM; nunca se AA/cateter); "Peso: ... kg (fonte, dd/mm/aaaa) | Altura: ... cm | Peso predito: ... kg (VC 6 - 8 ml/kg: ... - ... ml)" antes da Dieta (peso predito e VC só se VM); "Débito urinário: ... ml/kg/h em N h [KDIGO n pelo débito]" depois da Diurese; outras perdas (dreno, SNG, resíduo); e as bombas, "Noradrenalina: 16 mg/250 ml (64 mcg/ml), 3 => 2 ml/h (0,05 => 0,03 mcg/kg/min)", antes do BH. Peso, débito e bombas são do motor. Sem "Ingesta hídrica" no bloco evolução; a grade de balanço da ficha-cola também não traz Ganhos (11/11/2026).)
+(02/11/2026: o bloco inteiro numa linha só, itens separados por " | ", nesta ordem. Quando houver, entram no lugar deles, na mesma linha: "Sup O2: ..." logo depois do Dx (SÓ se VM; nunca se AA/cateter); "Peso: ... kg | Altura: ... cm | Peso predito: ... kg (VC 6 - 8 ml/kg: ... - ... ml)" antes da Dieta (peso predito e VC só se VM); "Débito urinário: ... ml/kg/h em N h [KDIGO n pelo débito]" depois da Diurese; outras perdas (dreno, SNG, resíduo); e as bombas, "Noradrenalina: 16 mg/250 ml (64 mcg/ml), 3 => 2 ml/h (0,05 => 0,03 mcg/kg/min)", antes do BH. Peso, débito e bombas são do motor. Sem "Ingesta hídrica" no bloco evolução; a grade de balanço da ficha-cola também não traz Ganhos (11/11/2026).)
 
 ## Laboratório:
 HB: v1 => v2 g/dl | HT: v1 => v2 % | PLAQ: v1 => v2 /mm3
@@ -76,10 +76,10 @@ seções acima.
 - Dias (19/10/2026): ATB com dia de início = D0 ("1 dia completo de ATB" = D1). Dia de UTI com dia da admissão = D1
   (como a nota de admissão: "1º dia de UTI"). Os dois são calculados pelo motor a partir de `I: dd/mm` e de
   `admissao_uti`; não contar de cabeça.
-- Peso e doses (01/11/2026): tudo o que é por kg sai do motor, nunca de cabeça. O JSON leva o peso com fonte e data
+- Peso e doses (01/11/2026): tudo o que é por kg sai do motor, nunca de cabeça. O JSON leva o peso
   (`peso`) e cada bomba com a diluição DA PRESCRIÇÃO (`infusoes_continuas`: droga, ampolas, diluente); o motor
   escreve a dose (mcg/kg/min e afins, contas do app calculadoras-uti), o débito urinário em ml/kg/h com o KDIGO
-  pelo débito, o ClCr de Cockcroft-Gault e, em VM, o peso predito com o VC de 6 a 8 ml/kg. Sem peso com fonte, nada
+  pelo débito, o ClCr de Cockcroft-Gault e, em VM, o peso predito com o VC de 6 a 8 ml/kg. Sem peso, nada
   por kg: a linha sai só com a vazão. No campo `terapias` do JSON (não impresso na evolução desde 21/11/2026) a
   bomba vai sem dose ("CV: Noradrenalina em BIC."): a dose da bomba é a do bloco, feita pelo motor. Contrato: `gerador/schema-plantao.md`, seções "Peso" e "Bombas".
 
@@ -123,5 +123,5 @@ Impressão), sem "encher linguiça" e sem "Mantenho cuidados intensivos". Profil
 - [ ] Zero explicação no bloco (obs no rodapé). [ ] Impressão sem setinhas.
 - [ ] Plano acionável e curto. [ ] Campo sem fonte omitido. [ ] 6 seções na ordem (cabeçalho + 6).
 - [ ] Janela 24 h (07 h a 05 h) salvo pedido explícito. [ ] Ficha-cola: 1 folha por leito, com todos os vitais e o balanço.
-- [ ] Peso com fonte e data, se houver. [ ] Bombas em `infusoes_continuas` com a diluição da prescrição; nenhuma
+- [ ] Peso, se houver. [ ] Bombas em `infusoes_continuas` com a diluição da prescrição; nenhuma
   dose de bomba calculada de cabeça.

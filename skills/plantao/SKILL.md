@@ -46,7 +46,7 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    JSON do plantão, aplica o que o Dr. ditou no chat (vale por cima), revisa o texto e segue para o passo 6. Os
    passos 1 a 5 abaixo são o que os agentes fazem.
 1. **Evolução anterior.** `python3 gerador/evolucao_anterior.py anterior.docx` devolve, por leito, `exame_fisico`
-   (cópia literal), `plano_anterior`, `laboratorio_anterior` e o `peso` (com a fonte e a data de origem) para o JSON. Leito não reconhecido = ler na mão.
+   (cópia literal), `plano_anterior`, `laboratorio_anterior` e o `peso` para o JSON. Leito não reconhecido = ler na mão.
    **Inventário.** Listar leitos pelas evoluções. Conferir que cada leito tem folha de controle, prescrição e lab.
    Leito sem lab do dia → dizer no chat. Número de leito divergente entre folha e prescrição → dizer no chat.
 2. **Laboratório.** `python3 skills/sasi-ingest-export/scripts/labs.py laudo.pdf --anterior "<linhas de Laboratório
@@ -62,7 +62,7 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    ACM ("a critério médico", a princípio suspenso) vai no bloco ACM; IBP vai em PROFILAXIA (TEV + LAMG). Cada bomba da tabela das calculadoras (DVA, sedação, BNM) vai para `infusoes_continuas` com a diluição
    da prescrição (droga, ampolas, diluente): a dose por kg é do motor. Peso: o Claude CAÇA no material, como os
    outros dados-chave (folha de controle, prescrição, evolução anterior, admissão, laudo de EcoTT): nunca pede ao
-   Dr. A fonte e a data do `peso` são o documento onde foi achado e a data dele, preenchidas pelo Claude. Não achou
+   Dr. Não achou
    em lugar nenhum: o leito sai sem conta por kg e isso vai uma vez para o Conferir. Pôr o plano da evolução anterior em `plano_anterior`: o motor alerta sozinho o que ele mandou suspender
    e continua prescrito, além de alergia × prescrição, TEV e duplicidade (`ALERTA:` no topo do Conferir). Alerta de
    alergia vai para o chat na hora, antes de terminar os arquivos.

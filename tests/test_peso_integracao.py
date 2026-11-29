@@ -229,10 +229,11 @@ class Validar(unittest.TestCase):
     def test_nair_passa(self):
         self.assertEqual(V.validar(self.plantao())[0], [])
 
-    def test_peso_sem_fonte_ou_fora_de_faixa(self):
+    def test_peso_so_com_kg_passa(self):  # 29/11/2026
+        self.assertEqual(self.erros(lambda l, m: l.__setitem__("peso", {"kg": 66})), [])
+
+    def test_peso_fora_de_faixa(self):
         casos = [
-            ("fonte", lambda l, m: l["peso"].pop("fonte")),
-            ("fonte", lambda l, m: l["peso"].__setitem__("fonte", "?")),  # fonte em dúvida não é fonte
             ("data", lambda l, m: l["peso"].__setitem__("data", "06/12")),
             ("depois do plantão", lambda l, m: l["peso"].__setitem__("data", "01/11/2026")),
             ("kg", lambda l, m: l["peso"].__setitem__("kg", 500)),

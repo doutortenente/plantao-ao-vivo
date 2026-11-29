@@ -181,13 +181,12 @@ def _horas_balanco(valor, onde):
 
 
 def _peso(leito, meta, L):
-    """`peso` = {"kg", "altura_cm" (opcional), "fonte", "data" dd/mm/aaaa}: sem fonte e data o motor não usa."""
+    """`peso` = {"kg", "altura_cm", "fonte", "data" dd/mm/aaaa}; só o kg é preciso."""
     p = leito.get("peso")
     if p is None:
         return [], []
     if not isinstance(p, dict):
-        return [f"{L}: `peso` tem de ser {{\"kg\": 66, \"altura_cm\": 153, \"fonte\": \"EcoTT\", "
-                "\"data\": \"06/12/2025\"}"], []
+        return [f"{L}: `peso` tem de ser {{\"kg\": 66, \"altura_cm\": 153}}"], []
     erros, avisos = [], []
     kg = p.get("kg")
     if isinstance(kg, str) and kg.strip() == "?":
@@ -197,13 +196,10 @@ def _peso(leito, meta, L):
     alt = p.get("altura_cm")
     if alt is not None and not _na_faixa(_numero(alt), "altura_cm"):
         erros.append(f"{L}: `peso`: altura_cm tem de ser número de 120 a 230 (veio {alt!r})")
-    fonte = p.get("fonte")
-    if not (isinstance(fonte, str) and fonte.strip() not in ("", "?")):
-        erros.append(f"{L}: `peso` sem `fonte` (balança, EcoTT, admissão…): sem fonte o motor não usa o peso")
-    d = PESO.data(p.get("data"))
-    if d is None:
+    d = PESO.data(p.get("data")) if p.get("data") not in (None, "") else None
+    if p.get("data") not in (None, "") and d is None:
         erros.append(f"{L}: `peso`: data tem de ser dd/mm/aaaa (veio {p.get('data')!r})")
-    else:
+    elif d:
         hoje = motor._data(meta.get("data"))
         if hoje and d > hoje:
             erros.append(f"{L}: `peso`: data {p['data'].strip()} depois do plantão ({meta['data']})")
