@@ -186,6 +186,8 @@ test('ler: valores para a ficha (72 h) — com sigla, CA e ALB pelo nome, sem a 
   assert.ok(!v.some((x) => x[1] === 'CAI'), 'cálcio iônico da máquina não entra');
   assert.ok(!v.some((x) => x[2] === '35,0'), 'coleta de 02/01 fica de fora (mais de 4 dias)');
   assert.ok(v.every((x) => x.length === 4 && x[1]));
+  // só as siglas que a série de 72 h usa (gerador/labs_72h.py, ORDEM): o JSON fica menor no painel
+  for (const fora of ['HT', 'SEG', 'BAST', 'pO2', 'BE', 'SatO2']) assert.ok(!v.some((x) => x[1] === fora), fora + ' não entra');
 });
 
 test('ler: laudo já lido na mesma aba não é baixado de novo', async () => {

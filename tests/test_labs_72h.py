@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Laboratório seriado de 72 h da ficha-cola (22/11/2026). Rodar: python3 -m unittest discover -s tests"""
+import re
 import sys
 import tempfile
 import unittest
@@ -114,6 +115,11 @@ class ValoresDoNavegador(unittest.TestCase):
         self.dados["pacientes"][0]["valores"] = [["2030-01-10T02:30:00.000Z", "K", "4,1", "POTASSIO"]]  # 09/01 23:30
         (quando, valores, _), = L.ler_valores(self.dados)[0]["09"]
         self.assertEqual((quando.day, quando.hour, valores), (9, 23, {"K": "4,1"}))
+
+    def test_navegador_manda_so_as_siglas_da_serie(self):  # n8n/exames/navegador.js, SIGLAS_72H = ORDEM daqui
+        js = (RAIZ / "n8n" / "exames" / "navegador.js").read_text(encoding="utf-8")
+        siglas = set(re.findall(r"'([^']+)'", re.search(r"SIGLAS_72H = new Set\(\[([^\]]*)\]\)", js).group(1)))
+        self.assertEqual(siglas, {s for s, _ in L.ORDEM})
 
     def test_paciente_sem_leito_e_linha_quebrada_viram_aviso(self):
         self.dados["pacientes"].append({"leito": "", "nome": "SEM LEITO", "valores": [["2030-01-10T03:00:00.000Z", "K", "4", "K"]]})

@@ -138,10 +138,12 @@
   const chave = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   // sigla da ficha: a do leitor; cálcio total e albumina (só a série de 72 h usa) pelo nome do exame
   const SIGLA_FICHA = { CALCIO: 'CA', CALCIOTOTAL: 'CA', ALBUMINA: 'ALB' };
+  // as que a série de 72 h imprime (gerador/labs_72h.py, ORDEM); o resto não precisa ir no JSON do painel
+  const SIGLAS_72H = new Set(['HB', 'PLAQ', 'LEUCO', 'UR', 'CR', 'NA', 'K', 'MG', 'P', 'CA', 'CAI', 'ALB', 'pH', 'pCO2', 'HCO3', 'Lactato', 'PCR', 'Troponina', 'INR']);
   function siglaFicha(r) {
     if (/máquina/.test(String(r.obs || ''))) return '';
-    if (r.sigla) return r.sigla;
-    return chave(r.grupo) === chave(r.exame) ? (SIGLA_FICHA[chave(r.exame)] || '') : '';
+    const s = r.sigla || (chave(r.grupo) === chave(r.exame) ? (SIGLA_FICHA[chave(r.exame)] || '') : '');
+    return SIGLAS_72H.has(s) ? s : '';
   }
 
   // "dd/mm hh:mm" em Brasília
