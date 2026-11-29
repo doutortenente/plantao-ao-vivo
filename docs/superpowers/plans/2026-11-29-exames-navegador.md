@@ -102,7 +102,7 @@ para os testes JS, Python 3 unittest.
 - Create: `skills/exames-navegador/SKILL.md`
 
 - [ ] Escrever a skill (quando usar, pedido, trecho, painel, uso no plantão, erros).
-- [ ] Rodar o trecho da skill no site real, leito 02, e comparar com a leitura manual de 29/11 (UR 108,5 => 113,4).
+- [ ] Rodar o trecho da skill no site real e comparar com a leitura manual feita na tela em 29/11 (sem copiar valor de paciente para o repositório).
 - [ ] Commit `feat(exames): skill exames-navegador`.
 
 ### Task 5: docs errados
