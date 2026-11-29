@@ -895,11 +895,11 @@ function buildBed(P, jan, janTxt){
 
   if (linhasV.length || linhaDx || linhasB.length){
     L.push("Sinais vitais + balanço " + janTxt + ":");
-    /* 02/11/2026: o bloco sai numa linha só, itens separados por " | " (como o motor) */
+    /* 29/11/2026: um item por linha, como o motor (motor.compactar); de 02/11 a 28/11 foi uma linha só */
     var bloco = linhasV.slice();
     if (linhaDx) bloco.push(linhaDx);
     if (supVM) bloco.push(supVM);
-    L.push(bloco.concat(linhasB).join(" | "));
+    bloco.concat(linhasB).forEach(function(s){ L.push(s); });
     L.push("");
   }
   if (P.sv.length && !P.bal.length) pend.push("Sem folha de balanço pareada para este leito.");
