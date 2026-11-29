@@ -1,6 +1,6 @@
-# Testes de lógica a cada push e PR: motor, validação, checagens, labs.
-# No GitHub não roda processamento (27/11/2026): sem LibreOffice, sem gerar Word/PDF, sem exemplo de ponta a ponta.
-# Os testes que geram PDF se pulam sozinhos aqui (skipUnless soffice) e rodam no computador.
+# Testes do repositório a cada push e PR (com LibreOffice, para os testes de PDF).
+# No GitHub não roda processamento (27/11/2026): sem esteira e sem exemplo de ponta a ponta.
+# Times New Roman não existe no runner: o LibreOffice usa a Liberation Serif (mesma métrica).
 name: testes
 
 on:
@@ -26,7 +26,10 @@ jobs:
           python-version: "3.12"
 
       - name: Dependências
-        run: pip install -r esteira/requirements.txt
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libreoffice-writer poppler-utils fonts-liberation
+          pip install -r esteira/requirements.txt
 
       - name: Testes
         run: python -m unittest discover -s tests -v

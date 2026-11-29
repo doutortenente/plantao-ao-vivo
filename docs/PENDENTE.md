@@ -89,8 +89,8 @@ exemplo e passa.
   feita para □ (5,4 pt, da própria fonte) no exame e nas PENDÊNCIAS; o PDF não usa mais fonte reserva e a linha não
   quebra nas duas máquinas. Teste novo `GlifosDaFonte` (em `test_ficha_exame.py`) reprova qualquer caractere da
   ficha que a fonte do corpo não tenha. A folga extra nas linhas não foi preciso.
-  **27/11/2026:** o GitHub não gera mais Word nem PDF (CI só com testes de lógica) e a esteira `plantao.yml` saiu
-  do repo; a conferência de 1 folha por leito fica no computador onde o plantão roda.
+  **27/11/2026:** a esteira `plantao.yml` saiu do repo (no GitHub não roda processamento); o CI roda só os testes
+  do repositório, com LibreOffice, e esses testes conferem a ficha em 1 folha.
 - [ ] Imprimir 1 folha na impressora do plantão e olhar os cinzas (`PAPEL_CINZA_FAIXA` D0D0D0, `_SUB` E0E0E0,
   `_ZEBRA` EFEFEF em `gerador/estilo.py`). Se a zebra sumir no papel, escurecer ali.
 - [ ] Conferir num plantão real cheio: com o exame, a faixa de baixo ficou ~1 cm mais alta. No teste com um leito
