@@ -1,4 +1,5 @@
-# Testes a cada push e PR: motor, validação, conferência e o exemplo gerado de ponta a ponta.
+# Testes do repositório a cada push e PR (com LibreOffice, para os testes de PDF).
+# No GitHub não roda processamento (27/11/2026): sem esteira e sem exemplo de ponta a ponta.
 # Times New Roman não existe no runner: o LibreOffice usa a Liberation Serif (mesma métrica).
 name: testes
 
@@ -15,7 +16,7 @@ concurrency:
 
 jobs:
   testes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # mesmo LibreOffice 24.2 do Tijolão (Mint 22.3); o 26.04 traz o 26.2, que desenha a ficha mais alta
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -32,17 +33,3 @@ jobs:
 
       - name: Testes
         run: python -m unittest discover -s tests -v
-
-      - name: Exemplo de ponta a ponta (validar, gerar, conferir)
-        run: python gerador/gerar_docx.py gerador/exemplo/plantao-exemplo.json --saida saida-ci
-
-      - name: Páginas geradas
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: exemplo-gerado
-          path: |
-            saida-ci/*.pdf
-            saida-ci/paginas/
-            saida-ci/mensagem.md
-          if-no-files-found: ignore
