@@ -100,3 +100,111 @@ test('base64 do GetBase64: aceita a string entre aspas e recusa o que não é PD
   assert.equal(NAV.base64ParaBytes('"PGh0bWw+"'), null);
   assert.equal(NAV.base64ParaBytes(''), null);
 });
+
+// ---- PlantaoExames.ler(): busca + laudos + leitor e resposta do n8n, com o site e o pdf.js falsos ----
+const LEITOR = require(path.join(RAIZ, 'n8n/exames/ler_laudo.js'));
+const MONTAR = require(path.join(RAIZ, 'n8n/exames/montar_resposta.js'));
+const LAUDO = fs.readFileSync(path.join(__dirname, 'fixtures/laudo-n8n-ficticio.txt'), 'utf8');
+const laudoSimples = (coleta, ...blocos) => ['Instituto de Biomedicina do ABC', 'Paciente: PACIENTE FICTÍCIO DA SILVA', 'RESULTADO']
+  .concat(...blocos.map(([nome, valor, un]) => [nome + ' ' + valor, un, 'Material de Coleta : Sangue', 'Amostra : Soro',
+    'Data da Coleta: ' + coleta + ' Resultado liberado em: ' + coleta])).concat(['Folha: 1 de 1']).join('\n');
+const TEXTOS = {
+  'PDF-21': LAUDO,
+  'PDF-23': laudoSimples('10/01/2030 00:20:00', ['CÁLCIO', '8,9', 'mg/dL'], ['ALBUMINA', '3,1', 'g/dL']),
+  'PDF-24': laudoSimples('02/01/2030 04:00:00', ['UREIA', '35,0', 'mg/dL']),
+  'PDF-25': laudoSimples('08/01/2030 04:00:00', ['SÓDIO', '139,0', 'mmol/L']),
+};
+// pdf.js falso: o "PDF" é "%PDF-<id>"; cada linha do texto vira um item com Y próprio (o parseText refaz as linhas)
+const PDFJS = {
+  getDocument: ({ data }) => {
+    const id = Buffer.from(data).toString().replace('%', '');
+    const paginas = TEXTOS[id].split('\n\n').map((p) => p.split('\n').map((l, i) => item(l, 1000 - i)));
+    return { promise: Promise.resolve({ numPages: paginas.length, getPage: async (i) => ({ getTextContent: async () => ({ items: paginas[i - 1] }) }) }) };
+  },
+};
+const SITE_DOCS = [
+  doc(21, 'RE: 000000000021 - PACIENTE FICTICIO DA SILVA', '2030-01-09T10:00:00Z', '2030-01-10T09:00:00Z', exames('UREIA - SANGUE', 'HEMOGRAMA - SANGUE')),
+  doc(23, 'RE: 000000000023 - PACIENTE FICTICIO DA SILVA', '2030-01-10T03:20:00Z', '2030-01-10T09:00:00Z', exames('CALCIO - SANGUE', 'ALBUMINA - SANGUE')),
+  doc(24, 'RE: 000000000024 - PACIENTE FICTICIO DA SILVA', '2030-01-02T07:00:00Z', '2030-01-02T09:00:00Z', exames('UREIA - SANGUE')),
+  doc(25, 'RE: 000000000025 - PACIENTE FICTICIO DA SILVA', '2030-01-08T07:00:00Z', '2030-01-08T09:00:00Z', exames('SODIO - SANGUE')),
+];
+function siteFalso({ busca = null, pdf = {} } = {}) {
+  const chamadas = [];
+  const post = async (url, corpo) => {
+    chamadas.push([url, corpo]);
+    if (url === '/Lista/PesquisarResultados/') {
+      if (busca) return busca;
+      const pag = corpo.pagina === 1 ? SITE_DOCS.slice(0, 2) : SITE_DOCS.slice(2);
+      return JSON.stringify({ total_pages: 2, lista_docs: pag });
+    }
+    if (url === '/Lista/GetBase64/') {
+      const id = String(corpo.id_doc);
+      if (id in pdf) return pdf[id];
+      return JSON.stringify(Buffer.from('%PDF-' + id).toString('base64'));
+    }
+    throw new Error('url inesperada ' + url);
+  };
+  return { post, chamadas };
+}
+const PEDIDO_LEITO = { pacientes: [{ leito: '9', nome: 'Paciente Fictício da Silva', desde: '2030-01-01' }], referencia: '2030-01-10T15:00:00.000Z' };
+const deps = (site, extra) => Object.assign({ post: site.post, pdfjs: PDFJS, agora: '2030-01-10T15:00:00.000Z', leitor: LEITOR, montar: MONTAR }, extra);
+
+test('ler: seção Laboratório igual à do n8n, com a busca em 2 páginas', async () => {
+  const site = siteFalso({ pdf: { 25: '"PGh0bWw+"' } });
+  const R = await NAV.ler(PEDIDO_LEITO, deps(site));
+  const p = R.pacientes[0];
+  assert.equal(p.leito, '09');
+  assert.deepEqual(p.laboratorio, [
+    'HB: 9,30 g/dl | HT: 27,90 % | PLAQ: 250.000 /mm3',
+    'LEUCO: 10.300 /mm3 (seg 81 % / bast 2 %)',
+    'UR: 35,0 => 40,0 mg/dl | CR: 1,3 mg/dl | K: 4,1',
+    'Gaso: pH 7,456 / pCO2 34,2 / HCO3 24,3 / BE -3,2 / SatO2 96,2 / Lactato 2,7',
+    'Outros: PCR 12,50 / INR 1.03',
+  ]);
+  assert.equal(site.chamadas.filter(([u]) => u === '/Lista/PesquisarResultados/').length, 2);
+  assert.deepEqual(site.chamadas[0][1], { tipo: 'di', titulo: 'PACIENTE FICTICIO DA SILVA', data_ini: '2030-01-01', data_fim: '2030-01-10', pasta: 1, pagina: 1 });
+  assert.equal(R.laudos_lidos_agora, 4);
+});
+
+test('ler: site sem sessão (busca em HTML) dá erro claro', async () => {
+  await assert.rejects(NAV.ler(PEDIDO_LEITO, deps(siteFalso({ busca: '<html><form>Senha</form></html>' }))), /entre no Banco de Resultados/);
+});
+
+test('ler: laudo que não vem em PDF vira aviso e os outros são lidos', async () => {
+  const R = await NAV.ler(PEDIDO_LEITO, deps(siteFalso({ pdf: { 25: '"PGh0bWw+"' } })));
+  const p = R.pacientes[0];
+  assert.match(p.avisos.join(' '), /PDF não lido: o site não devolveu o PDF/);
+  assert.ok(p.laboratorio.length >= 4);
+});
+
+test('ler: valores para a ficha (72 h) — com sigla, CA e ALB pelo nome, sem a máquina, só os últimos 4 dias', async () => {
+  const R = await NAV.ler(PEDIDO_LEITO, deps(siteFalso()));
+  const v = R.pacientes[0].valores;
+  assert.ok(v.some((x) => x[1] === 'HB' && x[2] === '9,30' && x[0] === '2030-01-10T03:20:00.000Z' && x[3] === 'HEMOGRAMA'));
+  assert.ok(v.some((x) => x[1] === 'CA' && x[2] === '8,9'));
+  assert.ok(v.some((x) => x[1] === 'ALB' && x[2] === '3,1'));
+  assert.ok(!v.some((x) => x[1] === 'CAI'), 'cálcio iônico da máquina não entra');
+  assert.ok(!v.some((x) => x[2] === '35,0'), 'coleta de 02/01 fica de fora (mais de 4 dias)');
+  assert.ok(v.every((x) => x.length === 4 && x[1]));
+});
+
+test('ler: laudo já lido na mesma aba não é baixado de novo', async () => {
+  const cache = new Map();
+  await NAV.ler(PEDIDO_LEITO, deps(siteFalso(), { cache }));
+  const site = siteFalso();
+  await NAV.ler(PEDIDO_LEITO, deps(site, { cache }));
+  assert.equal(site.chamadas.filter(([u]) => u === '/Lista/GetBase64/').length, 0);
+});
+
+test('painel: leito, linhas, avisos e o JSON para o labs_72h.py', async () => {
+  const R = await NAV.ler(PEDIDO_LEITO, deps(siteFalso({ pdf: { 25: '"PGh0bWw+"' } })));
+  const t = NAV.textoDoPainel(R);
+  assert.match(t, /LEITO 09 — PACIENTE FICTICIO DA SILVA — desde 01\/01\/2030/);
+  assert.ok(t.includes('UR: 35,0 => 40,0 mg/dl | CR: 1,3 mg/dl | K: 4,1'));
+  assert.match(t, /Avisos: .*PDF não lido/);
+  assert.match(t, /Coletas: .*10\/01 00:20/);
+  const json = JSON.parse(t.split('\n').find((l) => l.startsWith('{"gerado_em"')));
+  assert.equal(json.pacientes[0].leito, '09');
+  assert.ok(json.pacientes[0].valores.length > 10);
+  assert.equal(NAV.json(R), JSON.stringify(json));
+});
