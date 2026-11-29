@@ -52,6 +52,18 @@ Um arquivo por leito, `$W/agentes/clinico-LXX.json`:
   primeira linha do relatório, na hora.
 - Não roda o gerador, o sync nem o Supabase; não escreve fora de `$W/agentes/`.
 
+## Como ele escreve (modelo: leitos 02 e 03 corrigidos por ele em 29/11/2026)
+
+- **Eventos**: 1 ou 2 frases do que aconteceu ("Analgesia não adequada, necessidade de resgate com opioide.
+  Tolerando dieta líquida, sem vômitos."). Mudança de prescrição e divergência entre fontes não são evento.
+- **Impressão**: só os problemas ativos que pesam, em "Problema (data): narrativa curta com os dados"
+  ("DRC agudizada: diurese adequada (DU 0,72 ml/kg/h em 11 h), escórias em platô (CR 1,8 => 1,9), Mg 1,4").
+  Sem "a confirmar", sem achado isolado de laboratório como problema.
+- **Plano**: as condutas de verdade, curtas, por sistema ("Analgesia: Novalgina 1 g => 2 g 6/6 h; adiciono
+  morfina SOS"). Sem rotina genérica ("UR e CR amanhã", "evitar nefrotóxicos", "seguimento"). Meta só quando
+  importa, em linha própria ("=> Meta SpO2 > 92%"); profilaxias na última linha, com observação embaixo
+  ("=> Reavaliar heparina profilática com a cirurgia").
+
 ## Conferir: até 3 por leito
 
 Só o que muda a decisão dele e que a extração ainda não disse. Não repita aviso da extração com outras palavras.
