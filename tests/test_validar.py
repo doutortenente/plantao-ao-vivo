@@ -110,6 +110,10 @@ class LabDaFicha(unittest.TestCase):
                                      ["Hb 9,8 => 10,4 => 10,6 | Plaq 143 => 139 => 133 mil",
                                       "Na 140,5 => 143,2 => **128,8** | K 4,8 => 5,3 => 4,2"]), [])
 
+    def test_ph_arredondado_na_ficha_nao_avisa(self):  # 29/11/2026: labs_72h escreve 7,32; o laudo, 7,319
+        self.assertEqual(self.avisos(["Gaso: pH 7,319 / pCO2 62,1 / HCO3 32,3"],
+                                     ["pH 7,40 => 7,32 | pCO2 50,4 => 62,1", "HCO3 31,4 => 32,3"]), [])
+
     def test_valor_atual_diferente_avisa(self):
         av = self.avisos(["HB: 10,40 => 10,60 g/dl"], ["Hb 9,8 => 10,4 => 11,6"])
         self.assertTrue(av and "11,6" in av[0] and "9,8" not in av[0], av)
