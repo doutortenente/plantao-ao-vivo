@@ -386,8 +386,11 @@ def _calc_debito(diurese_ml, dados, leito, meta, jan, trs=False):
     """Linha 'Débito urinário: … ml/kg/h em N h [KDIGO n pelo débito]'. Horas: `horas_balanco` ou a janela de 24 h.
     O estágio sai do número mostrado (2 casas), para não sair "0,50 [KDIGO 2]". Em TRS, só o débito (TRS já é 3)."""
     horas = leito.get("horas_balanco", meta.get("horas_balanco"))
-    if horas is None and jan == "24 h":
+    jan_bal = janela_do_balanco(leito, meta, jan)
+    if horas is None and jan_bal == "24 h":
         horas = 24
+    elif horas is None:  # balanço parcial: as horas que as células cobrem (28/11/2026)
+        horas = (cobertura(leito) or {}).get("bal_horas")
     h, _ = _num(horas) if horas is not None else (None, None)
     if not h or not 1 <= h <= 24:
         return None, None, [f"débito urinário em ml/kg/h não calculado: janela \"{jan}\" sem `horas_balanco` "
@@ -460,6 +463,7 @@ def compute_leito(leito, meta=None):
 
     vitais = leito.get("vitais", {})
     jan, av_jan = janela_efetiva(leito, meta)
+    jan_bal = janela_do_balanco(leito, meta, jan)
     avisos += av_jan
     linhas = []
     sup = leito.get("sup_o2")
@@ -535,7 +539,8 @@ def compute_leito(leito, meta=None):
         b = bal["balanco"]
         linhas.append(f"BH: {'+' if b >= 0 else '-'} {_fmt(abs(b))} ml")
 
-    secoes = [(f"{TITULOS['vitais']} {jan}:", linhas)]
+    secoes = [(f"{TITULOS['vitais']} {jan}:" if jan_bal == jan
+               else f"Sinais vitais {jan} + balanço {jan_bal}:", linhas)]
     clcr = None
     # 21/11/2026: a evolução sai sem "Terapias vigentes" (a ficha-cola já traz a prescrição). O campo `terapias`
     # continua no JSON: o motor conta os dias de ATB nele e as checagens o leem.
@@ -556,6 +561,7 @@ def compute_leito(leito, meta=None):
         secoes.append((TITULOS[chave], cont))
     avisos = checagens.checar(leito) + avisos  # alergia × prescrição, TEV, duplicidade, suspenso: no topo
     return {"cabecalho": cab, "secoes": secoes, "avisos": avisos, "balanco": bal, "janela": jan,
+            "janela_balanco": jan_bal,
             "peso": dados.get("peso"), "pp": dados.get("pp"), "vc": dados.get("vc"), "debito": debito, "clcr": clcr,
             "infusoes": infusoes, "calculadas": calculadas}
 
@@ -575,10 +581,51 @@ def render_leito(leito, meta=None):
     return "\n".join(L), r["avisos"]
 
 
-# ── janela: confere pelas horas das séries ────────────────────────────────────
+# ── janela: a que a folha cobre de verdade ──────────────────────────────────
+# 28/11/2026: folha escaneada às 23 h, preenchida só até 19 - 21 h. O motor chamava de "24 h" (o 19 conta como
+# noite) e o débito saía dividido por 24 h. Agora o título é sempre a janela real que as séries cobrem.
+def _pos(h):
+    """Posição da hora no dia da folha, que começa às 07 h: 07 = 0 … 06 = 23."""
+    return (int(h) - 7) % 24
+
+
+def _hora_da_pos(p):
+    return f"{(p + 7) % 24:02d}"
+
+
+def cobertura(leito):
+    """O que a folha cobre, pelas séries por hora. Vitais: aferição às h. Balanço: célula h = de h a h + 1.
+    Devolve {"inicio", "fim"} (posições de `_pos`) e, com célula de balanço por hora, {"bal_inicio", "bal_fim",
+    "bal_horas"}; sem nenhuma série por hora, None."""
+    pv, pb = set(), set()
+    for dados in (leito.get("vitais") or {}).values():
+        ph = por_hora(dados)
+        if ph:
+            pv.update(_pos(h) for h in ph[0])
+    for it in (leito.get("ganhos") or []) + (leito.get("perdas") or []):
+        ph = por_hora(it.get("serie")) if isinstance(it, dict) else None
+        if ph:
+            pb.update(_pos(h) for h in ph[0])
+    if not pv and not pb:
+        return None
+    fins = ([max(pv)] if pv else []) + ([max(pb) + 1] if pb else [])
+    cob = {"inicio": min(pv | pb), "fim": max(fins)}
+    if pv:
+        cob.update(vit_inicio=min(pv), vit_fim=max(pv))
+    if pb:
+        cob.update(bal_inicio=min(pb), bal_fim=max(pb) + 1, bal_horas=max(pb) - min(pb) + 1)
+    return cob
+
+
+def _completa(inicio, fim):
+    """Cobre o dia da folha: começa às 07 h (ou 08 h, folha de hora par) e chega às 05 h (ou 06 h)."""
+    return inicio <= 1 and fim >= 22
+
+
 def janela_efetiva(leito, meta):
-    """Janela do título. Padrão 24 h (07 h a 05 h). Com séries por hora, o motor confere: só noite vira
-    '19 - 05 h' (e ALERTA), só dia vira '07 - 17 h'. Recorte de turno só com meta.recorte ou leito.janela."""
+    """Janela do título. Folha completa (07 a 05 h): "24 h". Folha parcial: a janela real ("07 - 19 h"); se faltou
+    o começo (o diurno), ALERTA (erro de 11/10/2026); se só não chegou ao fim (noturno em curso), aviso. Recorte de
+    turno pedido (meta.recorte ou leito.janela diferente de 24 h) é respeitado como está."""
     avisos = []
     declarada = leito.get("janela") or meta.get("janela") or "24 h"
     if re.fullmatch(r"24\s*h(oras)?", str(declarada).strip(), re.I):  # "24h", "24 horas": o mesmo pedido
@@ -599,26 +646,41 @@ def janela_efetiva(leito, meta):
         if sem_hora:
             avisos.append("séries sem hora: o motor não conferiu se a janela de 24 h está completa")
         return declarada, avisos
-    dia = {h for h in horas if 7 <= int(h) <= 18}  # pela faixa, não só pelos horários ímpares da folha
-    noite = horas - dia
-    principais = set()
-    for nm in ("PAS", "PAM", "FC"):
-        ph = por_hora(vitais.get(nm))
-        if ph:
-            principais.update(ph[0])
-    ref = principais or horas
-    faltam = [h for h in SLOTS if h not in ref] if ref & set(SLOTS) else []  # só confere quem segue a folha
-    if dia and noite:
+    cob = cobertura(leito)
+    ini, fim = cob["vit_inicio"], cob["vit_fim"]  # a dos vitais; a do balanço sai das células (janela_do_balanco)
+    if _completa(ini, fim):
+        principais = set()
+        for nm in ("PAS", "PAM", "FC"):
+            ph = por_hora(vitais.get(nm))
+            if ph:
+                principais.update(ph[0])
+        ref = principais or horas
+        faltam = [h for h in SLOTS if h not in ref] if ref & set(SLOTS) else []  # só confere quem segue a folha
         if faltam:
             avisos.append("janela 24 h com aferição faltando às " + ", ".join(f"{h} h" for h in faltam))
         return "24 h", avisos
-    if noite:
-        avisos.append("ALERTA: janela pedida é 24 h, mas só há aferições de 19 a 05 h (faltou o diurno): "
-                      "o título saiu 19 - 05 h")
-        return "19 - 05 h", avisos
-    avisos.append("ALERTA: janela pedida é 24 h, mas só há aferições de 07 a 17 h (faltou o noturno): "
-                  "o título saiu 07 - 17 h")
-    return "07 - 17 h", avisos
+    real = f"{_hora_da_pos(ini)} - {_hora_da_pos(fim)} h"
+    if ini > 1:
+        falta = "faltou o diurno" if ini >= 12 else "faltou o começo do diurno"
+        avisos.append(f"ALERTA: janela pedida é 24 h, mas só há dados de {_hora_da_pos(ini)} a {_hora_da_pos(fim)} h "
+                      f"({falta}): o título saiu {real}")
+    else:
+        falta = "faltou o noturno" if fim <= 12 else "faltou o fim do noturno"
+        avisos.append(f"janela real {real}: a folha não tem dados depois das {_hora_da_pos(fim)} h ({falta})")
+    return real, avisos
+
+
+def janela_do_balanco(leito, meta, jan):
+    """Janela do balanço, pelas células por hora: "24 h" se cobrem o dia da folha, senão a real ("07 - 19 h" para
+    células de 07 a 18 h). Sem célula por hora, a mesma dos vitais. Recorte pedido é respeitado como está."""
+    if leito.get("recorte") or meta.get("recorte") or not re.fullmatch(r"24 h|\d{2} - \d{2} h", jan):
+        return jan
+    cob = cobertura(leito)
+    if not cob or "bal_inicio" not in cob:
+        return jan
+    if _completa(cob["bal_inicio"], cob["bal_fim"]):
+        return "24 h"
+    return f"{_hora_da_pos(cob['bal_inicio'])} - {_hora_da_pos(cob['bal_fim'])} h"
 
 
 # ── dias de ATB e de UTI ─────────────────────────────────────────────────────

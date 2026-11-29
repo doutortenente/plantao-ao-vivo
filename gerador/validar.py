@@ -382,6 +382,30 @@ def _atbs(texto):
     return nomes
 
 
+def _valores_num(n):
+    """"141.000" -> (141000.0, 141.0); "10,10" -> (10.1,). Para comparar pelo número, não pelo texto."""
+    t = n.replace(".", "").replace(",", ".") if re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d+)?", n) else n.replace(",", ".")
+    try:
+        v = float(t)
+    except ValueError:
+        return ()
+    return (round(v, 3), round(v / 1000, 3)) if v >= 1000 else (round(v, 3), round(v * 1000, 3))
+
+
+def _atuais(linha):
+    """Valor atual de cada série da linha da ficha ("Hb 9,8 => 10,4 => 10,6 | Plaq 143 => 133 mil" -> 10,6 e 133):
+    o primeiro número depois do último "=>" de cada trecho; trecho sem série, todos os números."""
+    out = []
+    for trecho in re.split(r"[|·]", linha.replace("**", "")):
+        trecho = re.sub(r"\(\s*\d{1,2}\s*h\s*\)|\(\d{1,2}/\d{1,2}[^)]*\)", " ", trecho)  # "(13 h)", "(26/11)"
+        if "=>" in trecho:
+            n = NUMERO.findall(trecho.rsplit("=>", 1)[1])
+            out += n[:1]
+        else:
+            out += NUMERO.findall(trecho)
+    return out
+
+
 def _coerencia(leito, ficha, L):
     """Cópias do mesmo dado no leito e no bloco `ficha` têm de bater."""
     erros, avisos = [], []
@@ -394,9 +418,11 @@ def _coerencia(leito, ficha, L):
             msg = f"{campo} diverge: leito \"{no_leito}\" × ficha \"{na_ficha}\" (a ficha imprime o da ficha)"
             (erros if chave == "alergia" else avisos).append(f"{L}: {msg}")
     lab_txt = " ".join(leito.get("laboratorio") or [])
-    numeros_lab = set(NUMERO.findall(lab_txt))
-    faltam = [n for linha in (ficha.get("lab") or []) for n in NUMERO.findall(linha.replace("**", ""))
-              if n not in numeros_lab]
+    numeros_lab = {v for n in NUMERO.findall(lab_txt) for v in _valores_num(n)}
+    # 28/11/2026: a ficha tem a série de 72 h e a evolução só anterior => atual. Confere só o valor atual de cada
+    # série (o último), pelo número: 10,10 = 10,1 e 141.000 = 141 mil.
+    faltam = [n for linha in (ficha.get("lab") or []) for n in _atuais(linha)
+              if not (set(_valores_num(n)) & numeros_lab)]
     if lab_txt and faltam:
         avisos.append(f"{L}: lab da ficha com número que não está em `laboratorio`: {', '.join(dict.fromkeys(faltam))}")
     atb_ficha = set().union(*[_atbs(it) for rot, its in (ficha.get("infusoes") or []) + (ficha.get("sistemas") or [])

@@ -77,7 +77,8 @@ class FichaSegueAJanelaDoMotor(unittest.TestCase):
         from docx.oxml.ns import qn
         dados = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
         l = dados["leitos"][0]
-        for serie in l["vitais"].values():  # tira o diurno: só sobra 19 a 05 h
+        series = list(l["vitais"].values()) + [it.get("serie") for it in l["ganhos"] + l["perdas"]]
+        for serie in series:  # tira o diurno da folha inteira (vitais e balanço): só sobra 19 a 05 h
             if isinstance(serie, dict):
                 for h in [h for h in serie if 7 <= int(h) <= 18]:
                     del serie[h]
@@ -88,6 +89,52 @@ class FichaSegueAJanelaDoMotor(unittest.TestCase):
             texto = "".join(t.text or "" for t in Document(str(cola)).element.body.iter(qn("w:t")))
         self.assertIn("19 - 05 h", texto)
         self.assertNotIn("07 - 05 h", texto)
+
+
+class JanelaReal(unittest.TestCase):
+    """28/11/2026: folha escaneada às 23 h, preenchida só até 19 - 21 h. O motor chamava de "24 h" (tinha o 19, que
+    conta como noite) e o débito saía em 24 h. Agora o título é a janela real que a folha cobre e as horas do balanço
+    saem das células."""
+
+    def test_folha_so_ate_19h(self):
+        janela, avisos = m.janela_efetiva(leito(SLOTS[:7]), {"janela": "24 h"})
+        self.assertEqual(janela, "07 - 19 h")
+        self.assertFalse(any(a.startswith("ALERTA") for a in avisos), avisos)
+        self.assertTrue(any("janela real 07 - 19 h" in a for a in avisos), avisos)
+
+    def test_folha_ate_21h(self):
+        self.assertEqual(m.janela_efetiva(leito(SLOTS[:8]), {})[0], "07 - 21 h")
+
+    def test_comeco_faltando_continua_alerta(self):
+        janela, avisos = m.janela_efetiva(leito(SLOTS[2:]), {})
+        self.assertEqual(janela, "11 - 05 h")
+        self.assertTrue(any(a.startswith("ALERTA") and "diurno" in a for a in avisos), avisos)
+
+    def test_balanco_parcial_tem_janela_e_horas_proprias(self):
+        l = leito(SLOTS[:8], ganhos=[{"nome": "dieta SNE", "serie": {f"{h:02d}": 40 for h in range(7, 19)}}],
+                  perdas=[{"nome": "diurese (SVD)", "serie": {"09": 300, "15": 300}}],
+                  peso={"kg": 50, "fonte": "balança", "data": "28/11/2026"})
+        r = m.compute_leito(l, {"data": "28/11/2026", "janela": "24 h"})
+        self.assertEqual(r["janela"], "07 - 21 h")
+        self.assertEqual(r["janela_balanco"], "07 - 19 h")
+        self.assertIn("Débito urinário: 1,00 ml/kg/h em 12 h", r["secoes"][0][1])  # 600 ml / 12 h / 50 kg
+
+    def test_24h_completa_nao_muda(self):
+        r = m.compute_leito(leito(SLOTS), {"janela": "24 h"})
+        self.assertEqual((r["janela"], r["janela_balanco"]), ("24 h", "24 h"))
+        self.assertEqual(r["secoes"][0][0], "Sinais vitais + balanço 24 h:")
+
+    def test_titulo_separa_vitais_e_balanco_quando_diferem(self):
+        l = leito(SLOTS[:8], ganhos=[{"nome": "dieta SNE", "serie": {f"{h:02d}": 40 for h in range(7, 19)}}])
+        r = m.compute_leito(l, {"janela": "24 h"})
+        self.assertEqual(r["secoes"][0][0], "Sinais vitais 07 - 21 h + balanço 07 - 19 h:")
+
+    def test_ficha_usa_a_janela_real_do_balanco(self):
+        sys.path.insert(0, str(RAIZ / "gerador"))
+        import ficha_cola
+        l = dict(leito(SLOTS[:8]), ficha={})
+        self.assertEqual(ficha_cola.janelas(l, {"janela": "24 h", "data": "28/11/2026"}, "07 - 21 h", "07 - 19 h"),
+                         ("07 - 21 h", "07 - 19 h"))
 
 
 if __name__ == "__main__":
