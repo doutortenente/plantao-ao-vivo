@@ -18,6 +18,9 @@ Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest
 
 - **Janela 24 h** (07 h do dia anterior até 05 h) é o padrão, inclusive na evolução diurna. Só recortar turno se ele
   pedir. Em 11/10/2026 a primeira entrega veio só com a noite e foi rejeitada.
+- **Janela real** (28/11/2026): o motor rotula pelo que a folha cobre. Folha até 19 h sai "07 - 19 h"; vitais e balanço
+  com coberturas diferentes saem separados ("Sinais vitais 07 - 21 h + balanço 07 - 19 h"); as horas do débito saem
+  das células. Nunca completar horário em branco nem escrever 24 h sem ter.
 - **Evolução = só o que muda**: vitais + balanço, laboratório, exame físico (copiado da anterior), eventos 24 h,
   impressão, plano. Sem identificação, HPMA, antecedentes, dispositivos, exames antigos nem "Terapias vigentes" (a
   ficha-cola já traz a prescrição; 21/11/2026). Concisão de oficial: Eventos = só fatos que não estão nos vitais e no
@@ -53,7 +56,12 @@ Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest
 - **Zero alucinação**: ilegível vira `?` e vai para o rodapé; dose só com fonte legível; separar medido de inferido.
 - **Nada de `(revisar)` dentro do bloco colável.**
 - **Conta é do motor** (`skills/sasi-ingest-export/scripts/build_passagem.py`), nunca do LLM.
-- Rodar em sequência na sessão, sem subagentes. O médico não roda comando: o Claude executa.
+- **Agentes** (28/11/2026): quem extrai não analisa. Extração (controles, balanço, labs, prescrição) num agente por
+  grupo de até 4 leitos; análise clínica (HD, pendências, plano, alertas) em outro agente. Contrato e regras em
+  `skills/plantao/agentes/`; no Claude Code, `.claude/agents/plantao-extracao.md` e `plantao-clinico.md`. O médico
+  não roda comando: o Claude executa.
+- **Conferir curto** (28/11/2026): só o que depende dele, no máximo 5 itens por leito. Nota de processo e aviso que o
+  motor já dá não entram (em 28/11 saíram 207 itens).
 - Antes de mexer em algo irreversível (apagar, sobrescrever, publicar em nome dele), mostrar o plano e esperar
   "prosseguir".
 

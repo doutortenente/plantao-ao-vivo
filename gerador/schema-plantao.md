@@ -5,7 +5,9 @@ Um arquivo por plantão. Lido pelo motor (`skills/sasi-ingest-export/scripts/bui
 
 Regra geral: o JSON leva números CRUS (células, séries). Quem soma, conta flag e formata é o motor.
 Séries por hora (`{"07": 146, "09": 126, …}`, horários da folha 07, 09 … 23, 01, 03, 05): com elas o motor confere a
-janela. Pedida 24 h e só há 19–05 h → título "19 - 05 h" e ALERTA (erro de 11/10/2026); hora faltando → aviso.
+janela e rotula pela janela REAL (28/11/2026): folha até 19 h → "07 - 19 h" (aviso); faltou o começo, como só
+19–05 h → título "19 - 05 h" e ALERTA (erro de 11/10/2026); hora faltando no meio de 24 h → aviso. Vitais e balanço
+com coberturas diferentes saem separados, e as horas do débito saem das células do balanço (sem `horas_balanco`).
 Recorte de turno só com `meta.recorte` (ou `janela` do leito) quando ele pedir.
 Campo sem fonte → omitido. Ilegível → `"?"` dentro da série.
 

@@ -40,6 +40,11 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
 0. **Preparar.** Pôr o material em `entrada/` e rodar `python3 gerador/preparar.py entrada/ --saida saida/preparo`:
    classifica os arquivos, conta páginas, gera os PNG das folhas de controle (150 dpi e metades a 300 dpi), o texto
    dos laudos e `manifest.json` com o inventário leito × documentos e os avisos (leito sem lab, nº de folhas).
+0.5. **Agentes** (28/11/2026). Depois do preparo, em paralelo: agentes de extração (até 4 leitos cada,
+   `agentes/extracao.md`) e a fase 1 do agente clínico (`agentes/clinico.md`). Quando a extração de um grupo
+   termina, o clínico faz a fase 2 desses leitos. O orquestrador junta `extracao-LXX.json` + `clinico-LXX.json` no
+   JSON do plantão, aplica o que o Dr. ditou no chat (vale por cima), revisa o texto e segue para o passo 6. Os
+   passos 1 a 5 abaixo são o que os agentes fazem.
 1. **Evolução anterior.** `python3 gerador/evolucao_anterior.py anterior.docx` devolve, por leito, `exame_fisico`
    (cópia literal), `plano_anterior`, `laboratorio_anterior` e o `peso` (com a fonte e a data de origem) para o JSON. Leito não reconhecido = ler na mão.
    **Inventário.** Listar leitos pelas evoluções. Conferir que cada leito tem folha de controle, prescrição e lab.
@@ -86,7 +91,8 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
 
 ## Regras
 
-- Rodar em sequência na própria sessão; sem subagentes (economia de cota).
+- Agentes (28/11/2026): extração e análise clínica em agentes separados (`agentes/extracao.md`,
+  `agentes/clinico.md`). O orquestrador (esta sessão) prepara, dispara, junta, revisa, gera e entrega.
 - O médico não roda comando: o Claude executa tudo.
 - Nada de `(revisar)` dentro do bloco colável. Dúvida → rodapé.
 - Exame físico: copiar o da evolução anterior (o `evolucao_anterior.py` copia literal); só tirar o que ficou falso
