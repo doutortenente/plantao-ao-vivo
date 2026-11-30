@@ -8,7 +8,7 @@ ficam sincronizados com o OneDrive.
 
 | Peça | Onde | Por quê |
 |---|---|---|
-| n8n 2.46.6 (`ultron-n8n`) | Container na rede do PC, 127.0.0.1:5678; público pelo Cloudflare | Sem Python e sem poppler (imagem "Hardened Alpine", sem `apk`). Só faz chamadas HTTP, código JS e o banco interno. |
+| n8n 2.46.6 (`n8n`) | Container na rede do PC, 127.0.0.1:5678; público pelo Cloudflare | Sem Python e sem poppler (imagem "Hardened Alpine", sem `apk`). Só faz chamadas HTTP, código JS e o banco interno. |
 | Hermes (`hermes-agent`) | Container na rede do PC, com `/home/dr/src` montado | Roda os scripts do repositório. Também não tem poppler. |
 | Scripts do plantão (`gerador/*.py`) | PC (Python 3.12, poppler, python-docx) | É onde funcionam hoje. |
 | rclone 1.75.1 | PC, `~/.local/bin/rclone`, remoto `onedrive:` já configurado | Sincronização com o OneDrive. |
@@ -44,7 +44,7 @@ As pastas ele decidiu: `onedrive:000_PLANTÂO_AO_VIVO/<plantão>/` (só o vigent
 ### 3. Plantão disparado pelo n8n
 
 1. **Gatilho:** arquivo novo na entrada (o n8n consulta o rclone a cada X minutos) ou pedido do Hermes ("novo plantão").
-2. **Preparar:** o n8n pede ao Hermes, pela ponte ULTRON já existente no `hermes-stack`, para rodar no PC
+2. **Preparar:** o n8n pede ao Hermes, pela ponte `hermes-bridge` já existente no `hermes-stack`, para rodar no PC
    `python3 gerador/preparar.py entrada/ --saida saida/preparo`.
 3. **Exames:** o n8n chama o fluxo de exames com os leitos e as admissões. As linhas `laboratorio` e `coletas` voltam
    para o JSON do plantão, e os avisos vão para o "Conferir".
