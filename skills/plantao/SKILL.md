@@ -27,13 +27,11 @@ description: >
 - Evoluções anteriores (docx ou txt, um leito após o outro; ou o PDF escaneado das evoluções dele: ler as páginas).
 - Folhas de controle: 2 páginas por leito (sinais vitais + balanço), modelo Beneficência Portuguesa.
 - Prescrições do dia (eletrônica impressa + anotação à mão).
-- Laudos de laboratório (PDF com texto).
+- Laboratório: direto do Banco de Resultados (passo 2), sem ele baixar PDF. Laudo em PDF só se ele mandar.
 
 Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
 - **JSON da página `extracao-web`:** se ele colar o "JSON do plantão", usar os vitais, as células, o laboratório e as
   pendências (`avisos`). Montar o bloco `ficha` a partir de `prescricao_lida` e completar evolução e plano.
-- **JSON rascunho da esteira** (Airtable): já traz a ficha-cola gerada. Completar evolução, impressão e plano, e
-  gerar de novo.
 
 ## Passo a passo
 
@@ -44,16 +42,21 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    `agentes/extracao.md`) e a fase 1 do agente clínico (`agentes/clinico.md`). Quando a extração de um grupo
    termina, o clínico faz a fase 2 desses leitos. O orquestrador junta `extracao-LXX.json` + `clinico-LXX.json` no
    JSON do plantão, aplica o que o Dr. ditou no chat (vale por cima), revisa o texto e segue para o passo 6. Os
-   passos 1 a 5 abaixo são o que os agentes fazem.
+   passos 1 a 5 abaixo são o que os agentes fazem. O laboratório do site (passo 2) o orquestrador puxa ANTES de
+   disparar e grava em `$W/labs-site.json` e `$W/labs72.json`: agente não tem navegador.
 1. **Evolução anterior.** `python3 gerador/evolucao_anterior.py anterior.docx` devolve, por leito, `exame_fisico`
    (cópia literal), `plano_anterior`, `laboratorio_anterior` e o `peso` para o JSON. Leito não reconhecido = ler na mão.
    **Inventário.** Listar leitos pelas evoluções. Conferir que cada leito tem folha de controle, prescrição e lab.
    Leito sem lab do dia → dizer no chat. Número de leito divergente entre folha e prescrição → dizer no chat.
-2. **Laboratório.** `python3 skills/sasi-ingest-export/scripts/labs.py laudo.pdf --anterior "<linhas de Laboratório
-   da evolução anterior>"` monta a seção com série `anterior => atual` (UR e CR na linha dos eletrólitos, que vão sem série) e ignora "AMOSTRA MAQUINA" (circuito de
-   diálise). BETA até calibrar com um laudo real: conferir contra o PDF; divergência vale o PDF e vai para o Conferir.
-   Ficha-cola: `python3 gerador/labs_72h.py <pasta dos labs> --json` monta `ficha.lab_titulo` e `ficha.lab` com a série
-   de 72 h (eletrólitos também; `--por-coleta` para cálcio 8/8 h e afins).
+2. **Laboratório** (29/11/2026: do Banco de Resultados). No Claude in Chrome, `skills/exames-navegador`; no Tijolão,
+   `skills/exames-lab` (n8n). Os dois usam o leitor calibrado em laudos reais e devolvem, por leito, as linhas do
+   Laboratório do BRIEFING presas à data da coleta (série `anterior => atual`; UR e CR na linha dos eletrólitos, que
+   vão sem série; amostra da máquina de diálise fora). `leito.laboratorio` = essas linhas, como estão. Ficha-cola:
+   gravar o JSON do painel em `$W/labs-site.json` e rodar `python3 gerador/labs_72h.py --valores $W/labs-site.json
+   --json` (`ficha.lab_titulo` e `ficha.lab`, série de 72 h com eletrólitos). Sem o site, laudo em PDF:
+   `python3 skills/sasi-ingest-export/scripts/labs.py laudo.pdf --anterior "<linhas de Laboratório da evolução
+   anterior>"` (BETA: conferir contra o PDF; divergência vale o PDF e vai para o Conferir) e
+   `python3 gerador/labs_72h.py <pasta dos labs> --json` (`--por-coleta` para cálcio 8/8 h e afins).
 3. **Folhas de controle.** Ler os PNG que o `preparar.py` gerou (150 dpi visão geral, metades a 300 dpi).
    Transcrever as 12 aferições (07 h a 05 h) **com a hora** (`{"07": 146, "09": 126, …}`) — **janela 24 h é o padrão**,
    e o motor confere pelas horas (faltou o diurno = ALERTA). Balanço: transcrever as CÉLULAS, também com a hora.

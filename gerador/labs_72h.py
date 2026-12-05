@@ -13,14 +13,18 @@ vence a gasometria de beira-leito (arquivo com "gaso" no nome) em Hb, Na e K. Pa
 
 Leitura (labs.py) é BETA: conferir contra o PDF; divergência vale o PDF.
 
+Sem PDF (29/11/2026): `--valores` lê o JSON do painel da skill exames-navegador (`PlantaoExames.json()`), que já vem
+do leitor calibrado do fluxo n8n (n8n/exames/ler_laudo.js). Mesma série, mesmas regras.
+
 Uso:
   python3 gerador/labs_72h.py <pasta ou laudos...> [--leito 03] [--por-coleta] [--json]
+  python3 gerador/labs_72h.py --valores labs-site.json [--json]
 """
 import argparse
 import json
 import re
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -38,6 +42,7 @@ LARGURA_CM = 7.9   # coluna CONTROLES (8,3 cm) menos as margens da célula
 COLETA = re.compile(r"Data da Coleta:\s*(\d{2}/\d{2}/\d{4})(?:\s+(\d{2}):(\d{2}))?")
 DATA_NOME = re.compile(r"(\d{2})-(\d{2})-(\d{2})(?!\d)")
 LEITO_NOME = re.compile(r"^(\d{1,2})\s*-")
+BRASILIA = timezone(timedelta(hours=-3))  # sem horário de verão desde 2019
 
 def _fonte():
     """Times New Roman ou a Liberation Serif (mesma métrica), achadas pelo fontconfig; sem elas, None."""
@@ -122,6 +127,33 @@ def ler(caminhos):
     return por_leito, avisos
 
 
+def ler_valores(dados):
+    """JSON do painel da skill exames-navegador -> ({leito: [(datetime, {sigla: valor}, fonte)]}, avisos).
+
+    Cada valor é [coleta ISO em UTC, sigla, valor, grupo do laudo]. Uma coleta por (hora da coleta, grupo), com a hora
+    de Brasília. A fonte é o grupo: a gasometria ("GASOMETRIA …") perde para o laboratório central no mesmo dia, como o
+    arquivo "gaso" dos laudos em PDF."""
+    por_leito, avisos = {}, []
+    for p in dados.get("pacientes") or []:
+        leito = str(p.get("leito") or "").strip()
+        if not leito:
+            avisos.append(f"{p.get('nome') or '?'}: sem leito no pedido: ignorado")
+            continue
+        leito = leito.zfill(2)
+        coletas = {}
+        for v in p.get("valores") or []:
+            try:
+                quando, sigla, valor, grupo = v
+                quando = datetime.fromisoformat(str(quando).replace("Z", "+00:00")).astimezone(BRASILIA)
+            except (TypeError, ValueError):
+                avisos.append(f"{leito}: valor fora do formato, ignorado: {v!r}"[:200])
+                continue
+            coletas.setdefault((quando.replace(tzinfo=None), str(grupo or "")), {})[str(sigla)] = str(valor)
+        if coletas:
+            por_leito.setdefault(leito, []).extend((q, vals, g) for (q, g), vals in sorted(coletas.items()))
+    return por_leito, avisos
+
+
 def pontos(coletas, por_coleta=False, dias=3, ate=None):
     """Lista ordenada de (ponto, {sigla: valor}) das coletas dos `dias` dias até `ate` (72 h: ate - 2 dias … ate)."""
     coletas = sorted(coletas, key=lambda x: x[0])
@@ -184,17 +216,25 @@ def bloco(coletas, por_coleta=False, ate=None):
 
 def main():
     ap = argparse.ArgumentParser(description="Laboratório seriado de 72 h para a ficha-cola (BETA)")
-    ap.add_argument("entrada", nargs="+", help="pasta(s) ou laudos (PDF com texto / .txt), nome LL-...")
+    ap.add_argument("entrada", nargs="*", help="pasta(s) ou laudos (PDF com texto / .txt), nome LL-...")
+    ap.add_argument("--valores", help="JSON do painel da skill exames-navegador (PlantaoExames.json()), sem PDF")
     ap.add_argument("--leito", action="append", help="só estes leitos (pode repetir)")
     ap.add_argument("--por-coleta", action="store_true", help="um ponto por coleta (com hora), não por dia")
     ap.add_argument("--json", action="store_true", help="saída JSON {leito: {lab_titulo, lab}}")
     ap.add_argument("--ate", help="último dia da janela (dd/mm/aaaa); padrão: a coleta mais recente de todos os leitos")
     a = ap.parse_args()
+    if not a.entrada and not a.valores:
+        ap.error("passe as pastas ou laudos, ou --valores com o JSON do navegador")
     arqs = []
     for e in a.entrada:
         p = Path(e)
         arqs += sorted(x for x in p.rglob("*") if x.suffix.lower() in (".pdf", ".txt")) if p.is_dir() else [p]
     por_leito, avisos = ler(arqs)
+    if a.valores:
+        do_site, av_site = ler_valores(json.loads(Path(a.valores).read_text(encoding="utf-8")))
+        avisos += av_site
+        for leito, coletas in do_site.items():
+            por_leito.setdefault(leito, []).extend(coletas)
     for av in avisos:
         print("aviso:", av, file=sys.stderr)
     alvo = {x.zfill(2) for x in a.leito} if a.leito else None

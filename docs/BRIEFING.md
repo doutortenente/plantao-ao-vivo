@@ -1,8 +1,8 @@
 # 🪖 BRIEFING OBRIGATÓRIO — Extração e Compilação Clínica (UTI / SASI)
 
 > Leia ISTO antes de tocar em QUALQUER folha/lab/prescrição do Dr. Nicolas.
-> Revisado em 11/10/2026 (e em 21/11/2026: sem "Terapias vigentes"): janela padrão 24 h, evolução só com os
-> blocos que mudam, entrega em Word
+> Revisado em 11/10/2026 (e em 21/11/2026: sem "Terapias vigentes"; em 29/11/2026: vitais um item por linha e
+> laboratório do Banco de Resultados): janela padrão 24 h, evolução só com os blocos que mudam, entrega em Word
 > (`docs/formato-entrega.md`), motor em `skills/sasi-ingest-export/scripts/build_passagem.py`.
 > Output = instrumento clínico-legal que ele cola no prontuário. Sem explicação,
 > sem preâmbulo, sem elogio. Só dado clínico limpo.
@@ -20,18 +20,33 @@
 ```
 LEITO XX — Nome Completo — Dn UTI — DD/MM/AAAA TURNO
 
-## Sinais vitais + balanço [24 h]:
-PAS: max - min mmHg [flag] | PAD: max - min mmHg [flag] | PAM: max - min mmHg [flag] | FC: max - min bpm [flag] | FR: max - min rpm [flag] | SpO2: max - min % (suporte se AA/cateter) | TAX: max - min ºC [flag] | Dx: v1 / v2 / v3 mg/dl [flag] | Dieta: ... | Evacuação: ... | Diurese: ... ml | BH: ± ... ml
+## Sinais vitais + balanço [janela real, ex.: 24 h]:
+PAS: max - min mmHg [flag]
+PAD: max - min mmHg [flag]
+PAM: max - min mmHg [flag]
+FC: max - min bpm [flag]
+FR: max - min rpm [flag]
+SpO2: max - min % (suporte se AA/cateter) [flag]
+TAX: max - min ºC [flag]
+Dx: v1 / v2 / v3 mg/dl [flag]
+Dieta: ...
+Evacuação: ...
+Diurese: ... ml
+BH: ± ... ml
 
-(02/11/2026: o bloco inteiro numa linha só, itens separados por " | ", nesta ordem. Quando houver, entram no lugar deles, na mesma linha: "Sup O2: ..." logo depois do Dx (SÓ se VM; nunca se AA/cateter); "Peso: ... kg | Altura: ... cm | Peso predito: ... kg (VC 6 - 8 ml/kg: ... - ... ml)" antes da Dieta (peso predito e VC só se VM); "Débito urinário: ... ml/kg/h em N h [KDIGO n pelo débito]" depois da Diurese; outras perdas (dreno, SNG, resíduo); e as bombas, "Noradrenalina: 16 mg/250 ml (64 mcg/ml), 3 => 2 ml/h (0,05 => 0,03 mcg/kg/min)", antes do BH. Peso, débito e bombas são do motor. Sem "Ingesta hídrica" no bloco evolução; a grade de balanço da ficha-cola também não traz Ganhos (11/11/2026).)
+(29/11/2026: um item por linha, nesta ordem; ele desfez à mão a linha única de 02/11/2026 nos leitos 02 e 03 de 28/11. Quando houver, entram no lugar deles: "Sup O2: ..." logo depois do Dx (SÓ se VM; nunca se AA/cateter); "Peso: ... kg | Altura: ... cm | Peso predito: ... kg (VC 6 - 8 ml/kg: ... - ... ml)" numa linha antes da Dieta (peso predito e VC só se VM); "Débito urinário: ... ml/kg/h em N h [KDIGO n pelo débito]" na MESMA linha da Diurese, depois de " | "; outras perdas (dreno, SNG, resíduo); e as bombas, "Noradrenalina: 16 mg/250 ml (64 mcg/ml), 3 => 2 ml/h (0,05 => 0,03 mcg/kg/min)", antes do BH. Peso, débito e bombas são do motor (`motor.compactar`). Sem "Ingesta hídrica" no bloco evolução; a grade de balanço da ficha-cola também não traz Ganhos (11/11/2026).)
 
 ## Laboratório:
 HB: v1 => v2 g/dl | HT: v1 => v2 % | PLAQ: v1 => v2 /mm3
 LEUCO: v1 => v2 /mm3 (seg/bast)
 UR: v1 => v2 mg/dl | CR: v1 => v2 mg/dl | NA: .. | K: .. | MG: .. | CAI: .. | P: ..  ← eletrólitos SEM série (só o atual)
-Gaso: pH / HCO3 / SBE / Lactato (se houver)
+Gaso: pH / pCO2 / pO2 / HCO3 / BE / SatO2 / Lactato (o que houver na coleta mais recente; BE = BE-ecf)
 Outros: PCR / troponina / D-dímero / INR (se houver)
 CLCR (Cockcroft-Gault): ... ml/min    ← motor, com peso e a linha CR (não escrever à mão)
+
+(Fonte do laboratório, 29/11/2026: o Banco de Resultados, pelo leitor do fluxo n8n — `skills/exames-navegador` no
+Claude in Chrome, `skills/exames-lab` no Tijolão —, que já devolve estas linhas, presas à data da coleta. Laudo em PDF
+solto: `labs.py`, BETA.)
 
 ## Exame físico:
 Neurológico: ...
@@ -67,7 +82,8 @@ seções acima.
 - Sup O2: AA/cateter → entre parênteses no fim do SpO2. VM → linha própria após Dx. NUNCA na diurese.
 - Valores seriais com `" => "` (labs e vazão/dose das bombas; trocado de `->` em 02/11/2026). Só com valores REAIS
   da fonte — não inventar coleta anterior. Eletrólitos (NA, K, MG, CAI, P) vão sem série, só o valor atual.
-- Sinais vitais + balanço numa linha só (" | "), sem "Ingesta hídrica" (02/11/2026).
+- Sinais vitais + balanço: um item por linha, com o Débito urinário na linha da Diurese; sem "Ingesta hídrica"
+  (29/11/2026; de 02/11 a 28/11 foi uma linha só).
 - Abreviações MAIÚSCULAS. Decimal com vírgula BR.
 - Flags `[Nx > limiar]` só quando ≥1. Limiares: PAS<90 PAD<50 PAM<65 FC>100 FR>20 SpO2<92 TAX<35,5 DX>180.
   Acrescentados em 11/10/2026: DX<70 e TAX>37,8 (hipoglicemia e febre não passam calados).

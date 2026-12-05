@@ -31,6 +31,8 @@
 | 22/11/2026 | Sincronização com o OneDrive pelo rclone (`sync/plantao_sync.py`), rodada pelo Claude no começo do plantão e depois da entrega. Sem timer: o de 2 min saiu no mesmo dia, a pedido dele. `000_PLANTÂO_AO_VIVO/` só com o plantão vigente, os anteriores em `Plantao-ao-vivo-historico/` (ideia dele). |
 | 12/10/2026 | Ficha-cola: modelo novo aprovado (`gerador/ficha_cola.py`) — hipóteses no cabeçalho (hoje rótulo **HD:** e JSON `hd`; na época imprimia como Dx), prescrição em 2 blocos (infusões/terapias + por sistemas), controles em grade, PDF junto. Profilaxia só TEV/LAMG. Folha que estoura no Word = erro grave. |
 | 27/11/2026 | No GitHub não roda processamento: sai a esteira (`plantao.yml`); o CI (`testes.yml`) roda só os testes do repositório (com LibreOffice, para os testes de PDF), sem gerar o exemplo de ponta a ponta. |
+| 29/11/2026 | Evolução: sinais vitais + balanço com um item por linha (ele desfez à mão a linha única nos leitos 02 e 03 de 28/11); o débito urinário fica na linha da diurese. |
+| 29/11/2026 | Laboratório do plantão direto do Banco de Resultados, sem ele baixar PDF: skill `exames-navegador` (Claude in Chrome, na sessão dele, com o leitor do fluxo n8n) ou `exames-lab` (n8n). Série de 72 h da ficha pelo `labs_72h.py --valores`. |
 
 ## Correções feitas ao montar este repositório (11/10/2026)
 
@@ -130,7 +132,7 @@ Cada achado foi reproduzido antes de corrigir e ganhou teste (commit `fix(revisa
 
 Pedido do Dr. Nicolas no plantão de 01/11:
 
-1. Sinais vitais + balanço numa linha só, itens separados por " | " (`motor.compactar`, usado pelo Word e pelo
+1. Sinais vitais + balanço numa linha só, itens separados por " | " (revertido em 29/11/2026: um item por linha) (`motor.compactar`, usado pelo Word e pelo
    texto). O motor continua guardando as linhas separadas em `secoes`, porque a ficha-cola lê item a item.
 2. Sem "Ingesta hídrica" no bloco. Até 10/11/2026 os Ganhos da ficha vinham do motor; desde 11/11/2026 a grade de
    balanço da ficha não traz Ganhos.

@@ -14,12 +14,13 @@ correções listadas em `docs/DECISOES.md`.
 | Evoluções anteriores (docx/txt) | `DD-MM-AA-utiN-evolucoes-<turno>.docx` (ex.: `11-10-26-uti2-evolucoes-diurno.docx`) — por leito, só os 7 blocos que mudam |
 | Folhas de controle (scan PDF) | `DD-MM-AA-utiN-ficha-cola-<turno>.docx` — 1 folha paisagem por leito |
 | Prescrições do dia (scan PDF) | Rodapé "Conferir" (ilegíveis e divergências) — no chat, fora do bloco |
-| Laudos de laboratório (PDF) | Alertas e bloco final de conduta — no chat |
+| Laboratório: direto do Banco de Resultados (skills `exames-navegador` e `exames-lab`) ou laudo em PDF | Alertas e bloco final de conduta — no chat |
 
 ## Fluxo
 
 1. `gerador/preparar.py` arruma a pasta de entrada: inventário, recortes das folhas, labs em texto e evolução
-   anterior.
+   anterior. O laboratório vem do Banco de Resultados (`skills/exames-navegador` no Claude in Chrome,
+   `skills/exames-lab` pelo n8n), com o leitor calibrado em laudos reais; PDF solto vai pelo `labs.py`.
 2. O Claude lê o material (skill `skills/plantao/SKILL.md`, doutrina em `skills/controles-vitais-janela/`), ou a
    página `extracao-web` exporta o JSON.
 3. O Claude monta um JSON no contrato `gerador/schema-plantao.md` com os números **crus** (células, séries).
@@ -44,8 +45,8 @@ python3 gerador/gerar_admissao.py nota.txt saida/               # admissão (A4)
 python3 gerador/validar.py plantao.json                         # só validar
 ```
 
-Esteira (opcional): uma linha do Airtable dispara `.github/workflows/plantao.yml`, que lê os scans com a API do
-Claude e devolve a ficha-cola na linha (`esteira/README.md`). Folha e prescrição vão em PDF: foto não é lida.
+A esteira (Airtable → GitHub Actions) foi desativada em 27/11/2026: no GitHub roda só o CI dos testes. O código e
+os testes dela continuam aqui; o `esteira/README.md` fica como registro.
 
 O que falta e os achados ainda não conferidos: `docs/PENDENTE.md`.
 
@@ -67,8 +68,11 @@ skills/
   admissao-uti/                 nota de admissão
   analise-ecott/                leitura de ecocardiograma
   exames-lab/                   Hermes chama o fluxo n8n de exames (labs da internação, presos à data da coleta)
+  exames-navegador/             o mesmo fluxo na aba do Chrome dele (Claude in Chrome), sem n8n e sem PDF baixado
+  plantao/agentes/              contrato dos agentes de extração e clínico (28/11/2026)
 n8n/
-  exames/                       fluxo "Exames - Banco de Resultados": leitor do laudo, resposta, fluxo exportado
+  exames/                       fluxo "Exames - Banco de Resultados": leitor do laudo, resposta, fluxo exportado e
+                                navegador.js (o fluxo rodando na página do site)
 gerador/
   gerar_docx.py                 gera evolução + ficha-cola (chama validar, conferir e entrega)
   ficha_cola.py                 a ficha-cola (modelo de 12/10/2026) e o ajuste em 1 folha
@@ -84,21 +88,23 @@ gerador/
   exemplo/plantao-exemplo.json  caso fictício para teste
   requirements.txt
 extracao-web/                   página-artefato que lê os scans no navegador e exporta o JSON (ver README dela)
-esteira/                        esteira Airtable → GitHub Actions: leitura com a API do Claude (ver README dela)
+esteira/                        esteira Airtable → GitHub Actions, desativada em 27/11/2026 (registro no README dela)
 sync/                           OneDrive ↔ Tijolão pelo rclone, rodado pelo Claude sob demanda (ver README dela)
-.github/workflows/              testes.yml (a cada push e PR) e plantao.yml (esteira, disparo manual)
+.github/workflows/              testes.yml (a cada push e PR; desde 27/11/2026 só os testes, sem processamento)
+.claude/agents/                 agentes do Claude Code para o plantão (extração e clínico)
+docs/superpowers/               desenhos e planos de implementação
 tests/                          motor, checagens, dias, janela, validar, conferir, gerador, esteira, página, doutrina…
 ```
 
 ## Requisitos
 
-- Python 3.10+ e `pip install -r gerador/requirements.txt` (python-docx). Para a esteira:
-  `pip install -r esteira/requirements.txt` (acrescenta o SDK `anthropic`).
+- Python 3.10+ e `pip install -r gerador/requirements.txt` (python-docx). O CI instala
+  `esteira/requirements.txt`, que acrescenta o SDK `anthropic` para os testes da esteira (desativada).
 - LibreOffice (`soffice`) e poppler-utils (`pdfinfo`, `pdftoppm`, `pdftotext`) para o ajuste da ficha-cola, a
   conferência e o preparo. Sem LibreOffice, `--sem-ajuste` gera os Word, mas a conferência dá erro: sem PDF não se
   contam as folhas.
-- Testes: `python3 -m unittest discover -s tests`. O teste da página `extracao-web` precisa de node e playwright;
-  sem eles, é pulado.
+- Testes: `python3 -m unittest discover -s tests`. Os testes em JavaScript do leitor de exames (n8n e navegador)
+  precisam de node 18+; o da página `extracao-web`, de node e playwright. Sem eles, são pulados.
 
 ## Dados de paciente
 

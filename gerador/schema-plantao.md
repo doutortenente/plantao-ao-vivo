@@ -89,7 +89,7 @@ escritos: ficam como estão e vão para o "Conferir".
 
 `peso` entra em conta com o `kg`; altura, fonte e data são opcionais. Peso ilegível: `"kg": "?"` (aviso, nada por kg). Faixas
 do app de calculadoras: 30 a 250 kg, 120 a 230 cm. Peso com mais de 30 dias vira aviso. Sem `peso`, nada por kg é
-calculado e o bloco sai como antes. O `evolucao_anterior.py` (e a esteira) devolve o peso da linha "Peso:" da véspera:
+calculado e o bloco sai como antes. O `evolucao_anterior.py` devolve o peso da linha "Peso:" da véspera:
 não redigitar. Com ele, o motor (`peso.py`) escreve:
 
 - `Peso: 66 kg (EcoTT, 06/12/2025) | Altura: 153 cm` e, em VM, `| Peso predito: 46 kg (VC 6 - 8 ml/kg: 276 - 368 ml)`
@@ -136,8 +136,8 @@ Cabeçalho impresso (não vem no bloco `ficha`): dia de UTI, Idade/Sexo, Peso e 
 (valores de `idade_sexo` e do bloco `peso`; peso/altura independentes; sem fonte/data no papel), rótulo **HD:**
 (a partir de `leito.hd` ou `ficha.hd`) e `Disp.`. Grade de balanço na ficha: sem linha Ganhos (11/11/2026).
 Texto curto, sem frase explicativa. `**negrito**` só para alerta (dose divergente, item suspenso, valor crítico).
-Todo número de `lab` tem de estar em `laboratorio`, e o ATB da ficha tem de bater com o das terapias
-(gerador/validar.py avisa).
+O valor atual de cada série de `lab` tem de estar em `laboratorio`, pelo número (10,10 = 10,1; 141.000 = 141 mil;
+pH 7,319 = 7,32), e o ATB da ficha tem de bater com o das terapias (gerador/validar.py avisa; 28/11/2026).
 
 ```jsonc
 "ficha": {
@@ -161,6 +161,7 @@ Todo número de `lab` tem de estar em `laboratorio`, e o ATB da ficha tem de bat
   "vigiar": ["3 a 7 pendências, 1 linha cada, ação concreta"],
   "exames": ["exame relevante em 1 linha"],
   "lab_titulo": "LABORATÓRIO 09/10 => 10/10 => 11/10",   // 72 h: gerador/labs_72h.py --json monta os dois campos
+                                                          // (laudos em PDF, ou --valores com o JSON do navegador)
   "lab": ["Hb 7,8 => 7,3 | Plaq 98 => 110 mil", "Ur 140 => 129 => 100 | Cr 1,6 => 1,4", "**K 3,9 => 3,3**"],
   "lado_direito": ["SN", "ACM"],   // opcional: força o que vai para a coluna 3 (padrão: ACM e SUSPENSOS; o ajuste
                                    // leva o SN quando a folha não comporta)

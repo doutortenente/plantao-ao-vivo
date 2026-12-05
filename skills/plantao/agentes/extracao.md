@@ -14,7 +14,9 @@ diz os leitos e os caminhos:
   (2 páginas por leito; o leito sai do cabeçalho).
 - Prescrições: `$W/saida/preparo/prescricao/<arquivo>/pagina-NN.png` (misturam prescrição, manuscrito, nutrição e
   infecto).
-- Laudos: `$P/inputs/<pasta de labs>/` e o texto em `$W/saida/preparo/labs/*.txt`.
+- Exames do Banco de Resultados (o orquestrador puxa antes de disparar, pela `skills/exames-navegador` ou pela
+  `exames-lab`): `$W/labs-site.json` (linhas `laboratorio` por leito) e a série de 72 h em `$W/labs72.json`.
+- Laudos em PDF, se ele mandou: `$P/inputs/<pasta de labs>/` e o texto em `$W/saida/preparo/labs/*.txt`.
 - Série de 72 h montada pelo script (BETA): `$W/labs72.json` e os avisos em `$W/labs72.err`.
 - Evoluções anteriores: `$W/evolucoes-anteriores.txt` e `$W/saida/preparo/evolucao_anterior.json`.
 
@@ -37,7 +39,7 @@ Um arquivo por leito, `$W/agentes/extracao-LXX.json`: um objeto `leito` do contr
 | `vitais` | Série por hora da folha (`{"07": 146, …}`); duas leituras = lista; ilegível = `"?"`. |
 | `ganhos`, `perdas` | Células por hora, nomes do `CANON` do motor; `conferencia_enfermagem` = rodapé. |
 | `infusoes_continuas` | DVA, sedação, BNM: droga, ampolas e diluição da prescrição. |
-| `laboratorio` | `labs.py` com o laboratório anterior, conferido no PDF. |
+| `laboratorio` | As linhas do leito em `$W/labs-site.json`, como estão; sem elas, `labs.py` com o laboratório anterior, conferido no PDF. |
 | `terapias` | Só as linhas de ATB, com `(I: dd/mm)` quando a data estiver escrita. |
 | `exame_fisico`, `plano_anterior` | Cópia literal da evolução anterior. |
 | `ficha` | `infusoes`, `sistemas` (TODA a prescrição, um item por linha), `lab_titulo` e `lab`. |
@@ -52,7 +54,8 @@ Um arquivo por leito, `$W/agentes/extracao-LXX.json`: um objeto `leito` do contr
 - **Prescrição inteira.** Cada item, um por linha, por sistema (pele, tópicos e sintomáticos também). Duas drogas
   nunca na mesma linha. ACM vai no bloco ACM; IBP e anti-H2 em PROFILAXIA; riscado ou suspenso em SUSPENSOS;
   manuscrito incorporado; dose só como escrita. Faltar item é erro grave.
-- **Laboratório.** Confira o `labs72.json` no PDF. Exame de urina não é hemograma (leucócitos 765.000/ml e pH 5,0
+- **Laboratório.** O que veio do site (`labs-site.json`) já passou pelo leitor calibrado: não reescreva nem
+  arredonde. Com PDF, confira o `labs72.json` no PDF. Exame de urina não é hemograma (leucócitos 765.000/ml e pH 5,0
   são da urina). Valor duplicado no laudo costuma ser o da gasometria: vale o sérico.
 - **Zero alucinação.** Ilegível = `"?"`; sem fonte, o campo fica de fora. Nada de `(revisar)` em texto.
 - **Alergia** registrada vai na primeira linha do relatório final.

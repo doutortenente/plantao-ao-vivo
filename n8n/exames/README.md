@@ -7,7 +7,8 @@ O fluxo do n8n "Exames - Banco de Resultados" faz o seguinte:
 3. lê todos os laudos desde a admissão;
 4. devolve cada valor preso à **data da coleta**, nunca à data da liberação.
 
-Quem chama é o Hermes, pela skill `skills/exames-lab/SKILL.md` deste repositório.
+Quem chama é o Hermes, pela skill `skills/exames-lab/SKILL.md` deste repositório. O Claude in Chrome roda o mesmo
+fluxo na própria aba do site (`navegador.js`, abaixo), pela skill `skills/exames-navegador/SKILL.md`.
 
 ## Como funciona
 
@@ -70,13 +71,30 @@ Para cada paciente, a resposta traz:
   que a evolução tirou da folha do PS em vez do laudo.
 - Nenhum valor real fica no repositório.
 
+## No navegador (`navegador.js`, 29/11/2026)
+
+O fluxo inteiro roda na página do resultados.com.br, na aba em que o Dr. está logado: sem credencial no código, sem
+PDF baixado e sem o n8n.
+
+- Busca e PDF pelos mesmos endereços (`/Lista/PesquisarResultados/` e `/Lista/GetBase64/`), com a sessão da aba.
+- `pedidoPacientes` e `documentos` seguem os nós "Pacientes" e "Documentos". O teste roda o código exportado dos nós e
+  compara. `dia_uti` vira a data da admissão (admissão = D1).
+- O texto do PDF sai igual ao do "Extract from File": pdfjs-dist 6.3.289 (o do n8n 2.46.6) e o mesmo `parseText`.
+- `ler_laudo.js` e `montar_resposta.js` entram sem mudança (carregados do jsDelivr, na mesma versão do `navegador.js`).
+- O resultado vai para um painel na página (lido pelo `get_page_text`), com o JSON que o `labs_72h.py --valores`
+  lê para a série de 72 h da ficha.
+
+Mudança no leitor vale para os dois caminhos: no n8n, depois de publicar (abaixo); no navegador, quando entrar na
+`main` (o jsDelivr guarda o `@main` por até 12 h).
+
 ## Testes
 
 ```bash
-node --test tests/exames_n8n.test.js
+node --test tests/exames_n8n.test.js tests/exames_navegador.test.js
 ```
 
-O CI roda esse teste por meio de `tests/test_exames_n8n.py`. O laudo do teste é fictício: `tests/fixtures/laudo-n8n-ficticio.txt`.
+O CI roda esses testes por meio de `tests/test_exames_n8n.py` e `tests/test_exames_navegador.py`. Os laudos dos testes
+são fictícios: `tests/fixtures/laudo-n8n-ficticio.txt` e os montados no próprio teste.
 
 ## Publicar uma mudança no n8n
 

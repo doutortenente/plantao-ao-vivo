@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Laboratório seriado de 72 h da ficha-cola (22/11/2026). Rodar: python3 -m unittest discover -s tests"""
+import re
 import sys
 import tempfile
 import unittest
@@ -75,6 +76,57 @@ class Serie72h(unittest.TestCase):
         self.assertEqual(L._valor("pH", "7,297"), "7,30")
         self.assertEqual(L._valor("PLAQ", "205.000"), "205")
         self.assertEqual(L._valor("CAI", "1,00"), "1,00")
+
+
+class ValoresDoNavegador(unittest.TestCase):
+    """--valores: o JSON do painel da skill exames-navegador (PlantaoExames.json()), sem PDF (29/11/2026)."""
+
+    def setUp(self):
+        self._larg = L.largura_cm
+        L.largura_cm = lambda txt, pt=10: len(txt) * 0.14
+        self.addCleanup(setattr, L, "largura_cm", self._larg)
+        v = lambda dia, hora, sigla, valor, grupo: [f"2030-01-{dia}T{hora}:00.000Z", sigla, valor, grupo]  # hora UTC
+        self.dados = {"referencia": "2030-01-10T15:00:00.000Z", "pacientes": [{
+            "leito": "09", "nome": "PACIENTE FICTICIO DA SILVA", "laboratorio": [], "avisos": [], "valores": [
+                v("08", "03:00", "HB", "9,60", "HEMOGRAMA"), v("08", "03:00", "PLAQ", "248.000", "HEMOGRAMA"),
+                v("08", "03:00", "UR", "135,3", "UREIA"), v("08", "03:00", "CR", "1,2", "CREATININA"),
+                v("09", "03:00", "HB", "7,80", "HEMOGRAMA"), v("09", "03:00", "PLAQ", "237.000", "HEMOGRAMA"),
+                v("09", "03:00", "UR", "133,9", "UREIA"), v("09", "03:00", "CR", "1,4", "CREATININA"),
+                v("10", "03:20", "HB", "8,30", "HEMOGRAMA"), v("10", "03:20", "PLAQ", "247.000", "HEMOGRAMA"),
+                v("10", "03:20", "UR", "143,1", "UREIA"), v("10", "03:20", "CR", "1,1", "CREATININA"),
+                v("10", "03:20", "NA", "139,0", "SÓDIO"), v("10", "08:00", "NA", "150", "GASOMETRIA STAT"),
+                v("10", "03:20", "CA", "8,9", "CÁLCIO"), v("10", "08:00", "pH", "7,297", "GASOMETRIA STAT"),
+            ]}]}
+
+    def test_serie_de_72h_igual_a_dos_laudos(self):
+        por_leito, avisos = L.ler_valores(self.dados)
+        self.assertEqual(avisos, [])
+        b = L.bloco(por_leito["09"], ate=date(2030, 1, 10))
+        self.assertEqual(b["lab_titulo"], "LABORATÓRIO 08/01 => 09/01 => 10/01")
+        self.assertIn("Hb 9,6 => 7,8 => 8,3 | Plaq 248 => 237 => 247 mil", b["lab"])
+        self.assertIn("Ur 135,3 => 133,9 => 143,1 | Cr 1,2 => 1,4 => 1,1", b["lab"])
+        self.assertTrue(any(l.startswith("pH — => — => 7,30") for l in b["lab"]), b["lab"])
+
+    def test_gasometria_nao_vence_o_laboratorio_central_no_mesmo_dia(self):
+        b = L.bloco(L.ler_valores(self.dados)[0]["09"], ate=date(2030, 1, 10))
+        self.assertTrue(any(l.startswith("Na — => — => 139") for l in b["lab"]), b["lab"])
+
+    def test_coleta_vira_dia_de_brasilia(self):
+        self.dados["pacientes"][0]["valores"] = [["2030-01-10T02:30:00.000Z", "K", "4,1", "POTASSIO"]]  # 09/01 23:30
+        (quando, valores, _), = L.ler_valores(self.dados)[0]["09"]
+        self.assertEqual((quando.day, quando.hour, valores), (9, 23, {"K": "4,1"}))
+
+    def test_navegador_manda_so_as_siglas_da_serie(self):  # n8n/exames/navegador.js, SIGLAS_72H = ORDEM daqui
+        js = (RAIZ / "n8n" / "exames" / "navegador.js").read_text(encoding="utf-8")
+        siglas = set(re.findall(r"'([^']+)'", re.search(r"SIGLAS_72H = new Set\(\[([^\]]*)\]\)", js).group(1)))
+        self.assertEqual(siglas, {s for s, _ in L.ORDEM})
+
+    def test_paciente_sem_leito_e_linha_quebrada_viram_aviso(self):
+        self.dados["pacientes"].append({"leito": "", "nome": "SEM LEITO", "valores": [["2030-01-10T03:00:00.000Z", "K", "4", "K"]]})
+        self.dados["pacientes"][0]["valores"].append(["ontem", "K", "4,0", "POTASSIO"])
+        por_leito, avisos = L.ler_valores(self.dados)
+        self.assertEqual(list(por_leito), ["09"])
+        self.assertEqual(len(avisos), 2, avisos)
 
 
 if __name__ == "__main__":

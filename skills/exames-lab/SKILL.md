@@ -17,6 +17,7 @@ curl -s -X POST http://127.0.0.1:5678/webhook/exames-lab -H 'Content-Type: appli
 |---|---|
 | `nome` | nome completo, como no laudo |
 | `desde` | admissão (`admissao_uti` do JSON do plantão) |
+| `ate` | opcional: último dia da busca, AAAA-MM-DD (padrão: hoje) |
 | `referencia` | opcional: data e hora de referência (padrão: agora) |
 | `forcar` | opcional: `true` relê todos os laudos |
 
@@ -27,4 +28,5 @@ curl -s -X POST http://127.0.0.1:5678/webhook/exames-lab -H 'Content-Type: appli
 | `exames` | série completa de cada exame, com a data da coleta |
 | `culturas`, `pendentes`, `avisos` | culturas, exames sem resultado e o que conferir |
 
-Código e detalhes: `n8n/exames/`.
+Código e detalhes: `n8n/exames/`. No Claude in Chrome, sem o n8n ao alcance: `skills/exames-navegador`, o mesmo
+fluxo rodando na aba do site, com a mesma resposta.

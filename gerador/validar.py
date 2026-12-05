@@ -379,13 +379,14 @@ def _atbs(texto):
 
 
 def _valores_num(n):
-    """"141.000" -> (141000.0, 141.0); "10,10" -> (10.1,). Para comparar pelo número, não pelo texto."""
+    """"141.000" -> (141000.0, 141.0); "10,10" -> (10.1,); "7,319" também 7,32 (a ficha arredonda o pH: labs_72h).
+    Para comparar pelo número, não pelo texto."""
     t = n.replace(".", "").replace(",", ".") if re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d+)?", n) else n.replace(",", ".")
     try:
         v = float(t)
     except ValueError:
         return ()
-    return (round(v, 3), round(v / 1000, 3)) if v >= 1000 else (round(v, 3), round(v * 1000, 3))
+    return (round(v, 3), round(v / 1000, 3)) if v >= 1000 else (round(v, 3), round(v, 2), round(v * 1000, 3))
 
 
 def _atuais(linha):
