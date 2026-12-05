@@ -25,14 +25,18 @@ Seções, nesta ordem e só estas:
    Diurese, sem "Ingesta hídrica" (29/11/2026; de 02/11 a 28/11 foi uma linha só)
 2. Laboratório — séries com " => "; UR e CR seriais na linha dos eletrólitos, que vão sem série (02/11/2026)
 3. Exame físico — copiado da evolução anterior (ele altera ao "canetar")
-4. Evolução / Eventos 24 h — só fato que não está nos vitais e no laboratório
+4. Evolução / Eventos 24 h — só fato que não está nos vitais e no laboratório; sem fonte, sai só o título, para ele
+   escrever à mão (05/12/2026)
 5. Impressão / Problemas ativos — a leitura do caso
 6. Plano terapêutico e Condutas — ordens curtas, sem justificativa
 
 Sem "Terapias vigentes" desde 21/11/2026: a ficha-cola já traz a prescrição (o campo `terapias` continua no JSON, para
 os dias de ATB e as checagens, mas não é impresso).
 
-Uma página por leito não é obrigatória na evolução (a regra de 1 folha é da ficha-cola).
+Uma página por leito não é obrigatória na evolução (a regra de 1 folha é da ficha-cola). Mas 2 ou 3 linhas soltas
+na folha seguinte são papel perdido (05/12/2026, leitos 02 e 04): o espaçamento é enxuto (título com 7 pt antes e
+2 pt depois, linha com 0,5 pt depois) e o rótulo em negrito vai até os dois-pontos, mesmo com hora entre parênteses
+("Gaso (05/12 00:34):").
 
 ## Ficha-cola (paisagem, 1 folha por leito — obrigatório)
 
@@ -87,7 +91,8 @@ Modelo aprovado em 12/10/2026 (plantão UTI 2 de 11/10). Gerador: `gerador/ficha
 
 - `gerador/conferir.py` roda sozinho no fim do `gerar_docx.py`: PDF dos dois Word, nº de páginas da ficha-cola =
   nº de leitos, Times New Roman, tamanhos da lista aprovada (10/9,5/9 e as exceções 8, 13, 20 pt e rótulos de
-  corpo - 1), nenhuma cor, nenhum `(revisar)`, nenhum travessão entre números, nenhuma seta ↑/↓ na evolução.
+  corpo - 1), nenhuma cor, nenhum `(revisar)`, nenhum travessão entre números, nenhuma seta ↑/↓ e nenhuma nota de
+  leitura ("ilegível", "rasurado", "não registrado") na evolução.
   Erro = código de saída 4: não entregar. Sem LibreOffice também é erro (sem PDF não se contam as folhas); com
   `--sem-ajuste`, a ficha ainda é medida uma vez com a folga de 1,5 cm.
 - Os `ALERTA:` de segurança (alergia × prescrição, TEV, duplicidade, suspenso) saem no topo do "Conferir".

@@ -83,5 +83,54 @@ class RevisaoDe21Out(unittest.TestCase):
         self.assertEqual((valores["HT"], valores["UR"]), ("32", "72"))
 
 
+class Gasometria(unittest.TestCase):
+    """05/12/2026: Na 126 e Hb 10,6 do gasômetro entraram como séricos no leito 04. Do bloco GASOMETRIA saem só 7."""
+    GASO = """               GASOMETRIA STAT
+               SERINGA                                                           Valores de Referência
+               pH                              : 7,509
+               pCO2                            : 43,0               mmHg         pH               7,35 - 7,45
+               pO2                             : 83,1               mmHg
+               Hct                             : 42                 %            SO2 (%)            95 - 98
+               Na                              : 127                             K+ (mmol/L)       3,5 - 5,1
+               K                               : 3,3                mmol/L       Cl-(mmol/L)        98 - 106
+               Glu                             : 223                mg/dL
+               Lac                             : 1,6                mmol/L
+               CALCULADO
+               HCO3                            : 34,5               mmol/L
+               BE-ecf                          : 11,3               mmol/L
+               BE-b                            : 10,9               mmol/L
+               PO2/FIO2                        : 397,7              mm/Hg
+               SO2%                            : 97,0
+               Hb                              : 14,0               g/dL
+               Data da Coleta: 04/12/2026 22:23:00
+"""
+    SORO = """               SODIO                           : 139,0              mmol/L
+               POTASSIO                        : 3,5                mmol/L
+               HEMOGLOBINA                     : 14,6               g/dL
+               Data da Coleta: 04/12/2026 22:23:00
+"""
+
+    def test_so_os_sete_do_bloco(self):
+        valores, avisos = labs.extrair(self.GASO)
+        self.assertEqual(valores, {"pH": "7,509", "pCO2": "43,0", "pO2": "83,1", "Lactato": "1,6", "HCO3": "34,5",
+                                   "BE": "11,3", "SatO2": "97,0"})
+        self.assertEqual(avisos, [])
+
+    def test_soro_no_mesmo_laudo_sem_disputa(self):
+        valores, avisos = labs.extrair(self.GASO + self.SORO)
+        self.assertEqual((valores["NA"], valores["K"], valores["HB"]), ("139,0", "3,5", "14,6"))
+        self.assertEqual(avisos, [])  # antes: "NA aparece com 127 e 139,0 — ficou o primeiro"
+
+    def test_data_da_coleta_antes_dos_valores(self):  # outro layout: a data abre o bloco
+        txt = ("GASOMETRIA ARTERIAL\nData da Coleta: 05/12/2026 00:34\nNa : 126 mmol/L\npH : 7,478\n"
+               "HEMOGRAMA\nData da Coleta: 05/12/2026 00:34\nHEMOGLOBINA : 15,5 g/dL\n")
+        valores, _ = labs.extrair(txt)
+        self.assertEqual((valores.get("NA"), valores["pH"], valores["HB"]), (None, "7,478", "15,5"))
+
+    def test_gasometria_citada_no_cabecalho_nao_abre_o_bloco(self):
+        valores, _ = labs.extrair("Exames: HEMOGRAMA, GASOMETRIA\nHEMOGLOBINA : 15,5 g/dL\nSODIO : 139 mmol/L\n")
+        self.assertEqual((valores["HB"], valores["NA"]), ("15,5", "139"))
+
+
 if __name__ == "__main__":
     unittest.main()

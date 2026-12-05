@@ -34,6 +34,8 @@ class Preparar(unittest.TestCase):
             # 02/11/2026), o laudo fictício para labs
             dois = copy.deepcopy(EXEMPLO); outro = copy.deepcopy(dois["leitos"][0]); outro["leito"] = "98"
             dois["leitos"].append(outro)
+            for l in dois["leitos"]:  # stand-in de 1 página por leito: o plano em tópicos (05/12/2026) passava dela
+                l.pop("conduta", None)
             ctl_docx = tmp / "controles-stand-in.docx"
             gerar_docx.gerar_evolucoes(dois, ctl_docx)
             shutil.move(pdf_de(ctl_docx, tmp), ent / "01-01-26-uti2-controles.pdf")

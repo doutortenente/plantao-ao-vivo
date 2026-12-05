@@ -52,10 +52,10 @@ class Serie72h(unittest.TestCase):
         self.assertIn("Hb 9,6 => 7,8 => 8,3 | Plaq 248 => 237 => 247 mil", b["lab"])
         self.assertIn("Ur 135,3 => 133,9 => 143,1 | Cr 1,2 => 1,4 => 1,1", b["lab"])
 
-    def test_laboratorio_central_vence_a_gasometria_no_mesmo_dia(self):
+    def test_gasometria_nao_da_hb_nem_na(self):  # 05/12/2026: da gaso, só os 7 da linha Gaso do BRIEFING
         b = L.bloco(self.por_leito["03"], ate=date(2026, 11, 22))
         self.assertFalse(any("6,1" in l for l in b["lab"]), b["lab"])  # Hb da gaso não substitui a do hemograma
-        self.assertTrue(any(l.startswith("Na 163,2 => 163 => 150") for l in b["lab"]), b["lab"])  # Na só na gaso
+        self.assertTrue(any(l.startswith("Na 163,2 => 163 => —") for l in b["lab"]), b["lab"])  # Na só na gaso: —
 
     def test_dia_sem_coleta_na_janela_aparece_no_titulo(self):
         b = L.bloco(self.por_leito["07"], ate=date(2026, 11, 22))
@@ -110,6 +110,11 @@ class ValoresDoNavegador(unittest.TestCase):
     def test_gasometria_nao_vence_o_laboratorio_central_no_mesmo_dia(self):
         b = L.bloco(L.ler_valores(self.dados)[0]["09"], ate=date(2030, 1, 10))
         self.assertTrue(any(l.startswith("Na — => — => 139") for l in b["lab"]), b["lab"])
+
+    def test_na_so_da_gasometria_nao_entra(self):
+        self.dados["pacientes"][0]["valores"] = [x for x in self.dados["pacientes"][0]["valores"] if x[3] != "SÓDIO"]
+        b = L.bloco(L.ler_valores(self.dados)[0]["09"], ate=date(2030, 1, 10))
+        self.assertFalse(any(l.startswith("Na") for l in b["lab"]), b["lab"])
 
     def test_coleta_vira_dia_de_brasilia(self):
         self.dados["pacientes"][0]["valores"] = [["2030-01-10T02:30:00.000Z", "K", "4,1", "POTASSIO"]]  # 09/01 23:30

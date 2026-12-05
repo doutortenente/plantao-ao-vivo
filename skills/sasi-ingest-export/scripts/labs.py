@@ -11,6 +11,8 @@ Como lê:
   - `pdftotext -layout`; cada linha que começa com um analito conhecido (LAB_ALIAS) dá um valor: o PRIMEIRO
     número depois do nome (o resto da linha costuma ser a faixa de referência);
   - bloco de "AMOSTRA MAQUINA" (circuito de diálise) é ignorado até a próxima amostra;
+  - bloco GASOMETRIA (até a "Data da Coleta" dele): só pH, pCO2, pO2, HCO3, BE-ecf, SO2% e Lac (GASO); Na, K, Hb, Hct,
+    Glu e o resto do gasômetro ficam de fora (05/12/2026);
   - série `anterior => atual`: o anterior vem do último valor de cada analito em `laboratorio_anterior`
     (as linhas de Laboratório da evolução anterior, no formato do BRIEFING);
   - analito repetido no laudo com valores diferentes, ou linha de analito sem número: aviso.
@@ -36,13 +38,18 @@ LAB_ALIAS = {
     "CALCIO": "CA", "CALCIOTOTAL": "CA", "ALBUMINA": "ALB",  # 22/11/2026: série de cálcio da ficha (labs_72h.py)
     "PH": "pH", "PCO2": "pCO2", "PO2": "pO2", "HCO3": "HCO3", "BICARBONATO": "HCO3", "BE": "BE", "SBE": "BE",
     "EXCESSODEBASE": "BE", "SATO2": "SatO2", "LACTATO": "Lactato", "LAC": "Lactato", "ACIDOLATICO": "Lactato",
+    "BEECF": "BE", "SO2": "SatO2",  # nomes do gasômetro (BE-ecf, SO2%), como em n8n/exames/ler_laudo.js
     "PCR": "PCR", "PROTEINACREATIVA": "PCR", "PROTEINACREATIVAPCR": "PCR", "TROPONINA": "Troponina",
     "TROPONINAI": "Troponina", "DDIMERO": "D-dímero", "INR": "INR", "RNI": "INR",
 }
 UNIDADE = {"HB": "g/dl", "HT": "%", "PLAQ": "/mm3", "LEUCO": "/mm3", "UR": "mg/dl", "CR": "mg/dl"}
+# O que sai do bloco GASOMETRIA (docs/BRIEFING.md, linha Gaso, 05/12/2026). Hct, Na, K, Cl, iCa, Glu, TCO2, BE-b, SBC,
+# O2Ct, O2Cap, PO2/FIO2, Hb e nCa do gasômetro não entram em linha nenhuma nem disputam com o sérico.
+GASO = ("pH", "pCO2", "pO2", "HCO3", "BE", "SatO2", "Lactato")
 # milhar com ponto (150.000) | decimal com ponto (1.7, 7.31, -2.5: 1 ou 2 casas não é milhar) | inteiro ou vírgula
 NUMERO = re.compile(r"(?<![\w,.])((?<!-)[<>]\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+\.\d{1,2}|-?\d+(?:,\d+)?)(?![\w])")
-NOME_INICIO = re.compile(r"^\s*([A-Za-zÀ-ú][A-Za-zÀ-ú0-9 .\-()]{0,40}?)\s*(?:[:.]{1,}|\s{2,}|\s(?=[<>]?\s*-?\d))")
+# o nome pode fechar com "%" ("SO2%" do gasômetro = SatO2)
+NOME_INICIO = re.compile(r"^\s*([A-Za-zÀ-ú][A-Za-zÀ-ú0-9 .\-()]{0,40}?%?)\s*(?:[:.]{1,}|\s{2,}|\s(?=[<>]?\s*-?\d))")
 # resultado em texto: o primeiro número da linha seria o da faixa de referência
 RESULTADO_EM_TEXTO = re.compile(r"(?i)\b(hemolis\w*|pendente\w*|n[ãa]o\s+reagente|reagente|coagulad\w*|"
                                 r"insuficiente|cancelad\w*|n[ãa]o\s+realizad\w*|inconclusiv\w*|aguardando|"
@@ -72,7 +79,7 @@ def texto_do_pdf(caminho):
 
 def extrair(texto):
     """{sigla: valor (texto do laudo)} + avisos. Primeiro número depois do nome do analito."""
-    valores, avisos, ignorar = {}, [], False
+    valores, avisos, ignorar, gaso, lidos = {}, [], False, False, 0
     for linha in texto.splitlines():
         sem = unicodedata.normalize("NFD", linha.upper())
         sem = "".join(c for c in sem if unicodedata.category(c) != "Mn")
@@ -81,12 +88,22 @@ def extrair(texto):
             continue
         if ignorar:
             continue
+        # bloco GASOMETRIA: do título (no começo da linha) até a 1ª "Data da Coleta" depois de algum valor dele (a
+        # data pode vir antes dos valores, conforme o laboratório)
+        if re.match(r"\s*GASOMETRIA\b", sem):
+            gaso, lidos = True, 0
+        elif "DATA DA COLETA" in sem and gaso and lidos:
+            gaso = False
         m = NOME_INICIO.match(linha)
         if not m:
             continue
         sigla = _chave(m.group(1))
         if not sigla:
             continue
+        if gaso:
+            lidos += 1
+            if sigla not in GASO:
+                continue
         em_texto = RESULTADO_EM_TEXTO.search(linha, m.end())
         if em_texto:
             avisos.append(f"lab: {sigla} com resultado em texto (\"{em_texto.group(0)}\"): sem valor, ler no PDF")
