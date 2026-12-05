@@ -41,8 +41,11 @@ Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest
   anticoagulantes). O motor só o usa para alergia.
 - **PROFILAXIA = TEV + LAMG** (21/11/2026): o pantoprazol vai em PROFILAXIA, não em TGI. O gerador move sozinho IBP e
   anti-H2 escritos em outro sistema.
-- **Laboratório da ficha = série de 72 h** (22/11/2026): `python3 gerador/labs_72h.py <pasta dos labs>` monta o bloco
-  `ficha.lab` (eletrólitos também em série). Na evolução continua UR/CR seriais e eletrólitos só com o atual.
+- **Laboratório** (29/11/2026): vem do Banco de Resultados, sem ele baixar PDF. No Claude in Chrome,
+  `skills/exames-navegador`; no Tijolão, `skills/exames-lab` (n8n). As linhas de cada leito vão como estão para
+  `laboratorio`. Ficha = série de 72 h (22/11/2026): `python3 gerador/labs_72h.py --valores <JSON do painel>` (ou
+  `<pasta dos labs>`, com PDF) monta `ficha.lab` (eletrólitos também em série). Na evolução continua UR/CR seriais e
+  eletrólitos só com o atual.
 - **Pendências da ficha saem das evoluções anteriores dele**: ler a evolução (o plano e as condutas) e interpretar; as
   condutas que ele ditar no plantão entram nas pendências e na prescrição da ficha.
 - **Arquivo refeito tem nome novo**: sufixo `-v2`, `-v3` (nunca o mesmo nome por cima).

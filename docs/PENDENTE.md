@@ -2,17 +2,15 @@
 
 O que ficou em aberto entre sessões. Quem continuar o trabalho lê isto primeiro e risca o que fechar.
 
-Estado em 22/11/2026: branch `feat/plantao-22-11-correcoes` (correções dos plantões de 21 e 22/11 e a sincronização
-com o OneDrive) em PR, à espera do "prosseguir" para o merge. Ver a seção 9.
+Estado em 29/11/2026:
+- PR [#21](https://github.com/doutortenente/plantao-ao-vivo/pull/21) (janela real da folha, agentes de extração e
+  clínico) aberto, à espera do "prosseguir".
+- Branch `feat/exames-navegador`, em PR empilhado no #21 (entra depois dele): exames do Banco de Resultados no
+  navegador e os docs errados corrigidos. Ver a seção 10.
+- CI verde na `main` desde 28/11/2026 (runner fixo no ubuntu-24.04, LibreOffice 24.2, igual ao Tijolão).
 
-Estado em 11/11/2026: contrato JSON `hd` (fim de `diagnostico` / `ficha.dx`) na `main` — PR [#14](https://github.com/doutortenente/plantao-ao-vivo/pull/14).
-
-Estado em 21/10/2026: o PR [#2](https://github.com/doutortenente/plantao-ao-vivo/pull/2) entrou na `main`
-(commit `4db762b`). As etapas 1 a 20 do plano de 19/10 estão feitas, e as lentes de segurança e de esteira da
-revisão final estão corrigidas, com teste. O projeto do claude.ai já lê esta versão.
-
-Estado em 11/11/2026: §2 fechada (as 9 suspeitas confirmadas e consertadas, com teste) e o CI vermelho da §6
-consertado aqui, à espera da confirmação no GitHub. Suíte: 307 testes (1 pulado sem node/playwright).
+Antes: o PR #18 (plantões de 21 e 22/11, sync do OneDrive) entrou na `main` em 22/11/2026; o contrato `hd` (#14) em
+11/11/2026; o PR #2 (automações de 19/10) em 21/10/2026.
 
 ## 1. ~~Merge na `main`~~
 
@@ -51,13 +49,9 @@ exemplo e passa.
 
 ## 4. Com o Dr. Nicolas (uma vez só)
 
-- Mandar 1 PDF real de laboratório, para calibrar o `labs.py`, que é beta.
-- Para ligar a esteira (`esteira/README.md`):
-  - o segredo `ANTHROPIC_API_KEY` e a variável `AIRTABLE_CAMPO_SAIDA` no GitHub;
-  - o campo de anexo de saída e a opção **enviado** no Status da tabela, que hoje só tem aguardando, lendo, pronto
-    e falhou;
-  - a automação do Airtable.
-  No primeiro disparo, conferir se o upload acrescenta arquivos ou substitui os anteriores.
+- ~~Mandar 1 PDF real de laboratório, para calibrar o `labs.py`~~: o laboratório do plantão sai do site pelo leitor
+  calibrado (exames-lab e exames-navegador). O `labs.py` só fica para PDF solto; calibrar se voltar a ser usado.
+- ~~Ligar a esteira (Airtable)~~: desativada em 27/11/2026 (`docs/DECISOES.md`).
 - Apagar ou atualizar as skills da conta claude.ai com o mesmo nome das do repositório (`sasi-ingest-export`,
   `admissao-uti`), que competem com elas.
 - O `api/tokens.md` do design system se regenera ao abrir a página do artefato.
@@ -76,7 +70,7 @@ exemplo e passa.
 ## 6. Ficha-cola opção A (branch `claude/bold-thompson-sqdlc1`, 07/11/2026)
 
 - [x] Merge na `main` em 08/11/2026, a pedido dele, com o CI vermelho (item seguinte).
-- [ ] **CI vermelho: fazer primeiro.** Em 07/11/2026 o `ubuntu-latest` do GitHub virou Ubuntu 26.04 com
+- [x] **CI vermelho**: verde desde 28/11/2026, com o runner fixo no ubuntu-24.04 (`testes.yml`). Histórico: em 07/11/2026 o `ubuntu-latest` do GitHub virou Ubuntu 26.04 com
   LibreOffice 26.2.6. A `main` de 02/11 e esta sessão usavam o 24.2.7. Lá a ficha do exemplo, sem ajuste e com a
   folga de 1,5 cm, passa de 1 folha, e `tests/test_gerador.py` (`test_sem_ajuste_gera_os_dois`) falha. A `main`
   de antes passa no mesmo runner. Causa provável: o ☐ dos quadros do exame não existe na Times e vem de uma fonte
@@ -114,9 +108,9 @@ Feito: o fluxo "Exames - Banco de Resultados" (detalhes em `n8n/exames/README.md
 - O Hermes chama pela skill `skills/exames-lab/SKILL.md`.
 - O leitor foi calibrado em 227 laudos reais. O plano do resto está em `docs/PLANO-N8N.md`.
 
-- [ ] Ligar o fluxo no passo a passo do plantão (`skills/plantao`):
-  - o Hermes chama o fluxo com os leitos do JSON e cola as linhas de `laboratorio`;
-  - o `labs.py` continua para o PDF que chegar em `entrada/`, e os itens dele na seção 2 continuam valendo.
+- [x] Ligar o fluxo no passo a passo do plantão (29/11/2026): passo 2 da `skills/plantao` e `agentes/extracao.md`.
+  O orquestrador puxa os exames do site (exames-navegador no Chrome, exames-lab no Tijolão) antes de disparar os
+  agentes; o `labs.py` continua para o PDF que chegar em `entrada/`.
 - [ ] Antibiograma por disco-difusão: a tabela S/I/R vem em colunas, e o texto do PDF perde a coluna. Hoje sai
   "ler no PDF". Para ler sozinho seria preciso usar a posição de cada palavra na página.
 - [ ] Há pedidos de semanas atrás ainda marcados como pendentes no site: perguntar a ele se o site marca exame
@@ -140,3 +134,14 @@ Feito: prescrição inteira na ficha, ACM na coluna 3, LAMG em PROFILAXIA, varia
   albumina entrou no `labs.py` (siglas CA e ALB) só para a série da ficha.
 - [ ] A página `extracao-web` e a esteira não conhecem o ACM na coluna 3 nem a série de 72 h.
 - [ ] Ver no papel: o "denso" (menos ar entre as linhas) ainda é legível para ele?
+
+## 10. Exames no navegador (29/11/2026, branch `feat/exames-navegador`)
+
+Feito: skill `skills/exames-navegador` e `n8n/exames/navegador.js`, o fluxo de exames do n8n rodando na aba do Chrome
+em que ele está logado (mesmo leitor e mesma resposta; sem senha, sem PDF baixado). `labs_72h.py --valores` monta a
+série da ficha a partir do painel. Testado no site real: 8 leitos, 29 laudos, nenhum aviso, 14 s. Docs errados
+corrigidos (vitais um item por linha, esteira desativada, PROJECT_ANATOMY, caminhos quebrados).
+
+- [ ] Merge: depois do #21, com o "prosseguir" dele. Até lá a skill carrega o código pelo commit de reserva.
+- [ ] Salvar a skill na conta do claude.ai (cartão desta sessão), para o Claude in Chrome achar fora do projeto.
+- [ ] A página `extracao-web` não usa os exames do site.

@@ -12,14 +12,13 @@ clínica pronta pra prontuário / passagem.
 
 ## 🎯 Quando disparar
 
-Você é o **scanner + auditor + redator** do Dr. Nicolas. Dispara quando:
+Você é o **scanner + auditor + redator** do Dr. Nicolas. Dispara SÓ com pedido explícito de ingest ou export para o
+SASI: "ingerir leito N", "salvar no Supabase", "deploy", "exportar evolução/turno para o SASI", "gerar passagem" do
+SASI (instruções do projeto, regra 5).
 
-- Foto de folha de enfermagem (sinais vitais, balanço, débitos, infusões)
-- PDF ou foto de exame laboratorial (hemograma, bioquímica, gasometria, coagulograma, cultura)
-- PDF/foto de laudo (TC, RM, RX, ECO, USG)
-- Foto de prescrição médica
-- Texto livre com dados clínicos colados
-- Comandos explícitos: "ingerir leito N", "processar evolução", "exportar evolução", "exportar turno", "gerar passagem"
+Foto ou PDF de folha de enfermagem, laboratório, laudo ou prescrição, sozinhos, **não** são esse pedido: plantão vai
+para `skills/plantao`, controles para `controles-vitais-janela`, admissão para `admissao-uti`. Com o pedido feito, o
+material que entra é esse (folha, exame, laudo, prescrição, texto livre).
 
 ---
 
@@ -93,7 +92,7 @@ Passagem de Turno e a ficha do paciente. Regra de detecção em `references/02-e
 
 **B. Exportar Evolução** (quando pedir "exportar evolução" ou "gerar nota de prontuário"):
 Leia `references/04-export-evolucao-template.md` (modo D2+ / TEMPLATE-BASE v2). Saída é **texto puro em Markdown**,
-copiar-e-colar direto na evolução oficial. Template v1 SOAP legado: `04-export-evolucao-template_v1_LEGADO.md`.
+copiar-e-colar direto na evolução oficial. (O template v1 SOAP legado não veio para este repositório.)
 
 **C. Exportar Turno** (quando pedir "passagem", "exportar turno", "passagem de plantão"):
 Leia `references/05-export-passagem-turno.md`. Saída é **1 página A4**, condensada, por paciente ou bloco de leitos. **O
