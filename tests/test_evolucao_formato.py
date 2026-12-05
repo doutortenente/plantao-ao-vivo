@@ -26,6 +26,10 @@ class Gaso(unittest.TestCase):
         linha = "Gaso: pH 7,40 / pCO2 40 / pO2 90 / HCO3 24 / BE 0 / SatO2 97 % / Lactato 1,0"
         self.assertEqual(M.lab_limpo(linha), linha)
 
+    def test_a_hora_da_coleta_nunca_sai_do_rotulo(self):  # 05/12/2026: "não tire essa porra"
+        for rotulo in ("Gaso (05/12 00:34):", "Gaso A (05/12 00:34):", "Gaso (?):", "Gaso (05/12 ?):"):
+            self.assertEqual(M.lab_limpo(f"{rotulo} pH 7,31 / Na 126 / Lac 3,1"), f"{rotulo} pH 7,31 / Lactato 3,1")
+
 
 class Decimais(unittest.TestCase):
     def test_sem_zero_a_direita(self):

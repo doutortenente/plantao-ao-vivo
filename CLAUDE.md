@@ -46,6 +46,10 @@ Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest
   `laboratorio`. Ficha = série de 72 h (22/11/2026): `python3 gerador/labs_72h.py --valores <JSON do painel>` (ou
   `<pasta dos labs>`, com PDF) monta `ficha.lab` (eletrólitos também em série). Na evolução continua UR/CR seriais e
   eletrólitos só com o atual.
+- **Gasometria** (05/12/2026, erro repetido): da gaso só pH, pCO2, pO2, HCO3, BE, SatO2 e lactato, e a linha leva a
+  data e a hora da coleta no rótulo, `Gaso (05/12 00:34): …` — nunca tirar. Na, K, Hb, Hct e glicose do gasômetro
+  não entram em lugar nenhum nem se comparam com o soro; pH e leucócitos do exame de urina não são gaso nem
+  hemograma. Regra no BRIEFING; o código cumpre (labs.py, labs_72h.py, montar_resposta.js, motor e validar.py).
 - **Pendências da ficha saem das evoluções anteriores dele**: ler a evolução (o plano e as condutas) e interpretar; as
   condutas que ele ditar no plantão entram nas pendências e na prescrição da ficha.
 - **Arquivo refeito tem nome novo**: sufixo `-v2`, `-v3` (nunca o mesmo nome por cima).

@@ -345,7 +345,8 @@ _UMA_CASA = {"CR", "K", "MG"}
 
 
 def _gaso_limpa(linha):
-    m = re.match(r"^(Gaso(?:\s*\([^)]*\))?\s*:)\s*(.*)$", linha)
+    # o rótulo fica como veio, com a data e a hora da coleta: "Gaso (05/12 00:34):", "Gaso A (05/12 00:34):"
+    m = re.match(r"^(Gaso\b[^:(]*(?:\([^)]*\))?\s*:)\s*(.*)$", linha)
     if not m:
         return linha
     achados = {}

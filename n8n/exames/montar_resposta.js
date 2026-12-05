@@ -74,7 +74,7 @@ function laboratorio(S, janelaIni) {
   if (comGaso.length) {
     const t = comGaso.map((k) => ult(k).coleta).sort().pop();
     const partes = GASO.map((k) => (S[k] || []).filter((r) => r.coleta === t).pop()).map((r, i) => (r ? GASO[i] + ' ' + r.valor : null));
-    linhas.push('Gaso: ' + partes.filter(Boolean).join(' / '));
+    linhas.push('Gaso (' + dataBr(t) + '): ' + partes.filter(Boolean).join(' / ')); // data e hora da coleta no rótulo, sempre (05/12/2026)
   }
   const o = OUTROS.filter((k) => ult(k)).map((k) => k + ' ' + ult(k).valor);
   if (o.length) linhas.push('Outros: ' + o.join(' / '));

@@ -66,6 +66,18 @@ class Validar(unittest.TestCase):
         erros, _ = com(lambda l, d: l["terapias"].append("CV: nora 5 ml/h (revisar)"))
         self.assertTrue(any("(revisar)" in e for e in erros))
 
+    def test_gaso_sem_a_hora_da_coleta_e_erro(self):  # 05/12/2026: a hora da coleta não sai da linha Gaso
+        for linha in ("Gaso: pH 7,31 / Lactato 3,1", "Gaso A: pH 7,31", "Gaso (arterial): pH 7,31"):
+            def mudar(l, d, linha=linha):
+                l["laboratorio"][-1] = linha
+            erros, _ = com(mudar)
+            self.assertTrue(any("linha Gaso sem a data e a hora" in e for e in erros), (linha, erros))
+        for linha in ("Gaso (05/12 00:34): pH 7,31", "Gaso A (05/12 00:34): pH 7,31", "Gaso (?): pH 7,31"):
+            def mudar(l, d, linha=linha):
+                l["laboratorio"][-1] = linha
+            erros, _ = com(mudar)
+            self.assertFalse(any("linha Gaso" in e for e in erros), (linha, erros))
+
     def test_avisos(self):
         def mudar(l, d):
             l["ficha"]["sistemas"].append(["PROFILAXIA", ["Novalgina (dipirona) 1 g EV"]])
@@ -111,7 +123,7 @@ class LabDaFicha(unittest.TestCase):
                                       "Na 140,5 => 143,2 => **128,8** | K 4,8 => 5,3 => 4,2"]), [])
 
     def test_ph_arredondado_na_ficha_nao_avisa(self):  # 29/11/2026: labs_72h escreve 7,32; o laudo, 7,319
-        self.assertEqual(self.avisos(["Gaso: pH 7,319 / pCO2 62,1 / HCO3 32,3"],
+        self.assertEqual(self.avisos(["Gaso (29/11 05:10): pH 7,319 / pCO2 62,1 / HCO3 32,3"],
                                      ["pH 7,40 => 7,32 | pCO2 50,4 => 62,1", "HCO3 31,4 => 32,3"]), [])
 
     def test_valor_atual_diferente_avisa(self):

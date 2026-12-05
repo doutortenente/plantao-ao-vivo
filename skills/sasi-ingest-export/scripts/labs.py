@@ -12,7 +12,10 @@ Como lê:
     número depois do nome (o resto da linha costuma ser a faixa de referência);
   - bloco de "AMOSTRA MAQUINA" (circuito de diálise) é ignorado até a próxima amostra;
   - bloco GASOMETRIA (até a "Data da Coleta" dele): só pH, pCO2, pO2, HCO3, BE-ecf, SO2% e Lac (GASO); Na, K, Hb, Hct,
-    Glu e o resto do gasômetro ficam de fora (05/12/2026);
+    Glu e o resto do gasômetro ficam de fora (05/12/2026). A linha Gaso leva no rótulo a data e a hora da coleta
+    ("Gaso (04/12 22:23): …"); sem a hora no laudo, "?" e aviso;
+  - bloco do EXAME DE URINA (até a "Data da Coleta" dele) não entra: pH, leucócitos e hemoglobina são da urina
+    (05/12/2026: o pH 5,5 da urina do leito 12 entrou como pH da gaso);
   - série `anterior => atual`: o anterior vem do último valor de cada analito em `laboratorio_anterior`
     (as linhas de Laboratório da evolução anterior, no formato do BRIEFING);
   - analito repetido no laudo com valores diferentes, ou linha de analito sem número: aviso.
@@ -46,6 +49,10 @@ UNIDADE = {"HB": "g/dl", "HT": "%", "PLAQ": "/mm3", "LEUCO": "/mm3", "UR": "mg/d
 # O que sai do bloco GASOMETRIA (docs/BRIEFING.md, linha Gaso, 05/12/2026). Hct, Na, K, Cl, iCa, Glu, TCO2, BE-b, SBC,
 # O2Ct, O2Cap, PO2/FIO2, Hb e nCa do gasômetro não entram em linha nenhuma nem disputam com o sérico.
 GASO = ("pH", "pCO2", "pO2", "HCO3", "BE", "SatO2", "Lactato")
+# "Data da Coleta: 04/12/2026 22:23:00" -> "04/12 22:23", o rótulo da linha Gaso (ordem dele, 05/12/2026: "não tire")
+COLETA = re.compile(r"(?i)data\s+da\s+coleta\s*:?\s*(\d{2})/(\d{2})(?:/\d{2,4})?(?:\s+(\d{2}):(\d{2}))?")
+TITULO_GASO = re.compile(r"\s*GASOMETRIA\b")
+TITULO_URINA = re.compile(r"\s*(EXAME\s+DE\s+URINA|URINA\b|EAS\b|SUMARIO\s+DE\s+URINA|URO?ANALISE)")
 # milhar com ponto (150.000) | decimal com ponto (1.7, 7.31, -2.5: 1 ou 2 casas não é milhar) | inteiro ou vírgula
 NUMERO = re.compile(r"(?<![\w,.])((?<!-)[<>]\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+\.\d{1,2}|-?\d+(?:,\d+)?)(?![\w])")
 # o nome pode fechar com "%" ("SO2%" do gasômetro = SatO2)
@@ -78,8 +85,10 @@ def texto_do_pdf(caminho):
 
 
 def extrair(texto):
-    """{sigla: valor (texto do laudo)} + avisos. Primeiro número depois do nome do analito."""
-    valores, avisos, ignorar, gaso, lidos = {}, [], False, False, 0
+    """{sigla: valor (texto do laudo)} + avisos. Primeiro número depois do nome do analito. Com gasometria, a chave
+    GASO_COLETA leva a data e a hora da coleta dela ("04/12 22:23"; sem a hora no laudo, "04/12 ?")."""
+    valores, avisos, ignorar = {}, [], False
+    bloco, lidos, fora, blocos_gaso = None, 0, [], 0
     for linha in texto.splitlines():
         sem = unicodedata.normalize("NFD", linha.upper())
         sem = "".join(c for c in sem if unicodedata.category(c) != "Mn")
@@ -88,21 +97,30 @@ def extrair(texto):
             continue
         if ignorar:
             continue
-        # bloco GASOMETRIA: do título (no começo da linha) até a 1ª "Data da Coleta" depois de algum valor dele (a
-        # data pode vir antes dos valores, conforme o laboratório)
-        if re.match(r"\s*GASOMETRIA\b", sem):
-            gaso, lidos = True, 0
-        elif "DATA DA COLETA" in sem and gaso and lidos:
-            gaso = False
+        # blocos GASOMETRIA e EXAME DE URINA: do título (no começo da linha) até a 1ª "Data da Coleta" depois de algum
+        # valor dele (a data pode vir antes dos valores, conforme o laboratório; a de antes também é a dele)
+        if TITULO_GASO.match(sem):
+            bloco, lidos, fora = "gaso", 0, []
+            blocos_gaso += 1
+        elif TITULO_URINA.match(sem):
+            bloco, lidos, fora = "urina", 0, []
+        elif "DATA DA COLETA" in sem and bloco:
+            c = COLETA.search(linha)
+            if bloco == "gaso" and c and blocos_gaso == 1 and "GASO_COLETA" not in valores:  # a do 1º bloco: os
+                hora = f"{c.group(3)}:{c.group(4)}" if c.group(3) else "?"               # valores dele ficam
+                valores["GASO_COLETA"] = f"{c.group(1)}/{c.group(2)} {hora}"
+            if lidos:
+                bloco, fora = None, []
         m = NOME_INICIO.match(linha)
         if not m:
             continue
         sigla = _chave(m.group(1))
         if not sigla:
             continue
-        if gaso:
+        if bloco:
             lidos += 1
-            if sigla not in GASO:
+            if bloco == "urina" or sigla not in GASO:
+                fora.append(sigla)
                 continue
         em_texto = RESULTADO_EM_TEXTO.search(linha, m.end())
         if em_texto:
@@ -123,6 +141,12 @@ def extrair(texto):
             avisos.append(f"lab: {sigla} aparece com {valores[sigla]} e {valor} no laudo — ficou o primeiro")
             continue
         valores[sigla] = valor
+    if bloco and fora:  # bloco sem "Data da Coleta" depois dos valores: o que veio depois dele pode ser do soro
+        nome = "GASOMETRIA" if bloco == "gaso" else "do EXAME DE URINA"
+        avisos.append(f"lab: bloco {nome} sem \"Data da Coleta\" depois dos valores; ficaram de fora "
+                      f"{', '.join(dict.fromkeys(fora))}: ler no PDF")
+    if any(k in valores for k in GASO) and "?" in valores.get("GASO_COLETA", "?"):
+        avisos.append("lab: gasometria sem a hora da coleta no laudo: o rótulo sai \"Gaso (?)\", ler no PDF")
     return valores, avisos
 
 
@@ -130,7 +154,7 @@ def anteriores(linhas):
     """Último valor de cada analito nas linhas de Laboratório da evolução anterior."""
     ant = {}
     for linha in linhas or []:
-        for parte in re.split(r"\s\|\s|\s/\s", re.sub(r"^\s*Gaso\s*\w?:\s*", "", linha)):
+        for parte in re.split(r"\s\|\s|\s/\s", re.sub(r"^\s*Gaso\b[^:(]*(?:\([^)]*\))?\s*:\s*", "", linha)):
             m = re.match(r"^\s*([A-Za-zÀ-ú0-9\-]+)\s*:?\s*(.+)$", parte.strip())
             if not m:
                 continue
@@ -163,9 +187,9 @@ def montar(valores, ant=None):
     grupo = [x for x in [s("UR"), s("CR")] + [atual(k) for k in ("NA", "K", "MG", "CAI", "P")] if x]
     if grupo:
         linhas.append(" | ".join(grupo))
-    gaso = [f"{k} {valores[k]}" for k in ("pH", "pCO2", "pO2", "HCO3", "BE", "SatO2", "Lactato") if k in valores]
-    if gaso:
-        linhas.append("Gaso: " + " / ".join(gaso))
+    gaso = [f"{k} {valores[k]}" for k in GASO if k in valores]
+    if gaso:  # data e hora da coleta no rótulo, sempre (05/12/2026); sem fonte, "?"
+        linhas.append(f"Gaso ({valores.get('GASO_COLETA') or '?'}): " + " / ".join(gaso))
     outros = [f"{k} {valores[k]}" for k in ("PCR", "Troponina", "D-dímero", "INR") if k in valores]
     if outros:
         linhas.append("Outros: " + " / ".join(outros))

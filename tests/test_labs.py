@@ -20,7 +20,7 @@ class Labs(unittest.TestCase):
             "HB: 11,2 => 10,8 g/dl | HT: 33 => 32 % | PLAQ: 210.000 => 180.000 /mm3",
             "LEUCO: 16.200 => 18.400 /mm3 (seg 82 % / bast 6 %)",
             "UR: 58 => 72 mg/dl | CR: 1,3 => 1,7 mg/dl | NA: 138 | K: 4,8 | MG: 1,9 | CAI: 1,12",
-            "Gaso: pH 7,31 / pCO2 34 / HCO3 17 / BE -8 / Lactato 3,1",
+            "Gaso (01/01 05:40): pH 7,31 / pCO2 34 / HCO3 17 / BE -8 / Lactato 3,1",
         ])
         self.assertEqual(avisos, [])
 
@@ -113,7 +113,7 @@ class Gasometria(unittest.TestCase):
     def test_so_os_sete_do_bloco(self):
         valores, avisos = labs.extrair(self.GASO)
         self.assertEqual(valores, {"pH": "7,509", "pCO2": "43,0", "pO2": "83,1", "Lactato": "1,6", "HCO3": "34,5",
-                                   "BE": "11,3", "SatO2": "97,0"})
+                                   "BE": "11,3", "SatO2": "97,0", "GASO_COLETA": "04/12 22:23"})
         self.assertEqual(avisos, [])
 
     def test_soro_no_mesmo_laudo_sem_disputa(self):
@@ -126,10 +126,43 @@ class Gasometria(unittest.TestCase):
                "HEMOGRAMA\nData da Coleta: 05/12/2026 00:34\nHEMOGLOBINA : 15,5 g/dL\n")
         valores, _ = labs.extrair(txt)
         self.assertEqual((valores.get("NA"), valores["pH"], valores["HB"]), (None, "7,478", "15,5"))
+        self.assertEqual(valores["GASO_COLETA"], "05/12 00:34")
 
     def test_gasometria_citada_no_cabecalho_nao_abre_o_bloco(self):
         valores, _ = labs.extrair("Exames: HEMOGRAMA, GASOMETRIA\nHEMOGLOBINA : 15,5 g/dL\nSODIO : 139 mmol/L\n")
         self.assertEqual((valores["HB"], valores["NA"]), ("15,5", "139"))
+
+    def test_linha_gaso_com_a_hora_da_coleta(self):  # 05/12/2026: "não tire essa porra"
+        linhas, avisos = labs.ler_laudo(self.GASO)
+        self.assertEqual(linhas, ["Gaso (04/12 22:23): pH 7,509 / pCO2 43,0 / pO2 83,1 / HCO3 34,5 / BE 11,3 / "
+                                  "SatO2 97,0 / Lactato 1,6"])
+        self.assertEqual(avisos, [])
+
+    def test_sem_hora_no_laudo_sai_interrogacao_e_aviso(self):
+        linhas, avisos = labs.ler_laudo("pH 7,31\nLactato 3,1\n")
+        self.assertEqual(linhas, ["Gaso (?): pH 7,31 / Lactato 3,1"])
+        self.assertTrue(any("sem a hora da coleta" in a for a in avisos), avisos)
+        linhas, _ = labs.ler_laudo("GASOMETRIA\npH : 7,31\nData da Coleta: 05/12/2026\n")
+        self.assertEqual(linhas, ["Gaso (05/12 ?): pH 7,31"])
+
+    def test_anterior_le_a_linha_com_a_hora(self):
+        self.assertEqual(labs.anteriores(["Gaso (04/12 22:23): pH 7,509 / pCO2 43,0"]), {"pH": "7,509", "pCO2": "43,0"})
+
+    def test_bloco_sem_data_no_fim_avisa_o_que_ficou_de_fora(self):
+        _, avisos = labs.extrair("GASOMETRIA\npH : 7,40\nNa : 126\nSODIO : 139\n")
+        self.assertTrue(any("sem \"Data da Coleta\"" in a and "NA" in a for a in avisos), avisos)
+
+
+class Urina(unittest.TestCase):
+    """05/12/2026, leito 12: o pH 5,5 e os leucócitos 37.000 do exame de urina entraram no laboratório."""
+
+    def test_exame_de_urina_nao_entra(self):
+        txt = ("HEMOGRAMA\n  Leucócitos ........:  6.800 /mm3\nData da Coleta: 05/12/2026 00:32:00\n"
+               "               EXAME DE URINA\n  pH          :   5,5\n  Hemoglobina :   +\n  Leucócitos  :   37.000\n"
+               "  Amostra    : Urina\nData da Coleta: 05/12/2026 00:32:00\n")
+        valores, avisos = labs.extrair(txt)
+        self.assertEqual(valores, {"LEUCO": "6.800"})
+        self.assertEqual(avisos, [])
 
 
 if __name__ == "__main__":

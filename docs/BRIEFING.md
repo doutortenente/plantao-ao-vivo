@@ -40,7 +40,7 @@ BH: ± ... ml
 HB: v1 => v2 g/dl | HT: v1 => v2 % | PLAQ: v1 => v2 /mm3
 LEUCO: v1 => v2 /mm3 (seg/bast)
 UR: v1 => v2 mg/dl | CR: v1 => v2 mg/dl | NA: .. | K: .. | MG: .. | CAI: .. | P: ..  ← eletrólitos SEM série (só o atual)
-Gaso: pH / pCO2 / pO2 / HCO3 / BE / SatO2 / Lactato   ← só estes 7, nesta ordem, da gasometria mais recente
+Gaso (dd/mm hh:mm): pH / pCO2 / pO2 / HCO3 / BE / SatO2 / Lactato   ← só estes 7, nesta ordem, da gasometria mais recente; data e hora da coleta no rótulo, SEMPRE
 Outros: PCR / troponina / D-dímero / INR (se houver)
 CLCR (Cockcroft-Gault): ... ml/min    ← motor, com peso e a linha CR (não escrever à mão)
 
@@ -48,9 +48,14 @@ CLCR (Cockcroft-Gault): ... ml/min    ← motor, com peso e a linha CR (não esc
 Lac (= Lactato). O resto que o gasômetro imprime (Hct, Na, K, Cl, iCa, Glu, TCO2, BE-b, SBC, O2Ct, O2Cap, PO2/FIO2,
 Hb, nCa) não entra em linha nenhuma: nem em HB, HT, NA, K, CAI, nem como Glicose ou P/F, nem na série de 72 h da
 ficha, nem em aviso ou alerta, e não se compara com o sérico. Dia só com gasometria: hemograma e eletrólitos desse
-dia ficam sem valor. A data e a hora da coleta podem ir no rótulo: "Gaso (05/12 00:34): pH ...". O código cumpre a
-regra nas três pontas: `labs.py` (laudo em PDF, bloco GASOMETRIA), `labs_72h.py` (série da ficha) e o motor
-(`lab_limpo`, que deixa na linha Gaso só os 7, nesta ordem).)
+dia ficam sem valor. A data e a hora da coleta vão SEMPRE no rótulo, "Gaso (05/12 00:34): pH ...", e nunca saem
+(ordem dele, 05/12/2026). Sem a hora no laudo, "Gaso (05/12 ?):"; sem data nem hora, "Gaso (?):" — nunca completar
+de cabeça; o "?" vai para o Conferir. Linha Gaso sem a hora no rótulo é erro do `validar.py` (não gera). Exame de
+urina não é gasometria: o pH, os leucócitos e a hemoglobina dele não entram (05/12/2026: o pH 5,5 da urina do leito
+12 entrou como pH da gaso). O código cumpre a regra em todas as pontas: `labs.py` (laudo em PDF: só o bloco
+GASOMETRIA, com a hora dele; bloco do exame de urina fora), `labs_72h.py` (série da ficha),
+`n8n/exames/montar_resposta.js` (Banco de Resultados, também no nó do fluxo), o motor (`lab_limpo`, que deixa na linha
+Gaso só os 7, nesta ordem, e não mexe no rótulo) e o `validar.py`.)
 
 (Números, 05/12/2026: sem zero à direita no laboratório — UR 42,0 => 42, HB 15,50 => 15,5 —, menos CR, K e MG, que
 ficam com uma casa: CR 1,0. O motor limpa.)
