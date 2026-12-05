@@ -7,7 +7,8 @@ Erros (a entrega não pode sair assim):
   - ficha-cola com nº de páginas diferente do nº de leitos (1 folha por leito);
   - run fora de Times New Roman, tamanho fora da lista aprovada, ou com cor;
   - fundo ou fio que não seja cinza, preto ou branco (as faixas cinza da ficha, 07/11/2026, passam);
-  - "(revisar)" no texto; "–"/"—" entre números (Máx - Mín usa " - "); setas ↑ ↓ na evolução.
+  - "(revisar)" no texto; "–"/"—" entre números (Máx - Mín usa " - "); setas ↑ ↓ na evolução;
+  - nota de leitura na evolução ("ilegível", "rasurado", "não registrado"): vai no Conferir do chat (05/12/2026).
 Sem LibreOffice/pdfinfo também é erro: sem PDF não dá para contar as folhas, e a entrega não sai.
 Avisos: "→" no texto.
 
@@ -40,6 +41,8 @@ TAM_FICHA = ({t for t in E.AJUSTE} | {t - 1 for t in E.AJUSTE}
 NEUTRO = re.compile(r"^(auto|([0-9A-Fa-f]{2})\2\2)$")  # cinza, preto ou branco: R = G = B
 TRAVESSAO_NUMEROS = re.compile(r"\d\s*[–—]\s*\d")
 SETAS_PROIBIDAS = re.compile(r"[↑↓]")
+# 05/12/2026: o bloco colável saiu com "rasurada" e "ilegível" dentro; o lugar disso é o Conferir do chat
+NOTA_DE_LEITURA = re.compile(r"(?i)ileg[ií]ve(l|is)|rasurad|n[ãa]o\s+registrad")
 
 
 def _texto_paragrafos(doc):
@@ -85,6 +88,8 @@ def conferir_docx(caminho, tamanhos, evolucao=False):
             erros.append(f"{nome}: travessão entre números (use \" - \"): {txt[:80]}")
         if evolucao and SETAS_PROIBIDAS.search(txt):
             erros.append(f"{nome}: seta ↑/↓ no texto: {txt[:80]}")
+        if evolucao and NOTA_DE_LEITURA.search(txt):
+            erros.append(f"{nome}: nota de leitura no texto (vai no Conferir do chat): {txt[:80]}")
         if "→" in txt:
             avisos.append(f"{nome}: seta → no texto: {txt[:80]}")
     return erros, avisos

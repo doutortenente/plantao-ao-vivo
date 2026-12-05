@@ -301,7 +301,8 @@ A versão de 21/06/26 deste módulo não tinha Laboratório e usava títulos dif
 Valem a ordem e os títulos do BRIEFING:
 
 1. Sinais vitais + balanço [janela, default 24 h]
-2. Laboratório (séries com ` -> `; gasometria aqui)
+2. Laboratório (séries com ` => `; da gasometria, só a linha Gaso do BRIEFING: pH / pCO2 / pO2 / HCO3 / BE / SatO2 /
+   Lactato)
 3. Terapias vigentes (por sistema; Filtro HANDOFF do Módulo B)
 4. Exame físico (copiado da evolução anterior — o médico altera ao "canetar"; sem labs)
 5. Evolução / Eventos 24 h (só o delta)
