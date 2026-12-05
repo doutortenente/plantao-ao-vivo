@@ -96,6 +96,25 @@ class Validar(unittest.TestCase):
         self.assertTrue(any("Profilaxias" in a for a in avisos))
 
 
+class LabDaFicha(unittest.TestCase):
+    """28/11/2026: a ficha tem a série de 72 h e a evolução só anterior => atual; o aviso listava todo número antigo
+    da série (e 10,10 x 10,1, 141.000 x 141 mil). Compara só o valor atual, pelo número."""
+
+    def avisos(self, lab, ficha):
+        def mudar(l, d):
+            l["laboratorio"], l["ficha"]["lab"] = lab, ficha
+        return [a for a in com(mudar)[1] if "lab da ficha" in a]
+
+    def test_serie_de_72h_nao_avisa(self):
+        self.assertEqual(self.avisos(["HB: 10,40 => 10,60 g/dl | PLAQ: 139.000 => 133.000 /mm3", "NA: 128,8 | K: 4,2"],
+                                     ["Hb 9,8 => 10,4 => 10,6 | Plaq 143 => 139 => 133 mil",
+                                      "Na 140,5 => 143,2 => **128,8** | K 4,8 => 5,3 => 4,2"]), [])
+
+    def test_valor_atual_diferente_avisa(self):
+        av = self.avisos(["HB: 10,40 => 10,60 g/dl"], ["Hb 9,8 => 10,4 => 11,6"])
+        self.assertTrue(av and "11,6" in av[0] and "9,8" not in av[0], av)
+
+
 class RevisaoDe19Out(unittest.TestCase):
     """Achados da revisão adversarial das etapas 1–8 (19/10/2026)."""
 

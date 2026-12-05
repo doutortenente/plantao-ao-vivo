@@ -6,7 +6,7 @@ evolucao_anterior.py — lê a evolução anterior (.docx ou .txt) e devolve, po
   exame_fisico          → cópia literal (o Dr. altera ao "canetar"; só sai o que ficou falso)
   plano_anterior        → o motor alerta droga que o plano mandou suspender e continua prescrita
   laboratorio_anterior  → o anterior da série "anterior -> atual" (labs.py)
-  peso                  → o peso com a fonte e a data dele (linha "Peso:" que o motor escreveu), para o JSON do dia
+  peso                  → o peso (linha "Peso:"), para o JSON do dia
 
 Leitos: linha "LEITO 99 …" ou "02 - NOME" (formato da admissão). Seções pelos títulos do BRIEFING (e "Exame Físico
 Geral" da admissão). Leito sem exame físico reconhecido vira aviso: aí o Claude lê na mão.
@@ -27,10 +27,10 @@ SECOES = {
 }
 # linha que o motor acrescenta ao Laboratório (build_passagem._calc_clcr): é conta, não resultado de exame
 CONTA_DO_MOTOR = re.compile(r"^CLCR \(Cockcroft-Gault\):")
-# linha de peso do bloco (build_passagem._calc_peso): só passa adiante com fonte e data. Desde 02/11/2026 o bloco
-# de sinais vitais sai numa linha só ("PAS: … | Peso: … | …"): o peso é procurado dentro dela
+# linha "Peso:" do bloco (build_passagem._calc_peso), com ou sem "(fonte, data)"
 PESO = re.compile(r"(?:^|\|\s*)Peso:\s*(\d+(?:,\d+)?)\s*kg\s*\((.+),\s*(\d{2}/\d{2}/\d{4})\)"
                   r"(?:\s*\|\s*Altura:\s*(\d+(?:,\d+)?)\s*cm)?")
+PESO_SIMPLES = re.compile(r"^Peso:\s*(\d+(?:,\d+)?)\s*kg(?:\s*\|\s*Altura:\s*(\d+(?:,\d+)?)\s*cm)?\s*$")
 
 
 def _numero(txt):
@@ -85,6 +85,12 @@ def ler(linhas):
             leitos[atual]["peso"] = {"kg": _numero(mp.group(1)), "fonte": mp.group(2).strip(), "data": mp.group(3)}
             if mp.group(4):
                 leitos[atual]["peso"]["altura_cm"] = _numero(mp.group(4))
+            continue
+        ms = PESO_SIMPLES.match(linha.strip())
+        if ms:
+            leitos[atual]["peso"] = {"kg": _numero(ms.group(1))}
+            if ms.group(2):
+                leitos[atual]["peso"]["altura_cm"] = _numero(ms.group(2))
             continue
         t = _titulo(linha)
         if t:

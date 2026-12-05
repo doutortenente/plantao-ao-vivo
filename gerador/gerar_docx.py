@@ -124,7 +124,7 @@ def gerar_evolucoes(plantao, caminho):
         T(p2, "  ·  ".join(x for x in info if x))
         filete(p2, E.FIO_TITULO); p2.paragraph_format.space_after = Pt(6)
         for n_sec, (titulo, linhas) in enumerate(r["secoes"]):
-            if n_sec == 0:  # sinais vitais + balanço numa linha só (02/11/2026)
+            if n_sec == 0:  # sinais vitais + balanço: um item por linha (29/11/2026)
                 linhas = motor.compactar(linhas)
             h = doc.add_paragraph()
             h.paragraph_format.space_before = Pt(9); h.paragraph_format.space_after = Pt(3)

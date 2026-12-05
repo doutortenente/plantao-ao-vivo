@@ -94,13 +94,31 @@ class Evolucao(unittest.TestCase):
         def mudar(l, m):
             for k in ("janela", "recorte", "horas_balanco"):
                 m.pop(k)
-            l["vitais"] = {"PAM": {"07": 81, "19": 95}}
+            l["vitais"] = {"PAM": {h: 81 for h in motor.SLOTS}}  # folha de 24 h completa
+            l["ganhos"][0]["serie"] = {f"{h:02d}": 40 for h in range(24)}
         _, linhas, _ = bloco(*leito(mudar))
         # 300 / 24 / 66 = 0,19 ml/kg/h: < 0,3 em 24 h
         self.assertIn("Débito urinário: 0,19 ml/kg/h em 24 h [KDIGO 3 pelo débito]", linhas)
 
-    def test_janela_parcial_sem_horas_nao_calcula(self):
-        r, linhas, _ = bloco(*leito(lambda l, m: m.pop("horas_balanco")))
+    def test_vitais_completos_e_balanco_parcial_usa_as_celulas(self):  # 28/11/2026
+        def mudar(l, m):
+            for k in ("janela", "recorte", "horas_balanco"):
+                m.pop(k)
+            l["vitais"] = {"PAM": {h: 81 for h in motor.SLOTS}}
+        r, linhas, _ = bloco(*leito(mudar))
+        self.assertIn(DEBITO, linhas)  # células de 07 a 18 h = 12 h, não 24 h
+        self.assertEqual((r["janela"], r["janela_balanco"]), ("24 h", "07 - 19 h"))
+
+    def test_janela_parcial_sem_horas_usa_as_celulas(self):  # 28/11/2026: janela real
+        _, linhas, _ = bloco(*leito(lambda l, m: m.pop("horas_balanco")))
+        self.assertIn(DEBITO, linhas)  # células de 07 a 18 h = 12 h
+
+    def test_janela_parcial_sem_celula_por_hora_nao_calcula(self):
+        def mudar(l, m):
+            m.pop("horas_balanco")
+            l["ganhos"] = [{"nome": "dieta SNE", "ml": 480}]
+            l["perdas"] = [{"nome": "diurese (SVD)", "ml": 300}]
+        r, linhas, _ = bloco(*leito(mudar))
         self.assertFalse(any(x.startswith("Débito") for x in linhas))
         self.assertTrue(any("horas_balanco" in a for a in r["avisos"]), r["avisos"])
 
@@ -211,10 +229,11 @@ class Validar(unittest.TestCase):
     def test_nair_passa(self):
         self.assertEqual(V.validar(self.plantao())[0], [])
 
-    def test_peso_sem_fonte_ou_fora_de_faixa(self):
+    def test_peso_so_com_kg_passa(self):  # 29/11/2026
+        self.assertEqual(self.erros(lambda l, m: l.__setitem__("peso", {"kg": 66})), [])
+
+    def test_peso_fora_de_faixa(self):
         casos = [
-            ("fonte", lambda l, m: l["peso"].pop("fonte")),
-            ("fonte", lambda l, m: l["peso"].__setitem__("fonte", "?")),  # fonte em dúvida não é fonte
             ("data", lambda l, m: l["peso"].__setitem__("data", "06/12")),
             ("depois do plantão", lambda l, m: l["peso"].__setitem__("data", "01/11/2026")),
             ("kg", lambda l, m: l["peso"].__setitem__("kg", 500)),

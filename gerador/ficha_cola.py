@@ -281,17 +281,20 @@ def dado(leito, chave):
     return v if v not in (None, "") else (leito.get(CABECALHO[chave]) or "")
 
 
-def janelas(leito, meta, jan=None):
+def janelas(leito, meta, jan=None, jan_bal=None):
     """Títulos de CONTROLES e BALANÇO. Sem `janela_controles`/`janela_balanco` no bloco, saem da janela que o motor
-    conferiu (24 h = 07 - 05 h). Se o motor rebaixou as 24 h pedidas (só noite, só dia), vale a dele e o texto do
-    bloco não passa por cima: a ficha não pode dizer 24 h com só um turno de dados (11/11/2026)."""
+    conferiu (24 h = 07 - 05 h). Se o motor rebaixou as 24 h pedidas para a janela real da folha, vale a dele e o
+    texto do bloco não passa por cima: a ficha não pode dizer 24 h com só parte do dia (11/11 e 28/11/2026). O
+    balanço usa a janela que as células cobrem (`jan_bal`, do motor), que pode acabar antes dos vitais."""
     f = leito["ficha"]
     pedida = leito.get("janela") or meta.get("janela") or "24 h"
     jan = jan or pedida
     rebaixou = jan != "24 h" and re.fullmatch(r"24\s*h(oras)?", str(pedida).strip(), re.I)
     d = motor._data(meta.get("data"))
     padrao_c = f"{d:%d/%m}  ·  07 - 05 h" if jan == "24 h" and d else (jan if jan != "24 h" else "07 - 05 h")
-    padrao_b = "07 - 05 h" if jan == "24 h" else jan
+    jan_b = jan_bal or jan
+    padrao_b = "07 - 05 h" if jan_b == "24 h" else jan_b
+    rebaixou = rebaixou or (jan_b != "24 h" and re.fullmatch(r"24\s*h(oras)?", str(pedida).strip(), re.I))
     if rebaixou:
         return padrao_c, padrao_b
     return f.get("janela_controles") or padrao_c, f.get("janela_balanco") or padrao_b
@@ -675,7 +678,7 @@ def pagina(doc, meta, leito, n_anot, n_inter, primeiro, compacto=False, variante
     body = tabela(doc, 1, 3, [WL, WM, WR], {"insideV": (E.FIO_SECAO, E.PAPEL_TINTA)})
     esq, meio, dir_ = body.rows[0].cells
     margens(esq, 0, 0, 0, 150); margens(meio, 0, 150, 0, 150); margens(dir_, 0, 150, 0, 0)
-    col_controles(esq, r, leito, *janelas(leito, meta, r["janela"]))
+    col_controles(esq, r, leito, *janelas(leito, meta, r["janela"], r.get("janela_balanco")))
     col_rx(meio, leito, meta, r)
     col_acao(dir_, leito, n_anot)
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Formato de entrega pedido em 02/11/2026: bloco de sinais vitais + balanço numa linha só, sem "Ingesta hídrica",
+"""Formato de entrega pedido em 02/11/2026 (o bloco numa linha só foi desfeito em 29/11/2026: um item por linha), sem "Ingesta hídrica",
 séries com "=>", UR e CR seriais na linha dos eletrólitos (eletrólitos sem série) e, na ficha-cola, sem aferição
 de glicemia nem escala de correção. Rodar: python3 -m unittest discover -s tests"""
 import json
@@ -22,17 +22,22 @@ class BlocoCompacto(unittest.TestCase):
     def setUp(self):
         self.leito, self.meta = EXEMPLO["leitos"][0], EXEMPLO["meta"]
 
-    def test_uma_linha_sem_ingesta(self):
+    def test_um_item_por_linha_sem_ingesta(self):  # 29/11/2026: o Dr. desfez a linha única à mão (L02 e L03)
         txt, _ = motor.render_leito(self.leito, self.meta)
         linhas = txt.split("\n")
         i = next(i for i, l in enumerate(linhas) if l.startswith("Sinais vitais + balanço"))
-        self.assertEqual(linhas[i + 2], "")  # título, 1 linha, linha em branco
-        bloco = linhas[i + 1]
-        self.assertTrue(bloco.startswith("PAS: "))
-        self.assertIn(" | PAD: ", bloco)
-        self.assertIn(" | Dieta: enteral 50 ml/h | ", bloco)
-        self.assertIn(" | BH: ", bloco)
+        bloco = linhas[i + 1:linhas.index("", i)]
+        self.assertTrue(bloco[0].startswith("PAS: ") and " | " not in bloco[0], bloco)
+        self.assertTrue(bloco[1].startswith("PAD: "), bloco)
+        self.assertIn("Dieta: enteral 50 ml/h", bloco)
+        self.assertTrue(any(l.startswith("BH: ") for l in bloco), bloco)
         self.assertNotIn("Ingesta", txt)
+
+    def test_diurese_e_debito_na_mesma_linha(self):
+        linhas = motor.compactar(["PAS: 120 - 100 mmHg", "Peso: 73 kg | Altura: 156 cm",
+                                  "Diurese: 1.200 ml", "Débito urinário: 1,37 ml/kg/h em 12 h", "BH: + 232 ml"])
+        self.assertEqual(linhas, ["PAS: 120 - 100 mmHg", "Peso: 73 kg | Altura: 156 cm",
+                                  "Diurese: 1.200 ml | Débito urinário: 1,37 ml/kg/h em 12 h", "BH: + 232 ml"])
 
     def test_motor_guarda_as_linhas_separadas(self):
         r = motor.compute_leito(self.leito, self.meta)  # a ficha-cola lê item a item
@@ -44,15 +49,15 @@ class BlocoCompacto(unittest.TestCase):
         _, bal = ficha_cola.linhas_controle(r, self.leito)
         self.assertFalse(any(k == "Ganhos" for k, _ in bal))
 
-    def test_word_da_evolucao_tem_o_bloco_num_paragrafo(self):
+    def test_word_da_evolucao_tem_um_paragrafo_por_item(self):
         from docx import Document
         with tempfile.TemporaryDirectory() as tmp:
             caminho = Path(tmp) / "evo.docx"
             gerar_docx.gerar_evolucoes(EXEMPLO, caminho)
             pars = [p.text for p in Document(caminho).paragraphs]
         i = next(i for i, t in enumerate(pars) if t.startswith("Sinais vitais + balanço"))
-        self.assertTrue(pars[i + 1].startswith("PAS: ") and " | BH: " in pars[i + 1])
-        self.assertTrue(pars[i + 2].startswith("Laboratório"))
+        self.assertTrue(pars[i + 1].startswith("PAS: ") and " | " not in pars[i + 1], pars[i + 1])
+        self.assertTrue(pars[i + 2].startswith("PAD: "), pars[i + 2])
 
     def test_bomba_com_seta_nova(self):
         r = motor.compute_leito(self.leito, self.meta)

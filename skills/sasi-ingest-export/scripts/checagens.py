@@ -265,6 +265,19 @@ def e_acm(rotulo, texto):
     return rotulo.strip().upper() == "ACM" or bool(ACM.search(texto))
 
 
+# 28/11/2026: "Tramal 100 mg EV 8/8 h se dor refratária à dipirona" contava como dipirona (alerta falso de
+# duplicidade). A droga do item é a que vem antes da condição; o que vem depois só é citado.
+CONDICAO_ITEM = re.compile(r"\b(se|sn|s/n|caso|quando|refratari\w*|apos|em vez|no lugar|falha)\b")
+
+
+def drogas_do_item(texto):
+    """Drogas que o item prescreve: as de antes da condição ("se…", "SN", "refratária à…"), sem as suspensas."""
+    s = _sem_acento(texto)
+    m = CONDICAO_ITEM.search(s)
+    cabeca = s[:m.start()] if m and drogas_em(s[:m.start()]) else s
+    return prescritas_em(cabeca)
+
+
 def _itens_prescritos(leito, com_acm=False):
     """(rótulo, texto) de cada item da prescrição: as bombas de `infusoes_continuas` (a ficha as escreve pelo motor)
     e as linhas da ficha; SUSPENSOS (e variantes) fica de fora, e ACM também, salvo `com_acm` (alergia)."""
@@ -334,7 +347,7 @@ def checar(leito):
         alertas.append("ALERTA: sem profilaxia de TEV nem anticoagulação prescrita, e o plano não diz por quê")
 
     # 3. duplicidade (só na prescrição da ficha, onde cada droga aparece uma vez)
-    por_item = [(rot, prescritas_em(t)) for rot, t in itens]
+    por_item = [(rot, drogas_do_item(t)) for rot, t in itens]
     contagem = {}
     for _, gs in por_item:
         for g in gs:

@@ -294,3 +294,19 @@ class AcmEAPrincipioSuspenso(unittest.TestCase):
             l["alergia"] = "Dipirona"
             l["ficha"]["sistemas"].append(["ACM", ["Novalgina (dipirona) 1 g EV"]])
         self.assertIn("alergia a Dipirona e dipirona prescrito", self.com(mudar))
+
+
+class CondicaoNoItem(unittest.TestCase):
+    """28/11/2026: "Tramal ... se dor refratária à dipirona" contava como dipirona: alerta falso de duplicidade."""
+
+    def com(self, itens):
+        return "\n".join(C.checar(leito(lambda l: l["ficha"]["sistemas"].append(["ANALGESIA", itens]))))
+
+    def test_droga_citada_na_condicao_nao_duplica(self):
+        al = self.com(["Novalgina (dipirona) 1 g EV 6/6 h se dor ou febre",
+                       "Tramal (tramadol) 100 mg EV 8/8 h se dor refratária à dipirona"])
+        self.assertNotIn("dipirona aparece em", al)
+
+    def test_duplicidade_de_verdade_continua(self):
+        self.assertIn("dipirona aparece em 2 itens", self.com(["Novalgina (dipirona) 1 g EV 6/6 h", "Dipirona 1 g EV SN"]))
+

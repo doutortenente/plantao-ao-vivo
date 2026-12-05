@@ -3,8 +3,8 @@
 peso.py — o que depende do peso e da altura do leito: peso predito e volume corrente, clearance de creatinina
 (Cockcroft-Gault) e débito urinário em ml/kg/h com o estágio KDIGO pelo débito.
 
-Zero alucinação: o peso só entra em conta com fonte e data (`"peso": {"kg": 66, "altura_cm": 153,
-"fonte": "EcoTT", "data": "06/12/2025"}`). Sem isso, nada que depende dele é calculado (e o validar dá erro).
+Zero alucinação: o peso entra em conta com o `kg` legível (`"peso": {"kg": 66, "altura_cm": 153}`). Sem peso,
+nada que depende dele é calculado.
 
 Fórmulas
   - Peso predito (ARDSNet): homem 50 + 0,91 x (altura - 152,4); mulher 45,5 + 0,91 x (altura - 152,4). É a
@@ -44,17 +44,19 @@ def data(txt):
 
 
 def ler(leito):
-    """{'kg', 'altura_cm', 'fonte', 'data'} do leito, ou None quando falta peso, fonte ou data."""
+    """{'kg', 'altura_cm', 'fonte', 'data'} do leito (fonte, data e altura podem faltar), ou None sem peso."""
     p = leito.get("peso")
     if not isinstance(p, dict):
         return None
     kg = _num(p.get("kg"))
     fonte = p.get("fonte")
     d = data(p.get("data"))
-    if not kg or kg <= 0 or not (isinstance(fonte, str) and fonte.strip() not in ("", "?")) or not d:
+    if not kg or kg <= 0:
         return None
     alt = _num(p.get("altura_cm"))
-    return {"kg": kg, "altura_cm": alt if alt and alt > 0 else None, "fonte": fonte.strip(), "data": f"{d:%d/%m/%Y}"}
+    fonte = fonte.strip() if isinstance(fonte, str) and fonte.strip() not in ("", "?") else None
+    return {"kg": kg, "altura_cm": alt if alt and alt > 0 else None, "fonte": fonte,
+            "data": f"{d:%d/%m/%Y}" if d else None}
 
 
 def dias(p, hoje):

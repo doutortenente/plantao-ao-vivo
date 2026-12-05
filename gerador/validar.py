@@ -181,13 +181,12 @@ def _horas_balanco(valor, onde):
 
 
 def _peso(leito, meta, L):
-    """`peso` = {"kg", "altura_cm" (opcional), "fonte", "data" dd/mm/aaaa}: sem fonte e data o motor não usa."""
+    """`peso` = {"kg", "altura_cm", "fonte", "data" dd/mm/aaaa}; só o kg é preciso."""
     p = leito.get("peso")
     if p is None:
         return [], []
     if not isinstance(p, dict):
-        return [f"{L}: `peso` tem de ser {{\"kg\": 66, \"altura_cm\": 153, \"fonte\": \"EcoTT\", "
-                "\"data\": \"06/12/2025\"}"], []
+        return [f"{L}: `peso` tem de ser {{\"kg\": 66, \"altura_cm\": 153}}"], []
     erros, avisos = [], []
     kg = p.get("kg")
     if isinstance(kg, str) and kg.strip() == "?":
@@ -197,13 +196,10 @@ def _peso(leito, meta, L):
     alt = p.get("altura_cm")
     if alt is not None and not _na_faixa(_numero(alt), "altura_cm"):
         erros.append(f"{L}: `peso`: altura_cm tem de ser número de 120 a 230 (veio {alt!r})")
-    fonte = p.get("fonte")
-    if not (isinstance(fonte, str) and fonte.strip() not in ("", "?")):
-        erros.append(f"{L}: `peso` sem `fonte` (balança, EcoTT, admissão…): sem fonte o motor não usa o peso")
-    d = PESO.data(p.get("data"))
-    if d is None:
+    d = PESO.data(p.get("data")) if p.get("data") not in (None, "") else None
+    if p.get("data") not in (None, "") and d is None:
         erros.append(f"{L}: `peso`: data tem de ser dd/mm/aaaa (veio {p.get('data')!r})")
-    else:
+    elif d:
         hoje = motor._data(meta.get("data"))
         if hoje and d > hoje:
             erros.append(f"{L}: `peso`: data {p['data'].strip()} depois do plantão ({meta['data']})")
@@ -382,6 +378,30 @@ def _atbs(texto):
     return nomes
 
 
+def _valores_num(n):
+    """"141.000" -> (141000.0, 141.0); "10,10" -> (10.1,). Para comparar pelo número, não pelo texto."""
+    t = n.replace(".", "").replace(",", ".") if re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d+)?", n) else n.replace(",", ".")
+    try:
+        v = float(t)
+    except ValueError:
+        return ()
+    return (round(v, 3), round(v / 1000, 3)) if v >= 1000 else (round(v, 3), round(v * 1000, 3))
+
+
+def _atuais(linha):
+    """Valor atual de cada série da linha da ficha ("Hb 9,8 => 10,4 => 10,6 | Plaq 143 => 133 mil" -> 10,6 e 133):
+    o primeiro número depois do último "=>" de cada trecho; trecho sem série, todos os números."""
+    out = []
+    for trecho in re.split(r"[|·]", linha.replace("**", "")):
+        trecho = re.sub(r"\(\s*\d{1,2}\s*h\s*\)|\(\d{1,2}/\d{1,2}[^)]*\)", " ", trecho)  # "(13 h)", "(26/11)"
+        if "=>" in trecho:
+            n = NUMERO.findall(trecho.rsplit("=>", 1)[1])
+            out += n[:1]
+        else:
+            out += NUMERO.findall(trecho)
+    return out
+
+
 def _coerencia(leito, ficha, L):
     """Cópias do mesmo dado no leito e no bloco `ficha` têm de bater."""
     erros, avisos = [], []
@@ -394,9 +414,11 @@ def _coerencia(leito, ficha, L):
             msg = f"{campo} diverge: leito \"{no_leito}\" × ficha \"{na_ficha}\" (a ficha imprime o da ficha)"
             (erros if chave == "alergia" else avisos).append(f"{L}: {msg}")
     lab_txt = " ".join(leito.get("laboratorio") or [])
-    numeros_lab = set(NUMERO.findall(lab_txt))
-    faltam = [n for linha in (ficha.get("lab") or []) for n in NUMERO.findall(linha.replace("**", ""))
-              if n not in numeros_lab]
+    numeros_lab = {v for n in NUMERO.findall(lab_txt) for v in _valores_num(n)}
+    # 28/11/2026: a ficha tem a série de 72 h e a evolução só anterior => atual. Confere só o valor atual de cada
+    # série (o último), pelo número: 10,10 = 10,1 e 141.000 = 141 mil.
+    faltam = [n for linha in (ficha.get("lab") or []) for n in _atuais(linha)
+              if not (set(_valores_num(n)) & numeros_lab)]
     if lab_txt and faltam:
         avisos.append(f"{L}: lab da ficha com número que não está em `laboratorio`: {', '.join(dict.fromkeys(faltam))}")
     atb_ficha = set().union(*[_atbs(it) for rot, its in (ficha.get("infusoes") or []) + (ficha.get("sistemas") or [])

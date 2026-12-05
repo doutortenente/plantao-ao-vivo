@@ -24,12 +24,10 @@ class LerPeso(unittest.TestCase):
     def test_data_sai_com_dois_digitos(self):
         self.assertEqual(P.ler({"peso": {"kg": 66, "fonte": "EcoTT", "data": "6/12/2025"}})["data"], "06/12/2025")
 
-    def test_sem_fonte_ou_sem_data_nao_vale(self):
-        # zero alucinação: peso sem fonte e data não entra em conta nenhuma (o validar dá erro)
-        self.assertIsNone(P.ler({"peso": {"kg": 66, "data": "06/12/2025"}}))
-        self.assertIsNone(P.ler({"peso": {"kg": 66, "fonte": "EcoTT"}}))
+    def test_so_o_kg_e_preciso(self):  # 29/11/2026
+        self.assertEqual(P.ler({"peso": {"kg": 66}}), {"kg": 66.0, "altura_cm": None, "fonte": None, "data": None})
+        self.assertEqual(P.ler({"peso": {"kg": 66, "fonte": "EcoTT"}})["fonte"], "EcoTT")
         self.assertIsNone(P.ler({"peso": {"kg": "?", "fonte": "EcoTT", "data": "06/12/2025"}}))
-        self.assertIsNone(P.ler({"peso": {"kg": 66, "fonte": "?", "data": "06/12/2025"}}))  # fonte em dúvida
         self.assertIsNone(P.ler({}))
 
     def test_idade_e_sexo(self):
