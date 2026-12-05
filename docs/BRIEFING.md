@@ -40,9 +40,15 @@ BH: ± ... ml
 HB: v1 => v2 g/dl | HT: v1 => v2 % | PLAQ: v1 => v2 /mm3
 LEUCO: v1 => v2 /mm3 (seg/bast)
 UR: v1 => v2 mg/dl | CR: v1 => v2 mg/dl | NA: .. | K: .. | MG: .. | CAI: .. | P: ..  ← eletrólitos SEM série (só o atual)
-Gaso: pH / pCO2 / pO2 / HCO3 / BE / SatO2 / Lactato (o que houver na coleta mais recente; BE = BE-ecf)
+Gaso: pH / pCO2 / pO2 / HCO3 / BE / SatO2 / Lactato   ← só estes 7, nesta ordem, da gasometria mais recente
 Outros: PCR / troponina / D-dímero / INR (se houver)
 CLCR (Cockcroft-Gault): ... ml/min    ← motor, com peso e a linha CR (não escrever à mão)
+
+(Gasometria, 05/12/2026: do bloco GASOMETRIA do laudo saem só pH, pCO2, pO2, HCO3, BE-ecf (= BE), SO2% (= SatO2) e
+Lac (= Lactato). O resto que o gasômetro imprime (Hct, Na, K, Cl, iCa, Glu, TCO2, BE-b, SBC, O2Ct, O2Cap, PO2/FIO2,
+Hb, nCa) não entra em linha nenhuma: nem em HB, HT, NA, K, CAI, nem como Glicose ou P/F, nem na série de 72 h da
+ficha, nem em aviso ou alerta, e não se compara com o sérico. Dia só com gasometria: hemograma e eletrólitos desse
+dia ficam sem valor.)
 
 (Fonte do laboratório, 29/11/2026: o Banco de Resultados, pelo leitor do fluxo n8n — `skills/exames-navegador` no
 Claude in Chrome, `skills/exames-lab` no Tijolão —, que já devolve estas linhas, presas à data da coleta. Laudo em PDF
