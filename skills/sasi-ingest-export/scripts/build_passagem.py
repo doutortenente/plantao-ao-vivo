@@ -654,8 +654,14 @@ def compute_leito(leito, meta=None):
         b = bal["balanco"]
         linhas.append(f"BH: {'+' if b >= 0 else '-'} {_fmt(abs(b))} ml")
 
-    secoes = [(f"{TITULOS['vitais']} {jan}:" if jan_bal == jan
-               else f"Sinais vitais {jan} + balanço {jan_bal}:", linhas)]
+    if tem_bal and not any(nm in (vitais or {}) for nm in ORDEM_VITAIS):
+        # 05/12/2026 L02: a página dos sinais vitais não veio e o título dizia "Sinais vitais 24 h" sem vital nenhum
+        titulo = f"Balanço {jan_bal}:"
+    elif jan_bal == jan:
+        titulo = f"{TITULOS['vitais']} {jan}:"
+    else:
+        titulo = f"Sinais vitais {jan} + balanço {jan_bal}:"
+    secoes = [(titulo, linhas)]
     clcr = None
     # 21/11/2026: a evolução sai sem "Terapias vigentes" (a ficha-cola já traz a prescrição). O campo `terapias`
     # continua no JSON: o motor conta os dias de ATB nele e as checagens o leem.
