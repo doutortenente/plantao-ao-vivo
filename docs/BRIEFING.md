@@ -124,7 +124,9 @@ seções acima.
 - Peso e doses (01/11/2026): tudo o que é por kg sai do motor, nunca de cabeça. O JSON leva o peso
   (`peso`) e cada bomba com a diluição DA PRESCRIÇÃO (`infusoes_continuas`: droga, ampolas, diluente); o motor
   escreve a dose (mcg/kg/min e afins, contas do app calculadoras-uti), o débito urinário em ml/kg/h com o KDIGO
-  pelo débito, o ClCr de Cockcroft-Gault e, em VM, o peso predito com o VC de 6 a 8 ml/kg. Sem peso, nada
+  pelo débito, o ClCr de Cockcroft-Gault e, em VM, o peso predito com o VC de 6 a 8 ml/kg. A linha do peso sai só
+  com o número (`Peso: 90 kg`, com `| Altura` se houver), sem fonte nem data, na evolução, na ficha e em qualquer
+  bloco (06/12/2026). Sem peso, nada
   por kg: a linha sai só com a vazão. No campo `terapias` do JSON (não impresso na evolução desde 21/11/2026) a
   bomba vai sem dose ("CV: Noradrenalina em BIC."): a dose da bomba é a do bloco, feita pelo motor. Contrato: `gerador/schema-plantao.md`, seções "Peso" e "Bombas".
 
