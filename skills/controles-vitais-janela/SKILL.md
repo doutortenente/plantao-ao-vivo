@@ -85,6 +85,9 @@ Regra de decisão:
 
 - Default = **24 h** (todas as aferições; contagem de eventos mais completa). Evolução diurna também usa 24 h
   (07 h do dia anterior até 05 h) — recortar só a noite foi o erro de 11/10/2026.
+- **Evolução noturna** (2ª parte do plantão de 24 h, `meta.turno: "noturno"`) = **07 - 19 h** do dia: aferições
+  de 07 a 19 h e células de 07 a 18 h (06/12/2026). Transcrever a folha inteira com a hora; o motor corta. Texto
+  livre (evacuação, suporte de O2) só com as horas de 07 a 19 h; rodapé = subtotal de 12 h (sem ele, omitir).
 - Se o Tenente disser "12 h", "turno", "noturno", "diurno", "meu plantão" → recortar SÓ o turno pedido (6 aferições) e
   rotular a janela corretamente.
 - Rotular SEMPRE no cabeçalho do bloco a janela usada ("Sinais Vitais 24 h" /

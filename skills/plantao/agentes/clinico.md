@@ -49,6 +49,8 @@ Um arquivo por leito, `$W/agentes/clinico-LXX.json`:
 - Sem justificativa no plano e sem "Mantenho cuidados intensivos". Dose só quando está na prescrição.
 - Não calcula nada: D de ATB e dia de UTI são do motor (escreva `(I: dd/mm)` se a data estiver escrita).
 - Janela real: os vitais e o balanço cobrem o que a folha cobre (ex.: 07 - 19 h). Nunca escreva "24 h" sem ter.
+- Evolução noturna: os números da Impressão (FR, SpO2, ROX, diurese, BH) só de 07 a 19 h, a janela que o motor
+  usa (06/12/2026).
 - Meta, suspensão ou gatilho que não está escrito nas fontes é **proposta**: diga quais são no relatório, para o
   médico aprovar.
 - Achado grave (alergia contra droga prescrita, instabilidade sem conduta, correção rápida de sódio) vai na

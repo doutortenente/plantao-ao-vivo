@@ -2,7 +2,8 @@
 
 > Leia ISTO antes de tocar em QUALQUER folha/lab/prescrição do Dr. Nicolas.
 > Revisado em 11/10/2026 (e em 21/11/2026: sem "Terapias vigentes"; em 29/11/2026: vitais um item por linha e
-> laboratório do Banco de Resultados): janela padrão 24 h, evolução só com os blocos que mudam, entrega em Word
+> laboratório do Banco de Resultados): janela padrão 24 h (evolução noturna: 07 - 19 h, 06/12/2026), evolução só
+> com os blocos que mudam, entrega em Word
 > (`docs/formato-entrega.md`), motor em `skills/sasi-ingest-export/scripts/build_passagem.py`.
 > Output = instrumento clínico-legal que ele cola no prontuário. Sem explicação,
 > sem preâmbulo, sem elogio. Só dado clínico limpo.
@@ -21,6 +22,8 @@
 LEITO XX — Nome Completo — Dn UTI — DD/MM/AAAA TURNO
 
 ## Sinais vitais + balanço [janela real, ex.: 24 h]:
+<!-- Diurna: 24 h (07 h do dia anterior até 05 h). Noturna (2ª parte do plantão de 24 h): 07 - 19 h do dia
+(aferições de 07 a 19 h, células de 07 a 18 h); o motor corta a folha inteira (06/12/2026). -->
 PAS: max - min mmHg [flag]
 PAD: max - min mmHg [flag]
 PAM: max - min mmHg [flag]
@@ -164,6 +167,6 @@ Impressão), sem "encher linguiça" e sem "Mantenho cuidados intensivos". Profil
 - [ ] Laboratório seção própria, séries `=>` onde há; eletrólitos sem série. [ ] Diurese somada célula-a-célula.
 - [ ] Zero explicação no bloco (obs no rodapé). [ ] Impressão sem setinhas.
 - [ ] Plano acionável e curto. [ ] Campo sem fonte omitido. [ ] 6 seções na ordem (cabeçalho + 6).
-- [ ] Janela 24 h (07 h a 05 h) salvo pedido explícito. [ ] Ficha-cola: 1 folha por leito, com todos os vitais e o balanço.
+- [ ] Janela 24 h (07 h a 05 h) na diurna e 07 - 19 h na noturna, salvo pedido explícito. [ ] Ficha-cola: 1 folha por leito, com todos os vitais e o balanço.
 - [ ] Peso, se houver. [ ] Bombas em `infusoes_continuas` com a diluição da prescrição; nenhuma
   dose de bomba calculada de cabeça.

@@ -8,6 +8,7 @@
 | 10/10/2026 | Ficha-cola tem de trazer TODOS os sinais vitais e o balanço, não versão resumida. |
 | 10/10/2026 | Ficha-cola = 1 folha por leito (paisagem); evolução pode ter mais de uma página. |
 | 11/10/2026 | Sinais vitais em 24 h, não só o turno noturno. |
+| 06/12/2026 | Evolução noturna (2ª parte do plantão de 24 h): sinais vitais e balanço de 07 - 19 h; o motor corta. |
 | 11/10/2026 | Evolução só com o que importa (7 blocos); sem repetir identificação, história, dispositivos, exames antigos. |
 | 11/10/2026 | Times New Roman 10, negrito mantido, visual limpo. |
 | 11/10/2026 | Repositório próprio `plantao-ao-vivo`, independente, sem symlinks. |

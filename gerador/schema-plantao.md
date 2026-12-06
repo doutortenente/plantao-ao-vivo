@@ -9,6 +9,9 @@ janela e rotula pela janela REAL (28/11/2026): folha até 19 h → "07 - 19 h" (
 19–05 h → título "19 - 05 h" e ALERTA (erro de 11/10/2026); hora faltando no meio de 24 h → aviso. Vitais e balanço
 com coberturas diferentes saem separados, e as horas do débito saem das células do balanço (sem `horas_balanco`).
 Recorte de turno só com `meta.recorte` (ou `janela` do leito) quando ele pedir.
+`meta.turno: "noturno"` (2ª parte do plantão de 24 h) sem recorte = 07 - 19 h (06/12/2026): o `preparar` corta as
+séries por hora (aferições de 07 a 19 h, células de 07 a 18 h); não é preciso `janela`, `recorte` nem
+`horas_balanco`. Admissão no dia: a janela começa na hora da admissão (`admissao_uti` = `meta.data`), sem aviso.
 Campo sem fonte → omitido. Ilegível → `"?"` dentro da série.
 
 ```jsonc

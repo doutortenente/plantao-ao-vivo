@@ -18,6 +18,10 @@ Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest
 
 - **Janela 24 h** (07 h do dia anterior até 05 h) é o padrão, inclusive na evolução diurna. Só recortar turno se ele
   pedir. Em 11/10/2026 a primeira entrega veio só com a noite e foi rejeitada.
+- **Evolução noturna = 07 - 19 h** (06/12/2026): no plantão de 24 h, a 2ª parte (`meta.turno: "noturno"`) traz
+  sinais vitais e balanço de 07 - 19 h do dia: aferições de 07 a 19 h e células de 07 a 18 h (12 h). A folha vem
+  inteira e o motor corta sozinho (`recorta_dia`); evacuação e suporte de O2 escritos só com as horas de 07 a 19 h;
+  rodapé = subtotal de 12 h. Em 05/12 a noite saiu "07 - 21 h" e "07 - 23 h" e foi rejeitada.
 - **Janela real** (28/11/2026): o motor rotula pelo que a folha cobre. Folha até 19 h sai "07 - 19 h"; vitais e balanço
   com coberturas diferentes saem separados ("Sinais vitais 07 - 21 h + balanço 07 - 19 h"); as horas do débito saem
   das células. Nunca completar horário em branco nem escrever 24 h sem ter.

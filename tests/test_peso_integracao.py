@@ -94,6 +94,7 @@ class Evolucao(unittest.TestCase):
         def mudar(l, m):
             for k in ("janela", "recorte", "horas_balanco"):
                 m.pop(k)
+            m["turno"] = "diurno"  # 06/12/2026: noturno sem recorte corta em 07 - 19 h; aqui o teste é o de 24 h
             l["vitais"] = {"PAM": {h: 81 for h in motor.SLOTS}}  # folha de 24 h completa
             l["ganhos"][0]["serie"] = {f"{h:02d}": 40 for h in range(24)}
         _, linhas, _ = bloco(*leito(mudar))
@@ -104,6 +105,7 @@ class Evolucao(unittest.TestCase):
         def mudar(l, m):
             for k in ("janela", "recorte", "horas_balanco"):
                 m.pop(k)
+            m["turno"] = "diurno"  # 06/12/2026: noturno sem recorte corta em 07 - 19 h; aqui o teste é o de 24 h
             l["vitais"] = {"PAM": {h: 81 for h in motor.SLOTS}}
         r, linhas, _ = bloco(*leito(mudar))
         self.assertIn(DEBITO, linhas)  # células de 07 a 18 h = 12 h, não 24 h

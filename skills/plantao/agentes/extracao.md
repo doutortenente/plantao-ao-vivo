@@ -50,6 +50,9 @@ Um arquivo por leito, `$W/agentes/extracao-LXX.json`: um objeto `leito` do contr
 
 - **Janela real.** Transcreva só os horários preenchidos; nunca complete horário em branco. O motor rotula a janela
   pelo que a folha cobre (`07 - 19 h`) e conta as horas do balanço pelas células.
+- **Evolução noturna = 07 - 19 h** (06/12/2026). Transcreva a folha inteira com a hora: o motor corta vitais (07 a
+  19 h) e células (07 a 18 h). Evacuação e suporte de O2 em texto, só com as horas de 07 a 19 h.
+  `conferencia_enfermagem` = subtotal de 12 h do rodapé; se a folha só tem o total de 24 h, deixe de fora.
 - **Conta é do motor.** Não some balanço, não calcule D de ATB, dia de UTI, dose por kg nem ClCr.
 - **Prescrição inteira.** Cada item, um por linha, por sistema (pele, tópicos e sintomáticos também). Duas drogas
   nunca na mesma linha. ACM vai no bloco ACM; IBP e anti-H2 em PROFILAXIA; riscado ou suspenso em SUSPENSOS;
