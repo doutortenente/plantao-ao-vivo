@@ -52,6 +52,9 @@ PROFILAXIA_TEV_LAMG = re.compile(
     r"\btev\b|\blamg\b", re.I)
 SETAS = re.compile(r"[↑↓→]|(?<![<>=!])=(?![=>])")
 DUVIDA = re.compile(r"(?<![\w])\?(?![\w])|\d\?|\?\d|\bD\?")  # "?" sozinho, colado a número, ou "D?"
+# Linha Gaso: o rótulo leva a data e a hora da coleta ("Gaso (05/12 00:34):"); sem hora na fonte, "?" (05/12/2026)
+GASO_LINHA = re.compile(r"(?i)\s*gaso\b")
+GASO_ROTULO = re.compile(r"(?i)\s*gaso\b[^:(]*\((?=[^)]*(?:\d{1,2}:\d{2}|\?))[^)]*\)\s*:")
 DATA = re.compile(r"^\s*\d{2}/\d{2}/\d{4}\s*$")
 TEXTO = ("leito", "nome", "idade_sexo", "dia_uti", "alergia", "hd", "dispositivos", "dieta", "sup_o2",
          "evacuacao", "admissao_uti", "iniciais", "janela")
@@ -327,6 +330,10 @@ def validar_leito(leito, meta):
         for txt in _textos(leito.get(campo, [])):
             if DUVIDA.search(txt):
                 avisos.append(f"{L}: \"?\" em `{campo}`: {txt[:70]}")
+    for txt in leito.get("laboratorio") or []:  # 05/12/2026: a hora da coleta da gaso não sai da linha
+        if GASO_LINHA.match(txt) and not GASO_ROTULO.match(txt):
+            erros.append(f"{L}: linha Gaso sem a data e a hora da coleta no rótulo: escreva \"Gaso (dd/mm hh:mm): …\" "
+                         f"com a do laudo; sem hora no laudo, \"Gaso (?): …\": {txt[:60]}")
 
     dieta = [it for rot, its in (ficha.get("infusoes") or []) if rot.strip().upper() == "DIETA" for it in its]
     if any(TNE.search(it) for it in dieta) and not any(AGUA.search(it) for it in dieta):

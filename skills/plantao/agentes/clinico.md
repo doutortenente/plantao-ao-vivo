@@ -43,6 +43,9 @@ Um arquivo por leito, `$W/agentes/clinico-LXX.json`:
 
 - **Fato dito pelo Dr. vale por cima de qualquer fonte** (ex.: alergia confirmada por ele).
 - Zero alucinação: sem fonte, não escreve. Nada de `(revisar)`, de seta ou de símbolo decorativo.
+- Gasometria: só pH, pCO2, pO2, HCO3, BE, SatO2 e lactato (linha Gaso do BRIEFING). Na, K, Hb, Hct e glicose do
+  gasômetro não existem para a análise: não se comparam com o soro e não viram hipótese, alerta nem aviso
+  (05/12/2026: "Na 126 da gaso x 137 do soro, amostra diluída?" foi erro).
 - Sem justificativa no plano e sem "Mantenho cuidados intensivos". Dose só quando está na prescrição.
 - Não calcula nada: D de ATB e dia de UTI são do motor (escreva `(I: dd/mm)` se a data estiver escrita).
 - Janela real: os vitais e o balanço cobrem o que a folha cobre (ex.: 07 - 19 h). Nunca escreva "24 h" sem ter.

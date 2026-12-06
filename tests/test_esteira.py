@@ -308,7 +308,7 @@ class Montar(unittest.TestCase):
     def test_laboratorio_lido_e_da_ficha(self):
         _, l, _ = self.montado()
         self.assertEqual(l["laboratorio"], ["HB: 10,8 g/dl", "LEUCO: 18.400 /mm3", "CR: 1,7 mg/dl | K: 4,8",
-                                            "Gaso: Lactato 3,1"])
+                                            "Gaso (?): Lactato 3,1"])
         self.assertEqual(l["ficha"]["lab"], ["Hb 10,8 | Leuco 18.400", "Cr 1,7", "K 4,8", "Lactato 3,1"])
         exemplo = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
         curto = montar.lab_curto(exemplo["leitos"][0]["laboratorio"])

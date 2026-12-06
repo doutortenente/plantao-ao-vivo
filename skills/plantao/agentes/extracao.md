@@ -56,7 +56,10 @@ Um arquivo por leito, `$W/agentes/extracao-LXX.json`: um objeto `leito` do contr
   manuscrito incorporado; dose só como escrita. Faltar item é erro grave.
 - **Laboratório.** O que veio do site (`labs-site.json`) já passou pelo leitor calibrado: não reescreva nem
   arredonde. Com PDF, confira o `labs72.json` no PDF. Exame de urina não é hemograma (leucócitos 765.000/ml e pH 5,0
-  são da urina). Valor duplicado no laudo costuma ser o da gasometria: vale o sérico.
+  são da urina). Gasometria: só a linha Gaso do BRIEFING (pH / pCO2 / pO2 / HCO3 / BE / SatO2 / Lactato, nesta
+  ordem), com a data e a hora da coleta no rótulo, a do laudo: `Gaso (05/12 00:34): pH …` (sem hora no laudo,
+  `Gaso (?): …`; sem a hora no rótulo, o `validar.py` não gera). Hct, Na, K, Cl, iCa, Glu, PO2/FIO2, Hb e o resto do
+  bloco GASOMETRIA não entram em `laboratorio`, em `ficha.lab` nem em `avisos`.
 - **Zero alucinação.** Ilegível = `"?"`; sem fonte, o campo fica de fora. Nada de `(revisar)` em texto.
 - **Alergia** registrada vai na primeira linha do relatório final.
 - Não roda o gerador, o sync nem o Supabase; não escreve fora de `$W/agentes/`.

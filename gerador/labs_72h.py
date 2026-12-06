@@ -7,8 +7,10 @@ data da coleta ("Data da Coleta: dd/mm/aaaa", ou o dd-mm-aa do nome), e monta o 
 (na evolução continuam sem série: labs.py). Dois exames afins dividem a linha quando cabem na coluna (Hb | Plaq,
 Ur | Cr, Na | K, Mg | P, CaI | Lac, pH | pCO2, HCO3 | Lac), medidos em Times/Liberation Serif 10 pt.
 
-Vários laudos no mesmo dia: vale a última coleta do dia (o laudo com hora mais tarde), mas o do laboratório central
-vence a gasometria de beira-leito (arquivo com "gaso" no nome) em Hb, Na e K. Para ver todas as coletas
+Vários laudos no mesmo dia: vale a última coleta do dia (o laudo com hora mais tarde). Da gasometria (bloco
+GASOMETRIA do laudo, arquivo com "gaso" no nome ou grupo "GASOMETRIA …" do painel) só entram pH, pCO2, pO2, HCO3, BE,
+SatO2 e lactato (labs.GASO; docs/BRIEFING.md, 05/12/2026): Hb, Na, K e o resto do gasômetro não entram na série, nem
+no dia que só teve gasometria. Para ver todas as coletas
 (cálcio 8/8 h, por exemplo), `--por-coleta`: um ponto por coleta e uma linha "Coletas …" com as horas.
 
 Leitura (labs.py) é BETA: conferir contra o PDF; divergência vale o PDF.
@@ -121,6 +123,8 @@ def ler(caminhos):
             avisos.append(f"{c.name}: sem data da coleta: ignorado")
             continue
         valores, av = labs.extrair(texto)
+        if "gaso" in c.name.lower():  # laudo de gasometria sem o título "GASOMETRIA" no texto
+            valores = {k: v for k, v in valores.items() if k in labs.GASO}
         avisos += [f"{c.name}: {a}" for a in av]
         if valores:
             por_leito.setdefault(m.group(1).zfill(2), []).append((quando, valores, c.name))
@@ -131,8 +135,7 @@ def ler_valores(dados):
     """JSON do painel da skill exames-navegador -> ({leito: [(datetime, {sigla: valor}, fonte)]}, avisos).
 
     Cada valor é [coleta ISO em UTC, sigla, valor, grupo do laudo]. Uma coleta por (hora da coleta, grupo), com a hora
-    de Brasília. A fonte é o grupo: a gasometria ("GASOMETRIA …") perde para o laboratório central no mesmo dia, como o
-    arquivo "gaso" dos laudos em PDF."""
+    de Brasília. Do grupo "GASOMETRIA …" só entram as siglas de labs.GASO (o leitor do n8n já filtra; aqui é a trava)."""
     por_leito, avisos = {}, []
     for p in dados.get("pacientes") or []:
         leito = str(p.get("leito") or "").strip()
@@ -147,6 +150,8 @@ def ler_valores(dados):
                 quando = datetime.fromisoformat(str(quando).replace("Z", "+00:00")).astimezone(BRASILIA)
             except (TypeError, ValueError):
                 avisos.append(f"{leito}: valor fora do formato, ignorado: {v!r}"[:200])
+                continue
+            if "GASOMETRIA" in str(grupo or "").upper() and str(sigla) not in labs.GASO:
                 continue
             coletas.setdefault((quando.replace(tzinfo=None), str(grupo or "")), {})[str(sigla)] = str(valor)
         if coletas:
@@ -165,7 +170,7 @@ def pontos(coletas, por_coleta=False, dias=3, ate=None):
     for d in datas:
         juntos = {}
         do_dia = [(q, v, n) for q, v, n in coletas if q.date() == d]
-        # gasometria de beira-leito primeiro: o laudo do laboratório central vence; entre iguais, a última coleta
+        # gasometria primeiro, depois a última coleta (a gaso só traz as siglas de labs.GASO: não disputa com o sérico)
         for q, v, n in sorted(do_dia, key=lambda x: ("gaso" not in x[2].lower(), x[0])):
             juntos.update(v)
         out.append((datetime.combine(d, datetime.min.time()), juntos))

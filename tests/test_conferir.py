@@ -56,6 +56,13 @@ class Docx(unittest.TestCase):
         self.assertIn("travessão", txt)
         self.assertIn("seta", txt)
 
+    def test_pega_nota_de_leitura_na_evolucao(self):  # 05/12/2026
+        linhas = ["Sup O2: CNAF FiO2 40 % (FiO2 das 07 h rasurada)", "PAD: 75 - 61 mmHg (17 h ilegível)",
+                  "Evacuação: não registrada"]
+        with tempfile.TemporaryDirectory() as tmp:
+            erros, _ = C.conferir_docx(docx_com(tmp, linhas), C.TAM_EVOLUCAO, evolucao=True)
+        self.assertEqual(sum("nota de leitura" in e for e in erros), 3, erros)
+
     def test_pega_cor_fonte_tamanho(self):
         with tempfile.TemporaryDirectory() as tmp:
             erros, _ = C.conferir_docx(docx_com(tmp, ["K 3,3"], fonte="Arial", tam=12, cor=True), C.TAM_EVOLUCAO)

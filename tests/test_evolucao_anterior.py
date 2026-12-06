@@ -21,10 +21,12 @@ class LerEvolucao(unittest.TestCase):
             gerar_docx.gerar_evolucoes(EXEMPLO, evo)
             leitos, avisos = EA.ler(EA.linhas_do_arquivo(evo))
         l = EXEMPLO["leitos"][0]
+        motor = gerar_docx.motor  # o Word sai com o texto limpo pelo motor (05/12/2026); o leitor devolve esse texto
         self.assertEqual(avisos, [])
-        self.assertEqual(leitos["99"]["exame_fisico"], l["exame_fisico"])
-        self.assertEqual(leitos["99"]["plano_anterior"], l["conduta"])
-        self.assertEqual(leitos["99"]["laboratorio_anterior"], l["laboratorio"])  # sem a linha CLCR do motor
+        self.assertEqual(leitos["99"]["exame_fisico"], [motor.exame_limpo(x) for x in l["exame_fisico"]])
+        self.assertEqual(leitos["99"]["plano_anterior"], motor.conduta_limpa(l["conduta"]))
+        self.assertEqual(leitos["99"]["laboratorio_anterior"],  # sem a linha CLCR do motor
+                         [motor.lab_limpo(x) for x in l["laboratorio"]])
         self.assertEqual(leitos["99"]["peso"], l["peso"])  # o peso passa de um dia para o outro
 
     def test_peso_da_linha_do_bloco(self):

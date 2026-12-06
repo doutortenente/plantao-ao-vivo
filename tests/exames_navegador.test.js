@@ -158,7 +158,7 @@ test('ler: seção Laboratório igual à do n8n, com a busca em 2 páginas', asy
     'HB: 9,30 g/dl | HT: 27,90 % | PLAQ: 250.000 /mm3',
     'LEUCO: 10.300 /mm3 (seg 81 % / bast 2 %)',
     'UR: 35,0 => 40,0 mg/dl | CR: 1,3 mg/dl | K: 4,1',
-    'Gaso: pH 7,456 / pCO2 34,2 / HCO3 24,3 / BE -3,2 / SatO2 96,2 / Lactato 2,7',
+    'Gaso (10/01 05:40): pH 7,456 / pCO2 34,2 / HCO3 24,3 / BE -3,2 / SatO2 96,2 / Lactato 2,7',
     'Outros: PCR 12,50 / INR 1.03',
   ]);
   assert.equal(site.chamadas.filter(([u]) => u === '/Lista/PesquisarResultados/').length, 2);

@@ -95,7 +95,8 @@ def rotulos_compactos(p, linha, tam=None):
 
 
 def rotulo_valor(p, linha, tam=None):
-    m = re.match(r"^(-\s)?([^:]{1,40}):(.*)$", linha)
+    # O rótulo pode ter hora entre parênteses: "Gaso (05/12 00:34):" (05/12/2026: o negrito parava no "00:").
+    m = re.match(r"^(-\s)?((?:[^:(]|\([^)]*\)){1,40}):(.*)$", linha)
     if m:
         T(p, (m.group(1) or "") + m.group(2) + ":", True, tam)
         com_flags(p, m.group(3), tam)
@@ -127,14 +128,19 @@ def gerar_evolucoes(plantao, caminho):
             if n_sec == 0:  # sinais vitais + balanço: um item por linha (29/11/2026)
                 linhas = motor.compactar(linhas)
             h = doc.add_paragraph()
-            h.paragraph_format.space_before = Pt(9); h.paragraph_format.space_after = Pt(3)
+            h.paragraph_format.space_before = Pt(7); h.paragraph_format.space_after = Pt(2)
             h.paragraph_format.keep_with_next = True
             T(h, titulo, True, tam=TAM); filete(h, E.FIO_SECAO, E.PAPEL_CINZA_SECAO)
+            if not any(l.strip() for l in linhas):  # seção sem fonte (Eventos): só o título, para ele escrever.
+                # O parágrafo vazio de 4 pt separa o fio deste título do fio do próximo (o Word junta os dois).
+                vazio = doc.add_paragraph().paragraph_format
+                vazio.line_spacing = Pt(4); vazio.space_before = vazio.space_after = Pt(0)
+                continue
             plano = titulo.startswith("Plano")
             for l in linhas:
                 if not l.strip():
                     continue
-                q = doc.add_paragraph(); q.paragraph_format.space_after = Pt(1.5)
+                q = doc.add_paragraph(); q.paragraph_format.space_after = Pt(0.5)
                 if re.match(r"^(\d+\.\s|-\s)", l):
                     q.paragraph_format.left_indent = Cm(0.5); q.paragraph_format.first_line_indent = Cm(-0.5)
                 if plano and l.startswith("- "):

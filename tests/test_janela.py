@@ -129,12 +129,29 @@ class JanelaReal(unittest.TestCase):
         r = m.compute_leito(l, {"janela": "24 h"})
         self.assertEqual(r["secoes"][0][0], "Sinais vitais 07 - 21 h + balanço 07 - 19 h:")
 
+    def test_sem_folha_de_vitais_titulo_so_do_balanco(self):
+        # 05/12/2026 L02: só veio a página do balanço; o título dizia "Sinais vitais 24 h" sem vital nenhum
+        l = {"leito": "02", "nome": "X",
+             "ganhos": [{"nome": "dieta SNE", "serie": {f"{h:02d}": 55 for h in range(7, 23)}}],
+             "perdas": [{"nome": "diurese", "serie": {"10": 500, "22": 500}}]}
+        r = m.compute_leito(l, {"janela": "24 h"})
+        self.assertEqual(r["secoes"][0][0], "Balanço 07 - 23 h:")
+
     def test_ficha_usa_a_janela_real_do_balanco(self):
         sys.path.insert(0, str(RAIZ / "gerador"))
         import ficha_cola
         l = dict(leito(SLOTS[:8]), ficha={})
         self.assertEqual(ficha_cola.janelas(l, {"janela": "24 h", "data": "28/11/2026"}, "07 - 21 h", "07 - 19 h"),
                          ("07 - 21 h", "07 - 19 h"))
+
+    def test_ficha_sem_folha_de_vitais_nao_diz_07_05(self):
+        # 05/12/2026 L02: só a página do balanço; CONTROLES saía "05/12 · 07 - 05 h" com a grade vazia
+        sys.path.insert(0, str(RAIZ / "gerador"))
+        import ficha_cola
+        l = {"leito": "02", "nome": "X", "ficha": {},
+             "perdas": [{"nome": "diurese", "serie": {"10": 500, "22": 500}}]}
+        self.assertEqual(ficha_cola.janelas(l, {"janela": "24 h", "data": "05/12/2026"}, "24 h", "07 - 23 h"),
+                         ("05/12", "07 - 23 h"))
 
 
 if __name__ == "__main__":

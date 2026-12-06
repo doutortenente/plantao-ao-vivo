@@ -105,7 +105,7 @@ test('resposta: seção Laboratório do BRIEFING, anterior => atual, janela de 3
     'HB: 10,1 => 9,30 g/dl | HT: 27,90 % | PLAQ: 250.000 /mm3',
     'LEUCO: 10.300 /mm3 (seg 81 % / bast 2 %)',
     'UR: 40,0 mg/dl | CR: 1,3 mg/dl | K: 4,1',
-    'Gaso: pH 7,456 / pCO2 34,2 / HCO3 24,3 / BE -3,2 / SatO2 96,2 / Lactato 2,7',
+    'Gaso (10/01 05:40): pH 7,456 / pCO2 34,2 / HCO3 24,3 / BE -3,2 / SatO2 96,2 / Lactato 2,7',
     'Outros: PCR 12,50 / INR 1.03',
   ]);
   assert.deepEqual(p.coletas.HB, { atual: '10/01 00:20', anterior: '09/01 00:00' });

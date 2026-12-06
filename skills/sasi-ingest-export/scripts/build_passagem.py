@@ -327,6 +327,119 @@ def _eh_vm(sup):
     return bool(sup) and bool(re.search(r"\bVM\b|ventila|TQT.*(PCV|VCV|PSV)|IOT", sup, re.I))
 
 
+def _sup_linha_propria(sup):
+    """'Sup O2:' em linha própria depois do Dx: VM e também VNI/BiPAP/CPAP (05/12/2026: "TQT em BiPAP" e "CNAF ·
+    VNI" entre parênteses no fim do SpO2 deixavam a linha ilegível). AA, cateter, máscara e CNAF sozinho continuam
+    entre parênteses. O peso predito e o VC alvo seguem só para VM (`_eh_vm`)."""
+    return _eh_vm(sup) or (bool(sup) and bool(re.search(r"\b(VNI|BiPAP|CPAP)\b", sup, re.I)))
+
+
+# ── texto do laboratório e do exame físico (05/12/2026: "melhore a formatação … qualidade do texto") ─────────────
+# Gaso: só os 7 da linha Gaso do BRIEFING, nesta ordem. O resto que o gasômetro imprime (Na, K, Hb, Hct, Glu, P/F…)
+# sai da linha mesmo que a extração o tenha copiado.
+_GASO = (("pH", r"ph"), ("pCO2", r"pco2"), ("pO2", r"po2"), ("HCO3", r"hco3-?"), ("BE", r"be(-?ecf)?"),
+         ("SatO2", r"sato2|so2%?|sat"), ("Lactato", r"lactato|lac"))
+# Decimais: "9,70" => "9,7", "137,0" => "137"; CR, K e MG guardam uma casa ("1,0").
+_LAB_PADRAO = re.compile(r"^(HB|HT|PLAQ|LEUCO|UR|CR|NA|K|MG|CAI|P)\s*:", re.I)
+_UMA_CASA = {"CR", "K", "MG"}
+
+
+def _gaso_limpa(linha):
+    # o rótulo fica como veio, com a data e a hora da coleta: "Gaso (05/12 00:34):", "Gaso A (05/12 00:34):"
+    m = re.match(r"^(Gaso\b[^:(]*(?:\([^)]*\))?\s*:)\s*(.*)$", linha)
+    if not m:
+        return linha
+    achados = {}
+    for item in re.split(r"\s+[/|]\s+", m.group(2).strip()):
+        km = re.match(r"^(\S+)\s+(.+)$", item.strip())
+        if not km:
+            continue
+        chave = checagens._sem_acento(km.group(1)).replace(" ", "")
+        for nome, padrao in _GASO:
+            if nome not in achados and re.fullmatch(padrao, chave):
+                achados[nome] = km.group(2).strip()
+                break
+    if not achados:
+        return linha
+    return m.group(1) + " " + " / ".join(f"{n} {achados[n]}" for n, _ in _GASO if n in achados)
+
+
+def _sem_zeros(rotulo, txt):
+    def curto(m):
+        dec = m.group(2).rstrip("0")
+        if dec:
+            return f"{m.group(1)},{dec}"
+        return f"{m.group(1)},0" if rotulo in _UMA_CASA else m.group(1)
+    return re.sub(r"\b(\d+),(\d+)\b", curto, txt)
+
+
+def lab_limpo(linha):
+    """Linha do bloco Laboratório como a evolução imprime: Gaso com os 7 itens; HB/LEUCO/UR sem zero à direita."""
+    linha = re.sub(r"\s+", " ", str(linha)).strip()
+    if linha.lower().startswith("gaso"):
+        return _gaso_limpa(linha)
+    if not _LAB_PADRAO.match(linha):
+        return linha
+    partes = []
+    for seg in linha.split(" | "):
+        m = re.match(r"^([A-Za-z0-9]+)(\s*:\s*)(.*)$", seg)
+        partes.append(m.group(1) + m.group(2) + _sem_zeros(m.group(1).upper(), m.group(3)) if m else seg)
+    return " | ".join(partes)
+
+
+# Exame físico copiado da evolução anterior: rótulos como ele escreveu (são os do prontuário daquele paciente); o
+# motor só tira tab e espaço duplo, acerta o " // " entre achados e fecha com ponto.
+def exame_limpo(linha):
+    linha = re.sub(r"\s+", " ", str(linha)).strip()
+    if not linha:
+        return linha
+    m = re.match(r"^(-\s*)?([^:]{1,40}):\s*(.*)$", linha)
+    pre, rot, corpo = (m.group(1) or "", m.group(2).strip() + ": ", m.group(3)) if m else ("", "", linha)
+    corpo = re.sub(r"\s*//\s*", " // ", corpo).strip()
+    if corpo and corpo[-1] not in ".;:!":
+        corpo += "."
+    return (pre + rot + corpo).rstrip()
+
+
+def _partes_fora_de_parenteses(txt, sep=";"):
+    partes, nivel, atual = [], 0, ""
+    for c in txt:
+        nivel += (c == "(") - (c == ")")
+        if c == sep and nivel == 0:
+            partes.append(atual)
+            atual = ""
+        else:
+            atual += c
+    return [p.strip() for p in partes + [atual] if p.strip()]
+
+
+def conduta_limpa(linhas):
+    """Plano como o BRIEFING manda (05/12/2026, "quebra de linhas"): item com uma ordem fica na linha do tema; com
+    duas ou mais ("2. Tema: a; b."), cada ordem vai para o seu "- ". Profilaxias ficam numa linha só."""
+    out = []
+    for l in (re.sub(r"\s+", " ", str(x)).strip() for x in linhas):
+        if l.startswith("- "):  # um "- " com duas ordens vira dois
+            partes = _partes_fora_de_parenteses(l[2:])
+            if len(partes) < 2:
+                out.append(l)
+                continue
+            fim = "." if l.endswith(".") else ";"
+            for i, p in enumerate(partes):
+                p = p.rstrip(".;")
+                out.append(f"- {p[:1].upper()}{p[1:]}{fim if i == len(partes) - 1 else ';'}")
+            continue
+        m = re.match(r"^(\d+\.\s[^:]{1,40}:)\s*(.+)$", l)
+        partes = _partes_fora_de_parenteses(m.group(2)) if m else []
+        if not m or len(partes) < 2 or re.match(r"^\d+\.\s*Profilaxia", l, re.I):
+            out.append(l)
+            continue
+        out.append(m.group(1))
+        for i, p in enumerate(partes):
+            p = p.rstrip(".;")
+            out.append(f"- {p[:1].upper()}{p[1:]}{'.' if i == len(partes) - 1 else ';'}")
+    return out
+
+
 # ── peso: o que depende dele (peso.py e bic.py fazem a conta; aqui só o texto) ───────────────────────────────────
 def _calc_peso(leito, meta, vm):
     """Linha 'Peso: …' do bloco e os dados para a ficha. Sem peso -> (None, {}, [])."""
@@ -469,6 +582,7 @@ def compute_leito(leito, meta=None):
     linhas = []
     sup = leito.get("sup_o2")
     vm = _eh_vm(sup)
+    propria = _sup_linha_propria(sup)
     for nm in ORDEM_VITAIS:
         if nm not in vitais:
             continue
@@ -479,14 +593,14 @@ def compute_leito(leito, meta=None):
         else:
             val = f"{tmax} - {tmin}"
         linha = f"{nm}: {val} {UNID[nm]}"
-        if nm == "SpO2" and sup and not vm:
+        if nm == "SpO2" and sup and not propria:
             linha += f" ({sup})"
         if flags:
             linha += " " + " ".join(flags)
         linhas.append(linha)
-        if nm == "Dx" and sup and vm:
+        if nm == "Dx" and sup and propria:
             linhas.append(f"Sup O2: {sup}")
-    if sup and vm and "Dx" not in vitais:
+    if sup and propria and "Dx" not in vitais:
         linhas.append(f"Sup O2: {sup}")
     calculadas = []  # linhas que o motor escreveu a partir do peso e das bombas (a ficha não as lê como célula)
     l_peso, dados, av = _calc_peso(leito, meta, vm)
@@ -540,18 +654,32 @@ def compute_leito(leito, meta=None):
         b = bal["balanco"]
         linhas.append(f"BH: {'+' if b >= 0 else '-'} {_fmt(abs(b))} ml")
 
-    secoes = [(f"{TITULOS['vitais']} {jan}:" if jan_bal == jan
-               else f"Sinais vitais {jan} + balanço {jan_bal}:", linhas)]
+    if tem_bal and not any(nm in (vitais or {}) for nm in ORDEM_VITAIS):
+        # 05/12/2026 L02: a página dos sinais vitais não veio e o título dizia "Sinais vitais 24 h" sem vital nenhum
+        titulo = f"Balanço {jan_bal}:"
+    elif jan_bal == jan:
+        titulo = f"{TITULOS['vitais']} {jan}:"
+    else:
+        titulo = f"Sinais vitais {jan} + balanço {jan_bal}:"
+    secoes = [(titulo, linhas)]
     clcr = None
     # 21/11/2026: a evolução sai sem "Terapias vigentes" (a ficha-cola já traz a prescrição). O campo `terapias`
     # continua no JSON: o motor conta os dias de ATB nele e as checagens o leem.
     for chave in ("laboratorio", "exame_fisico", "evolucao", "impressao", "conduta"):
         cont = leito.get(chave)
         if not cont:
+            if chave == "evolucao":  # 05/12/2026: as 6 seções sempre; sem fonte, o título fica para ele escrever
+                secoes.append((TITULOS[chave], []))
             continue
         if isinstance(cont, str):
             cont = cont.split("\n")
         cont = list(cont)
+        if chave == "laboratorio":
+            cont = [lab_limpo(c) for c in cont]
+        if chave == "exame_fisico":
+            cont = [exame_limpo(c) for c in cont]
+        if chave == "conduta":
+            cont = conduta_limpa(cont)
         if chave == "impressao":
             cont = [c if re.match(r"^\d+\.", c) else f"{i}. {c}" for i, c in enumerate(cont, 1)]
         if chave == "laboratorio" and dados:
