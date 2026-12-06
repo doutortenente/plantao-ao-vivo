@@ -9,6 +9,9 @@ janela e rotula pela janela REAL (28/11/2026): folha até 19 h → "07 - 19 h" (
 19–05 h → título "19 - 05 h" e ALERTA (erro de 11/10/2026); hora faltando no meio de 24 h → aviso. Vitais e balanço
 com coberturas diferentes saem separados, e as horas do débito saem das células do balanço (sem `horas_balanco`).
 Recorte de turno só com `meta.recorte` (ou `janela` do leito) quando ele pedir.
+`meta.turno: "noturno"` (2ª parte do plantão de 24 h) sem recorte = 07 - 19 h (06/12/2026): o `preparar` corta as
+séries por hora (aferições de 07 a 19 h, células de 07 a 18 h); não é preciso `janela`, `recorte` nem
+`horas_balanco`. Admissão no dia: a janela começa na hora da admissão (`admissao_uti` = `meta.data`), sem aviso.
 Campo sem fonte → omitido. Ilegível → `"?"` dentro da série.
 
 ```jsonc
@@ -92,7 +95,7 @@ do app de calculadoras: 30 a 250 kg, 120 a 230 cm. Peso com mais de 30 dias vira
 calculado e o bloco sai como antes. O `evolucao_anterior.py` devolve o peso da linha "Peso:" da véspera:
 não redigitar. Com ele, o motor (`peso.py`) escreve:
 
-- `Peso: 66 kg (EcoTT, 06/12/2025) | Altura: 153 cm` e, em VM, `| Peso predito: 46 kg (VC 6 - 8 ml/kg: 276 - 368 ml)`
+- `Peso: 66 kg | Altura: 153 cm` e, em VM, `| Peso predito: 46 kg (VC 6 - 8 ml/kg: 276 - 368 ml)`
   (ARDSNet: 50 ou 45,5 + 0,91 x (altura - 152,4)). Em VM sem altura: aviso.
 - `Débito urinário: 0,38 ml/kg/h em 12 h [KDIGO 2 pelo débito]`, logo abaixo da Diurese: a média da janela; KDIGO
   pelo débito (< 0,5 em 6 h = 1, em 12 h = 2; < 0,3 em 24 h = 3), nunca pela creatinina. Horas: `horas_balanco` (leito

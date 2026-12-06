@@ -60,6 +60,8 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
 3. **Folhas de controle.** Ler os PNG que o `preparar.py` gerou (150 dpi visão geral, metades a 300 dpi).
    Transcrever as 12 aferições (07 h a 05 h) **com a hora** (`{"07": 146, "09": 126, …}`) — **janela 24 h é o padrão**,
    e o motor confere pelas horas (faltou o diurno = ALERTA). Balanço: transcrever as CÉLULAS, também com a hora.
+   **Evolução noturna** (2ª parte do plantão de 24 h, `meta.turno: "noturno"`): vitais e balanço de **07 - 19 h**;
+   transcrever a folha inteira, o motor corta (06/12/2026).
 4. **Prescrição.** Ler cada página; incorporar o manuscrito (riscado, "suspenso", "modificado"). Doses só como
    escritas. A ficha leva TODOS os itens, um por linha, por sistema (pele, tópicos e sintomáticos também); o que é
    ACM ("a critério médico", a princípio suspenso) vai no bloco ACM; IBP vai em PROFILAXIA (TEV + LAMG). Cada bomba da tabela das calculadoras (DVA, sedação, BNM) vai para `infusoes_continuas` com a diluição

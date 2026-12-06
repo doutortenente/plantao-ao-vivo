@@ -27,7 +27,7 @@ class LerEvolucao(unittest.TestCase):
         self.assertEqual(leitos["99"]["plano_anterior"], motor.conduta_limpa(l["conduta"]))
         self.assertEqual(leitos["99"]["laboratorio_anterior"],  # sem a linha CLCR do motor
                          [motor.lab_limpo(x) for x in l["laboratorio"]])
-        self.assertEqual(leitos["99"]["peso"], l["peso"])  # o peso passa de um dia para o outro
+        self.assertEqual(leitos["99"]["peso"], {k: l["peso"][k] for k in ("kg", "altura_cm")})  # o peso passa de um dia para o outro
 
     def test_peso_da_linha_do_bloco(self):
         texto = """LEITO 11 — FULANA

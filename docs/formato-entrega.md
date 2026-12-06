@@ -21,7 +21,7 @@ Cabeçalho: `LEITO XX  NOME COMPLETO` e, embaixo, `idade/sexo · dia de UTI · E
 
 Seções, nesta ordem e só estas:
 
-1. Sinais vitais + balanço (janela real; o padrão é 24 h) — um item por linha, com o Débito urinário na linha da
+1. Sinais vitais + balanço (janela real; o padrão é 24 h na diurna e 07 - 19 h na noturna) — um item por linha, com o Débito urinário na linha da
    Diurese, sem "Ingesta hídrica" (29/11/2026; de 02/11 a 28/11 foi uma linha só)
 2. Laboratório — séries com " => "; UR e CR seriais na linha dos eletrólitos, que vão sem série (02/11/2026)
 3. Exame físico — copiado da evolução anterior (ele altera ao "canetar")

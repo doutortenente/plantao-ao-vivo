@@ -449,8 +449,7 @@ def _calc_peso(leito, meta, vm):
     avisos = []
     idade, sexo = PESO.idade_sexo(leito.get("idade_sexo"))
     dados = {"peso": p, "idade": idade, "sexo": sexo, "pp": None, "vc": None}
-    origem = ", ".join(x for x in (p["fonte"], p["data"]) if x)
-    partes = [f"Peso: {_fmt(p['kg'])} kg" + (f" ({origem})" if origem else "")]
+    partes = [f"Peso: {_fmt(p['kg'])} kg"]
     if not sexo:
         avisos.append("`idade_sexo` fora do formato \"90F\": peso predito e ClCr não calculados")
     if p["altura_cm"]:
@@ -565,6 +564,9 @@ def _calc_clcr(lab, dados, trs=False):
 # ── montagem por leito (estrutura usada pelo texto E pelo gerador .docx) ────
 def compute_leito(leito, meta=None):
     meta = meta or {}
+    if evolucao_noturna(leito, meta):  # 07 - 19 h; o preparar já cortou, aqui é para quem chama direto
+        leito = copy.deepcopy(leito)
+        recorta_dia(leito)
     avisos = list(leito.get("avisos", []))
     nome = leito.get("nome") or leito.get("iniciais", "?")
     ini = leito.get("iniciais")
@@ -757,10 +759,80 @@ def _completa(inicio, fim):
     return inicio <= 1 and fim >= 22
 
 
+# 06/12/2026 (regra dele): a evolução NOTURNA traz sinais vitais e balanço de 07 - 19 h do dia: aferições de 07 a
+# 19 h e células de balanço de 07 a 18 h (12 h). A folha chega inteira (fotografada às ~23 h) e o motor corta. Em
+# 05/12 a noite saiu "07 - 21 h", "07 - 23 h" e balanço fechado em hora solta, e foi rejeitada. A diurna segue 24 h.
+VIT_FIM_DIA, BAL_FIM_DIA = _pos("19"), _pos("18")
+
+
+def evolucao_noturna(leito, meta):
+    """Turno noturno sem recorte pedido (janela 24 h ou nenhuma): vitais e balanço de 07 - 19 h."""
+    turno = str(leito.get("turno") or (meta or {}).get("turno") or "").strip().lower()
+    pedida = str(leito.get("janela") or (meta or {}).get("janela") or "24 h").strip()
+    return (turno == "noturno" and not (leito.get("recorte") or (meta or {}).get("recorte"))
+            and bool(re.fullmatch(r"24\s*h(oras)?", pedida, re.I)))
+
+
+def recorta_dia(leito):
+    """Corta a folha em 07 - 19 h, no próprio leito: aferição de 07 a 19 h, célula de balanço de 07 a 18 h. Série
+    sem hora (lista, max/min) não dá para cortar: fica e vira aviso. Devolve os avisos."""
+    avisos = []
+    vit = leito.get("vitais")
+    if isinstance(vit, dict):
+        for nm, dados in list(vit.items()):
+            if por_hora(dados):
+                manter = {k: v for k, v in dados.items() if _pos(_hora(k)) <= VIT_FIM_DIA}
+                if manter:
+                    vit[nm] = manter
+                else:
+                    del vit[nm]
+            elif dados:
+                avisos.append(f"{nm} sem hora: não deu para cortar em 07 - 19 h (a série entrou inteira)")
+    for lado in ("ganhos", "perdas"):
+        itens = leito.get(lado)
+        if not isinstance(itens, list):
+            continue
+        novos = []
+        for it in itens:
+            if isinstance(it, dict) and por_hora(it.get("serie")):
+                manter = {k: v for k, v in it["serie"].items() if _pos(_hora(k)) <= BAL_FIM_DIA}
+                if not manter:
+                    continue
+                it = dict(it, serie=manter)
+            elif isinstance(it, dict):
+                avisos.append(f"{it.get('nome', lado)} sem célula por hora: não deu para cortar em 07 - 19 h")
+            novos.append(it)
+        leito[lado] = novos
+    return avisos
+
+
+def _admitido_no_dia(leito, meta):
+    data = _data((meta or {}).get("data"))
+    adm = _data(leito.get("admissao_uti"), data) if data else None
+    return bool(adm and adm == data)
+
+
+def _janela_dia(leito, meta, horas):
+    """Janela da evolução noturna (o preparar já cortou a folha em 07 - 19 h). Folha começando depois das 07 h ou
+    acabando antes das 19 h: a janela real, com aviso (a admissão no dia não é aviso)."""
+    if not horas:
+        return "07 - 19 h", []
+    cob = cobertura(leito)
+    ini, fim = cob["vit_inicio"], min(cob["vit_fim"], VIT_FIM_DIA)
+    real = f"{_hora_da_pos(ini)} - {_hora_da_pos(fim)} h"
+    avisos = []
+    if ini > 1 and not _admitido_no_dia(leito, meta):  # folha de hora par (08 - 18 h) não é aviso
+        avisos.append(f"janela real {real}: a folha do dia começa às {_hora_da_pos(ini)} h")
+    if fim < VIT_FIM_DIA - 1:
+        avisos.append(f"janela real {real}: a folha do dia termina às {_hora_da_pos(fim)} h")
+    return real, avisos
+
+
 def janela_efetiva(leito, meta):
     """Janela do título. Folha completa (07 a 05 h): "24 h". Folha parcial: a janela real ("07 - 19 h"); se faltou
     o começo (o diurno), ALERTA (erro de 11/10/2026); se só não chegou ao fim (noturno em curso), aviso. Recorte de
-    turno pedido (meta.recorte ou leito.janela diferente de 24 h) é respeitado como está."""
+    turno pedido (meta.recorte ou leito.janela diferente de 24 h) é respeitado como está. Evolução noturna: 07 - 19 h
+    (06/12/2026)."""
     avisos = []
     declarada = leito.get("janela") or meta.get("janela") or "24 h"
     if re.fullmatch(r"24\s*h(oras)?", str(declarada).strip(), re.I):  # "24h", "24 horas": o mesmo pedido
@@ -777,6 +849,9 @@ def janela_efetiva(leito, meta):
             sem_hora.append(nm)
     if declarada != "24 h" or recorte:
         return declarada, avisos
+    if evolucao_noturna(leito, meta):
+        jan, av = _janela_dia(leito, meta, horas)
+        return jan, avisos + av
     if not horas:
         if sem_hora:
             avisos.append("séries sem hora: o motor não conferiu se a janela de 24 h está completa")
@@ -930,6 +1005,8 @@ def preparar(payload):
         data = None
     for leito in leitos:
         L = f"L{leito.get('leito', '?')}"
+        if evolucao_noturna(leito, meta):  # 06/12/2026: noite = vitais e balanço de 07 - 19 h; o resto da folha sai
+            avisos += [f"{L}: {a}" for a in recorta_dia(leito)]
         avisos += _dia_uti(leito, data, L)
         calculados, textos = {}, []  # textos: (onde, lista, índice) para conferir "(Dn)" e "D?" depois
 
