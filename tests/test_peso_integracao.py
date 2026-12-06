@@ -42,7 +42,7 @@ NAIR = {
               "vigiar": ["a", "b", "c"], "lab": ["Ur 84,4 | Cr 1,5"]},
 }
 
-PESO = "Peso: 66 kg | Altura: 153 cm | Peso predito: 46 kg (VC 6 - 8 ml/kg: 276 - 368 ml)"
+PESO = "Peso: 66 kg (EcoTT, 06/12/2025) | Altura: 153 cm | Peso predito: 46 kg (VC 6 - 8 ml/kg: 276 - 368 ml)"
 DEBITO = "Débito urinário: 0,38 ml/kg/h em 12 h [KDIGO 2 pelo débito]"
 NORA = "Noradrenalina: 16 mg/250 ml (64 mcg/ml), 3 => 2 ml/h (0,05 => 0,03 mcg/kg/min)"
 DOBUTA = "Dobutamina: 1.000 mg/250 ml (4.000 mcg/ml), 5 ml/h (5,05 mcg/kg/min)"
@@ -153,7 +153,7 @@ class Evolucao(unittest.TestCase):
 
     def test_sem_vm_nao_mostra_vc(self):
         _, linhas, _ = bloco(*leito(lambda l, m: l.__setitem__("sup_o2", "AA")))
-        self.assertIn("Peso: 66 kg | Altura: 153 cm", linhas)
+        self.assertIn("Peso: 66 kg (EcoTT, 06/12/2025) | Altura: 153 cm", linhas)
 
     def test_sem_peso_nada_por_kg(self):
         r, linhas, sec = bloco(*leito(lambda l, m: l.pop("peso")))

@@ -65,8 +65,7 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
 4. **Prescrição.** Ler cada página; incorporar o manuscrito (riscado, "suspenso", "modificado"). Doses só como
    escritas. A ficha leva TODOS os itens, um por linha, por sistema (pele, tópicos e sintomáticos também); o que é
    ACM ("a critério médico", a princípio suspenso) vai no bloco ACM; IBP vai em PROFILAXIA (TEV + LAMG). Cada bomba da tabela das calculadoras (DVA, sedação, BNM) vai para `infusoes_continuas` com a diluição
-   da prescrição (droga, ampolas, diluente): a dose por kg é do motor. Peso: a linha sai só com o número (`Peso: 90 kg`), sem fonte nem data
-   (06/12/2026). O Claude CAÇA o peso no material, como os
+   da prescrição (droga, ampolas, diluente): a dose por kg é do motor. Peso: o Claude CAÇA no material, como os
    outros dados-chave (folha de controle, prescrição, evolução anterior, admissão, laudo de EcoTT): nunca pede ao
    Dr. Não achou
    em lugar nenhum: o leito sai sem conta por kg e isso vai uma vez para o Conferir. Pôr o plano da evolução anterior em `plano_anterior`: o motor alerta sozinho o que ele mandou suspender

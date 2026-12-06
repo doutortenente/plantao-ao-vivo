@@ -54,8 +54,6 @@ Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest
   data e a hora da coleta no rótulo, `Gaso (05/12 00:34): …` — nunca tirar. Na, K, Hb, Hct e glicose do gasômetro
   não entram em lugar nenhum nem se comparam com o soro; pH e leucócitos do exame de urina não são gaso nem
   hemograma. Regra no BRIEFING; o código cumpre (labs.py, labs_72h.py, montar_resposta.js, motor e validar.py).
-- **Peso sem fonte** (06/12/2026): na evolução, na ficha e em qualquer bloco, `Peso: 90 kg`, só o número (com
-  `| Altura` se houver). Fonte e data ficam só no JSON; nunca `(EMTN, 05/12/2026)` nem `(referido no AP)` na linha.
 - **Pendências da ficha saem das evoluções anteriores dele**: ler a evolução (o plano e as condutas) e interpretar; as
   condutas que ele ditar no plantão entram nas pendências e na prescrição da ficha.
 - **Arquivo refeito tem nome novo**: sufixo `-v2`, `-v3` (nunca o mesmo nome por cima).
