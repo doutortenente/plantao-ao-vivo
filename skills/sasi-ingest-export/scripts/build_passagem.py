@@ -449,8 +449,7 @@ def _calc_peso(leito, meta, vm):
     avisos = []
     idade, sexo = PESO.idade_sexo(leito.get("idade_sexo"))
     dados = {"peso": p, "idade": idade, "sexo": sexo, "pp": None, "vc": None}
-    origem = ", ".join(x for x in (p["fonte"], p["data"]) if x)
-    partes = [f"Peso: {_fmt(p['kg'])} kg" + (f" ({origem})" if origem else "")]
+    partes = [f"Peso: {_fmt(p['kg'])} kg"]
     if not sexo:
         avisos.append("`idade_sexo` fora do formato \"90F\": peso predito e ClCr não calculados")
     if p["altura_cm"]:

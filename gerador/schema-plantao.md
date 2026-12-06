@@ -95,7 +95,7 @@ do app de calculadoras: 30 a 250 kg, 120 a 230 cm. Peso com mais de 30 dias vira
 calculado e o bloco sai como antes. O `evolucao_anterior.py` devolve o peso da linha "Peso:" da véspera:
 não redigitar. Com ele, o motor (`peso.py`) escreve:
 
-- `Peso: 66 kg (EcoTT, 06/12/2025) | Altura: 153 cm` e, em VM, `| Peso predito: 46 kg (VC 6 - 8 ml/kg: 276 - 368 ml)`
+- `Peso: 66 kg | Altura: 153 cm` e, em VM, `| Peso predito: 46 kg (VC 6 - 8 ml/kg: 276 - 368 ml)`
   (ARDSNet: 50 ou 45,5 + 0,91 x (altura - 152,4)). Em VM sem altura: aviso.
 - `Débito urinário: 0,38 ml/kg/h em 12 h [KDIGO 2 pelo débito]`, logo abaixo da Diurese: a média da janela; KDIGO
   pelo débito (< 0,5 em 6 h = 1, em 12 h = 2; < 0,3 em 24 h = 3), nunca pela creatinina. Horas: `horas_balanco` (leito
