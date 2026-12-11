@@ -101,12 +101,15 @@ Admissão de leito novo: só `.claude/skills/admissao-uti/SKILL.md` (não a `sas
   do Kedro). Mapa completo no `README.md`.
 - Bibliotecas travadas no `uv.lock`. Todo comando roda **na raiz do repositório**, com `uv run` na frente.
 - Sessão na nuvem do Claude Code: ao começar, o gancho de `.claude/settings.json` roda `scripts/preparar_nuvem.sh`
-  (LibreOffice, poppler, fonte Liberation, as bibliotecas e o leitor de PDF do comando `exames`). Se faltar `soffice` ou `pdfinfo`, o gancho não rodou
-  nessa sessão: rodar `bash scripts/preparar_nuvem.sh --aqui` antes de qualquer outra coisa. Esse mesmo script serve
-  de script de preparo do ambiente de nuvem dele, se ele pedir para gravar lá.
+  (LibreOffice, poppler, fonte Liberation, as bibliotecas e o leitor de PDF do comando `exames`). Se faltar
+  `soffice` ou `pdfinfo`, o gancho não rodou nessa sessão: rodar `bash scripts/preparar_nuvem.sh --aqui` antes de
+  qualquer outra coisa. Esse mesmo script serve de script de preparo do ambiente de nuvem dele, se ele pedir para
+  gravar lá.
 - No Tijolão: depois de atualizar o repositório, `uv sync` uma vez (põe as bibliotecas numa `.venv` dentro da pasta
-  do repositório, sem mexer no Python do sistema). O `scripts/preparar_nuvem.sh` não faz nada lá sem o `--aqui`:
-  instalar programa no computador dele, só com ele pedindo.
+  do repositório, sem mexer no Python do sistema). O comando `exames` só serve onde as chaves do site estão no
+  ambiente; para usá-lo no Tijolão, `npm ci --omit=optional --prefix n8n/exames` uma vez (pede Node 22). O
+  `scripts/preparar_nuvem.sh` não faz nada lá sem o `--aqui`: instalar programa no computador dele, só com ele
+  pedindo.
 
 ## Entrega
 
