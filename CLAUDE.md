@@ -148,6 +148,12 @@ vírgula não passa no `--params`: usar os comandos diretos do fim desta seção
    Consultar (só leitura, SQL): `uv run python -m plantao_ao_vivo.banco.consulta "SELECT plantao, leito, nome FROM
    leitos"`; sem a consulta, diz onde o banco está e quantos plantões tem. Tabelas: `plantoes`, `leitos` (coluna
    `dados` = o leito do JSON; `texto` = o bloco da evolução) e `exames` (uma linha por valor, com a coleta).
+6. SASI, só quando ele pedir ("deploy", "salvar no Supabase"): `uv run kedro run --pipelines=sasi --params=pasta=$W`
+   escreve `$W/sasi/leito-NN.json` com os números que o motor contou (uma linha por sinal vital para a tabela
+   `janelas_24h`, e os campos `hemo` e `renal` da evolução), já com os nomes de campo do SASI. O comando só
+   escreve arquivo: não grava no Supabase. A gravação continua sendo a da skill `sasi-ingest-export`, que usa esses
+   números em vez de contar de novo. Cada aviso do comando (janela que não é de 24 h, vital sem as aferições uma a
+   uma, aferição ilegível) é para ser decidido antes de gravar.
 
 Admissão: `uv run python -m plantao_ao_vivo.gerador.gerar_admissao nota.txt saida/`. Sai em A4, margens 1,25 / 1,34 /
 2,5 cm, com o nome `DD-MM-AA-utiN-admissao-leitoLL.docx`.

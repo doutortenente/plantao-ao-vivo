@@ -9,9 +9,10 @@ from __future__ import annotations
 
 from kedro.pipeline import Pipeline
 
-from plantao_ao_vivo.pipelines import calcular, gerar, guardar, preparar, validar
+from plantao_ao_vivo.pipelines import calcular, gerar, guardar, preparar, sasi, validar
 
-COMANDOS = {"preparar": preparar, "validar": validar, "calcular": calcular, "gerar": gerar, "guardar": guardar}
+COMANDOS = {"preparar": preparar, "validar": validar, "calcular": calcular, "gerar": gerar, "guardar": guardar,
+            "sasi": sasi}
 PADRAO = "gerar"
 
 

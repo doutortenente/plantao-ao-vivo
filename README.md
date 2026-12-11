@@ -51,6 +51,7 @@ uv run kedro run --pipelines=validar  --params=pasta=<pasta>                    
 uv run kedro run --pipelines=calcular --params=pasta=<pasta>                      # só a conta (prévia do texto)
 uv run kedro run --params=pasta=<pasta>                                           # valida, gera, confere e entrega
 uv run kedro run --pipelines=guardar  --params=pasta=<pasta>                      # guarda o plantão no banco
+uv run kedro run --pipelines=sasi     --params=pasta=<pasta>                      # números para o SASI (só arquivo)
 uv run python -m plantao_ao_vivo.banco.consulta "SELECT plantao, leito, nome FROM leitos"   # consulta o banco (só lê)
 uv run python -m plantao_ao_vivo.gerador.gerar_admissao nota.txt saida/           # admissão (A4)
 ```
@@ -74,10 +75,11 @@ src/plantao_ao_vivo/            o código, num pacote só
   exames/                       labs.py (laudo em PDF, BETA) e labs_72h.py (série de 72 h da ficha-cola)
   gerador/                      gerar_docx.py (evolução + ficha-cola), ficha_cola.py, estilo.py, conferir.py,
                                 gerar_admissao.py (admissão em A4) e office.py (LibreOffice)
-  entrega/                      entrega.py (histórico, diff por leito e mensagem.md) e plantao_sync.py (OneDrive)
+  entrega/                      entrega.py (histórico, diff por leito e mensagem.md), plantao_sync.py (OneDrive)
+                                e sasi.py (os números do plantão com os nomes de campo do SASI, em arquivo)
   banco/                        os plantões guardados num arquivo DuckDB: carga.py (guardar) e consulta.py (ler, SQL)
   etapas.py                     as etapas do plantão, uma função cada (ler, validar, gerar, calcular, conferir, entregar)
-  pipelines/                    os comandos do Kedro: preparar, validar, calcular, gerar e guardar
+  pipelines/                    os comandos do Kedro: preparar, validar, calcular, gerar, guardar e sasi
 conf/                           configuração do Kedro: onde fica a pasta do plantão e o que cada comando lê e grava
 data/exemplo/plantao.json       caso fictício para teste (data/plantao/ é a pasta padrão de trabalho, fora do git)
 scripts/preparar_nuvem.sh       deixa a máquina pronta (LibreOffice, poppler, fonte, rclone, bibliotecas): nuvem e CI

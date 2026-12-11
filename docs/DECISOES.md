@@ -186,6 +186,17 @@ configurar o ambiente na nuvem. O que mudou, na ordem em que foi feito:
    38 bibliotecas, 1,7 s a mais para abrir e envio de telemetria ligado por padrão, e não trocava o plantão inteiro
    de uma vez (carrega tabela por tabela e não esvazia o que deixou de existir). O DuckDB direto faz isso em uma
    transação. Se um dia o destino for um banco remoto ou a origem for uma API, o dlt volta a fazer sentido.
+7. **SASI.** Comando `sasi` (`entrega/sasi.py`): escreve em `<pasta>/sasi/leito-NN.json` os números que o motor
+   contou, com os nomes de campo do SASI (linhas da `janelas_24h` e os campos `hemo` e `renal` da evolução). A
+   contagem vem de `motor.contagem_vital`, que lê a mesma série do `resumo_vital` (um teste prende os dois); as
+   horas da diurese vêm de `motor.horas_do_balanco`, a mesma regra do débito urinário. O formato foi conferido no
+   banco do SASI em 11/12/2026, só com leitura: colunas e regras da `janelas_24h`, os oito tipos, o rótulo do
+   leito (`UTI2-L02`) e a janela (07 às 07 h de Brasília, sempre 24 h nas 88 linhas que havia).
+   **O comando não grava no Supabase**, e a proposta falava em "mandar a entrega para o SASI". Três motivos: a
+   regra dele é gravar só com "deploy"; a chave do Supabase é dele e não fica no repositório; e um gravador não
+   teria como ser testado sem escrever no banco de verdade. A gravação segue pela skill `sasi-ingest-export`,
+   agora copiando os números do arquivo. Fora do arquivo, de propósito: tudo o que é texto ou julgamento (sistemas,
+   impressão, conduta, pendências, gravidade, tipo de nota) e o `confidence`.
 
 Como foi conferido: com o exemplo, a saída de antes da reforma foi guardada e comparada com a nova, tanto pelo
 comando de antes quanto pelo do Kedro. Os Word têm o mesmo XML por dentro, os PDF têm o mesmo texto e o mesmo

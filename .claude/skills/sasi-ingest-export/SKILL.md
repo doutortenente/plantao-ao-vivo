@@ -213,6 +213,17 @@ O banco ganhou tabelas novas e regras novas. O `sasi_deploy_ingest` v1 cobre só
 1. **Janela de vitais → tabela `janelas_24h`**, não mais eventos `pam_min`/`pas_min` (viraram legado).
    Max/min + contagem de excursões saem do `build_passagem.py` (o LLM não conta). Reprocessar a mesma folha
    não duplica (chave única por paciente+tipo+fim da janela).
+   **Com o JSON do plantão** (fluxo de `.claude/skills/plantao`), esses números já saem em arquivo:
+   `uv run kedro run --pipelines=sasi --params=pasta=$W` escreve `$W/sasi/leito-NN.json` com as linhas de
+   `janelas_24h` (`tipo`, `janela_inicio`, `janela_fim`, `valor_max`, `valor_min`, `n_total`, `n_fora_*`,
+   `limiar_*`, `source_text` = a linha do motor) e, em `evolucao_snapshot`, `data_plantao`, `turno`, `hemo`
+   (`pa_sys_*`, `pa_dia_*`, `pam1` = mínimo, `pam2` = máximo, `fc_*`) e `renal` (`diurese`, `diureseHoras`,
+   `bh`). Copiar daí, sem contar de novo. O comando **não grava no Supabase**: a gravação continua só depois do
+   "deploy" do Dr. Falta preencher na hora de gravar: `paciente_id` (achar pelo `target.leito`), `confidence` e
+   tudo o que é texto ou julgamento (sistemas, impressão, conduta, pendências, gravidade, tipo de nota). Ler os
+   `warnings` do arquivo antes: janela que não é de 24 h, vital sem as aferições uma a uma e aferição ilegível
+   ficam para decidir ali. Conferido no banco em 11/12/2026: `pacientes.leito` está como `UTI2-L02`, as janelas
+   gravadas são todas de 07 às 07 h e os tipos são `pas, pad, pam, fc, fr, spo2, temp, dx`.
 2. **ATB → tabela `atbs`** (1 linha por curso, com `data_inicio`/`data_fim`/`duracao_planejada_dias` — o "7"
    do D7/7). D-day nunca se grava: é derivado.
 3. **Cultura → `culturas` + `antibiograma`** (1 linha por antibiótico, S/I/R + CIM).

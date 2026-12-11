@@ -12,6 +12,7 @@ import click
 
 from plantao_ao_vivo import banco, etapas
 from plantao_ao_vivo.banco import carga, consulta
+from plantao_ao_vivo.entrega import sasi as arquivos_do_sasi
 from plantao_ao_vivo.gerador import conferir as conferencia
 from plantao_ao_vivo.preparo import preparar as preparo
 
@@ -171,3 +172,17 @@ def guardar(plantao, texto, pasta, arquivo_do_banco):
     log.info(f"Banco: {guardado['unidade']}, {guardado['data']:%d/%m/%Y} {guardado['turno']} guardado em {arquivo}: "
              f"{guardado['leitos']} leito(s), {guardado['valores']} valor(es) de exame em {guardado['coletas']} "
              "coleta(s)")
+
+
+@_etapa
+def sasi(pronto, pasta):
+    """Escreve em <pasta>/sasi os números do plantão com os nomes de campo do SASI. Não grava no Supabase."""
+    try:
+        escrito = arquivos_do_sasi.escrever(pronto, pasta)
+    except arquivos_do_sasi.Erro as erro:
+        raise etapas.Parou(f"ERRO: {erro}.", 2) from None
+    for numero, _, avisos in escrito["leitos"]:
+        for aviso in avisos:
+            log.info(f"aviso: L{numero}: {aviso}")
+    log.info(f"SASI: {len(escrito['leitos'])} leito(s) e {escrito['linhas']} linha(s) de sinais vitais em "
+             f"{escrito['pasta']}. Nada foi gravado no Supabase: a gravação é do deploy.")

@@ -105,6 +105,9 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    banco (leitos, texto do motor e exames), de onde o próximo plantão tira a evolução anterior do leito que vier sem
    arquivo. Corrigiu a entrega depois? Rodar de novo: troca o plantão inteiro. Depois, o sync (sobe os outputs e a
    cópia do banco).
+9. **SASI, só se ele pedir** ("deploy", "salvar no Supabase"): `uv run kedro run --pipelines=sasi --params=pasta=$W`
+   escreve `$W/sasi/leito-NN.json` com os números do motor nos nomes de campo do SASI. Não grava nada lá: a
+   gravação é a da skill `sasi-ingest-export`, que parte desses arquivos.
 
 ## Regras
 

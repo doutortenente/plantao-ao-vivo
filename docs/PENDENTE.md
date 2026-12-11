@@ -164,6 +164,10 @@ Feito: o que está em `docs/DECISOES.md`, seção "Repositório refeito".
 - [ ] Banco: começa vazio. Para já nascer com história, rodar o `guardar` na pasta `trabalho` de cada plantão antigo
   que ainda tem o `plantao.json` (o comando valida antes; JSON antigo fora do contrato de hoje não entra). O passo do
   banco no sync foi testado com o rclone entre duas pastas, não com o OneDrive de verdade.
+- [ ] SASI: o comando `sasi` só escreve arquivo. Decidir com ele se quer um gravador automático (precisa da chave
+  do Supabase colocada por ele e de um banco de teste, para não ensaiar no de verdade).
+- [ ] SASI, plantão noturno: a evolução noturna conta 07 às 19 h, e a `janelas_24h` só tinha janelas de 24 h até
+  11/12/2026. O comando escreve a linha com a janela real e avisa; falta ele decidir se essas linhas entram.
 - [ ] Ambiente de nuvem dele (`Plantao-ao-vivo-workspace`): o preparo roda pelo gancho do repositório. Gravar o
   `scripts/preparar_nuvem.sh` como script de preparo do próprio ambiente deixa a sessão pronta mais cedo; ainda não
   foi feito (a sessão que refez o repositório não tinha como editar o ambiente).

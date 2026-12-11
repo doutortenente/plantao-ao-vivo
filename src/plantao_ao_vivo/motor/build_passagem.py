@@ -314,6 +314,27 @@ def resumo_vital(nome, dados):
     return vmax[1] or _fmt_v(nome, vmax[0]), vmin[1] or _fmt_v(nome, vmin[0]), flags, avisos, dx
 
 
+def contagem_vital(nome, dados):
+    """Os números do `resumo_vital`, em número (para quem guarda em tabela, como o SASI):
+    {"max", "min", "n": aferições legíveis, "ilegiveis", "fora": [(comparador, limiar, vezes), …]}, com um item em
+    `fora` por limiar do vital, na ordem do LIMIARES. Só de série com as aferições (lista ou por hora): do agregado
+    {"max", "min"} não se sabe quantas foram, e a resposta é None. Máximo ou mínimo que na folha é "< 20" ou "> 500"
+    fica None: não há o número."""
+    ph = por_hora(dados)
+    valores = ph[1] if ph else dados if isinstance(dados, list) else None
+    if valores is None:
+        return None
+    pares = [_num(v) for v in valores]
+    validos = [(v, t) for v, t in pares if v is not None]
+    if not validos:
+        return None
+    vmax, vmin = max(validos, key=lambda x: x[0]), min(validos, key=lambda x: x[0])
+    return {"max": None if vmax[1] else vmax[0], "min": None if vmin[1] else vmin[0], "n": len(validos),
+            "ilegiveis": sum(1 for v, t in pares if v is None and t == "?"),
+            "fora": [(comp, ref, sum(1 for v, _ in validos if (v < ref if comp == "lt" else v > ref)))
+                     for comp, ref, _ in LIMIARES.get(nome, [])]}
+
+
 def _fmt_v(nome, v):
     if v is None:
         return "?"
@@ -492,17 +513,23 @@ def _diurese_ilegivel(leito):
     return False
 
 
+def horas_do_balanco(leito, meta, jan):
+    """Quantas horas o balanço cobre: `horas_balanco`, 24 na janela de 24 h ou, no balanço parcial, as horas que as
+    células cobrem (28/11/2026). None = não dá para saber (ou está fora de 1 a 24 h)."""
+    horas = leito.get("horas_balanco", meta.get("horas_balanco"))
+    if horas is None and janela_do_balanco(leito, meta, jan) == "24 h":
+        horas = 24
+    elif horas is None:
+        horas = (cobertura(leito) or {}).get("bal_horas")
+    h, _ = _num(horas) if horas is not None else (None, None)
+    return h if h and 1 <= h <= 24 else None
+
+
 def _calc_debito(diurese_ml, dados, leito, meta, jan, trs=False):
     """Linha 'Débito urinário: … ml/kg/h em N h [KDIGO n pelo débito]'. Horas: `horas_balanco` ou a janela de 24 h.
     O estágio sai do número mostrado (2 casas), para não sair "0,50 [KDIGO 2]". Em TRS, só o débito (TRS já é 3)."""
-    horas = leito.get("horas_balanco", meta.get("horas_balanco"))
-    jan_bal = janela_do_balanco(leito, meta, jan)
-    if horas is None and jan_bal == "24 h":
-        horas = 24
-    elif horas is None:  # balanço parcial: as horas que as células cobrem (28/11/2026)
-        horas = (cobertura(leito) or {}).get("bal_horas")
-    h, _ = _num(horas) if horas is not None else (None, None)
-    if not h or not 1 <= h <= 24:
+    h = horas_do_balanco(leito, meta, jan)
+    if not h:
         return None, None, [f"débito urinário em ml/kg/h não calculado: janela \"{jan}\" sem `horas_balanco` "
                             "(quantas horas o balanço cobre)"]
     if _diurese_ilegivel(leito):
