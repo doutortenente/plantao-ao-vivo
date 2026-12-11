@@ -2,7 +2,7 @@
 
 Vigente desde 11/10/2026. Substitui o `claude/doc-plantao-formato.md` do projeto "Plantão ao vivo" (27/09/2026),
 que previa Google Doc gerado de HTML, Arial 10 e caixas cinzas — formato abandonado.
-Gerador: `gerador/gerar_docx.py`. Texto clínico: `docs/BRIEFING.md`.
+Gerador: `src/plantao_ao_vivo/gerador/gerar_docx.py`. Texto clínico: `docs/BRIEFING.md`.
 
 ## Comum aos dois
 
@@ -21,7 +21,7 @@ Cabeçalho: `LEITO XX  NOME COMPLETO` e, embaixo, `idade/sexo · dia de UTI · E
 
 Seções, nesta ordem e só estas:
 
-1. Sinais vitais + balanço (janela real; o padrão é 24 h) — um item por linha, com o Débito urinário na linha da
+1. Sinais vitais + balanço (janela real; o padrão é 24 h na diurna e 07 - 19 h na noturna) — um item por linha, com o Débito urinário na linha da
    Diurese, sem "Ingesta hídrica" (29/11/2026; de 02/11 a 28/11 foi uma linha só)
 2. Laboratório — séries com " => "; UR e CR seriais na linha dos eletrólitos, que vão sem série (02/11/2026)
 3. Exame físico — copiado da evolução anterior (ele altera ao "canetar")
@@ -40,8 +40,8 @@ na folha seguinte são papel perdido (05/12/2026, leitos 02 e 04): o espaçament
 
 ## Ficha-cola (paisagem, 1 folha por leito — obrigatório)
 
-Modelo aprovado em 12/10/2026 (plantão UTI 2 de 11/10). Gerador: `gerador/ficha_cola.py`, a partir do bloco
-`ficha` de cada leito (`gerador/schema-plantao.md`). 6 leitos = 6 folhas.
+Modelo aprovado em 12/10/2026 (plantão UTI 2 de 11/10). Gerador: `src/plantao_ao_vivo/gerador/ficha_cola.py`, a partir do bloco
+`ficha` de cada leito (`docs/schema-plantao.md`). 6 leitos = 6 folhas.
 
 - Cabeçalho: caixa `LEITO XX` | nome em destaque; na linha seguinte (mesmo parágrafo, 9 pt) `D3 UTI`, `Idade:`,
   `Sexo:`, `Peso:` e `Altura:` **sempre** (bloco `peso` do JSON, sem fonte/data no cabeçalho; ausente = `?`;
@@ -72,7 +72,7 @@ Modelo aprovado em 12/10/2026 (plantão UTI 2 de 11/10). Gerador: `gerador/ficha
 - Coluna 3 — PENDÊNCIAS (□), ACM (e SE NECESSÁRIO quando a folha não comporta), EXAMES, ANOTAÇÕES / NOVOS EXAMES
   (linhas, quantas couberem). As pendências saem do plano das evoluções anteriores dele e das condutas que ele ditar.
 - LABORATÓRIO da ficha (22/11/2026): série de 72 h, "Hb 9,6 => 7,8 => 8,3", eletrólitos também em série, dois exames
-  afins por linha quando cabem (`gerador/labs_72h.py`); título com as datas ("LABORATÓRIO 20/11 => 21/11 => 22/11").
+  afins por linha quando cabem (`src/plantao_ao_vivo/exames/labs_72h.py`); título com as datas ("LABORATÓRIO 20/11 => 21/11 => 22/11").
 - Faixa de baixo (07/11/2026, no lugar da grade CONTROLES DO PLANTÃO): EXAME FÍSICO sob as colunas 1 e 2, em 6
   quadros por sistema na ordem da evolução (NEURO, RESPIRATÓRIO, HEMODINÂMICA, RENAL · METABÓLICO, TGI · NUTRIÇÃO,
   INFECTO · PELE), com □ para marcar e ____ para escrever, e a hora na faixa | INTERCORRÊNCIAS, CONDUTAS E PASSAGEM
@@ -89,7 +89,7 @@ Modelo aprovado em 12/10/2026 (plantão UTI 2 de 11/10). Gerador: `gerador/ficha
 
 ## Conferência antes de entregar
 
-- `gerador/conferir.py` roda sozinho no fim do `gerar_docx.py`: PDF dos dois Word, nº de páginas da ficha-cola =
+- `src/plantao_ao_vivo/gerador/conferir.py` roda sozinho no fim do `gerar_docx.py`: PDF dos dois Word, nº de páginas da ficha-cola =
   nº de leitos, Times New Roman, tamanhos da lista aprovada (10/9,5/9 e as exceções 8, 13, 20 pt e rótulos de
   corpo - 1), nenhuma cor, nenhum `(revisar)`, nenhum travessão entre números, nenhuma seta ↑/↓ e nenhuma nota de
   leitura ("ilegível", "rasurado", "não registrado") na evolução.

@@ -1,15 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Testes das drogas em BIC (bic.py). Rodar: python3 -m unittest discover -s tests
+"""Testes das drogas em BIC (bic.py). Rodar: uv run pytest
 
 O gabarito das doses é o autoteste do app calculadoras-uti (docs/index.html, função autoteste), cujos valores foram
 conferidos contra a planilha "Calculadoras para UTI". Os casos da Nair (31/10/2026) foram feitos à mão."""
-import sys
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import bic  # noqa: E402
+from plantao_ao_vivo.motor import bic  # noqa: E402
 
 # (droga, ampolas, volume final em ml (0 = puro), ml/h, peso em kg, dose esperada) — autoteste do app
 AUTOTESTE_DO_APP = [

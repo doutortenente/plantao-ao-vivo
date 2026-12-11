@@ -42,7 +42,7 @@ function semRepetir(linhas, chaveDe) {
   return [...m.values()].sort((a, b) => Date.parse(a.coleta) - Date.parse(b.coleta) || String(a.chave).localeCompare(String(b.chave)));
 }
 
-// mesmo desenho do montar() de skills/sasi-ingest-export/scripts/labs.py
+// mesmo desenho do montar() de src/plantao_ao_vivo/exames/labs.py
 // "atual" só se colhido a partir de janelaIni (ms); valor mais velho fica fora das linhas (continua em exames)
 function laboratorio(S, janelaIni) {
   const ult = (k) => {

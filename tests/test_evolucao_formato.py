@@ -1,13 +1,11 @@
 # -*- coding: utf-8 -*-
 """Texto da evolução (05/12/2026, "melhore a formatação"): gaso com os 7 itens, decimais, exame, plano e Sup O2.
-Rodar: python3 -m unittest discover -s tests"""
-import sys
+Rodar: uv run pytest"""
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as M  # noqa: E402
+from plantao_ao_vivo.motor import build_passagem as M  # noqa: E402
 
 
 class Gaso(unittest.TestCase):

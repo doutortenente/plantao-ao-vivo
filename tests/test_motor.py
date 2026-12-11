@@ -1,13 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Testes do motor. Rodar: python3 -m unittest discover -s tests"""
+"""Testes do motor. Rodar: uv run pytest"""
 import json
-import sys
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as m  # noqa: E402
+from plantao_ao_vivo.motor import build_passagem as m  # noqa: E402
 
 
 class Classificacao(unittest.TestCase):
@@ -72,7 +70,7 @@ class RevisaoDe21Out(unittest.TestCase):
         self.assertTrue(any("ilegível no agregado" in a for a in m.resumo_vital("PAS", {"max": "?", "min": 88})[3]))
 
     def test_rodape_em_texto_e_ilegivel(self):
-        ex = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+        ex = json.loads((RAIZ / "data" / "exemplo" / "plantao.json").read_text(encoding="utf-8"))
         ex["leitos"][0]["conferencia_enfermagem"] = {"ganhos": "?", "bh": "1.000"}
         _, avisos = m.build(ex)
         self.assertIn('L99: CONFERÊNCIA — Ganhos: rodapé ilegível ("?"), não conferido', avisos)
@@ -105,7 +103,7 @@ class Vitais(unittest.TestCase):
 
 class Exemplo(unittest.TestCase):
     def test_exemplo_roda(self):
-        dados = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+        dados = json.loads((RAIZ / "data" / "exemplo" / "plantao.json").read_text(encoding="utf-8"))
         txt, avisos = m.build(dados)
         self.assertIn("LEITO 99", txt)
         self.assertIn("BH: + 400 ml", txt)

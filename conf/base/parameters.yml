@@ -1,0 +1,6 @@
+# Parâmetros dos comandos. Qualquer um muda na linha de comando: --params=pasta=...,sem_ajuste=true
+pasta: ${globals:pasta}   # a pasta do plantão
+entrada:                  # onde está o material que chegou; vazio = <pasta>/entrada
+sem_ajuste: false         # true = não mede a ficha-cola no LibreOffice (a folha pode estourar)
+banco:                    # arquivo do banco; vazio = PLANTAO_BANCO ou <pasta dos plantões>/banco/plantao.duckdb
+unidade:                  # no preparar: de qual unidade trazer a evolução anterior do banco; vazio = a única que há

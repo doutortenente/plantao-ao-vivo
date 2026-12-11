@@ -1,0 +1,32 @@
+# O Kedro fala muito por padrão. Aqui só aparece aviso e erro dele,
+# e as mensagens do próprio projeto.
+version: 1
+disable_existing_loggers: false
+
+formatters:
+  simples:
+    format: "%(message)s"
+
+handlers:
+  console:
+    class: logging.StreamHandler
+    level: INFO
+    formatter: simples
+    stream: ext://sys.stderr
+
+loggers:
+  kedro:
+    level: WARNING
+  # Quando uma etapa para, quem explica é a mensagem da própria etapa, uma vez, no fim.
+  # Sem estas duas linhas o Kedro repete a mensagem e sugere retomar pelo meio, o que não vale aqui:
+  # o plantão é sempre gerado inteiro. Erro inesperado continua aparecendo, com a pilha completa.
+  kedro.pipeline.node:
+    level: CRITICAL
+  kedro.runner:
+    level: CRITICAL
+  plantao_ao_vivo:
+    level: INFO
+
+root:
+  handlers: [console]
+  level: WARNING

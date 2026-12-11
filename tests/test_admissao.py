@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Nota de admissão em A4 (19/10/2026). Rodar: python3 -m unittest discover -s tests"""
+"""Nota de admissão em A4 (19/10/2026). Rodar: uv run pytest"""
 import shutil
 import subprocess
 import sys
@@ -8,8 +8,7 @@ import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "gerador"))
-import gerar_admissao as GA  # noqa: E402
+from plantao_ao_vivo.gerador import gerar_admissao as GA  # noqa: E402
 
 from docx import Document  # noqa: E402
 
@@ -56,7 +55,7 @@ class Admissao(unittest.TestCase):
     def test_gerar_de_novo_guarda_a_versao_anterior(self):  # PENDENTE §2, conferido em 11/11/2026
         with tempfile.TemporaryDirectory() as tmp:
             for _ in range(2):
-                subprocess.run([sys.executable, str(RAIZ / "gerador" / "gerar_admissao.py"), str(NOTA), tmp],
+                subprocess.run([sys.executable, "-m", "plantao_ao_vivo.gerador.gerar_admissao", str(NOTA), tmp],
                                capture_output=True, text=True, timeout=300)
             guardados = list(Path(tmp).glob("historico/*/01-01-26-uti2-admissao-leito98.docx"))
             self.assertTrue((Path(tmp) / "01-01-26-uti2-admissao-leito98.docx").exists())

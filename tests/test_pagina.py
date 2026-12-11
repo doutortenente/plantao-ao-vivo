@@ -1,21 +1,18 @@
 # -*- coding: utf-8 -*-
 """Página de extração (extracao-web) × motor: o bloco da página e o motor rodando sobre o JSON que ela exporta têm
 de dar os mesmos números. Precisa de node + playwright (Chromium); sem eles o teste é pulado.
-Rodar: python3 -m unittest discover -s tests"""
+Rodar: uv run pytest"""
 import json
 import os
 import re
 import shutil
 import subprocess
-import sys
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "gerador"))
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as motor  # noqa: E402
-import validar  # noqa: E402
+from plantao_ao_vivo.motor import build_passagem as motor  # noqa: E402
+from plantao_ao_vivo.contrato import validar  # noqa: E402
 
 PAGINA = RAIZ / "extracao-web" / "extracao-controles-labs-prescricao.html"
 

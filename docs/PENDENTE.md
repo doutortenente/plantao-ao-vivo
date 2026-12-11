@@ -2,6 +2,11 @@
 
 O que ficou em aberto entre sessões. Quem continuar o trabalho lê isto primeiro e risca o que fechar.
 
+Estado em 11/12/2026:
+- PR [#27](https://github.com/doutortenente/plantao-ao-vivo/pull/27) (repositório refeito: pacote só, Kedro, uv,
+  Pydantic), rascunho, à espera do "prosseguir". Ele parte do PR #26 (janela do noturno 07 - 19 h), que ainda não
+  está na `main`: entrando o #27, o #26 entra junto. Ver a seção 11.
+
 Estado em 29/11/2026:
 - PR [#21](https://github.com/doutortenente/plantao-ao-vivo/pull/21) (janela real da folha, agentes de extração e
   clínico) aberto, à espera do "prosseguir".
@@ -86,13 +91,13 @@ exemplo e passa.
   **27/11/2026:** a esteira `plantao.yml` saiu do repo (no GitHub não roda processamento); o CI roda só os testes
   do repositório, com LibreOffice, e esses testes conferem a ficha em 1 folha.
 - [ ] Imprimir 1 folha na impressora do plantão e olhar os cinzas (`PAPEL_CINZA_FAIXA` D0D0D0, `_SUB` E0E0E0,
-  `_ZEBRA` EFEFEF em `gerador/estilo.py`). Se a zebra sumir no papel, escurecer ali.
+  `_ZEBRA` EFEFEF em `src/plantao_ao_vivo/gerador/estilo.py`). Se a zebra sumir no papel, escurecer ali.
 - [ ] Conferir num plantão real cheio: com o exame, a faixa de baixo ficou ~1 cm mais alta. No teste com um leito
   fictício pesado, o exame compacto manteve a mesma fonte do modelo antigo (9,5 pt), mas é um caso só.
 - [ ] Design system "Plantão ao Vivo" (artefato do claude.ai, fora do repo): acrescentar `papel-cinza-faixa`,
   `papel-cinza-sub`, `papel-cinza-zebra` e `papel-folha` (borda); trocar `GradeControles` por `ExameFisico`; tirar
   `papel-faixa-controles`, `papel-faixa-intercorrencias`, `papel-grade-rotulo` e `papel-grade-celula`, que saíram de
-  `gerador/estilo.py`.
+  `src/plantao_ao_vivo/gerador/estilo.py`.
 
 ## 7. Limites conhecidos (não são erro)
 
@@ -105,10 +110,10 @@ exemplo e passa.
 Feito: o fluxo "Exames - Banco de Resultados" (detalhes em `n8n/exames/README.md`).
 - Está publicado; aceita chamada do PC e de fora.
 - Guarda tudo nas tabelas do n8n e lê só laudo novo.
-- O Hermes chama pela skill `skills/exames-lab/SKILL.md`.
+- O Hermes chama pela skill `.claude/skills/exames-lab/SKILL.md`.
 - O leitor foi calibrado em 227 laudos reais. O plano do resto está em `docs/PLANO-N8N.md`.
 
-- [x] Ligar o fluxo no passo a passo do plantão (29/11/2026): passo 2 da `skills/plantao` e `agentes/extracao.md`.
+- [x] Ligar o fluxo no passo a passo do plantão (29/11/2026): passo 2 da `.claude/skills/plantao` e `agentes/extracao.md`.
   O orquestrador puxa os exames do site (exames-navegador no Chrome, exames-lab no Tijolão) antes de disparar os
   agentes; o `labs.py` continua para o PDF que chegar em `entrada/`.
 - [ ] Antibiograma por disco-difusão: a tabela S/I/R vem em colunas, e o texto do PDF perde a coluna. Hoje sai
@@ -124,7 +129,7 @@ Feito: o fluxo "Exames - Banco de Resultados" (detalhes em `n8n/exames/README.md
 ## 9. Plantões de 21 e 22/11/2026 (branch `feat/plantao-22-11-correcoes`)
 
 Feito: prescrição inteira na ficha, ACM na coluna 3, LAMG em PROFILAXIA, variantes do ajuste, laboratório de 72 h
-(`gerador/labs_72h.py`), evolução sem "Terapias vigentes", checagens com ACM e a sincronização com o OneDrive
+(`src/plantao_ao_vivo/exames/labs_72h.py`), evolução sem "Terapias vigentes", checagens com ACM e a sincronização com o OneDrive
 (`sync/`, script instalado no Tijolão em 22/11; sem timer, roda quando o Claude chama).
 
 - [x] Merge na `main`: ordem dele em 22/11/2026.
@@ -137,7 +142,7 @@ Feito: prescrição inteira na ficha, ACM na coluna 3, LAMG em PROFILAXIA, varia
 
 ## 10. Exames no navegador (29/11/2026, branch `feat/exames-navegador`)
 
-Feito: skill `skills/exames-navegador` e `n8n/exames/navegador.js`, o fluxo de exames do n8n rodando na aba do Chrome
+Feito: skill `.claude/skills/exames-navegador` e `n8n/exames/navegador.js`, o fluxo de exames do n8n rodando na aba do Chrome
 em que ele está logado (mesmo leitor e mesma resposta; sem senha, sem PDF baixado). `labs_72h.py --valores` monta a
 série da ficha a partir do painel. Testado no site real: 8 leitos, 29 laudos, nenhum aviso, 14 s. Docs errados
 corrigidos (vitais um item por linha, esteira desativada, PROJECT_ANATOMY, caminhos quebrados).
@@ -145,3 +150,41 @@ corrigidos (vitais um item por linha, esteira desativada, PROJECT_ANATOMY, camin
 - [ ] Merge: depois do #21, com o "prosseguir" dele. Até lá a skill carrega o código pelo commit de reserva.
 - [ ] Salvar a skill na conta do claude.ai (cartão desta sessão), para o Claude in Chrome achar fora do projeto.
 - [ ] A página `extracao-web` não usa os exames do site.
+
+## 11. Repositório refeito (11/12/2026, branch `claude/refazer-com-kedro`, PR #27)
+
+Feito: o que está em `docs/DECISOES.md`, seção "Repositório refeito".
+
+- [ ] Merge na `main`: só com o "prosseguir" dele. Depois do merge, o projeto do claude.ai passa a ler os caminhos
+  novos; o texto colado nas instruções do projeto ainda é o v1.4 (cita `gerador/schema-plantao.md`) e precisa ser
+  trocado pelo v1.5 (`docs/instrucoes-projeto.md`).
+- [ ] No Tijolão, depois do merge: `uv sync` na pasta do repositório (as bibliotecas mudaram) e reinstalar o
+  `plantao_sync.py` (`docs/sync-onedrive.md`, o arquivo mudou de pasta e ganhou o passo do banco). Só depois disso a
+  cópia do banco no OneDrive começa a existir.
+- [ ] Banco: começa vazio. Para já nascer com história, rodar o `guardar` na pasta `trabalho` de cada plantão antigo
+  que ainda tem o `plantao.json` (o comando valida antes; JSON antigo fora do contrato de hoje não entra). O passo do
+  banco no sync foi testado com o rclone entre duas pastas, não com o OneDrive de verdade.
+- [ ] SASI: o comando `sasi` só escreve arquivo. Decidir com ele se quer um gravador automático (precisa da chave
+  do Supabase colocada por ele e de um banco de teste, para não ensaiar no de verdade).
+- [ ] SASI, plantão noturno: a evolução noturna conta 07 às 19 h, e a `janelas_24h` só tinha janelas de 24 h até
+  11/12/2026. O comando escreve a linha com a janela real e avisa; falta ele decidir se essas linhas entram.
+- [ ] Ambiente de nuvem dele (`Plantao-ao-vivo-workspace`): o preparo roda pelo gancho do repositório. Gravar o
+  `scripts/preparar_nuvem.sh` como script de preparo do próprio ambiente deixa a sessão pronta mais cedo; ainda não
+  foi feito (a sessão que refez o repositório não tinha como editar o ambiente).
+- [ ] Conferir, numa sessão de nuvem de verdade, que o gancho rodou (`soffice --version` e `uv run pytest -q`).
+- [ ] OneDrive na sessão de nuvem: ainda não ligado. Primeiro ver se a sessão tem um conector do OneDrive (aí o
+  material desce por ele, sem chave). Se não tiver, o caminho é o rclone, que aceita o remoto `onedrive` só por
+  variáveis de ambiente (conferido à mão na versão que o preparo instala, com um remoto de pasta; com o OneDrive de
+  verdade, não): `RCLONE_CONFIG_ONEDRIVE_TYPE=onedrive`, `RCLONE_CONFIG_ONEDRIVE_TOKEN`, `RCLONE_CONFIG_ONEDRIVE_DRIVE_ID`
+  e `RCLONE_CONFIG_ONEDRIVE_DRIVE_TYPE`, com os valores do bloco `[onedrive]` do rclone do Tijolão. O token é chave
+  dele: é ele quem copia para as variáveis do ambiente, e o Claude não lê nem mostra. A conferir no dia: como a tela
+  do ambiente quer o valor do token, que tem aspas dentro, e por quanto tempo ele vale sem o rclone poder gravar a
+  renovação.
+- [ ] Exames pelo comando `exames`: falta a primeira entrada de verdade no site. Ele põe no ambiente de nuvem
+  (`Plantao-ao-vivo-workspace`, linha "Environment variables", uma por linha) `RESULTADOS_USUARIO=...` e
+  `RESULTADOS_SENHA=...`; valor com `#` vai entre aspas, senão o resto da linha some. Numa sessão nova, o Claude
+  roda `node n8n/exames/terminal.js --entrar` (só entra e faz uma busca que não acha ninguém). Código 5 dizendo
+  que a página não mostrou o formulário = a entrada do site é montada por script: abrir a página de entrada, ver
+  os nomes dos dois campos e pôr `RESULTADOS_CAMPOS=campoDoUsuario,campoDaSenha` no ambiente (são os mesmos nomes
+  que estão na credencial "Banco de Resultados" do n8n). Depois, um plantão de verdade com o `exames` e as linhas
+  conferidas contra o que a `exames-navegador` dá para o mesmo paciente.

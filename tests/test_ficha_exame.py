@@ -1,26 +1,24 @@
 # -*- coding: utf-8 -*-
 """Ficha-cola, opção A (07/11/2026): faixas cinza, alerta em caixinha e EXAME FÍSICO no lugar da grade
-CONTROLES DO PLANTÃO, sem a faixa de bundle. Rodar: python3 -m unittest discover -s tests"""
+CONTROLES DO PLANTÃO, sem a faixa de bundle. Rodar: uv run pytest"""
 import copy
 import json
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "gerador"))
-import estilo as E  # noqa: E402
-import ficha_cola  # noqa: E402
-import office  # noqa: E402
+from plantao_ao_vivo.gerador import estilo as E  # noqa: E402
+from plantao_ao_vivo.gerador import ficha_cola  # noqa: E402
+from plantao_ao_vivo.gerador import office  # noqa: E402
 
 from docx import Document  # noqa: E402
 from docx.oxml.ns import qn  # noqa: E402
 
-EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+EXEMPLO = json.loads((RAIZ / "data" / "exemplo" / "plantao.json").read_text(encoding="utf-8"))
 TEM_PDF = bool(shutil.which("soffice") and shutil.which("pdftotext"))
 
 

@@ -1,14 +1,12 @@
 # -*- coding: utf-8 -*-
 """Testes do peso.py: peso com fonte e data, peso predito, VC, Cockcroft-Gault, débito urinário e KDIGO.
-Rodar: python3 -m unittest discover -s tests. Valores esperados feitos à mão (ou do autoteste do app calculadoras-uti)."""
+Rodar: uv run pytest. Valores esperados feitos à mão (ou do autoteste do app calculadoras-uti)."""
 import datetime as dt
-import sys
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import peso as P  # noqa: E402
+from plantao_ao_vivo.motor import peso as P  # noqa: E402
 
 NAIR = {"kg": 66, "altura_cm": 153, "fonte": "EcoTT", "data": "06/12/2025"}
 

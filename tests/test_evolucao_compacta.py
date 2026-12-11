@@ -1,21 +1,18 @@
 # -*- coding: utf-8 -*-
 """Formato de entrega pedido em 02/11/2026 (o bloco numa linha só foi desfeito em 29/11/2026: um item por linha), sem "Ingesta hídrica",
 séries com "=>", UR e CR seriais na linha dos eletrólitos (eletrólitos sem série) e, na ficha-cola, sem aferição
-de glicemia nem escala de correção. Rodar: python3 -m unittest discover -s tests"""
+de glicemia nem escala de correção. Rodar: uv run pytest"""
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "gerador"))
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as motor  # noqa: E402
-import ficha_cola  # noqa: E402
-import gerar_docx  # noqa: E402
+from plantao_ao_vivo.motor import build_passagem as motor  # noqa: E402
+from plantao_ao_vivo.gerador import ficha_cola  # noqa: E402
+from plantao_ao_vivo.gerador import gerar_docx  # noqa: E402
 
-EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+EXEMPLO = json.loads((RAIZ / "data" / "exemplo" / "plantao.json").read_text(encoding="utf-8"))
 
 
 class BlocoCompacto(unittest.TestCase):
@@ -65,7 +62,7 @@ class BlocoCompacto(unittest.TestCase):
         self.assertTrue(nora and "=>" in nora[0] and "->" not in nora[0], nora)
 
     def test_creatinina_com_as_duas_setas(self):
-        import peso
+        from plantao_ao_vivo.motor import peso
         self.assertEqual(peso.creatinina(["UR: 58 => 72 mg/dl | CR: 1,3 => 1,7 mg/dl | NA: 138"]), (1.7, 1.3))
         self.assertEqual(peso.creatinina(["CR: 1,3 -> 1,7 mg/dl"]), (1.7, 1.3))  # evolução antiga
 

@@ -1,0 +1,928 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Agregado": {
+      "additionalProperties": true,
+      "description": "Série já resumida, quando a fonte não traz as células.",
+      "properties": {
+        "max": {
+          "$ref": "#/$defs/Celula"
+        },
+        "min": {
+          "$ref": "#/$defs/Celula"
+        },
+        "flag": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "title": "Agregado",
+      "type": "object"
+    },
+    "Bomba": {
+      "additionalProperties": true,
+      "description": "Droga em bomba de infusão contínua (DVA, sedação, BNM), da tabela das calculadoras.",
+      "properties": {
+        "droga": {
+          "description": "Genérico, marca ou apelido da tabela (Hyponor, Dormonid, Precedex…).",
+          "type": "string"
+        },
+        "ampolas": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Número de ampolas da prescrição, de 0,1 a 50."
+        },
+        "diluente_ml": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Diluente em ml (o volume final soma o das ampolas). Ou este, ou volume_final_ml."
+        },
+        "volume_final_ml": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Volume final em ml (0 = puro). Ou este, ou diluente_ml."
+        },
+        "ml_h": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Serie"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Vazão em ml/h: número ou série por hora. Sem ela, vale a série do balanço com o nome da droga."
+        },
+        "mg_por_ampola": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Só quando a apresentação difere da tabela."
+        },
+        "ml_por_ampola": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Só quando a apresentação difere da tabela."
+        }
+      },
+      "required": [
+        "droga"
+      ],
+      "title": "Bomba",
+      "type": "object"
+    },
+    "Celula": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "Ficha": {
+      "additionalProperties": true,
+      "description": "Bloco da ficha-cola do leito. Texto curto, sem frase explicativa.",
+      "properties": {
+        "janela_controles": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Padrão: \"<data>  ·  07 - 05 h\" ou a janela do leito."
+        },
+        "janela_balanco": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Padrão: \"07 - 05 h\" ou a janela do leito."
+        },
+        "alergia": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Padrão: a do leito. Diferente da do leito é erro."
+        },
+        "hd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Hipóteses diagnósticas mais curtas que as do leito. Padrão: as do leito."
+        },
+        "disp": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dispositivos. Padrão: os do leito."
+        },
+        "infusoes": {
+          "description": "INFUSÕES E TERAPIAS: ATB, VM/O2, DIETA/NPT, TRS. DVA, SEDAÇÃO e BNM saem de infusoes_continuas.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "sistemas": {
+          "description": "Todos os itens da prescrição, um por linha, por sistema. PROFILAXIA só TEV e LAMG; ACM à parte.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "vigiar": {
+          "description": "De 3 a 7 pendências, uma linha cada, ação concreta.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "exames": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Exame relevante em uma linha."
+        },
+        "lab_titulo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Título do laboratório de 72 h. O labs_72h monta."
+        },
+        "lab": {
+          "description": "Séries do laboratório de 72 h. O valor atual tem de estar em laboratorio.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "lado_direito": {
+          "default": null,
+          "description": "Força o que vai para a coluna 3. Padrão: ACM e SUSPENSOS."
+        },
+        "denso": {
+          "default": null,
+          "description": "Força menos ar entre as linhas. Padrão: o ajuste decide."
+        }
+      },
+      "required": [
+        "infusoes",
+        "sistemas",
+        "vigiar",
+        "lab"
+      ],
+      "title": "Ficha",
+      "type": "object"
+    },
+    "ItemDeBalanco": {
+      "additionalProperties": true,
+      "description": "Um ganho ou uma perda. O nome tem de estar no dicionário do motor (CANON).",
+      "properties": {
+        "nome": {
+          "description": "Nome do item, como \"soro EV\" ou \"diurese (SVD)\".",
+          "type": "string"
+        },
+        "serie": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Serie"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Células da folha, por hora ou em lista."
+        },
+        "ml": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Total em ml, quando não há série."
+        }
+      },
+      "required": [
+        "nome"
+      ],
+      "title": "ItemDeBalanco",
+      "type": "object"
+    },
+    "Leito": {
+      "additionalProperties": true,
+      "description": "Um leito: números crus da folha e os textos da evolução. Quem soma e formata é o motor.",
+      "properties": {
+        "leito": {
+          "description": "Número do leito, em texto (\"01\").",
+          "type": "string"
+        },
+        "nome": {
+          "description": "Nome completo.",
+          "type": "string"
+        },
+        "iniciais": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "idade_sexo": {
+          "description": "Como \"36F\". Idade e sexo do ClCr saem daqui.",
+          "type": "string"
+        },
+        "dia_uti": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Como \"D4 UTI\". Calculado quando há admissao_uti."
+        },
+        "admissao_uti": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Data da admissão na UTI (= D1)."
+        },
+        "dia_internacao": {
+          "default": null
+        },
+        "turno": {
+          "default": null,
+          "description": "Sobrescreve o turno da meta neste leito."
+        },
+        "hd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Hipóteses diagnósticas (rótulo HD da ficha). Aqui ou em ficha.hd."
+        },
+        "alergia": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Fonte única. Sem alergia: \"nega\". Sem saber: \"?\"."
+        },
+        "dispositivos": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dispositivos do cabeçalho da ficha. Aqui ou em ficha.disp."
+        },
+        "dieta": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Vai na linha de balanço."
+        },
+        "sup_o2": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "AA ou cateter vai junto do SpO2; VM tem linha própria."
+        },
+        "evacuacao": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "peso": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Peso"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "janela": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Sobrescreve a janela da meta neste leito."
+        },
+        "recorte": {
+          "default": null
+        },
+        "horas_balanco": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Sobrescreve o da meta neste leito. De 1 a 24."
+        },
+        "vitais": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/Serie"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Uma série por sinal (PAS, PAD, PAM, FC, FR, SpO2, TAX, Dx). Por hora é o preferido."
+        },
+        "ganhos": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ItemDeBalanco"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "perdas": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ItemDeBalanco"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "conferencia_enfermagem": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/Celula"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Totais do rodapé da folha (ganhos, perdas, diurese, bh). Só para conferir a conta."
+        },
+        "infusoes_continuas": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Bomba"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "outros_balanco": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Linha livre do bloco de balanço. Droga em bomba não vem aqui."
+        },
+        "avisos": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Vai para o rodapé Conferir, nunca para o bloco."
+        },
+        "laboratorio": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "terapias": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "O D do ATB quem escreve é o motor: \"(D?, I: 08/10)\"."
+        },
+        "exame_fisico": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evolucao": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "impressao": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Problema e tendência em uma linha, em palavras."
+        },
+        "conduta": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Plano numerado, com a linha de Profilaxias."
+        },
+        "plano_anterior": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Plano da evolução anterior."
+        },
+        "alertas": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Até 3 frases curtas, para o chat."
+        },
+        "prescricao_lida": {
+          "default": null,
+          "description": "O que a página de extração leu da prescrição."
+        },
+        "ficha": {
+          "$ref": "#/$defs/Ficha"
+        }
+      },
+      "required": [
+        "leito",
+        "nome",
+        "idade_sexo",
+        "ficha"
+      ],
+      "title": "Leito",
+      "type": "object"
+    },
+    "Meta": {
+      "additionalProperties": true,
+      "description": "Dados do plantão inteiro.",
+      "properties": {
+        "unidade": {
+          "description": "Unidade, como \"UTI 2\". Entra no nome do arquivo (uti2)."
+        },
+        "data": {
+          "description": "Data do plantão, dd/mm/aaaa. Os dias de ATB e de UTI saem dela."
+        },
+        "turno": {
+          "description": "\"diurno\" ou \"noturno\". Noturno sem recorte: vitais e balanço de 07 a 19 h."
+        },
+        "data_prescricao": {
+          "description": "Data da prescrição lida, como \"11/10\"."
+        },
+        "janela": {
+          "default": null,
+          "description": "Janela pedida. Padrão \"24 h\"; um leito pode sobrescrever."
+        },
+        "horas_balanco": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Horas que o balanço cobre quando a janela não é 24 h (débito em ml/kg/h). De 1 a 24."
+        },
+        "recorte": {
+          "default": null,
+          "description": "Recorte de turno. Só quando ele pedir."
+        }
+      },
+      "required": [
+        "unidade",
+        "data",
+        "turno",
+        "data_prescricao"
+      ],
+      "title": "Meta",
+      "type": "object"
+    },
+    "Peso": {
+      "additionalProperties": true,
+      "description": "Peso do paciente. Só o kg é preciso para as contas por kg.",
+      "properties": {
+        "kg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Peso em kg, de 30 a 250. Ilegível: \"?\"."
+        },
+        "altura_cm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Altura em cm, de 120 a 230."
+        },
+        "fonte": {
+          "default": null,
+          "description": "De onde veio o peso, como \"EcoTT\"."
+        },
+        "data": {
+          "default": null,
+          "description": "Data da medida, dd/mm/aaaa. Mais de 30 dias vira aviso."
+        }
+      },
+      "title": "Peso",
+      "type": "object"
+    },
+    "Serie": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/Celula"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Celula"
+              },
+              {
+                "items": {
+                  "$ref": "#/$defs/Celula"
+                },
+                "type": "array"
+              }
+            ]
+          },
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/Agregado"
+        }
+      ]
+    }
+  },
+  "additionalProperties": true,
+  "description": "Um arquivo por plantão.",
+  "properties": {
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    },
+    "leitos": {
+      "items": {
+        "$ref": "#/$defs/Leito"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "meta",
+    "leitos"
+  ],
+  "title": "Plantão ao Vivo: JSON do plantão",
+  "type": "object"
+}

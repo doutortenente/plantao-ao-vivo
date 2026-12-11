@@ -1,12 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Parser de laboratório (beta), com laudo fictício. Rodar: python3 -m unittest discover -s tests"""
-import sys
+"""Parser de laboratório (beta), com laudo fictício. Rodar: uv run pytest"""
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import labs  # noqa: E402
+from plantao_ao_vivo.exames import labs  # noqa: E402
 
 LAUDO = (RAIZ / "tests" / "fixtures" / "laudo-ficticio.txt").read_text(encoding="utf-8")
 ANTERIOR = ["HB: 11,2 g/dl | HT: 33 % | PLAQ: 210.000 /mm3", "LEUCO: 16.200 /mm3 (seg 80 % / bast 2 %)",

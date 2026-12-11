@@ -6,18 +6,16 @@ ensinar a coisa errada: corrija o texto, não o teste.
 """
 import re
 import subprocess
-import sys
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as motor  # noqa: E402
+from plantao_ao_vivo.motor import build_passagem as motor  # noqa: E402
 
 # textos que ensinam o formato (amostras OCR e o histórico de decisões ficam de fora)
-DOUTRINA = [p for p in RAIZ.rglob("*.md")
-            if "amostras" not in p.parts and p.name != "DECISOES.md" and ".git" not in p.parts]
-LIMIARES_EM = [RAIZ / "docs" / "BRIEFING.md", RAIZ / "skills" / "controles-vitais-janela" / "SKILL.md",
+FORA = {"amostras", ".git", ".venv", "node_modules", "build", "dist"}  # o que não é texto do projeto
+DOUTRINA = [p for p in RAIZ.rglob("*.md") if p.name != "DECISOES.md" and not FORA & set(p.parts)]
+LIMIARES_EM = [RAIZ / "docs" / "BRIEFING.md", RAIZ / ".claude" / "skills" / "controles-vitais-janela" / "SKILL.md",
                RAIZ / "extracao-web" / "README.md"]
 
 
@@ -62,7 +60,7 @@ class Doutrina(unittest.TestCase):
                              f"página de extração sem o limiar {op} {n} do motor")
 
     def test_sasi_so_com_pedido_explicito(self):
-        cab = ler(RAIZ / "skills" / "sasi-ingest-export" / "SKILL.md").split("---")[1]
+        cab = ler(RAIZ / ".claude" / "skills" / "sasi-ingest-export" / "SKILL.md").split("---")[1]
         self.assertIn("SÓ com pedido explícito", cab)
 
     def test_versao_das_instrucoes_no_decisoes(self):
@@ -76,7 +74,10 @@ class Doutrina(unittest.TestCase):
         except (OSError, subprocess.CalledProcessError):
             self.skipTest("sem git")
         # n8n/: definição de fluxo exportada (sem dado de paciente), não é plantão
-        permitidos = ("gerador/exemplo/", "skills/sasi-ingest-export/assets/", "tests/fixtures/", "n8n/")
+        # .claude/settings.json: configuração do Claude Code (gancho que prepara a sessão na nuvem)
+        # docs/schema-plantao.json: o contrato em JSON Schema, gerado pelo contrato/modelos.py
+        permitidos = ("data/exemplo/", ".claude/skills/sasi-ingest-export/assets/", "tests/fixtures/", "n8n/",
+                      ".claude/settings.json", "docs/schema-plantao.json")
         dados = [a for a in arquivos if re.search(r"\.(json|docx|pdf)$", a) and not a.startswith(permitidos)]
         self.assertEqual(dados, [], "JSON/Word/PDF de plantão versionado (só exemplos fictícios)")
 

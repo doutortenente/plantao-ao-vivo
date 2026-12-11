@@ -17,7 +17,7 @@ Sai, por leito:
 3. Prescrição do dia, em 7 blocos (modo D da skill `sasi-ingest-export`).
 4. Flags críticos e pendências, fora do bloco.
 5. Conduta final isolada, com metas numéricas.
-6. O JSON do plantão (botão "Copiar JSON do plantão"), no formato do `gerador/schema-plantao.md`.
+6. O JSON do plantão (botão "Copiar JSON do plantão"), no formato do `docs/schema-plantao.md`.
 
 ## Como usar
 
@@ -55,7 +55,7 @@ Sai, por leito:
 
 ## JSON do plantão
 
-O botão "Copiar JSON do plantão" copia o plantão inteiro no formato do `gerador/schema-plantao.md`:
+O botão "Copiar JSON do plantão" copia o plantão inteiro no formato do `docs/schema-plantao.md`:
 
 - `meta`: unidade, data (a da prescrição, ou a da folha + 1 dia com aviso), turno, janela e `recorte` quando a janela é
   de 12 h;
@@ -111,7 +111,7 @@ de 24 h e de 12 h noturno. O teste precisa de node e playwright; sem eles, é pu
 ## Fontes das regras (neste repositório)
 
 - `docs/BRIEFING.md` (formato — fonte única)
-- `skills/controles-vitais-janela/SKILL.md`
-- `skills/controles-vitais-janela/references/exemplo-resolvido.md`
-- `skills/controles-vitais-janela/references/mapa-folha.md`
-- `skills/sasi-ingest-export/references/07-export-prescricao-ordenada.md` (7 blocos da prescrição)
+- `.claude/skills/controles-vitais-janela/SKILL.md`
+- `.claude/skills/controles-vitais-janela/references/exemplo-resolvido.md`
+- `.claude/skills/controles-vitais-janela/references/mapa-folha.md`
+- `.claude/skills/sasi-ingest-export/references/07-export-prescricao-ordenada.md` (7 blocos da prescrição)

@@ -1,15 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Laboratório seriado de 72 h da ficha-cola (22/11/2026). Rodar: python3 -m unittest discover -s tests"""
+"""Laboratório seriado de 72 h da ficha-cola (22/11/2026). Rodar: uv run pytest"""
 import re
-import sys
 import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "gerador"))
-import labs_72h as L  # noqa: E402
+from plantao_ao_vivo.exames import labs_72h as L  # noqa: E402
 
 
 def laudo(coleta, **valores):

@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "plantao-ao-vivo"
+dynamic = ["version"]
+description = "Passagem de plantão de UTI: do material do plantão aos documentos Word, com a conta em código testado."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "kedro~=1.9",
+    "kedro-datasets>=10",
+    "python-docx>=1.1",
+    "pillow>=10",
+    "pydantic>=2.9",
+    "duckdb>=2.0",
+]
+
+[project.scripts]
+plantao-ao-vivo = "plantao_ao_vivo.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.8",
+]
+
+[tool.setuptools.dynamic.version]
+attr = "plantao_ao_vivo.__version__"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.kedro]
+package_name = "plantao_ao_vivo"
+project_name = "plantao-ao-vivo"
+kedro_init_version = "1.9.0"
+source_dir = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+src = ["src", "tests"]
+# scripts que viajam junto com uma skill ficam como a skill os entrega
+extend-exclude = [".claude"]
+
+[tool.ruff.lint]
+# Só o que aponta erro de verdade (nome que não existe, import sobrando).
+# O estilo do código que já existia não é reformatado.
+select = ["F", "E9"]

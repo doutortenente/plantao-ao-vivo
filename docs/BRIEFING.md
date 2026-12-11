@@ -2,8 +2,9 @@
 
 > Leia ISTO antes de tocar em QUALQUER folha/lab/prescrição do Dr. Nicolas.
 > Revisado em 11/10/2026 (e em 21/11/2026: sem "Terapias vigentes"; em 29/11/2026: vitais um item por linha e
-> laboratório do Banco de Resultados): janela padrão 24 h, evolução só com os blocos que mudam, entrega em Word
-> (`docs/formato-entrega.md`), motor em `skills/sasi-ingest-export/scripts/build_passagem.py`.
+> laboratório do Banco de Resultados): janela padrão 24 h (evolução noturna: 07 - 19 h, 06/12/2026), evolução só
+> com os blocos que mudam, entrega em Word
+> (`docs/formato-entrega.md`), motor em `src/plantao_ao_vivo/motor/build_passagem.py`.
 > Output = instrumento clínico-legal que ele cola no prontuário. Sem explicação,
 > sem preâmbulo, sem elogio. Só dado clínico limpo.
 
@@ -11,7 +12,7 @@
 
 1. **MODO EXTRAÇÃO PURA — zero explicação dentro do bloco clínico.** Nada de "(recalculado…)", "(soma das células…)", "(revisar)", "(em queda)" no meio. Toda observação/conferência/divergência vai FORA, num rodapé ("Flags táticos"). O bloco que ele cola no prontuário é limpo.
 
-2. **Diurese e BH: some as células, NUNCA o total escrito à mão.** A última célula não é a diurese total. Motor: `skills/sasi-ingest-export/scripts/build_passagem.py`.
+2. **Diurese e BH: some as células, NUNCA o total escrito à mão.** A última célula não é a diurese total. Motor: `src/plantao_ao_vivo/motor/build_passagem.py`.
 
 3. **Laboratório é SEÇÃO PRÓPRIA, com séries (`=>`).** Nunca embutir lab no exame físico.
 
@@ -21,6 +22,8 @@
 LEITO XX — Nome Completo — Dn UTI — DD/MM/AAAA TURNO
 
 ## Sinais vitais + balanço [janela real, ex.: 24 h]:
+<!-- Diurna: 24 h (07 h do dia anterior até 05 h). Noturna (2ª parte do plantão de 24 h): 07 - 19 h do dia
+(aferições de 07 a 19 h, células de 07 a 18 h); o motor corta a folha inteira (06/12/2026). -->
 PAS: max - min mmHg [flag]
 PAD: max - min mmHg [flag]
 PAM: max - min mmHg [flag]
@@ -60,8 +63,8 @@ Gaso só os 7, nesta ordem, e não mexe no rótulo) e o `validar.py`.)
 (Números, 05/12/2026: sem zero à direita no laboratório — UR 42,0 => 42, HB 15,50 => 15,5 —, menos CR, K e MG, que
 ficam com uma casa: CR 1,0. O motor limpa.)
 
-(Fonte do laboratório, 29/11/2026: o Banco de Resultados, pelo leitor do fluxo n8n — `skills/exames-navegador` no
-Claude in Chrome, `skills/exames-lab` no Tijolão —, que já devolve estas linhas, presas à data da coleta. Laudo em PDF
+(Fonte do laboratório, 29/11/2026: o Banco de Resultados, pelo leitor do fluxo n8n — `.claude/skills/exames-navegador` no
+Claude in Chrome, `.claude/skills/exames-lab` no Tijolão —, que já devolve estas linhas, presas à data da coleta. Laudo em PDF
 solto: `labs.py`, BETA.)
 
 ## Exame físico:
@@ -105,7 +108,7 @@ seções acima.
   com ponto; ação única fica na linha do tema ("2. Infeccioso: mantido Rocefin (D10, I: 25/11)."); Profilaxias numa
   linha só. O motor (`conduta_limpa`) quebra "Tema: a; b." sozinho.
 - Nada de nota de leitura no bloco ("ilegível", "rasurado", "não registrado"): o valor ilegível vira `?` e a nota vai
-  para o Conferir do chat. `gerador/conferir.py` dá erro (05/12/2026).
+  para o Conferir do chat. `src/plantao_ao_vivo/gerador/conferir.py` dá erro (05/12/2026).
 - Valores seriais com `" => "` (labs e vazão/dose das bombas; trocado de `->` em 02/11/2026). Só com valores REAIS
   da fonte — não inventar coleta anterior. Eletrólitos (NA, K, MG, CAI, P) vão sem série, só o valor atual.
 - Sinais vitais + balanço: um item por linha, com o Débito urinário na linha da Diurese; sem "Ingesta hídrica"
@@ -123,7 +126,7 @@ seções acima.
   escreve a dose (mcg/kg/min e afins, contas do app calculadoras-uti), o débito urinário em ml/kg/h com o KDIGO
   pelo débito, o ClCr de Cockcroft-Gault e, em VM, o peso predito com o VC de 6 a 8 ml/kg. Sem peso, nada
   por kg: a linha sai só com a vazão. No campo `terapias` do JSON (não impresso na evolução desde 21/11/2026) a
-  bomba vai sem dose ("CV: Noradrenalina em BIC."): a dose da bomba é a do bloco, feita pelo motor. Contrato: `gerador/schema-plantao.md`, seções "Peso" e "Bombas".
+  bomba vai sem dose ("CV: Noradrenalina em BIC."): a dose da bomba é a do bloco, feita pelo motor. Contrato: `docs/schema-plantao.md`, seções "Peso" e "Bombas".
 
 ## 3. Plano terapêutico é a ALMA — não seja raso
 
@@ -152,7 +155,7 @@ Impressão), sem "encher linguiça" e sem "Mantenho cuidados intensivos". Profil
 ## 4. Diurese/BH
 
 - Some TODAS as células de diurese (não a última). BH = Σganhos − Σperdas.
-- Nunca confie no total manuscrito. Conferir com `skills/sasi-ingest-export/scripts/build_passagem.py`.
+- Nunca confie no total manuscrito. Conferir com `src/plantao_ao_vivo/motor/build_passagem.py`.
 - Caso 11/10/2026 L10: UF de CVVHDF 70 ml/h × 4 + 80 ml/h × 8 = 920 ml no diurno; o rodapé dizia 960.
 - Resíduo gástrico e débito de SNG são perdas e entram na soma, mesmo quando o rodapé da folha não os soma.
 - Caso 04/07 L04: última célula 600, mas diurese total 780 (100+30+10+40+600) → BH +1369 (folha escreveu +1449 com
@@ -164,6 +167,6 @@ Impressão), sem "encher linguiça" e sem "Mantenho cuidados intensivos". Profil
 - [ ] Laboratório seção própria, séries `=>` onde há; eletrólitos sem série. [ ] Diurese somada célula-a-célula.
 - [ ] Zero explicação no bloco (obs no rodapé). [ ] Impressão sem setinhas.
 - [ ] Plano acionável e curto. [ ] Campo sem fonte omitido. [ ] 6 seções na ordem (cabeçalho + 6).
-- [ ] Janela 24 h (07 h a 05 h) salvo pedido explícito. [ ] Ficha-cola: 1 folha por leito, com todos os vitais e o balanço.
+- [ ] Janela 24 h (07 h a 05 h) na diurna e 07 - 19 h na noturna, salvo pedido explícito. [ ] Ficha-cola: 1 folha por leito, com todos os vitais e o balanço.
 - [ ] Peso, se houver. [ ] Bombas em `infusoes_continuas` com a diluição da prescrição; nenhuma
   dose de bomba calculada de cabeça.

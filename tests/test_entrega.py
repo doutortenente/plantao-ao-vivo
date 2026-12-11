@@ -1,16 +1,14 @@
 # -*- coding: utf-8 -*-
-"""entrega.py: histórico, diff e rascunho do chat. Rodar: python3 -m unittest discover -s tests"""
+"""entrega.py: histórico, diff e rascunho do chat. Rodar: uv run pytest"""
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "gerador"))
-import entrega  # noqa: E402
+from plantao_ao_vivo.entrega import entrega  # noqa: E402
 
-EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+EXEMPLO = json.loads((RAIZ / "data" / "exemplo" / "plantao.json").read_text(encoding="utf-8"))
 AVISOS = ["L99: ALERTA: alergia a Dipirona e dipirona prescrito (dipirona)",
           "L99: SpO2: 1 aferição(ões) ilegível(is) fora do Máx - Mín (23 h)"]
 

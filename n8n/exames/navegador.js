@@ -10,7 +10,7 @@
  *   - documentos      = nó "Documentos" (nome exato, coleta ≥ admissão, sem repetir laudo);
  *   - parseText       = texto do nó "Extract from File" do n8n 2.46.6 (n8n-nodes-base/dist/utils/binary.js),
  *                       com o pdf.js da mesma versão (PDFJS_VERSAO).
- * Skill: skills/exames-navegador/SKILL.md.
+ * Skill: .claude/skills/exames-navegador/SKILL.md.
  */
 (function (raiz) {
   const PDFJS_VERSAO = '6.3.289'; // a do n8n 2.46.6 (n8n-nodes-base 2.46.6 → pdfjs-dist 6.3.289)
