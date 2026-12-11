@@ -1,7 +1,12 @@
 # Contrato do JSON do plantão
 
 Um arquivo por plantão. Lido pelo motor (`src/plantao_ao_vivo/motor/build_passagem.py`) e pelo gerador
-(`gerador/gerar_docx.py`). Exemplo completo: `gerador/exemplo/plantao-exemplo.json`.
+(`src/plantao_ao_vivo/gerador/gerar_docx.py`). Exemplo completo: `data/exemplo/plantao.json`.
+
+A forma de cada campo (nome, tipo, obrigatório ou não) também está em código, em
+`src/plantao_ao_vivo/contrato/modelos.py` (Pydantic), de onde sai o `docs/schema-plantao.json`
+(`uv run python -m plantao_ao_vivo.contrato.modelos` grava de novo). Chave que não está no contrato vira aviso na
+validação: nome de campo digitado errado não passa calado. Campo novo entra aqui e no `modelos.py`.
 
 Regra geral: o JSON leva números CRUS (células, séries). Quem soma, conta flag e formata é o motor.
 Séries por hora (`{"07": 146, "09": 126, …}`, horários da folha 07, 09 … 23, 01, 03, 05): com elas o motor confere a
@@ -140,7 +145,7 @@ Cabeçalho impresso (não vem no bloco `ficha`): dia de UTI, Idade/Sexo, Peso e 
 (a partir de `leito.hd` ou `ficha.hd`) e `Disp.`. Grade de balanço na ficha: sem linha Ganhos (11/11/2026).
 Texto curto, sem frase explicativa. `**negrito**` só para alerta (dose divergente, item suspenso, valor crítico).
 O valor atual de cada série de `lab` tem de estar em `laboratorio`, pelo número (10,10 = 10,1; 141.000 = 141 mil;
-pH 7,319 = 7,32), e o ATB da ficha tem de bater com o das terapias (gerador/validar.py avisa; 28/11/2026).
+pH 7,319 = 7,32), e o ATB da ficha tem de bater com o das terapias (src/plantao_ao_vivo/contrato/validar.py avisa; 28/11/2026).
 
 ```jsonc
 "ficha": {
@@ -163,7 +168,7 @@ pH 7,319 = 7,32), e o ATB da ficha tem de bater com o das terapias (gerador/vali
                // saem na coluna 3; IBP escrito em outro sistema vai sozinho para PROFILAXIA.
   "vigiar": ["3 a 7 pendências, 1 linha cada, ação concreta"],
   "exames": ["exame relevante em 1 linha"],
-  "lab_titulo": "LABORATÓRIO 09/10 => 10/10 => 11/10",   // 72 h: gerador/labs_72h.py --json monta os dois campos
+  "lab_titulo": "LABORATÓRIO 09/10 => 10/10 => 11/10",   // 72 h: src/plantao_ao_vivo/exames/labs_72h.py --json monta os dois campos
                                                           // (laudos em PDF, ou --valores com o JSON do navegador)
   "lab": ["Hb 7,8 => 7,3 | Plaq 98 => 110 mil", "Ur 140 => 129 => 100 | Cr 1,6 => 1,4", "**K 3,9 => 3,3**"],
   "lado_direito": ["SN", "ACM"],   // opcional: força o que vai para a coluna 3 (padrão: ACM e SUSPENSOS; o ajuste

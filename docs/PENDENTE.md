@@ -2,6 +2,11 @@
 
 O que ficou em aberto entre sessões. Quem continuar o trabalho lê isto primeiro e risca o que fechar.
 
+Estado em 11/12/2026:
+- PR [#27](https://github.com/doutortenente/plantao-ao-vivo/pull/27) (repositório refeito: pacote só, Kedro, uv,
+  Pydantic), rascunho, à espera do "prosseguir". Ele parte do PR #26 (janela do noturno 07 - 19 h), que ainda não
+  está na `main`: entrando o #27, o #26 entra junto. Ver a seção 11.
+
 Estado em 29/11/2026:
 - PR [#21](https://github.com/doutortenente/plantao-ao-vivo/pull/21) (janela real da folha, agentes de extração e
   clínico) aberto, à espera do "prosseguir".
@@ -86,13 +91,13 @@ exemplo e passa.
   **27/11/2026:** a esteira `plantao.yml` saiu do repo (no GitHub não roda processamento); o CI roda só os testes
   do repositório, com LibreOffice, e esses testes conferem a ficha em 1 folha.
 - [ ] Imprimir 1 folha na impressora do plantão e olhar os cinzas (`PAPEL_CINZA_FAIXA` D0D0D0, `_SUB` E0E0E0,
-  `_ZEBRA` EFEFEF em `gerador/estilo.py`). Se a zebra sumir no papel, escurecer ali.
+  `_ZEBRA` EFEFEF em `src/plantao_ao_vivo/gerador/estilo.py`). Se a zebra sumir no papel, escurecer ali.
 - [ ] Conferir num plantão real cheio: com o exame, a faixa de baixo ficou ~1 cm mais alta. No teste com um leito
   fictício pesado, o exame compacto manteve a mesma fonte do modelo antigo (9,5 pt), mas é um caso só.
 - [ ] Design system "Plantão ao Vivo" (artefato do claude.ai, fora do repo): acrescentar `papel-cinza-faixa`,
   `papel-cinza-sub`, `papel-cinza-zebra` e `papel-folha` (borda); trocar `GradeControles` por `ExameFisico`; tirar
   `papel-faixa-controles`, `papel-faixa-intercorrencias`, `papel-grade-rotulo` e `papel-grade-celula`, que saíram de
-  `gerador/estilo.py`.
+  `src/plantao_ao_vivo/gerador/estilo.py`.
 
 ## 7. Limites conhecidos (não são erro)
 
@@ -124,7 +129,7 @@ Feito: o fluxo "Exames - Banco de Resultados" (detalhes em `n8n/exames/README.md
 ## 9. Plantões de 21 e 22/11/2026 (branch `feat/plantao-22-11-correcoes`)
 
 Feito: prescrição inteira na ficha, ACM na coluna 3, LAMG em PROFILAXIA, variantes do ajuste, laboratório de 72 h
-(`gerador/labs_72h.py`), evolução sem "Terapias vigentes", checagens com ACM e a sincronização com o OneDrive
+(`src/plantao_ao_vivo/exames/labs_72h.py`), evolução sem "Terapias vigentes", checagens com ACM e a sincronização com o OneDrive
 (`sync/`, script instalado no Tijolão em 22/11; sem timer, roda quando o Claude chama).
 
 - [x] Merge na `main`: ordem dele em 22/11/2026.
@@ -145,3 +150,17 @@ corrigidos (vitais um item por linha, esteira desativada, PROJECT_ANATOMY, camin
 - [ ] Merge: depois do #21, com o "prosseguir" dele. Até lá a skill carrega o código pelo commit de reserva.
 - [ ] Salvar a skill na conta do claude.ai (cartão desta sessão), para o Claude in Chrome achar fora do projeto.
 - [ ] A página `extracao-web` não usa os exames do site.
+
+## 11. Repositório refeito (11/12/2026, branch `claude/refazer-com-kedro`, PR #27)
+
+Feito: o que está em `docs/DECISOES.md`, seção "Repositório refeito".
+
+- [ ] Merge na `main`: só com o "prosseguir" dele. Depois do merge, o projeto do claude.ai passa a ler os caminhos
+  novos; o texto colado nas instruções do projeto ainda é o v1.4 (cita `gerador/schema-plantao.md`) e precisa ser
+  trocado pelo v1.5 (`docs/instrucoes-projeto.md`).
+- [ ] No Tijolão, depois do merge: `uv sync` na pasta do repositório (as bibliotecas mudaram) e reinstalar o
+  `plantao_sync.py` (`docs/sync-onedrive.md`, o arquivo mudou de pasta).
+- [ ] Ambiente de nuvem dele (`Plantao-ao-vivo-workspace`): o preparo roda pelo gancho do repositório. Gravar o
+  `scripts/preparar_nuvem.sh` como script de preparo do próprio ambiente deixa a sessão pronta mais cedo; ainda não
+  foi feito (a sessão que refez o repositório não tinha como editar o ambiente).
+- [ ] Conferir, numa sessão de nuvem de verdade, que o gancho rodou (`soffice --version` e `uv run pytest -q`).

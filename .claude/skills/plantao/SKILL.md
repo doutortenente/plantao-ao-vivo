@@ -35,8 +35,10 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
 
 ## Passo a passo
 
-0. **Preparar.** Pôr o material em `entrada/` e rodar `python3 gerador/preparar.py entrada/ --saida saida/preparo`:
-   classifica os arquivos, conta páginas, gera os PNG das folhas de controle (150 dpi e metades a 300 dpi), o texto
+0. **Preparar.** `P` = a pasta do plantão que o sync desceu; `W` = `$P/trabalho` (pasta de trabalho). Na raiz do
+   repositório, rodar `uv run kedro run --pipelines=preparar --params=pasta=$W,entrada=<pasta do material>` (a raiz
+   de `$P`, `$P/inputs` ou a subpasta do turno: lê só os arquivos soltos dela e não copia nada). Grava em
+   `$W/preparo/`: classifica os arquivos, conta páginas, gera os PNG das folhas de controle (150 dpi e metades a 300 dpi), o texto
    dos laudos e `manifest.json` com o inventário leito × documentos e os avisos (leito sem lab, nº de folhas).
 0.5. **Agentes** (28/11/2026). Depois do preparo, em paralelo: agentes de extração (até 4 leitos cada,
    `agentes/extracao.md`) e a fase 1 do agente clínico (`agentes/clinico.md`). Quando a extração de um grupo
@@ -44,7 +46,7 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    JSON do plantão, aplica o que o Dr. ditou no chat (vale por cima), revisa o texto e segue para o passo 6. Os
    passos 1 a 5 abaixo são o que os agentes fazem. O laboratório do site (passo 2) o orquestrador puxa ANTES de
    disparar e grava em `$W/labs-site.json` e `$W/labs72.json`: agente não tem navegador.
-1. **Evolução anterior.** `python3 gerador/evolucao_anterior.py anterior.docx` devolve, por leito, `exame_fisico`
+1. **Evolução anterior.** `uv run python -m plantao_ao_vivo.preparo.evolucao_anterior anterior.docx` devolve, por leito, `exame_fisico`
    (cópia literal), `plano_anterior`, `laboratorio_anterior` e o `peso` para o JSON. Leito não reconhecido = ler na mão.
    **Inventário.** Listar leitos pelas evoluções. Conferir que cada leito tem folha de controle, prescrição e lab.
    Leito sem lab do dia → dizer no chat. Número de leito divergente entre folha e prescrição → dizer no chat.
@@ -52,11 +54,11 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    `.claude/skills/exames-lab` (n8n). Os dois usam o leitor calibrado em laudos reais e devolvem, por leito, as linhas do
    Laboratório do BRIEFING presas à data da coleta (série `anterior => atual`; UR e CR na linha dos eletrólitos, que
    vão sem série; amostra da máquina de diálise fora). `leito.laboratorio` = essas linhas, como estão. Ficha-cola:
-   gravar o JSON do painel em `$W/labs-site.json` e rodar `python3 gerador/labs_72h.py --valores $W/labs-site.json
+   gravar o JSON do painel em `$W/labs-site.json` e rodar `uv run python -m plantao_ao_vivo.exames.labs_72h --valores $W/labs-site.json
    --json` (`ficha.lab_titulo` e `ficha.lab`, série de 72 h com eletrólitos). Sem o site, laudo em PDF:
-   `python3 src/plantao_ao_vivo/exames/labs.py laudo.pdf --anterior "<linhas de Laboratório da evolução
+   `uv run python -m plantao_ao_vivo.exames.labs laudo.pdf --anterior "<linhas de Laboratório da evolução
    anterior>"` (BETA: conferir contra o PDF; divergência vale o PDF e vai para o Conferir) e
-   `python3 gerador/labs_72h.py <pasta dos labs> --json` (`--por-coleta` para cálcio 8/8 h e afins).
+   `uv run python -m plantao_ao_vivo.exames.labs_72h <pasta dos labs> --json` (`--por-coleta` para cálcio 8/8 h e afins).
 3. **Folhas de controle.** Ler os PNG que o `preparar.py` gerou (150 dpi visão geral, metades a 300 dpi).
    Transcrever as 12 aferições (07 h a 05 h) **com a hora** (`{"07": 146, "09": 126, …}`) — **janela 24 h é o padrão**,
    e o motor confere pelas horas (faltou o diurno = ALERTA). Balanço: transcrever as CÉLULAS, também com a hora.
@@ -71,7 +73,7 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    em lugar nenhum: o leito sai sem conta por kg e isso vai uma vez para o Conferir. Pôr o plano da evolução anterior em `plano_anterior`: o motor alerta sozinho o que ele mandou suspender
    e continua prescrito, além de alergia × prescrição, TEV e duplicidade (`ALERTA:` no topo do Conferir). Alerta de
    alergia vai para o chat na hora, antes de terminar os arquivos.
-5. **JSON do plantão.** Montar um arquivo no contrato `gerador/schema-plantao.md`, com:
+5. **JSON do plantão.** Montar um arquivo no contrato `docs/schema-plantao.md`, com:
    vitais (séries), células de balanço, laboratório, terapias, exame físico (copiado da evolução anterior), eventos
    24 h, impressão, plano, até 3 alertas para o chat e o bloco `ficha` de cada leito (obrigatório: hipóteses
    diagnósticas (campo JSON `hd` no leito — na ficha imprime **HD:**), dispositivos, alergia, prescrição em
@@ -83,15 +85,18 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    ATB com `(I: dd/mm)`: o motor escreve o D (início = D0). Dia de UTI pela `admissao_uti` (admissão = D1).
    Peso, débito em ml/kg/h, KDIGO pelo débito, ClCr, dose das bombas e VC alvo: o motor escreve (contrato, seções
    "Peso" e "Bombas"). Janela recortada: `horas_balanco` com as horas que o balanço cobre.
-6. **Gerar.** `python3 gerador/gerar_docx.py plantao.json --saida saida/` → evolução + ficha-cola (+ PDFs).
-   Antes de gerar ele roda `gerador/validar.py`: campo obrigatório faltando, item de balanço fora do dicionário do
+6. **Gerar.** Gravar o JSON em `$W/plantao.json` e rodar `uv run kedro run --params=pasta=$W` → evolução +
+   ficha-cola (+ PDFs) em `$W/saida/`. Para conferir antes, sem gerar: `uv run kedro run --pipelines=validar
+   --params=pasta=$W` (contrato) e `--pipelines=calcular` (só a conta; o texto sai em `$W/previa/`).
+   Antes de gerar ele roda `src/plantao_ao_vivo/contrato/validar.py`: campo obrigatório faltando, item de balanço fora do dicionário do
    motor ou `(revisar)` no texto = não gera (código 2); corrigir o JSON e gerar de novo. Os avisos vão para o Conferir.
-   O gerador roda `gerador/conferir.py` no fim: 1 folha por leito, Times New Roman, tamanhos aprovados, sem cor,
-   sem `(revisar)`, sem travessão entre números. Saída ≠ 0 = não entregar. Olhar TODOS os PNG de `saida/paginas/`.
-7. **Responder no chat.** O gerador escreve o rascunho em `saida/mensagem.md` (1ª linha com o que saiu e quantos
+   O gerador roda `src/plantao_ao_vivo/gerador/conferir.py` no fim: 1 folha por leito, Times New Roman, tamanhos aprovados, sem cor,
+   sem `(revisar)`, sem travessão entre números. Saída ≠ 0 = não entregar (2 = arquivo ou validação, 3 = leito não
+   coube em 1 folha, 4 = conferência). Olhar TODOS os PNG de `$W/saida/paginas/`.
+7. **Responder no chat.** O gerador escreve o rascunho em `$W/saida/mensagem.md` (1ª linha com o que saiu e quantos
    itens conferir, alertas sem repetir os já dados no mesmo plantão, Conferir por leito, conduta com metas
    numéricas): partir dele.
-   Mandar os arquivos (.docx + .pdf da ficha). Correção de entrega: a versão anterior fica em `saida/historico/` e o
+   Mandar os arquivos (.docx + .pdf da ficha). Correção de entrega: a versão anterior fica em `$W/saida/historico/` e o
    gerador mostra o diff por leito — mudar só o que ele apontou.
 
 ## Regras
@@ -105,5 +110,5 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
 - Plano: verbo de comando, contingência ("se X → Y"), meta numérica, profilaxias. Raso = refaz.
 - Supabase: fora do fluxo padrão. Só se o operador pedir.
 - OneDrive: entrada e saída pelo `plantao_sync.py`, que o Claude roda no começo e de novo depois da entrega (sem
-  timer; `sync/README.md`). A entrega vai também para `<plantão>/outputs/` no Tijolão; arquivo refeito com sufixo
+  timer; `docs/sync-onedrive.md`). A entrega vai também para `<plantão>/outputs/` no Tijolão; arquivo refeito com sufixo
   `-v2`, `-v3`.

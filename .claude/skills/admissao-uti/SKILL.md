@@ -113,7 +113,7 @@ Plano terapêutico e Condutas:
 
 ## Entrega
 
-1. Escrever a nota em texto (nota.txt) e gerar o Word: `python3 gerador/gerar_admissao.py nota.txt saida/`. O nome
+1. Escrever a nota em texto (nota.txt) e gerar o Word: `uv run python -m plantao_ao_vivo.gerador.gerar_admissao nota.txt saida/`. O nome
    sai do cabeçalho (`DD-MM-AA-utiN-admissao-leitoLL.docx`); o script já gera o PDF, conta as páginas e confere fonte,
    tamanho, cor, `(revisar)`, `?` e reticências (saída ≠ 0 = corrigir antes de mandar).
 2. Olhar as páginas do PDF antes de mandar. Se passar de uma folha, o plano vai inteiro para a segunda; isso é aceitável.
@@ -128,7 +128,7 @@ Formato, igual ao Word das evoluções dele:
 - Negrito só em: as duas linhas de cabeçalho, a frase "Paciente de...", os títulos de seção, os rótulos em linha (Admissão, HPMA, Antecedentes, Medicamentos, ALERGIAS), os rótulos dos sinais vitais, o nome do exame complementar e os sistemas numerados do plano.
 - Sem cor, caixa, filete, rodapé ou escore.
 
-O gerador é `gerador/gerar_admissao.py` (era um bloco de código aqui; virou arquivo testado em 19/10/2026).
+O gerador é `src/plantao_ao_vivo/gerador/gerar_admissao.py` (era um bloco de código aqui; virou arquivo testado em 19/10/2026).
 
 ## Exemplo: admissão real do leito 02 (10/10/26) no modelo
 

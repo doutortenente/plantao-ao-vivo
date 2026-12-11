@@ -5,7 +5,8 @@ Material do plantão de UTI → evolução do dia e ficha-cola, em Word, prontos
 Repositório independente: tudo que o fluxo precisa está aqui dentro, em arquivos reais (sem symlink).
 Montado em 11/10/2026 a partir de `doutortenente/claude-workspace` (pastas `EXTRACAO-CLINICA-SASI/`,
 `extracao-plantao/`, `skills-que-prestam/01-pacote-skills-medicas/` e `.github/workflows/plantao*`), com as
-correções listadas em `docs/DECISOES.md`.
+correções listadas em `docs/DECISOES.md`. Refeito em 11/12/2026: o código num pacote só de Python, com Kedro
+(um comando por etapa), uv (bibliotecas travadas) e Pydantic (forma do JSON).
 
 ## O que entra e o que sai
 
@@ -18,35 +19,41 @@ correções listadas em `docs/DECISOES.md`.
 
 ## Fluxo
 
-1. `gerador/preparar.py` arruma a pasta de entrada: inventário, recortes das folhas, labs em texto e evolução
+1. O preparo (`preparo/preparar.py`) arruma o material: inventário, recortes das folhas, labs em texto e evolução
    anterior. O laboratório vem do Banco de Resultados (`.claude/skills/exames-navegador` no Claude in Chrome,
    `.claude/skills/exames-lab` pelo n8n), com o leitor calibrado em laudos reais; PDF solto vai pelo `labs.py`.
-2. O Claude lê o material (skill `.claude/skills/plantao/SKILL.md`, doutrina em `.claude/skills/controles-vitais-janela/`), ou a
-   página `extracao-web` exporta o JSON.
-3. O Claude monta um JSON no contrato `gerador/schema-plantao.md` com os números **crus** (células, séries).
+2. O Claude lê o material (skill `.claude/skills/plantao/SKILL.md`, doutrina em
+   `.claude/skills/controles-vitais-janela/`), ou a página `extracao-web` exporta o JSON.
+3. O Claude monta um JSON no contrato `docs/schema-plantao.md` com os números **crus** (células, séries). A forma
+   de cada campo está em código (`contrato/modelos.py`, de onde sai o `docs/schema-plantao.json`).
    Hipóteses diagnósticas: campo `hd` no leito (`vitais.Dx` continua sendo glicemia).
-4. O motor `src/plantao_ao_vivo/motor/build_passagem.py` faz toda a conta e cruza a prescrição
-   (`checagens.py`):
+4. O motor (`motor/build_passagem.py`) faz toda a conta e cruza a prescrição (`checagens.py`):
    - Máx - Mín, flags e balanço pela soma das células;
    - dias de ATB (início = D0) e de UTI (admissão = D1);
    - com peso: dose das bombas pela diluição prescrita (`bic.py`, tabela e contas do app
      calculadoras-uti), débito urinário em ml/kg/h com KDIGO pelo débito, ClCr de Cockcroft-Gault e, em VM, peso
      predito e VC alvo (`peso.py`).
-5. `gerador/gerar_docx.py` gera os dois Word.
-   - Antes de gerar, valida o JSON (`validar.py`).
+5. O gerador (`gerador/gerar_docx.py`) gera os dois Word.
+   - Antes de gerar, valida o JSON (`contrato/validar.py`).
    - Ajusta a ficha-cola para 1 folha por leito.
    - Depois confere os dois Word (`conferir.py`), guarda a versão anterior e rascunha a mensagem do chat
-     (`entrega.py`).
+     (`entrega/entrega.py`).
+
+Cada etapa é um comando, rodado na raiz do repositório. `<pasta>` é a pasta de trabalho do plantão: o material
+preparado fica em `<pasta>/preparo/`, o JSON em `<pasta>/plantao.json` e a entrega em `<pasta>/saida/`.
 
 ```
-python3 gerador/preparar.py entrada/ --saida saida/preparo     # opcional
-python3 gerador/gerar_docx.py plantao.json --saida saida/       # saída ≠ 0 = não entregar
-python3 gerador/gerar_admissao.py nota.txt saida/               # admissão (A4)
-python3 gerador/validar.py plantao.json                         # só validar
+uv run kedro run --pipelines=preparar --params=pasta=<pasta>,entrada=<material>   # arruma o material
+uv run kedro run --pipelines=validar  --params=pasta=<pasta>                      # só confere o JSON
+uv run kedro run --pipelines=calcular --params=pasta=<pasta>                      # só a conta (prévia do texto)
+uv run kedro run --params=pasta=<pasta>                                           # valida, gera, confere e entrega
+uv run python -m plantao_ao_vivo.gerador.gerar_admissao nota.txt saida/           # admissão (A4)
 ```
 
-A esteira (Airtable → GitHub Actions) foi desativada em 27/11/2026: no GitHub roda só o CI dos testes. O código e
-os testes dela continuam aqui; o `esteira/README.md` fica como registro.
+Saída ≠ 0 = não entregar: 2 = JSON faltando, quebrado ou fora do contrato (ou sem LibreOffice); 3 = leito que não
+coube em 1 folha; 4 = erro na conferência. Os comandos de antes continuam valendo, com outro jeito de chamar:
+`uv run python -m plantao_ao_vivo.gerador.gerar_docx plantao.json --saida saida/` (e o mesmo para
+`preparo.preparar`, `contrato.validar`, `exames.labs`, `exames.labs_72h` e `preparo.evolucao_anterior`).
 
 O que falta e os achados ainda não conferidos: `docs/PENDENTE.md`.
 
@@ -54,61 +61,64 @@ O que falta e os achados ainda não conferidos: `docs/PENDENTE.md`.
 
 ```
 CLAUDE.md                       instruções para o Claude rodar o plantão (leia primeiro)
+pyproject.toml / uv.lock        o projeto e as bibliotecas, com as versões travadas (uv)
+src/plantao_ao_vivo/            o código, num pacote só
+  motor/                        a conta: build_passagem.py, checagens.py, bic.py, peso.py
+  contrato/                     forma do JSON do plantão (modelos.py, Pydantic) e validação antes de gerar (validar.py)
+  preparo/                      preparar.py (material: inventário, recortes, labs em texto) e evolucao_anterior.py
+  exames/                       labs.py (laudo em PDF, BETA) e labs_72h.py (série de 72 h da ficha-cola)
+  gerador/                      gerar_docx.py (evolução + ficha-cola), ficha_cola.py, estilo.py, conferir.py,
+                                gerar_admissao.py (admissão em A4) e office.py (LibreOffice)
+  entrega/                      entrega.py (histórico, diff por leito e mensagem.md) e plantao_sync.py (OneDrive)
+  etapas.py                     as etapas do plantão, uma função cada (ler, validar, gerar, calcular, conferir, entregar)
+  pipelines/                    os comandos do Kedro: preparar, validar, calcular e gerar
+conf/                           configuração do Kedro: onde fica a pasta do plantão e o que cada comando lê e grava
+data/exemplo/plantao.json       caso fictício para teste (data/plantao/ é a pasta padrão de trabalho, fora do git)
+scripts/preparar_nuvem.sh       deixa a máquina pronta (LibreOffice, poppler, fonte, bibliotecas): nuvem e CI
 docs/
   BRIEFING.md                   formato do texto clínico — fonte única
   formato-entrega.md            como ficam os dois Word
+  schema-plantao.md / .json     contrato do JSON do plantão (o .json é gerado a partir do modelos.py)
   DECISOES.md                   decisões do operador e correções feitas neste repo
   PENDENTE.md                   o que ficou em aberto entre sessões (ler antes de continuar)
   instrucoes-projeto.md         texto das instruções do projeto no claude.ai (versionado)
-.claude/skills/
-  plantao/                      orquestrador do plantão
-  controles-vitais-janela/      transcrição das folhas de controle (+ referências e amostras)
-  sasi-ingest-export/           ingest SASI, templates e o MOTOR (scripts/build_passagem.py)
-  hemodinamica-calculada/       calculadora hemodinâmica por eco (scripts/calc_hemo.py)
-  admissao-uti/                 nota de admissão
-  analise-ecott/                leitura de ecocardiograma
-  exames-lab/                   Hermes chama o fluxo n8n de exames (labs da internação, presos à data da coleta)
-  exames-navegador/             o mesmo fluxo na aba do Chrome dele (Claude in Chrome), sem n8n e sem PDF baixado
-  plantao/agentes/              contrato dos agentes de extração e clínico (28/11/2026)
-n8n/
-  exames/                       fluxo "Exames - Banco de Resultados": leitor do laudo, resposta, fluxo exportado e
+  sync-onedrive.md              OneDrive ↔ Tijolão pelo rclone, rodado pelo Claude sob demanda
+  superpowers/                  desenhos e planos de implementação (registro datado)
+.claude/
+  settings.json                 gancho que prepara a sessão na nuvem ao começar
+  skills/
+    plantao/                    orquestrador do plantão (agentes/: contrato dos agentes de extração e clínico)
+    controles-vitais-janela/    transcrição das folhas de controle (+ referências e amostras)
+    sasi-ingest-export/         ingest e export do SASI (só com pedido explícito) e os templates de texto
+    hemodinamica-calculada/     calculadora hemodinâmica por eco (scripts/calc_hemo.py)
+    admissao-uti/               nota de admissão
+    analise-ecott/              leitura de ecocardiograma
+    exames-lab/                 Hermes chama o fluxo n8n de exames (labs da internação, presos à data da coleta)
+    exames-navegador/           o mesmo fluxo na aba do Chrome dele (Claude in Chrome), sem n8n e sem PDF baixado
+  agents/                       agentes do Claude Code para o plantão (extração e clínico)
+n8n/exames/                     fluxo "Exames - Banco de Resultados": leitor do laudo, resposta, fluxo exportado e
                                 navegador.js (o fluxo rodando na página do site)
-gerador/
-  gerar_docx.py                 gera evolução + ficha-cola (chama validar, conferir e entrega)
-  ficha_cola.py                 a ficha-cola (modelo de 12/10/2026) e o ajuste em 1 folha
-  estilo.py                     fonte, tamanhos, cinzas, fios e margens (tokens do design system)
-  validar.py / conferir.py      antes de gerar / depois de gerar
-  entrega.py                    histórico, diff por leito e rascunho do chat (mensagem.md)
-  preparar.py                   pasta de entrada: inventário, recortes, labs em texto
-  labs_72h.py                   laboratório seriado de 72 h para a ficha-cola (BETA)
-  evolucao_anterior.py          exame físico, plano e labs da evolução de ontem
-  gerar_admissao.py             nota de admissão em A4
-  office.py                     LibreOffice com perfil próprio por processo
-  schema-plantao.md             contrato do JSON
-  exemplo/plantao-exemplo.json  caso fictício para teste
-  requirements.txt
 extracao-web/                   página-artefato que lê os scans no navegador e exporta o JSON (ver README dela)
-esteira/                        esteira Airtable → GitHub Actions, desativada em 27/11/2026 (registro no README dela)
-sync/                           OneDrive ↔ Tijolão pelo rclone, rodado pelo Claude sob demanda (ver README dela)
-.github/workflows/              testes.yml (a cada push e PR; desde 27/11/2026 só os testes, sem processamento)
-.claude/agents/                 agentes do Claude Code para o plantão (extração e clínico)
-docs/superpowers/               desenhos e planos de implementação
-tests/                          motor, checagens, dias, janela, validar, conferir, gerador, esteira, página, doutrina…
+.github/workflows/testes.yml    a cada push e PR: só os testes, sem processamento
+tests/                          motor, checagens, dias, janela, contrato, conferir, gerador, comandos, página, doutrina…
 ```
 
 ## Requisitos
 
-- Python 3.10+ e `pip install -r gerador/requirements.txt` (python-docx). O CI instala
-  `esteira/requirements.txt`, que acrescenta o SDK `anthropic` para os testes da esteira (desativada).
+- [uv](https://docs.astral.sh/uv/) e Python 3.11+. `uv sync` instala as bibliotecas nas versões do `uv.lock`
+  (Kedro, python-docx, Pillow, Pydantic).
 - LibreOffice (`soffice`) e poppler-utils (`pdfinfo`, `pdftoppm`, `pdftotext`) para o ajuste da ficha-cola, a
-  conferência e o preparo. Sem LibreOffice, `--sem-ajuste` gera os Word, mas a conferência dá erro: sem PDF não se
-  contam as folhas.
-- Testes: `python3 -m unittest discover -s tests`. Os testes em JavaScript do leitor de exames (n8n e navegador)
-  precisam de node 18+; o da página `extracao-web`, de node e playwright. Sem eles, são pulados.
+  conferência e o preparo. Sem LibreOffice, `--sem-ajuste` (ou `--params=sem_ajuste=true`) gera os Word, mas a
+  conferência dá erro: sem PDF não se contam as folhas.
+- Na nuvem do Claude Code e no CI, `scripts/preparar_nuvem.sh` instala tudo isso sozinho (na nuvem, ao começar a
+  sessão; à mão, `bash scripts/preparar_nuvem.sh --aqui`).
+- Testes: `uv run pytest`. Erros de código: `uv run ruff check .`. Os testes em JavaScript do leitor de exames (n8n
+  e navegador) precisam de node 18+; o da página `extracao-web`, de node e playwright. Sem eles, são pulados.
 
 ## Dados de paciente
 
-Os plantões do dia não são versionados: a pasta `saida/`, os Word gerados e os JSON de plantão (`DD-MM-AA-utiN-plantao.json`)
-estão no `.gitignore`. O único JSON versionado é o exemplo fictício. As amostras OCR em
+Os plantões do dia não são versionados: a pasta de trabalho (`data/`, menos o exemplo; `entrada/`, `saida/`), os
+Word e PDF gerados e os JSON de plantão estão no `.gitignore`, e um teste (`tests/test_doutrina.py`) barra o que
+escapar. O único JSON versionado é o exemplo fictício. As amostras OCR em
 `.claude/skills/controles-vitais-janela/references/amostras/` são folhas reais de 2026 (as mesmas do `claude-workspace`),
 mantidas como referência de layout.

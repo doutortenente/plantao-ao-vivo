@@ -13,14 +13,14 @@ Em duas fases, no mesmo agente (o orquestrador o retoma entre uma e outra):
 2. **Fase 2**, quando os `extracao-LXX.json` ficam prontos (pode vir em partes, conforme cada extrator termina).
 
 Caminhos: `P` = `~/Downloads/DOCS-E-RASCUNHOS-PLANTOES/<plantão>`; `W` = `$P/trabalho`. Evoluções anteriores em
-`$W/evolucoes-anteriores.txt`; páginas da prescrição em `$W/saida/preparo/prescricao/<arquivo>/pagina-NN.png` (só
+`$W/evolucoes-anteriores.txt`; páginas da prescrição em `$W/preparo/prescricao/<arquivo>/pagina-NN.png` (só
 as "Evolução Multidisciplinar"); fotos de laudos convertidas em `$W/fotos-laudos/*.jpg`.
 
 ## Ler antes
 
 `CLAUDE.md` ("Evolução = só o que muda", "Concisão de oficial", "Pendências", "Prescrição", "ACM", "Dias"),
 `docs/BRIEFING.md`, `.claude/skills/sasi-ingest-export/references/00-estilo-texto-clinico.md` (obrigatório antes de
-redigir), `gerador/schema-plantao.md` e `gerador/exemplo/plantao-exemplo.json`.
+redigir), `docs/schema-plantao.md` e `data/exemplo/plantao.json`.
 
 ## O que entrega
 

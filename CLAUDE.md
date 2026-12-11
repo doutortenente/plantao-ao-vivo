@@ -31,7 +31,7 @@ Admissão de leito novo: só `.claude/skills/admissao-uti/SKILL.md` (não a `sas
   laboratório; a leitura do caso vai na Impressão; Plano = ordens curtas, sem justificativa e sem "Mantenho cuidados
   intensivos".
 - **Balanço = soma das células.** Rodapé da folha só confere; divergência no rodapé "Conferir".
-- **Ficha-cola**: modelo aprovado em 12/10/2026, `gerador/ficha_cola.py` (bloco `ficha` no JSON). 1 folha
+- **Ficha-cola**: modelo aprovado em 12/10/2026, `src/plantao_ao_vivo/gerador/ficha_cola.py` (bloco `ficha` no JSON). 1 folha
   paisagem por leito — conferir TODAS as páginas do PDF; mandar .docx + .pdf. Cabeçalho **HD:** (hipóteses no JSON
   `leito.hd`; override opcional `ficha.hd`); **não** usar `diagnostico` nem `ficha.dx` (`validar.py` recusa). Na grade,
   **Dx** = glicemia (`vitais.Dx`), não confundir com HD. Idade/Sexo legíveis; Peso/Altura sem fonte/data; balanço da
@@ -47,7 +47,7 @@ Admissão de leito novo: só `.claude/skills/admissao-uti/SKILL.md` (não a `sas
   anti-H2 escritos em outro sistema.
 - **Laboratório** (29/11/2026): vem do Banco de Resultados, sem ele baixar PDF. No Claude in Chrome,
   `.claude/skills/exames-navegador`; no Tijolão, `.claude/skills/exames-lab` (n8n). As linhas de cada leito vão como estão para
-  `laboratorio`. Ficha = série de 72 h (22/11/2026): `python3 gerador/labs_72h.py --valores <JSON do painel>` (ou
+  `laboratorio`. Ficha = série de 72 h (22/11/2026): `uv run python -m plantao_ao_vivo.exames.labs_72h --valores <JSON do painel>` (ou
   `<pasta dos labs>`, com PDF) monta `ficha.lab` (eletrólitos também em série). Na evolução continua UR/CR seriais e
   eletrólitos só com o atual.
 - **Gasometria** (05/12/2026, erro repetido): da gaso só pH, pCO2, pO2, HCO3, BE, SatO2 e lactato, e a linha leva a
@@ -83,32 +83,63 @@ Admissão de leito novo: só `.claude/skills/admissao-uti/SKILL.md` (não a `sas
   `python3 ~/.local/bin/plantao_sync.py -v`: desce tudo para `~/Downloads/DOCS-E-RASCUNHOS-PLANTOES/<plantão>/` e gera
   as páginas dos PDFs escaneados em JPEG (`<plantão>/paginas-jpg/`). Ler as páginas pelo `read_multiple_files` do
   Desktop Commander, 4 por chamada: o PDF de 20 MB não passa inteiro pela ponte de arquivos (deu timeout em
-  22/11/2026). Detalhes: `sync/README.md`.
+  22/11/2026). Detalhes: `docs/sync-onedrive.md`.
 - A entrega vai para `<plantão>/outputs/` no Tijolão (além do chat); rodar o `plantao_sync.py` de novo para subir para
   o OneDrive.
 - **Sem timer** (22/11/2026): nada roda sozinho a cada 2 min; o sync só roda quando o Claude chama.
 - No OneDrive, `000_PLANTÂO_AO_VIVO/` fica só com o plantão vigente: a cada rodada do sync, os anteriores com 12 h sem
   mexida vão para `Plantao-ao-vivo-historico/`.
 
+## Onde o código mora e como roda (11/12/2026)
+
+- Um pacote só de Python, `src/plantao_ao_vivo/`: `motor` (conta), `contrato` (forma do JSON e validação), `preparo`
+  (pasta de entrada e evolução anterior), `exames` (laboratório), `gerador` (os Word e a conferência), `entrega`
+  (histórico, `mensagem.md` e sync) e `pipelines` (os comandos do Kedro). Mapa completo no `README.md`.
+- Bibliotecas travadas no `uv.lock`. Todo comando roda **na raiz do repositório**, com `uv run` na frente.
+- Sessão na nuvem do Claude Code: ao começar, o gancho de `.claude/settings.json` roda `scripts/preparar_nuvem.sh`
+  (LibreOffice, poppler, fonte Liberation e as bibliotecas). Se faltar `soffice` ou `pdfinfo`, o gancho não rodou
+  nessa sessão: rodar `bash scripts/preparar_nuvem.sh --aqui` antes de qualquer outra coisa. Esse mesmo script serve
+  de script de preparo do ambiente de nuvem dele, se ele pedir para gravar lá.
+- No Tijolão: depois de atualizar o repositório, `uv sync` uma vez (põe as bibliotecas numa `.venv` dentro da pasta
+  do repositório, sem mexer no Python do sistema). O `scripts/preparar_nuvem.sh` não faz nada lá sem o `--aqui`:
+  instalar programa no computador dele, só com ele pedindo.
+
 ## Entrega
 
-0. Arrumar a pasta de entrada (inventário, recortes, labs em texto, evolução anterior):
-   `python3 gerador/preparar.py entrada/ --saida saida/preparo`.
-1. Gerar: `python3 gerador/gerar_docx.py <plantao.json> --saida saida/`. Na ordem:
+Um plantão = uma pasta de trabalho (`W` = `<plantão>/trabalho`), passada em `--params=pasta=$W`: o material preparado
+fica em `$W/preparo/`, o JSON em `$W/plantao.json`, a prévia em `$W/previa/` e a entrega em `$W/saida/`. Sem o
+parâmetro vale `data/plantao/` (fora do git). Caminho com espaço vai entre aspas (`--params="pasta=/a b/c"`); com
+vírgula não passa no `--params`: usar os comandos diretos do fim desta seção.
+
+0. Arrumar o material (inventário, recortes, labs em texto, evolução anterior):
+   `uv run kedro run --pipelines=preparar --params=pasta=$W,entrada=<pasta onde estão os arquivos do material>`.
+   Lê os arquivos soltos dessa pasta (não entra em subpasta) sem copiar nada e grava em `$W/preparo/`. Sem o
+   `entrada=`, lê `$W/entrada/`.
+1. Escrever `$W/plantao.json` (`docs/schema-plantao.md`). Para conferir antes de gerar, sem gravar entrega:
+   - `uv run kedro run --pipelines=validar --params=pasta=$W`: erros e avisos do contrato;
+   - `uv run kedro run --pipelines=calcular --params=pasta=$W`: só a conta, com o texto em `$W/previa/evolucoes.txt` e
+     os avisos em `$W/previa/avisos.json`.
+2. Gerar: `uv run kedro run --params=pasta=$W`. Na ordem:
    - motor.preparar calcula os dias de ATB e de UTI;
    - validar.py: erro = não gera;
    - saem a evolução e a ficha-cola, ajustada a 1 folha por leito;
-   - conferir.py checa fonte, tamanho, cor, texto proibido e 1 folha por leito, e faz os PNG em `saida/paginas/`;
-   - `saida/mensagem.md` traz o rascunho do chat; a versão anterior vai para `saida/historico/`.
+   - conferir.py checa fonte, tamanho, cor, texto proibido e 1 folha por leito, e faz os PNG em `$W/saida/paginas/`;
+   - `$W/saida/mensagem.md` traz o rascunho do chat; a versão anterior vai para `$W/saida/historico/`.
 
-   Saída ≠ 0 = não entregar.
-2. Olhar TODOS os PNG das páginas.
-3. Mandar os dois `.docx` (e o `.pdf` da ficha). No chat, partir do `mensagem.md`: alertas críticos uma vez só (os
+   Saída ≠ 0 = não entregar. 2 = falta o `plantao.json`, ele não é JSON válido, não passou na validação ou falta o
+   LibreOffice; 3 = algum leito não coube em 1 folha; 4 = a conferência achou erro. O motivo vem em uma frase.
+3. Olhar TODOS os PNG das páginas.
+4. Mandar os dois `.docx` (e o `.pdf` da ficha). No chat, partir do `mensagem.md`: alertas críticos uma vez só (os
    `ALERTA:` de segurança no topo), rodapé "Conferir", bloco final de conduta com metas numéricas. O `mensagem.md`
    só deixa de repetir alerta já dado no MESMO plantão e numa rodada entregue; plantão novo traz todos de novo.
 
-Admissão: `python3 gerador/gerar_admissao.py nota.txt saida/`. Sai em A4, margens 1,25 / 1,34 / 2,5 cm, com o nome
-`DD-MM-AA-utiN-admissao-leitoLL.docx`.
+Admissão: `uv run python -m plantao_ao_vivo.gerador.gerar_admissao nota.txt saida/`. Sai em A4, margens 1,25 / 1,34 /
+2,5 cm, com o nome `DD-MM-AA-utiN-admissao-leitoLL.docx`.
+
+Comandos diretos (fazem o mesmo, com qualquer caminho):
+`uv run python -m plantao_ao_vivo.preparo.preparar <material> --saida $W/preparo`,
+`uv run python -m plantao_ao_vivo.contrato.validar $W/plantao.json` e
+`uv run python -m plantao_ao_vivo.gerador.gerar_docx $W/plantao.json --saida $W/saida`.
 
 ## Git
 

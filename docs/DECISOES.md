@@ -13,8 +13,8 @@
 | 11/10/2026 | Times New Roman 10, negrito mantido, visual limpo. |
 | 11/10/2026 | Repositório próprio `plantao-ao-vivo`, independente, sem symlinks. |
 | 11/10/2026 | Admissão com skill própria (`admissao-uti`), no padrão das evoluções reais dele: sem escore, sem rodapé, sem "Exame físico por sistemas"; entrega em Word Times New Roman 10. |
-| 12/10/2026 | O projeto do claude.ai sincroniza o `plantao-ao-vivo`; as instruções do projeto ficam versionadas em `docs/instrucoes-projeto.md` (v1.0; hoje v1.4, de 27/11/2026). |
-| 19/10/2026 | Admissão em A4 (não Carta), margens 1,25 / 1,34 / 2,5 cm. Gerador em `gerador/gerar_admissao.py`. |
+| 12/10/2026 | O projeto do claude.ai sincroniza o `plantao-ao-vivo`; as instruções do projeto ficam versionadas em `docs/instrucoes-projeto.md` (v1.0; v1.4 em 27/11/2026; hoje v1.5, de 11/12/2026, que só troca o caminho do contrato para `docs/schema-plantao.md`). |
+| 19/10/2026 | Admissão em A4 (não Carta), margens 1,25 / 1,34 / 2,5 cm. Gerador em `src/plantao_ao_vivo/gerador/gerar_admissao.py`. |
 | 19/10/2026 | ATB: dia de início = D0 (iniciou ontem: ontem D0, hoje D1). UTI: dia da admissão = D1. O motor calcula os dois (`preparar` em `build_passagem.py`). |
 | 19/10/2026 | Plantão roda no projeto do claude.ai (hooks do Claude Code não valem lá): as regras viram script, teste e CI. |
 | 19/10/2026 | Exceções aprovadas ao "TNR 10 em tudo", só na ficha-cola: 8 (rótulo LEITO), 9 (rótulos e flags), 13 (nome), 20 (nº do leito) e o "– " de EXAMES. |
@@ -27,13 +27,14 @@
 | 21/11/2026 | Evolução sem "Terapias vigentes" (a ficha-cola traz a prescrição); texto conciso e assertivo: eventos só com fatos, leitura na Impressão, plano com ordens curtas. |
 | 21/11/2026 | Outputs do plantão no OneDrive, em `000_PLANTÂO_AO_VIVO/<plantão>/outputs` (uma pasta de outputs só); arquivo refeito com sufixo `-v2`, `-v3`. |
 | 22/11/2026 | Ficha-cola com TODOS os itens da prescrição, um por linha (pele, tópicos, sintomáticos também): acabou a regra de 11/10/2026 que os tirava. ACM na coluna 3. |
-| 22/11/2026 | Laboratório da ficha-cola em série de 72 h (`gerador/labs_72h.py`). |
+| 22/11/2026 | Laboratório da ficha-cola em série de 72 h (`src/plantao_ao_vivo/exames/labs_72h.py`). |
 | 22/11/2026 | Pendências da ficha tiradas das evoluções anteriores dele (o plano), mais as condutas que ele ditar no plantão. |
-| 22/11/2026 | Sincronização com o OneDrive pelo rclone (`sync/plantao_sync.py`), rodada pelo Claude no começo do plantão e depois da entrega. Sem timer: o de 2 min saiu no mesmo dia, a pedido dele. `000_PLANTÂO_AO_VIVO/` só com o plantão vigente, os anteriores em `Plantao-ao-vivo-historico/` (ideia dele). |
-| 12/10/2026 | Ficha-cola: modelo novo aprovado (`gerador/ficha_cola.py`) — hipóteses no cabeçalho (hoje rótulo **HD:** e JSON `hd`; na época imprimia como Dx), prescrição em 2 blocos (infusões/terapias + por sistemas), controles em grade, PDF junto. Profilaxia só TEV/LAMG. Folha que estoura no Word = erro grave. |
+| 22/11/2026 | Sincronização com o OneDrive pelo rclone (`src/plantao_ao_vivo/entrega/plantao_sync.py`), rodada pelo Claude no começo do plantão e depois da entrega. Sem timer: o de 2 min saiu no mesmo dia, a pedido dele. `000_PLANTÂO_AO_VIVO/` só com o plantão vigente, os anteriores em `Plantao-ao-vivo-historico/` (ideia dele). |
+| 12/10/2026 | Ficha-cola: modelo novo aprovado (`src/plantao_ao_vivo/gerador/ficha_cola.py`) — hipóteses no cabeçalho (hoje rótulo **HD:** e JSON `hd`; na época imprimia como Dx), prescrição em 2 blocos (infusões/terapias + por sistemas), controles em grade, PDF junto. Profilaxia só TEV/LAMG. Folha que estoura no Word = erro grave. |
 | 27/11/2026 | No GitHub não roda processamento: sai a esteira (`plantao.yml`); o CI (`testes.yml`) roda só os testes do repositório (com LibreOffice, para os testes de PDF), sem gerar o exemplo de ponta a ponta. |
 | 29/11/2026 | Evolução: sinais vitais + balanço com um item por linha (ele desfez à mão a linha única nos leitos 02 e 03 de 28/11); o débito urinário fica na linha da diurese. |
 | 29/11/2026 | Laboratório do plantão direto do Banco de Resultados, sem ele baixar PDF: skill `exames-navegador` (Claude in Chrome, na sessão dele, com o leitor do fluxo n8n) ou `exames-lab` (n8n). Série de 72 h da ficha pelo `labs_72h.py --valores`. |
+| 11/12/2026 | Repositório refeito com frameworks de Python, por ordem dele ("manda bala"): o código num pacote só (`src/plantao_ao_vivo`), Kedro para os comandos (preparar, validar, calcular, gerar), uv para as bibliotecas e Pydantic para a forma do JSON. Os documentos saem iguais aos de antes. Entra na `main` só com o "prosseguir" dele (PR #27). |
 
 ## Correções feitas ao montar este repositório (11/10/2026)
 
@@ -73,8 +74,8 @@ Origem: `doutortenente/claude-workspace`. O que estava desatualizado ou errado e
 ## Automações de 19/10/2026 (PR da branch `claude/wonderful-einstein-0bp9p1`)
 
 1. A ficha-cola antiga saiu do código; leito sem bloco `ficha` é erro.
-2. `gerador/estilo.py` concentra fonte, tamanhos, cinzas, fios e margens. Os nomes são os do design system.
-3. `gerador/validar.py` roda antes de gerar. Erros:
+2. `src/plantao_ao_vivo/gerador/estilo.py` concentra fonte, tamanhos, cinzas, fios e margens. Os nomes são os do design system.
+3. `src/plantao_ao_vivo/contrato/validar.py` roda antes de gerar. Erros:
    - campo que falta;
    - tipo errado;
    - `meta.data` sem ano;
@@ -83,7 +84,7 @@ Origem: `doutortenente/claude-workspace`. O que estava desatualizado ou errado e
    - "(revisar)" no bloco.
 
    O resto vira aviso.
-4. `gerador/conferir.py` roda depois de gerar: fonte, tamanho, cor, texto proibido, 1 folha por leito (medida com a
+4. `src/plantao_ao_vivo/gerador/conferir.py` roda depois de gerar: fonte, tamanho, cor, texto proibido, 1 folha por leito (medida com a
    folga de 1,5 cm) e PNG de cada página.
 5. `checagens.py` (no motor) cruza a prescrição com a alergia (pela classe), a profilaxia de TEV (o plano só
    dispensa o alerta com justificativa), as duplicidades e o que o plano anterior mandou suspender (lido por oração).
@@ -91,14 +92,15 @@ Origem: `doutortenente/claude-workspace`. O que estava desatualizado ou errado e
    - dias de ATB (D0) e de UTI (D1) em todos os textos do leito;
    - janela conferida pelas horas (só noite = ALERTA, como no erro de 11/10);
    - diurese do rodapé também conferida.
-7. Leitura de laboratório (`labs.py`, beta), da evolução anterior (`gerador/evolucao_anterior.py`) e da pasta de
-   entrada (`gerador/preparar.py`).
-8. `gerador/entrega.py`: versão anterior em `historico/`, diff por leito e rascunho do chat em `mensagem.md`.
-9. Admissão em arquivo testado (`gerador/gerar_admissao.py`, A4).
+7. Leitura de laboratório (`labs.py`, beta), da evolução anterior (`src/plantao_ao_vivo/preparo/evolucao_anterior.py`) e da pasta de
+   entrada (`src/plantao_ao_vivo/preparo/preparar.py`).
+8. `src/plantao_ao_vivo/entrega/entrega.py`: versão anterior em `historico/`, diff por leito e rascunho do chat em `mensagem.md`.
+9. Admissão em arquivo testado (`src/plantao_ao_vivo/gerador/gerar_admissao.py`, A4).
 10. CI (`.github/workflows/testes.yml`): testes e o exemplo gerado e conferido a cada push e PR.
 11. Esteira etapa 3 (`esteira/`): lê os scans com a API do Claude, monta o JSON do leito e devolve no Airtable a
     ficha-cola, o rascunho e o "Conferir". Fica dormente sem o segredo `ANTHROPIC_API_KEY` (passo a passo em
-    `esteira/README.md`).
+    `esteira/README.md`). Desativada em 27/11/2026; a pasta saiu do repositório em 11/12/2026 e fica no histórico
+    do git.
     - As PENDÊNCIAS que a esteira imprime são só as ordens escritas na prescrição: texto que o modelo escrevesse não
       vai para o papel sem revisão.
     - O balanço sai pela coluna impressa da folha.
@@ -153,6 +155,32 @@ Em TNE, a linha DIETA da ficha-cola leva a água pela sonda, com volume e frequ�
 administração ("=> 10-16-22-04"), que são ruído; o JSON pode trazê-los, quem tira é a ficha. O validar deixava a
 água fora da ficha ("água NNN ml" estava na lista do que não vai); saiu da lista, e TNE sem água na DIETA agora vira
 aviso.
+
+## Repositório refeito (11/12/2026, PR #27, branch `claude/refazer-com-kedro`)
+
+Pedido dele em 11/12/2026: refazer o repositório, que estava "burro e bagunçado", com frameworks de Python, e
+configurar o ambiente na nuvem. O que mudou, na ordem em que foi feito:
+
+1. **Esqueleto.** O código foi para um pacote só, `src/plantao_ao_vivo/` (`motor`, `contrato`, `preparo`, `exames`,
+   `gerador`, `entrega`), com os mesmos nomes de arquivo e de função. O motor saiu de dentro da skill
+   `sasi-ingest-export`. Acabou o remendo de caminho (`sys.path`) em 37 arquivos. Bibliotecas no `pyproject.toml`,
+   travadas no `uv.lock`. Testes pelo `uv run pytest`. Saíram a pasta `esteira/` (desativada desde 27/11/2026), o
+   `PROJECT_ANATOMY.md` (vencido) e o código de recorte que ninguém chamava.
+2. **Nuvem.** As skills foram para `.claude/skills/` (é onde o Claude Code as carrega). `scripts/preparar_nuvem.sh`
+   instala LibreOffice, poppler, a fonte e as bibliotecas; roda sozinho quando a sessão na nuvem começa (gancho em
+   `.claude/settings.json`) e é o mesmo que o CI usa.
+3. **Formato dos dados.** A forma do JSON do plantão virou código (`contrato/modelos.py`, Pydantic), com o
+   `docs/schema-plantao.json` gerado dele. Os erros de antes continuam os mesmos; chave fora do contrato vira aviso.
+   Arquivo que falta, JSON quebrado ou com a estrutura errada vira erro em uma frase, sem pilha de erro.
+4. **Comandos.** Um comando do Kedro por etapa: `preparar`, `validar`, `calcular` (prévia) e `gerar` (valida, gera,
+   confere e entrega; é o padrão). As etapas são funções em `etapas.py`; o comando de antes (`gerar_docx`) chama as
+   mesmas funções, na mesma ordem. Código de saída: 2 = arquivo ou validação, 3 = leito não coube, 4 = conferência.
+5. **Instruções.** `CLAUDE.md`, `README.md`, skills e docs com os caminhos e os comandos novos
+   (`docs/instrucoes-projeto.md` v1.5).
+
+Como foi conferido: com o exemplo, a saída de antes da reforma foi guardada e comparada com a nova, tanto pelo
+comando de antes quanto pelo do Kedro. Os Word têm o mesmo XML por dentro, os PDF têm o mesmo texto e o mesmo
+número de páginas, e o `evolucoes.txt` e o `mensagem.md` são idênticos.
 
 ## Pendente (não resolvido aqui)
 

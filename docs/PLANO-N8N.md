@@ -23,7 +23,7 @@ dele (`n8n/exames/navegador.js`, skill `.claude/skills/exames-navegador`).
 
 ### 2. Sincronizar `entrada/` e `saida/` com o OneDrive (rclone)
 
-**Feito de outro jeito em 22/11/2026**: script `sync/plantao_sync.py` no Tijolão, rodado pelo Claude no começo do
+**Feito de outro jeito em 22/11/2026**: script `src/plantao_ao_vivo/entrega/plantao_sync.py` no Tijolão, rodado pelo Claude no começo do
 plantão e depois da entrega (sem `rclone rcd`, sem n8n e sem timer).
 As pastas ele decidiu: `onedrive:000_PLANTÂO_AO_VIVO/<plantão>/` (só o vigente) ↔
 `~/Downloads/DOCS-E-RASCUNHOS-PLANTOES/<plantão>/`; saída em `<plantão>/outputs/`; anteriores em
@@ -46,7 +46,7 @@ As pastas ele decidiu: `onedrive:000_PLANTÂO_AO_VIVO/<plantão>/` (só o vigent
 
 1. **Gatilho:** arquivo novo na entrada (o n8n consulta o rclone a cada X minutos) ou pedido do Hermes ("novo plantão").
 2. **Preparar:** o n8n pede ao Hermes, pela ponte `hermes-bridge` já existente no `hermes-stack`, para rodar no PC
-   `python3 gerador/preparar.py entrada/ --saida saida/preparo`.
+   `uv run python -m plantao_ao_vivo.preparo.preparar entrada/ --saida saida/preparo`.
 3. **Exames:** o n8n chama o fluxo de exames com os leitos e as admissões. As linhas `laboratorio` e `coletas` voltam
    para o JSON do plantão, e os avisos vão para o "Conferir".
 4. **Montar o JSON:** é a única etapa que precisa de modelo, e fica com o Hermes ou com o Claude, como hoje. O motor

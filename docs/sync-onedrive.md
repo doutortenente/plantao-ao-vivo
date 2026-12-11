@@ -35,7 +35,7 @@ Log: `~/.local/state/plantao-sync.log`. Duas rodadas nunca se sobrepõem (trava 
 ## Instalar (no Tijolão)
 
 ```bash
-install -m 755 sync/plantao_sync.py ~/.local/bin/plantao_sync.py
+install -m 755 src/plantao_ao_vivo/entrega/plantao_sync.py ~/.local/bin/plantao_sync.py
 ```
 
 Conferir: `python3 ~/.local/bin/plantao_sync.py --dry-run -v` mostra o que faria; `tail ~/.local/state/plantao-sync.log`

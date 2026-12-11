@@ -652,7 +652,7 @@ function linhaVital(p, vals, pend){
   return {s:base + fl, base:base, fl:fl, leg:leg};
 }
 
-/* coluna impressa → nome que o motor conhece (CANON) e lado da conta; igual ao esteira/montar.py */
+/* coluna impressa → nome que o motor conhece (CANON) e lado da conta */
 var COLUNA = {"VO":["ingesta VO","g"], "Dieta":["dieta","g"], "SNE":["dieta SNE","g"], "Água":["água","g"], "Med":["medicação","g"],
   "Endovenoso":["EV","g"], "Infus. Rápida":["infusão rápida","g"], "Dil.":["diluição","g"], "Diurese":["diurese","p"],
   "SNG/SNE":["débito SNG/SNE","p"], "Evacuação":["evacuação","p"], "Resíduo Gástrico":["resíduo gástrico","p"],
@@ -966,7 +966,7 @@ function buildBed(P, jan, janTxt){
   if (dxCnt250 >= 2) flags.push("Dx > 250 em " + dxCnt250 + "x");
   uniq(dvaNomes).forEach(function(n){ flags.push("BIC compatível com vasoativa: " + n); });
 
-  /* JSON do leito no formato do gerador/schema-plantao.md: números crus, por hora; a conta oficial é do motor */
+  /* JSON do leito no formato do docs/schema-plantao.md: números crus, por hora; a conta oficial é do motor */
   var vitais = {};
   function poe(nome, x, val){
     var h = horaKey(x.hora); if (!h) return;

@@ -324,7 +324,7 @@ Regras:
   palavra (em ascensão/em melhora/estável), sem seta; Plano = ação 1:1 com cada problema + meta numérica.
 - Linha/sistema/bloco sem dado → omitir. Observação/divergência → rodapé "Conferir", fora do bloco.
 - Template completo e checklist: `docs/BRIEFING.md`. Conta: motor `build_passagem.py`.
-  Entrega em Word: `gerador/gerar_docx.py` (ver `docs/formato-entrega.md`).
+  Entrega em Word: `src/plantao_ao_vivo/gerador/gerar_docx.py` (ver `docs/formato-entrega.md`).
 
 ---
 
@@ -340,4 +340,4 @@ Regras:
 7. Montar blocos limpos → comentário tático + flags vermelhos → CONDUTA FINAL isolada.
 
 Worked example completo em `references/exemplo-resolvido.md`. Entrega em Word (evolução + ficha-cola):
-`gerador/gerar_docx.py`, formato em `docs/formato-entrega.md`.
+`src/plantao_ao_vivo/gerador/gerar_docx.py`, formato em `docs/formato-entrega.md`.

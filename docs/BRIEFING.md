@@ -108,7 +108,7 @@ seções acima.
   com ponto; ação única fica na linha do tema ("2. Infeccioso: mantido Rocefin (D10, I: 25/11)."); Profilaxias numa
   linha só. O motor (`conduta_limpa`) quebra "Tema: a; b." sozinho.
 - Nada de nota de leitura no bloco ("ilegível", "rasurado", "não registrado"): o valor ilegível vira `?` e a nota vai
-  para o Conferir do chat. `gerador/conferir.py` dá erro (05/12/2026).
+  para o Conferir do chat. `src/plantao_ao_vivo/gerador/conferir.py` dá erro (05/12/2026).
 - Valores seriais com `" => "` (labs e vazão/dose das bombas; trocado de `->` em 02/11/2026). Só com valores REAIS
   da fonte — não inventar coleta anterior. Eletrólitos (NA, K, MG, CAI, P) vão sem série, só o valor atual.
 - Sinais vitais + balanço: um item por linha, com o Débito urinário na linha da Diurese; sem "Ingesta hídrica"
@@ -126,7 +126,7 @@ seções acima.
   escreve a dose (mcg/kg/min e afins, contas do app calculadoras-uti), o débito urinário em ml/kg/h com o KDIGO
   pelo débito, o ClCr de Cockcroft-Gault e, em VM, o peso predito com o VC de 6 a 8 ml/kg. Sem peso, nada
   por kg: a linha sai só com a vazão. No campo `terapias` do JSON (não impresso na evolução desde 21/11/2026) a
-  bomba vai sem dose ("CV: Noradrenalina em BIC."): a dose da bomba é a do bloco, feita pelo motor. Contrato: `gerador/schema-plantao.md`, seções "Peso" e "Bombas".
+  bomba vai sem dose ("CV: Noradrenalina em BIC."): a dose da bomba é a do bloco, feita pelo motor. Contrato: `docs/schema-plantao.md`, seções "Peso" e "Bombas".
 
 ## 3. Plano terapêutico é a ALMA — não seja raso
 

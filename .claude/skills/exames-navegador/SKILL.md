@@ -63,7 +63,7 @@ Avisos. No fim vem a linha de JSON da ficha. Se recarregar a página, rodar de n
 
 - `leito.laboratorio` recebe as linhas do leito, como estão. O CLCR é o motor que põe.
 - Ficha: gravar a linha de JSON em `$W/labs-site.json` e rodar
-  `python3 gerador/labs_72h.py --valores $W/labs-site.json --json`. Saem `ficha.lab_titulo` e `ficha.lab` por leito.
+  `uv run python -m plantao_ao_vivo.exames.labs_72h --valores $W/labs-site.json --json`. Saem `ficha.lab_titulo` e `ficha.lab` por leito.
 - Avisos: para o Conferir vai só o que depende dele (até 5 por leito), como nome não achado, laudo descartado ou
   antibiograma "ler no PDF".
 - Culturas e pendentes vão para o agente clínico (exames e pendências da ficha).

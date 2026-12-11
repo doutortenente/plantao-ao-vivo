@@ -17,7 +17,7 @@ Sai, por leito:
 3. Prescrição do dia, em 7 blocos (modo D da skill `sasi-ingest-export`).
 4. Flags críticos e pendências, fora do bloco.
 5. Conduta final isolada, com metas numéricas.
-6. O JSON do plantão (botão "Copiar JSON do plantão"), no formato do `gerador/schema-plantao.md`.
+6. O JSON do plantão (botão "Copiar JSON do plantão"), no formato do `docs/schema-plantao.md`.
 
 ## Como usar
 
@@ -55,7 +55,7 @@ Sai, por leito:
 
 ## JSON do plantão
 
-O botão "Copiar JSON do plantão" copia o plantão inteiro no formato do `gerador/schema-plantao.md`:
+O botão "Copiar JSON do plantão" copia o plantão inteiro no formato do `docs/schema-plantao.md`:
 
 - `meta`: unidade, data (a da prescrição, ou a da folha + 1 dia com aviso), turno, janela e `recorte` quando a janela é
   de 12 h;

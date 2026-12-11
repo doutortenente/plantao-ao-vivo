@@ -1,4 +1,4 @@
-Instruções do projeto Plantão ao vivo — v1.4 (27/11/2026)
+Instruções do projeto Plantão ao vivo — v1.5 (11/12/2026)
 
 Quem e o quê: Dr. Nicolas, intensivista, plantão de UTI adulto. Ele manda o material do plantão (controles e prescrições escaneados, labs em PDF, evoluções anteriores) e precisa de volta a evolução pronta para o prontuário e a ficha-cola impressa. Usa no meio do plantão, com pouco tempo e cota limitada: cada pergunta, releitura ou versão a mais custa. Neste projeto, estas instruções valem por cima das instruções gerais.
 
@@ -27,7 +27,7 @@ Regras fixas:
 
 - Contas (balanço, máximos e mínimos) saem do motor do repo, não de cabeça.
 
-- JSON do plantão (`gerador/schema-plantao.md`): hipóteses diagnósticas em `leito.hd` (ficha imprime **HD:**). Opcional `ficha.hd` só se o texto da ficha tiver de ser diferente do leito. Não usar `diagnostico` nem `ficha.dx`. Glicemia na folha: `vitais.Dx` (rótulo Dx na grade — não é HD).
+- JSON do plantão (`docs/schema-plantao.md`): hipóteses diagnósticas em `leito.hd` (ficha imprime **HD:**). Opcional `ficha.hd` só se o texto da ficha tiver de ser diferente do leito. Não usar `diagnostico` nem `ficha.dx`. Glicemia na folha: `vitais.Dx` (rótulo Dx na grade — não é HD).
 
 - Word Times New Roman 10, destaque só em negrito, sem cor. Nome DD-MM-AA-utiN-documento-turno.docx (ex.: 11-10-26-uti2-evolucoes-diurno.docx).
 

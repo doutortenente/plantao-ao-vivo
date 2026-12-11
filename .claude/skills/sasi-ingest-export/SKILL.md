@@ -97,7 +97,7 @@ copiar-e-colar direto na evolução oficial. (O template v1 SOAP legado não vei
 **C. Exportar Turno** (quando pedir "passagem", "exportar turno", "passagem de plantão"):
 Leia `references/05-export-passagem-turno.md`. Saída é **1 página A4**, condensada, por paciente ou bloco de leitos. **O
 cálculo é do script, não do LLM.** Balanço hídrico, Máx–Mín dos vitais e flags saem do motor determinístico
-`scripts/build_passagem.py` — o LLM extrai os números **crus** por leito, o motor calcula e monta o `.md`. Ver «🧮 Motor
+`src/plantao_ao_vivo/motor/build_passagem.py` — o LLM extrai os números **crus** por leito, o motor calcula e monta o `.md`. Ver «🧮 Motor
 de cálculo» abaixo. Motivo: LLM erra aritmética/classificação (contava diurese como ingesta, somava balanço errado).
 
 **D. Exportar Prescrição Ordenada** (quando subir foto de prescrição ou pedir "ordenar/exportar prescrição"):
@@ -107,7 +107,7 @@ agora, SQL é fase 2 (quando o frontend consumir).
 
 ---
 
-## 🧮 Motor de cálculo determinístico — `scripts/build_passagem.py`
+## 🧮 Motor de cálculo determinístico — `src/plantao_ao_vivo/motor/build_passagem.py`
 
 **Regra de ouro: o LLM NÃO faz aritmética** (mesma doutrina de `hemodinamica-calculada`). O LLM lê a folha e extrai os
 números **crus**; o script calcula. Isso mata o bug de balanço (diurese contada como ingesta, soma errada) de forma
@@ -120,8 +120,8 @@ bloco `.md` no formato da passagem.
 **Uso:**
 
 ```bash
-python3 scripts/build_passagem.py --file leito.json   # 1 leito OU {"meta":..,"leitos":[..]}
-python3 scripts/build_passagem.py --demo              # validação (com o bug embutido → corrigido)
+uv run python -m plantao_ao_vivo.motor.build_passagem --file leito.json   # 1 leito OU {"meta":..,"leitos":[..]}
+uv run python -m plantao_ao_vivo.motor.build_passagem --demo              # validação (com o bug embutido → corrigido)
 ```
 
 **JSON de entrada (o que o LLM extrai, por leito):**
