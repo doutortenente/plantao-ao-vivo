@@ -29,6 +29,10 @@ no mesmo dia, a pedido dele.
    ponte de arquivos (timeout em 22/11/2026).
 4. **Sobe**: `<plantão>/outputs/` do PC → a mesma pasta no OneDrive, esteja ela no vigente ou no histórico. Pasta que
    não existe em nenhum dos dois não é criada. `paginas-jpg/` não sobe.
+5. **Banco** (11/12/2026): o arquivo do banco dos plantões (`~/Downloads/DOCS-E-RASCUNHOS-PLANTOES/banco/plantao.duckdb`)
+   e a cópia dele em `Plantao-ao-vivo-historico/banco/` ficam iguais: vale o mais novo dos dois, nas duas direções.
+   Só esse arquivo é copiado. Banco aberto para escrita (existe um `plantao.duckdb.wal` ao lado) não é copiado nessa
+   rodada. Erro neste passo vai para o log e não muda o resultado dos outros quatro.
 
 Log: `~/.local/state/plantao-sync.log`. Duas rodadas nunca se sobrepõem (trava em `$XDG_RUNTIME_DIR`, ou `/tmp`).
 
@@ -45,6 +49,8 @@ mostra o que fez.
 
 Variáveis de ambiente, com os padrões entre parênteses: `RCLONE` (`~/.local/bin/rclone`), `PLANTAO_REMOTO`
 (`onedrive:000_PLANTÂO_AO_VIVO`), `PLANTAO_HISTORICO` (`onedrive:Plantao-ao-vivo-historico`), `PLANTAO_LOCAL`
-(`~/Downloads/DOCS-E-RASCUNHOS-PLANTOES`), `PLANTAO_LOG`.
+(`~/Downloads/DOCS-E-RASCUNHOS-PLANTOES`), `PLANTAO_LOG`, `PLANTAO_BANCO` (o arquivo do banco no PC; padrão
+`<PLANTAO_LOCAL>/banco/plantao.duckdb`) e `PLANTAO_BANCO_REMOTO` (a pasta dele no OneDrive; padrão
+`<PLANTAO_HISTORICO>/banco`).
 
 Substitui a etapa 2 do `docs/PLANO-N8N.md` (`rclone rcd` + n8n): o mesmo trabalho, sem servidor e sem timer.

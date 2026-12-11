@@ -4,12 +4,14 @@ O que é só do Kedro mora aqui: onde ficam as pastas dentro da pasta do plantã
 (`etapas.Parou`) vira o código de saída do `kedro run`.
 """
 import functools
+import json
 import logging
 from pathlib import Path
 
 import click
 
-from plantao_ao_vivo import etapas
+from plantao_ao_vivo import banco, etapas
+from plantao_ao_vivo.banco import carga, consulta
 from plantao_ao_vivo.gerador import conferir as conferencia
 from plantao_ao_vivo.preparo import preparar as preparo
 
@@ -17,6 +19,7 @@ log = logging.getLogger(__name__)
 
 # dentro da pasta do plantão (--params=pasta=...); o plantao.json e a prévia estão no conf/base/catalog.yml
 ENTRADA, PREPARO, SAIDA = "entrada", "preparo", "saida"
+EVOLUCAO_ANTERIOR, EVOLUCAO_DO_BANCO = "evolucao_anterior.json", "evolucao-do-banco.txt"  # dentro do preparo
 
 
 class Falha(click.ClickException):
@@ -55,6 +58,46 @@ def preparar(pasta, entrada):
     for aviso in manifest["avisos"]:
         log.info("aviso: " + aviso)
     log.info(f"manifest: {destino / 'manifest.json'}")
+    return manifest
+
+
+def evolucao_do_banco(manifest, pasta, arquivo_do_banco, unidade):
+    """Leito sem arquivo de evolução no material ganha a do último plantão guardado no banco.
+
+    O arquivo que ele manda vale sempre: o banco só entra onde não veio arquivo, e cada leito que veio do banco
+    diz de qual plantão veio (`origem`) e de quem era (`nome`). O texto inteiro fica em preparo/evolucao-do-banco.txt.
+    Banco que não existe, vazio ou que não abre não para o preparo: vira uma linha no log."""
+    destino, arquivo = Path(pasta) / PREPARO, banco.caminho(arquivo_do_banco)
+    try:
+        ultimo = consulta.anterior(arquivo, unidade, fora_da_pasta=banco.rotulo(pasta))
+        lidos, textos = consulta.evolucao_anterior(arquivo, ultimo) if ultimo else ({}, {})
+    except banco.Erro as erro:
+        log.info(f"aviso: banco: {erro}")
+        return
+    if not ultimo:
+        log.info(f"Banco: nenhum plantão guardado antes deste ({arquivo})")
+        return
+    de_onde = consulta.descricao(ultimo)
+    do_arquivo = {n for n, tem in manifest["leitos"].items() if tem["evolucao"]}
+    do_banco = {n: dados for n, dados in lidos.items() if n not in do_arquivo}
+    if not do_banco:
+        log.info(f"Banco: último plantão guardado: {de_onde}. Todo leito dele veio com arquivo de evolução")
+        return
+    js = destino / EVOLUCAO_ANTERIOR
+    atuais = json.loads(js.read_text(encoding="utf-8")) if js.exists() else {}
+    evolucoes = {n: dados for n, dados in atuais.items() if n in do_arquivo} | do_banco
+    js.write_text(json.dumps(dict(sorted(evolucoes.items())), ensure_ascii=False, indent=2), encoding="utf-8")
+    (destino / EVOLUCAO_DO_BANCO).write_text("\n\n".join(textos[n] for n in sorted(do_banco)) + "\n",
+                                             encoding="utf-8")
+    aviso = (f"evolução anterior de {len(do_banco)} leito(s) veio do banco ({de_onde}), porque não veio arquivo: "
+             + "; ".join(f"L{n} {dados['nome']}" for n, dados in sorted(do_banco.items()))
+             + ". É o texto que o motor escreveu, sem o que foi alterado à mão no Word: conferir se o paciente de "
+             "cada leito é o mesmo")
+    manifest["evolucao_do_banco"] = {"plantao": de_onde, "leitos": sorted(do_banco)}
+    manifest["avisos"].append(aviso)
+    (destino / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    log.info("aviso: " + aviso)
+    log.info(f"Banco: texto inteiro em {destino / EVOLUCAO_DO_BANCO}")
 
 
 @_etapa
@@ -107,3 +150,24 @@ def entregar(pronto, texto, avisos, gerado, conferido):
         log.info(linha)
     log.info(f"Rascunho do chat: {entregue['mensagem']}")
     etapas.liberar(gerado, conferido)
+
+
+def texto_para_guardar(plantao, avisos_validacao):
+    """O texto das evoluções do plantão que já passou na validação (os avisos dela só põem este nó depois)."""
+    return etapas.calcular(plantao)[0]
+
+
+@_etapa
+def guardar(plantao, texto, pasta, arquivo_do_banco):
+    """Guarda o plantão no banco: o JSON de cada leito, o texto da evolução e os exames que estão na pasta."""
+    arquivo = banco.caminho(arquivo_do_banco)
+    try:
+        coletas, avisos = carga.exames_da_pasta(pasta, plantao)
+        guardado = carga.guardar(arquivo, plantao, texto, coletas, banco.rotulo(pasta))
+    except banco.Erro as erro:
+        raise etapas.Parou(f"ERRO: {erro}.", 2) from None
+    for aviso in avisos:
+        log.info("aviso: " + aviso)
+    log.info(f"Banco: {guardado['unidade']}, {guardado['data']:%d/%m/%Y} {guardado['turno']} guardado em {arquivo}: "
+             f"{guardado['leitos']} leito(s), {guardado['valores']} valor(es) de exame em {guardado['coletas']} "
+             "coleta(s)")

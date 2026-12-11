@@ -177,6 +177,15 @@ configurar o ambiente na nuvem. O que mudou, na ordem em que foi feito:
    mesmas funções, na mesma ordem. Código de saída: 2 = arquivo ou validação, 3 = leito não coube, 4 = conferência.
 5. **Instruções.** `CLAUDE.md`, `README.md`, skills e docs com os caminhos e os comandos novos
    (`docs/instrucoes-projeto.md` v1.5).
+6. **Banco.** Cada plantão entregue é guardado num arquivo DuckDB (`banco/plantao.duckdb`, ao lado das pastas dos
+   plantões, com cópia no OneDrive pelo sync): comando `guardar`, três tabelas (`plantoes`, `leitos`, `exames`),
+   consulta em SQL só de leitura. O `preparar` passou a buscar ali a evolução anterior do leito que veio sem
+   arquivo (o arquivo que ele manda continua valendo mais). Guardar de novo troca o plantão inteiro numa transação
+   só; exame só entra com o nome do paciente batendo com o do leito.
+   **Sem o dlt**, que estava na proposta: testado à mão, para um JSON local indo para um arquivo local ele trazia
+   38 bibliotecas, 1,7 s a mais para abrir e envio de telemetria ligado por padrão, e não trocava o plantão inteiro
+   de uma vez (carrega tabela por tabela e não esvazia o que deixou de existir). O DuckDB direto faz isso em uma
+   transação. Se um dia o destino for um banco remoto ou a origem for uma API, o dlt volta a fazer sentido.
 
 Como foi conferido: com o exemplo, a saída de antes da reforma foi guardada e comparada com a nova, tanto pelo
 comando de antes quanto pelo do Kedro. Os Word têm o mesmo XML por dentro, os PDF têm o mesmo texto e o mesmo

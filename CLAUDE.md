@@ -89,12 +89,15 @@ Admissão de leito novo: só `.claude/skills/admissao-uti/SKILL.md` (não a `sas
 - **Sem timer** (22/11/2026): nada roda sozinho a cada 2 min; o sync só roda quando o Claude chama.
 - No OneDrive, `000_PLANTÂO_AO_VIVO/` fica só com o plantão vigente: a cada rodada do sync, os anteriores com 12 h sem
   mexida vão para `Plantao-ao-vivo-historico/`.
+- O banco dos plantões (`~/Downloads/DOCS-E-RASCUNHOS-PLANTOES/banco/plantao.duckdb`) tem cópia em
+  `Plantao-ao-vivo-historico/banco/`: a cada rodada do sync vale o arquivo mais novo dos dois.
 
 ## Onde o código mora e como roda (11/12/2026)
 
 - Um pacote só de Python, `src/plantao_ao_vivo/`: `motor` (conta), `contrato` (forma do JSON e validação), `preparo`
   (pasta de entrada e evolução anterior), `exames` (laboratório), `gerador` (os Word e a conferência), `entrega`
-  (histórico, `mensagem.md` e sync) e `pipelines` (os comandos do Kedro). Mapa completo no `README.md`.
+  (histórico, `mensagem.md` e sync), `banco` (os plantões guardados, num arquivo DuckDB) e `pipelines` (os comandos
+  do Kedro). Mapa completo no `README.md`.
 - Bibliotecas travadas no `uv.lock`. Todo comando roda **na raiz do repositório**, com `uv run` na frente.
 - Sessão na nuvem do Claude Code: ao começar, o gancho de `.claude/settings.json` roda `scripts/preparar_nuvem.sh`
   (LibreOffice, poppler, fonte Liberation e as bibliotecas). Se faltar `soffice` ou `pdfinfo`, o gancho não rodou
@@ -115,6 +118,11 @@ vírgula não passa no `--params`: usar os comandos diretos do fim desta seção
    `uv run kedro run --pipelines=preparar --params=pasta=$W,entrada=<pasta onde estão os arquivos do material>`.
    Lê os arquivos soltos dessa pasta (não entra em subpasta) sem copiar nada e grava em `$W/preparo/`. Sem o
    `entrada=`, lê `$W/entrada/`.
+   Leito que veio **sem arquivo de evolução** ganha a evolução do último plantão guardado no banco (passo 5): entra
+   no `preparo/evolucao_anterior.json` com `origem: "banco: …"` e `nome`, e o texto inteiro fica em
+   `preparo/evolucao-do-banco.txt`. É o texto que o motor escreveu, sem o que ele mudou à mão no Word: o arquivo que
+   ele manda vale sempre mais, e antes de usar a do banco conferir se o paciente do leito é o mesmo. Banco com mais
+   de uma unidade: dizer qual com `unidade=UTI 2` no `--params`.
 1. Escrever `$W/plantao.json` (`docs/schema-plantao.md`). Para conferir antes de gerar, sem gravar entrega:
    - `uv run kedro run --pipelines=validar --params=pasta=$W`: erros e avisos do contrato;
    - `uv run kedro run --pipelines=calcular --params=pasta=$W`: só a conta, com o texto em `$W/previa/evolucoes.txt` e
@@ -132,6 +140,14 @@ vírgula não passa no `--params`: usar os comandos diretos do fim desta seção
 4. Mandar os dois `.docx` (e o `.pdf` da ficha). No chat, partir do `mensagem.md`: alertas críticos uma vez só (os
    `ALERTA:` de segurança no topo), rodapé "Conferir", bloco final de conduta com metas numéricas. O `mensagem.md`
    só deixa de repetir alerta já dado no MESMO plantão e numa rodada entregue; plantão novo traz todos de novo.
+5. Guardar no banco, depois que ele aprovar a entrega e antes do sync:
+   `uv run kedro run --pipelines=guardar --params=pasta=$W`. Guarda o plantão (cada leito inteiro, o texto do motor e
+   os exames de `$W/labs-site.json` e de `$W/preparo/labs/`), trocando tudo o que havia daquele plantão: rodar de
+   novo depois de uma correção é o certo. Exame só entra quando o nome do paciente bate com o do leito. O banco é
+   cópia: apagado, refaz-se rodando o `guardar` na pasta de cada plantão.
+   Consultar (só leitura, SQL): `uv run python -m plantao_ao_vivo.banco.consulta "SELECT plantao, leito, nome FROM
+   leitos"`; sem a consulta, diz onde o banco está e quantos plantões tem. Tabelas: `plantoes`, `leitos` (coluna
+   `dados` = o leito do JSON; `texto` = o bloco da evolução) e `exames` (uma linha por valor, com a coleta).
 
 Admissão: `uv run python -m plantao_ao_vivo.gerador.gerar_admissao nota.txt saida/`. Sai em A4, margens 1,25 / 1,34 /
 2,5 cm, com o nome `DD-MM-AA-utiN-admissao-leitoLL.docx`.

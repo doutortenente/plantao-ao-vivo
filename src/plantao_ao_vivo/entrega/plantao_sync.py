@@ -14,9 +14,13 @@ Roda quando o Claude chama, no Tijolão: no começo do plantão e depois de pôr
    ler sem subir o PDF inteiro (controles em cor, 200 dpi; o resto em cinza, 180 dpi).
 4. Sobe: `<plantão>/outputs/` do PC → a mesma pasta no OneDrive, esteja ela no vigente ou já no histórico (pasta que
    não existe em nenhum dos dois não é criada). `paginas-jpg/` não sobe.
+5. Banco: o arquivo do banco (`banco/plantao.duckdb`, ao lado das pastas dos plantões) e a cópia dele no OneDrive
+   (`Plantao-ao-vivo-historico/banco/`) ficam iguais: vale o mais novo. Banco aberto para escrita não é copiado, e
+   erro aqui não muda o resultado dos passos 1 a 4.
 
 Uso: uv run python -m plantao_ao_vivo.entrega.plantao_sync [--dry-run] [-v]
-Configuração por ambiente: RCLONE, PLANTAO_REMOTO, PLANTAO_HISTORICO, PLANTAO_LOCAL, PLANTAO_LOG.
+Configuração por ambiente: RCLONE, PLANTAO_REMOTO, PLANTAO_HISTORICO, PLANTAO_LOCAL, PLANTAO_LOG, PLANTAO_BANCO
+(arquivo do banco no PC) e PLANTAO_BANCO_REMOTO (pasta dele no OneDrive).
 """
 import argparse
 import fcntl
@@ -34,11 +38,15 @@ REMOTO = os.environ.get("PLANTAO_REMOTO", "onedrive:000_PLANTÂO_AO_VIVO")
 HISTORICO = os.environ.get("PLANTAO_HISTORICO", "onedrive:Plantao-ao-vivo-historico")
 LOCAL = Path(os.environ.get("PLANTAO_LOCAL", str(CASA / "Downloads" / "DOCS-E-RASCUNHOS-PLANTOES")))
 LOG = Path(os.environ.get("PLANTAO_LOG", str(CASA / ".local" / "state" / "plantao-sync.log")))
+# o mesmo arquivo que plantao_ao_vivo.banco.caminho() devolve (este script roda sozinho no PC: não importa o pacote)
+ARQUIVO_DO_BANCO = Path(os.environ.get("PLANTAO_BANCO") or LOCAL / "banco" / "plantao.duckdb")
+BANCO = os.environ.get("PLANTAO_BANCO_REMOTO", f"{HISTORICO}/banco")
 QUIETO_H = 12          # pasta antiga só vai para o histórico depois de 12 h sem mexida
 SOBE_DIAS = 3          # só sobem os outputs de pastas locais mexidas nos últimos 3 dias
 DATA = re.compile(r"^\s*(\d{2})-(\d{2})-(\d{2})(?!\d)")
 SAIDAS, PAGINAS = "outputs", "paginas-jpg"
 ERRO = object()        # rclone falhou: na dúvida, a pasta não é arquivada
+SEM_PASTA = 3          # código com que o rclone sai quando a pasta de origem não existe
 
 
 def data_da_pasta(nome):
@@ -104,10 +112,11 @@ class Sync:
         with LOG.open("a", encoding="utf-8") as f:
             f.write(linha + "\n")
 
-    def rclone(self, *args, ler=False):
+    def rclone(self, *args, ler=False, pode_faltar=False):
+        """pode_faltar: a pasta de origem ainda não existir não é erro (não vai para o log)."""
         cmd = [RCLONE, *args] + (["--dry-run"] if self.seco and not ler else [])
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
-        if r.returncode != 0:
+        if r.returncode != 0 and not (pode_faltar and r.returncode == SEM_PASTA):
             self.log(f"ERRO rclone {' '.join(args[:2])}: {r.stderr.strip()[-300:]}")
         return r
 
@@ -141,6 +150,21 @@ class Sync:
             r = subprocess.run(["pdftoppm", *cor, "-jpeg", "-jpegopt", "quality=72", str(pdf),
                                 str(destino / pdf.stem)], capture_output=True, text=True)
             self.log(f"páginas: {pdf.name} {'ok' if r.returncode == 0 else 'ERRO ' + r.stderr.strip()[-200:]}")
+
+    def banco(self):
+        """Passo 5: o arquivo do banco no PC e a cópia dele no OneDrive ficam iguais; vale o mais novo."""
+        arquivo = ARQUIVO_DO_BANCO
+        if arquivo.with_name(arquivo.name + ".wal").exists():
+            self.log("banco: aberto para escrita (ou fechado pela metade); fica para a próxima rodada")
+            return
+        so_ele = ["--include", f"/{arquivo.name}", "--update", "-v"]
+        if arquivo.is_file():
+            r = self.rclone("copy", str(arquivo.parent), BANCO, *so_ele)
+            if any("Copied" in l for l in r.stderr.splitlines()):
+                self.log(f"subiu: banco -> {BANCO}")
+        r = self.rclone("copy", BANCO, str(arquivo.parent), *so_ele, pode_faltar=True)
+        if any("Copied" in l for l in r.stderr.splitlines()):
+            self.log(f"desceu: banco <- {BANCO}")
 
     def rodar(self):
         vigentes = self.pastas(REMOTO)
@@ -193,6 +217,12 @@ class Sync:
             subiu = [l for l in r.stderr.splitlines() if "Copied" in l]
             if subiu:
                 self.log(f"subiu: {p}/{SAIDAS}: {len(subiu)} arquivo(s)")
+
+        # 5. banco
+        try:
+            self.banco()
+        except Exception as e:  # o banco é cópia: nunca derruba a rodada
+            self.log(f"ERRO banco: {e}")
         return 0
 
 

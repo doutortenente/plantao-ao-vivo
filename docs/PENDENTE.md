@@ -159,7 +159,11 @@ Feito: o que está em `docs/DECISOES.md`, seção "Repositório refeito".
   novos; o texto colado nas instruções do projeto ainda é o v1.4 (cita `gerador/schema-plantao.md`) e precisa ser
   trocado pelo v1.5 (`docs/instrucoes-projeto.md`).
 - [ ] No Tijolão, depois do merge: `uv sync` na pasta do repositório (as bibliotecas mudaram) e reinstalar o
-  `plantao_sync.py` (`docs/sync-onedrive.md`, o arquivo mudou de pasta).
+  `plantao_sync.py` (`docs/sync-onedrive.md`, o arquivo mudou de pasta e ganhou o passo do banco). Só depois disso a
+  cópia do banco no OneDrive começa a existir.
+- [ ] Banco: começa vazio. Para já nascer com história, rodar o `guardar` na pasta `trabalho` de cada plantão antigo
+  que ainda tem o `plantao.json` (o comando valida antes; JSON antigo fora do contrato de hoje não entra). O passo do
+  banco no sync foi testado com o rclone entre duas pastas, não com o OneDrive de verdade.
 - [ ] Ambiente de nuvem dele (`Plantao-ao-vivo-workspace`): o preparo roda pelo gancho do repositório. Gravar o
   `scripts/preparar_nuvem.sh` como script de preparo do próprio ambiente deixa a sessão pronta mais cedo; ainda não
   foi feito (a sessão que refez o repositório não tinha como editar o ambiente).

@@ -48,6 +48,9 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    disparar e grava em `$W/labs-site.json` e `$W/labs72.json`: agente não tem navegador.
 1. **Evolução anterior.** `uv run python -m plantao_ao_vivo.preparo.evolucao_anterior anterior.docx` devolve, por leito, `exame_fisico`
    (cópia literal), `plano_anterior`, `laboratorio_anterior` e o `peso` para o JSON. Leito não reconhecido = ler na mão.
+   Leito que veio sem arquivo de evolução: o `preparar` traz a do último plantão guardado no banco, marcada com
+   `origem: "banco: …"` e `nome` no `preparo/evolucao_anterior.json` (texto inteiro em `preparo/evolucao-do-banco.txt`).
+   Conferir o `nome` contra o paciente de hoje antes de usar: leito trocado de paciente não herda nada.
    **Inventário.** Listar leitos pelas evoluções. Conferir que cada leito tem folha de controle, prescrição e lab.
    Leito sem lab do dia → dizer no chat. Número de leito divergente entre folha e prescrição → dizer no chat.
 2. **Laboratório** (29/11/2026: do Banco de Resultados). No Claude in Chrome, `.claude/skills/exames-navegador`; no Tijolão,
@@ -98,6 +101,10 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    numéricas): partir dele.
    Mandar os arquivos (.docx + .pdf da ficha). Correção de entrega: a versão anterior fica em `$W/saida/historico/` e o
    gerador mostra o diff por leito — mudar só o que ele apontou.
+8. **Guardar.** Entrega aprovada por ele: `uv run kedro run --pipelines=guardar --params=pasta=$W` põe o plantão no
+   banco (leitos, texto do motor e exames), de onde o próximo plantão tira a evolução anterior do leito que vier sem
+   arquivo. Corrigiu a entrega depois? Rodar de novo: troca o plantão inteiro. Depois, o sync (sobe os outputs e a
+   cópia do banco).
 
 ## Regras
 

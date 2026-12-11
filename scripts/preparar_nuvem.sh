@@ -5,6 +5,7 @@
 #   - LibreOffice Writer: PDF da ficha-cola e contagem de folhas;
 #   - poppler-utils: pdfinfo, pdftoppm e pdftotext (conferência e preparo);
 #   - fonte Liberation: mesma métrica da Times New Roman, que não existe no Linux;
+#   - rclone: a cópia com o OneDrive (plantao_sync.py). A chave do OneDrive não vem junto: é o Dr. quem põe;
 #   - as bibliotecas de Python, nas versões travadas no uv.lock.
 # Pode rodar quantas vezes quiser: o que já está pronto é pulado.
 #
@@ -30,6 +31,7 @@ preparar() {
   command -v soffice >/dev/null 2>&1 || falta+=(libreoffice-writer)
   command -v pdftoppm >/dev/null 2>&1 || falta+=(poppler-utils)
   fc-list 2>/dev/null | grep -qi "Liberation Serif" || falta+=(fonts-liberation)
+  command -v rclone >/dev/null 2>&1 || falta+=(rclone)
 
   if [ "${#falta[@]}" -gt 0 ]; then
     local sudo=""

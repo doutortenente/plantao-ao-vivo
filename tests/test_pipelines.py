@@ -3,6 +3,7 @@
 e parar com uma frase e o código de saída certo, sem pilha de erro. Rodar: uv run pytest"""
 import copy
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -21,10 +22,16 @@ TEM_PDF = bool(shutil.which("soffice") and shutil.which("pdfinfo"))
 EVOLUCAO, FICHA = "01-01-26-uti2-evolucoes-diurno.docx", "01-01-26-uti2-ficha-cola-diurno.docx"
 
 
-def kedro(pasta, *args, params=""):
-    """Roda `kedro run` como o operador roda, apontando para a pasta do plantão."""
+SEM_BANCO = Path(tempfile.gettempdir()) / "plantao-ao-vivo-teste-sem-banco" / "plantao.duckdb"
+
+
+def kedro(pasta, *args, params="", banco=SEM_BANCO):
+    """Roda `kedro run` como o operador roda, apontando para a pasta do plantão.
+
+    O banco do teste nunca é o de verdade: sem dizer qual, é um arquivo que não existe."""
     return subprocess.run([sys.executable, "-m", "kedro", "run", f"--params=pasta={pasta}{params}", *args],
-                          cwd=RAIZ, capture_output=True, text=True, timeout=600)
+                          cwd=RAIZ, capture_output=True, text=True, timeout=600,
+                          env={**os.environ, "PLANTAO_BANCO": str(banco)})
 
 
 def pasta_com(pasta, dados=DADOS):
@@ -49,13 +56,20 @@ def sem(caminho):
 class Registro(unittest.TestCase):
     def test_os_comandos(self):
         pipelines = pipeline_registry.register_pipelines()
-        self.assertEqual(sorted(pipelines), ["__default__", "calcular", "gerar", "preparar", "validar"])
+        self.assertEqual(sorted(pipelines), ["__default__", "calcular", "gerar", "guardar", "preparar", "validar"])
         self.assertIs(pipelines["__default__"], pipelines["gerar"])
 
     def test_o_gerar_valida_antes_e_entrega_por_ultimo(self):
         nomes = [n.name for n in pipeline_registry.register_pipelines()["gerar"].nodes]
         self.assertEqual(sorted(nomes), ["calcular", "conferir", "entregar", "gerar", "validar"])
         self.assertEqual((nomes[0], nomes[-1]), ("validar", "entregar"))
+
+    def test_so_o_guardar_escreve_no_banco(self):
+        pipelines = pipeline_registry.register_pipelines()
+        com_banco = sorted(nome for nome, p in pipelines.items() if any(n.name == "guardar" for n in p.nodes))
+        self.assertEqual(com_banco, ["guardar"])
+        nomes = [n.name for n in pipelines["guardar"].nodes]
+        self.assertEqual(nomes, ["validar", "calcular", "guardar"])
 
 
 class Etapas(unittest.TestCase):

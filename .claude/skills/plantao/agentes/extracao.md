@@ -18,7 +18,8 @@ diz os leitos e os caminhos:
   `exames-lab`): `$W/labs-site.json` (linhas `laboratorio` por leito) e a série de 72 h em `$W/labs72.json`.
 - Laudos em PDF, se ele mandou: `$P/inputs/<pasta de labs>/` e o texto em `$W/preparo/labs/*.txt`.
 - Série de 72 h montada pelo script (BETA): `$W/labs72.json` e os avisos em `$W/labs72.err`.
-- Evoluções anteriores: `$W/evolucoes-anteriores.txt` e `$W/preparo/evolucao_anterior.json`.
+- Evoluções anteriores: `$W/evolucoes-anteriores.txt` e `$W/preparo/evolucao_anterior.json`. Leito com
+  `origem: "banco: …"` veio do banco (sem arquivo hoje): só vale se o `nome` for o do paciente do leito.
 
 ## Ler antes
 

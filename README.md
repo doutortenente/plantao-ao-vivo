@@ -38,6 +38,9 @@ correções listadas em `docs/DECISOES.md`. Refeito em 11/12/2026: o código num
    - Ajusta a ficha-cola para 1 folha por leito.
    - Depois confere os dois Word (`conferir.py`), guarda a versão anterior e rascunha a mensagem do chat
      (`entrega/entrega.py`).
+6. Entrega aprovada, o plantão vai para o banco (`banco/`, um arquivo DuckDB ao lado das pastas dos plantões): cada
+   leito inteiro, o texto do motor e os exames com a data da coleta. No plantão seguinte, o preparo busca ali a
+   evolução anterior do leito que veio sem arquivo, e o histórico vira consulta em SQL.
 
 Cada etapa é um comando, rodado na raiz do repositório. `<pasta>` é a pasta de trabalho do plantão: o material
 preparado fica em `<pasta>/preparo/`, o JSON em `<pasta>/plantao.json` e a entrega em `<pasta>/saida/`.
@@ -47,6 +50,8 @@ uv run kedro run --pipelines=preparar --params=pasta=<pasta>,entrada=<material> 
 uv run kedro run --pipelines=validar  --params=pasta=<pasta>                      # só confere o JSON
 uv run kedro run --pipelines=calcular --params=pasta=<pasta>                      # só a conta (prévia do texto)
 uv run kedro run --params=pasta=<pasta>                                           # valida, gera, confere e entrega
+uv run kedro run --pipelines=guardar  --params=pasta=<pasta>                      # guarda o plantão no banco
+uv run python -m plantao_ao_vivo.banco.consulta "SELECT plantao, leito, nome FROM leitos"   # consulta o banco (só lê)
 uv run python -m plantao_ao_vivo.gerador.gerar_admissao nota.txt saida/           # admissão (A4)
 ```
 
@@ -70,11 +75,12 @@ src/plantao_ao_vivo/            o código, num pacote só
   gerador/                      gerar_docx.py (evolução + ficha-cola), ficha_cola.py, estilo.py, conferir.py,
                                 gerar_admissao.py (admissão em A4) e office.py (LibreOffice)
   entrega/                      entrega.py (histórico, diff por leito e mensagem.md) e plantao_sync.py (OneDrive)
+  banco/                        os plantões guardados num arquivo DuckDB: carga.py (guardar) e consulta.py (ler, SQL)
   etapas.py                     as etapas do plantão, uma função cada (ler, validar, gerar, calcular, conferir, entregar)
-  pipelines/                    os comandos do Kedro: preparar, validar, calcular e gerar
+  pipelines/                    os comandos do Kedro: preparar, validar, calcular, gerar e guardar
 conf/                           configuração do Kedro: onde fica a pasta do plantão e o que cada comando lê e grava
 data/exemplo/plantao.json       caso fictício para teste (data/plantao/ é a pasta padrão de trabalho, fora do git)
-scripts/preparar_nuvem.sh       deixa a máquina pronta (LibreOffice, poppler, fonte, bibliotecas): nuvem e CI
+scripts/preparar_nuvem.sh       deixa a máquina pronta (LibreOffice, poppler, fonte, rclone, bibliotecas): nuvem e CI
 docs/
   BRIEFING.md                   formato do texto clínico — fonte única
   formato-entrega.md            como ficam os dois Word

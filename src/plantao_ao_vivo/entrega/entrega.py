@@ -32,7 +32,8 @@ def guardar_anterior(pasta, nomes):
     return destino
 
 
-def _por_leito(texto):
+def por_leito(texto):
+    """{leito: linhas do bloco dele} do texto das evoluções (cada bloco começa em "LEITO NN —")."""
     blocos, atual = {}, None
     for linha in texto.splitlines():
         m = re.match(r"^LEITO (\S+) —", linha)
@@ -46,7 +47,7 @@ def _por_leito(texto):
 
 def diff_por_leito(antes, depois):
     """{leito: [linhas '+'/'-']} só dos leitos que mudaram."""
-    a, d = _por_leito(antes), _por_leito(depois)
+    a, d = por_leito(antes), por_leito(depois)
     mudou = {}
     for leito in list(d) + [x for x in a if x not in d]:
         linhas = [l for l in difflib.unified_diff(a.get(leito, []), d.get(leito, []), lineterm="", n=0)
