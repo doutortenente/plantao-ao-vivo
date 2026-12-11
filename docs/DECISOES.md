@@ -211,6 +211,18 @@ configurar o ambiente na nuvem. O que mudou, na ordem em que foi feito:
    testes rodam contra um site de mentira que imita a entrada, a busca e o PDF (`tests/fixtures/site_ficticio.js`).
    Os nomes dos campos do formulário de entrada não estão no repositório (ficam na credencial do n8n), por isso o
    comando lê o formulário da própria página.
+9. **Word.** A evolução continua saindo do `gerar_docx.py`, e as medidas que ainda estavam soltas dentro dele
+   (espaço em volta dos títulos, recuo dos itens, altura da linha de seção vazia) foram para o `estilo.py`, com as
+   outras: a aparência da evolução fica toda num arquivo só, e o documento sai idêntico ao de antes.
+   **Sem o docxtpl**, que estava na proposta (a evolução como modelo de Word com marcas). Testado à mão na versão
+   0.20.2: funciona, inclusive com marca partida em dois pedaços de texto. Não entrou por três motivos. Em 27 das
+   49 linhas da evolução de exemplo o negrito é decidido por regra dentro da linha (rótulo, flag), e isso
+   continuaria no código, como texto rico; o modelo só guardaria página, fonte e espaços, que já estão no
+   `estilo.py`. O modelo seria um segundo lugar para a aparência, num arquivo binário que o Git não mostra o que
+   mudou, ao lado do `estilo.py` que a ficha-cola e a admissão seguem usando. E quem muda a aparência aqui é o
+   Claude, a pedido dele, com a conferência cobrando fonte, tamanho e cor: para esse jeito de trabalhar, medida
+   com nome num arquivo de texto é mais segura do que modelo. Se ele quiser mexer na aparência ele mesmo, no Word,
+   o modelo volta a fazer sentido.
 
 Como foi conferido: com o exemplo, a saída de antes da reforma foi guardada e comparada com a nova, tanto pelo
 comando de antes quanto pelo do Kedro. Os Word têm o mesmo XML por dentro, os PDF têm o mesmo texto e o mesmo

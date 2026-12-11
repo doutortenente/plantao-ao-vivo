@@ -48,6 +48,14 @@ DISTANCIA_CABECALHO = 0.3
 FOLGA_MEDICAO = 1.5   # somada ao pé só na medição: o Word renderiza mais alto que o LibreOffice
 MARGEM_ADMISSAO_ESQ, MARGEM_ADMISSAO_DIR, MARGEM_ADMISSAO_VERTICAL = 1.25, 1.34, 2.5
 
+# ── evolução: espaço entre as linhas (pt) e recuo (cm) ───────────────────────
+EVOLUCAO_APOS_CABECALHO = 6                        # depois da linha "idade · dia de UTI · evolução · data"
+EVOLUCAO_ANTES_SECAO, EVOLUCAO_APOS_SECAO = 7, 2   # em volta do título de cada seção
+EVOLUCAO_APOS_LINHA = 0.5                          # depois de cada linha de texto
+EVOLUCAO_SECAO_VAZIA = 4                           # altura da linha que separa dois títulos seguidos (seção sem texto)
+EVOLUCAO_RECUO_ITEM = 0.5                          # linha numerada ou com traço: o texto alinha depois do marcador
+EVOLUCAO_RECUO_PLANO, EVOLUCAO_MARCADOR_PLANO = 0.9, 0.4   # traço dentro de um item do Plano
+
 # ── grade da ficha-cola (cm) ────────────────────────────────────────────────
 LARGURA_UTIL = 27.7                   # W
 COL_CONTROLES, COL_PRESCRICAO = 8.3, 11.0   # WL, WM (WR = o resto)
