@@ -2,6 +2,8 @@
 """Regras da sincronização com o OneDrive (plantao_ao_vivo/entrega/plantao_sync.py). Rodar: uv run pytest"""
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -43,6 +45,39 @@ class Subir(unittest.TestCase):
         self.assertEqual(S.destino_da_saida("14-11-26-not", [], ["14-11-26-not"]),
                          f"{S.HISTORICO}/14-11-26-not/outputs")
         self.assertIsNone(S.destino_da_saida("pasta-local-so", ["a"], ["b"]))  # não cria pasta no OneDrive
+
+
+class OndeEstaORclone(unittest.TestCase):
+    """No PC dele vale o ~/.local/bin/rclone; em outra máquina (nuvem, CI), o que estiver no PATH."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.casa = Path(tmp.name) / "casa"
+        self.do_path = self.programa(Path(tmp.name) / "bin" / "rclone")
+
+    def programa(self, arquivo):
+        arquivo.parent.mkdir(parents=True)
+        arquivo.write_text("#!/bin/sh\n", encoding="utf-8")
+        arquivo.chmod(0o755)
+        return arquivo
+
+    def rclone(self, **ambiente):
+        env = {**os.environ, "HOME": str(self.casa), "PATH": f"{self.do_path.parent}{os.pathsep}{os.environ['PATH']}"}
+        env.pop("RCLONE", None)
+        r = subprocess.run([sys.executable, "-c", "from plantao_ao_vivo.entrega import plantao_sync as S; print(S.RCLONE)"],
+                           env={**env, **ambiente}, capture_output=True, text=True, check=True)
+        return r.stdout.strip()
+
+    def test_sem_o_do_pc_vale_o_do_path(self):
+        self.assertEqual(self.rclone(), str(self.do_path))
+
+    def test_com_o_do_pc_vale_o_do_pc(self):
+        do_pc = self.programa(self.casa / ".local" / "bin" / "rclone")
+        self.assertEqual(self.rclone(), str(do_pc))
+
+    def test_a_variavel_rclone_manda(self):
+        self.assertEqual(self.rclone(RCLONE="/outro/rclone"), "/outro/rclone")
 
 
 @unittest.skipUnless(shutil.which("rclone"), "sem rclone")

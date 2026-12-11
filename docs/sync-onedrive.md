@@ -47,10 +47,15 @@ mostra o que fez.
 
 ## Configuração
 
-Variáveis de ambiente, com os padrões entre parênteses: `RCLONE` (`~/.local/bin/rclone`), `PLANTAO_REMOTO`
+Variáveis de ambiente, com os padrões entre parênteses: `RCLONE` (`~/.local/bin/rclone`; sem esse arquivo, o
+`rclone` que estiver no PATH, que é o caso da sessão na nuvem), `PLANTAO_REMOTO`
 (`onedrive:000_PLANTÂO_AO_VIVO`), `PLANTAO_HISTORICO` (`onedrive:Plantao-ao-vivo-historico`), `PLANTAO_LOCAL`
 (`~/Downloads/DOCS-E-RASCUNHOS-PLANTOES`), `PLANTAO_LOG`, `PLANTAO_BANCO` (o arquivo do banco no PC; padrão
 `<PLANTAO_LOCAL>/banco/plantao.duckdb`) e `PLANTAO_BANCO_REMOTO` (a pasta dele no OneDrive; padrão
 `<PLANTAO_HISTORICO>/banco`).
+
+Fora do Tijolão (sessão na nuvem): o `scripts/preparar_nuvem.sh` instala o rclone, mas a entrada no OneDrive não
+vai junto, porque é dele. Sem ela o script para no primeiro passo com o erro do rclone (saída 1) e só escreve o log. O que
+falta para ligar está em `docs/PENDENTE.md`, seção 11.
 
 Substitui a etapa 2 do `docs/PLANO-N8N.md` (`rclone rcd` + n8n): o mesmo trabalho, sem servidor e sem timer.

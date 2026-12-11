@@ -172,6 +172,14 @@ Feito: o que está em `docs/DECISOES.md`, seção "Repositório refeito".
   `scripts/preparar_nuvem.sh` como script de preparo do próprio ambiente deixa a sessão pronta mais cedo; ainda não
   foi feito (a sessão que refez o repositório não tinha como editar o ambiente).
 - [ ] Conferir, numa sessão de nuvem de verdade, que o gancho rodou (`soffice --version` e `uv run pytest -q`).
+- [ ] OneDrive na sessão de nuvem: ainda não ligado. Primeiro ver se a sessão tem um conector do OneDrive (aí o
+  material desce por ele, sem chave). Se não tiver, o caminho é o rclone, que aceita o remoto `onedrive` só por
+  variáveis de ambiente (conferido à mão na versão que o preparo instala, com um remoto de pasta; com o OneDrive de
+  verdade, não): `RCLONE_CONFIG_ONEDRIVE_TYPE=onedrive`, `RCLONE_CONFIG_ONEDRIVE_TOKEN`, `RCLONE_CONFIG_ONEDRIVE_DRIVE_ID`
+  e `RCLONE_CONFIG_ONEDRIVE_DRIVE_TYPE`, com os valores do bloco `[onedrive]` do rclone do Tijolão. O token é chave
+  dele: é ele quem copia para as variáveis do ambiente, e o Claude não lê nem mostra. A conferir no dia: como a tela
+  do ambiente quer o valor do token, que tem aspas dentro, e por quanto tempo ele vale sem o rclone poder gravar a
+  renovação.
 - [ ] Exames pelo comando `exames`: falta a primeira entrada de verdade no site. Ele põe no ambiente de nuvem
   (`Plantao-ao-vivo-workspace`, linha "Environment variables", uma por linha) `RESULTADOS_USUARIO=...` e
   `RESULTADOS_SENHA=...`; valor com `#` vai entre aspas, senão o resto da linha some. Numa sessão nova, o Claude

@@ -27,13 +27,16 @@ import fcntl
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 CASA = Path.home()
-RCLONE = os.environ.get("RCLONE", str(CASA / ".local" / "bin" / "rclone"))
+# No PC dele o rclone fica em ~/.local/bin. Em outra máquina (sessão na nuvem, CI) vale o que estiver no PATH.
+RCLONE_DO_PC = CASA / ".local" / "bin" / "rclone"
+RCLONE = os.environ.get("RCLONE") or str(RCLONE_DO_PC if RCLONE_DO_PC.exists() else shutil.which("rclone") or RCLONE_DO_PC)
 REMOTO = os.environ.get("PLANTAO_REMOTO", "onedrive:000_PLANTÂO_AO_VIVO")
 HISTORICO = os.environ.get("PLANTAO_HISTORICO", "onedrive:Plantao-ao-vivo-historico")
 LOCAL = Path(os.environ.get("PLANTAO_LOCAL", str(CASA / "Downloads" / "DOCS-E-RASCUNHOS-PLANTOES")))
