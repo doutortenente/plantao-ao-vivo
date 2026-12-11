@@ -75,8 +75,9 @@ class Doutrina(unittest.TestCase):
             self.skipTest("sem git")
         # n8n/: definição de fluxo exportada (sem dado de paciente), não é plantão
         # .claude/settings.json: configuração do Claude Code (gancho que prepara a sessão na nuvem)
+        # docs/schema-plantao.json: o contrato em JSON Schema, gerado pelo contrato/modelos.py
         permitidos = ("data/exemplo/", ".claude/skills/sasi-ingest-export/assets/", "tests/fixtures/", "n8n/",
-                      ".claude/settings.json")
+                      ".claude/settings.json", "docs/schema-plantao.json")
         dados = [a for a in arquivos if re.search(r"\.(json|docx|pdf)$", a) and not a.startswith(permitidos)]
         self.assertEqual(dados, [], "JSON/Word/PDF de plantão versionado (só exemplos fictícios)")
 

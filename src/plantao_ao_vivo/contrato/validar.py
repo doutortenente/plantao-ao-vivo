@@ -6,11 +6,13 @@ validar.py — confere o JSON do plantão ANTES de gerar (o checklist do docs/BR
 Erros (o gerar_docx.py não gera):
   - campo que o gerador exige e falta (antes dava KeyError no meio da ficha-cola); `meta.data` fora de dd/mm/aaaa
     (sem ela o motor não conta os dias); campo com tipo errado (lista onde é texto, linha da ficha fora de
-    [rótulo, [itens]]) — antes estourava no meio da ficha, com a evolução já gravada;
+    [rótulo, [itens]]) — antes estourava no meio da ficha, com a evolução já gravada. A forma de cada campo
+    está no modelos.py (Pydantic), e é de lá que saem esses erros;
   - alergia diferente entre o leito e o bloco `ficha` (a ficha imprimiria a errada);
   - item de balanço fora do dicionário do motor (CANON): sairia fora da conta e o BH ficaria errado;
   - "(revisar)" em qualquer texto que vai para o bloco ou para a ficha (`avisos` e `alertas` podem).
 Avisos (vão para o "Conferir"):
+  - chave que o contrato não tem ("exame_fisco"): o gerador não a lê, e o texto sumiria calado;
   - "?" em texto livre, colado a número ("1?00 mg") ou no D do ATB ("D?"), e no cabeçalho (alergia, HD, disp.);
   - PROFILAXIA com item que não é TEV/LAMG; item que não vai na ficha (colírio, pele…);
   - hipóteses ou dispositivos diferentes entre leito e ficha; número do lab da ficha que não está em `laboratorio`;
@@ -25,6 +27,7 @@ import re
 import sys
 from pathlib import Path
 
+from plantao_ao_vivo.contrato import modelos
 from plantao_ao_vivo.motor import bic
 from plantao_ao_vivo.motor import build_passagem as motor
 from plantao_ao_vivo.motor import peso as PESO
@@ -54,10 +57,7 @@ DUVIDA = re.compile(r"(?<![\w])\?(?![\w])|\d\?|\?\d|\bD\?")  # "?" sozinho, cola
 GASO_LINHA = re.compile(r"(?i)\s*gaso\b")
 GASO_ROTULO = re.compile(r"(?i)\s*gaso\b[^:(]*\((?=[^)]*(?:\d{1,2}:\d{2}|\?))[^)]*\)\s*:")
 DATA = re.compile(r"^\s*\d{2}/\d{2}/\d{4}\s*$")
-TEXTO = ("leito", "nome", "idade_sexo", "dia_uti", "alergia", "hd", "dispositivos", "dieta", "sup_o2",
-         "evacuacao", "admissao_uti", "iniciais", "janela")
-LISTA = ("laboratorio", "terapias", "exame_fisico", "evolucao", "impressao", "conduta", "alertas", "avisos",
-         "outros_balanco", "plano_anterior")
+RENOMEADO = ("diagnostico", "ficha.dx")  # já saem como erro: não repetir no aviso de chave fora do contrato
 FORA_DO_BLOCO = ("avisos", "alertas")  # rodapé e chat: aqui "(revisar)" não faz mal
 # faixas do app calculadoras-uti (FX e VF em docs/index.html): fora delas o app também recusa a conta
 FAIXA = {"kg": (30, 250), "altura_cm": (120, 230), "ampolas": (0.1, 50), "ml": (0, 1000), "ml_h": (0, 999)}
@@ -75,83 +75,11 @@ def _textos(valor):
             yield from _textos(v)
 
 
-def _tipos(leito, ficha, L):
-    """Erros de tipo: o gerador espera texto em uns campos, lista de textos em outros."""
-    erros = []
-    for k in TEXTO:
-        if k in leito and leito[k] is not None and not isinstance(leito[k], str):
-            erros.append(f"{L}: `{k}` tem de ser texto, veio {type(leito[k]).__name__}")
-    for k in LISTA:
-        v = leito.get(k)
-        if v is not None and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
-            erros.append(f"{L}: `{k}` tem de ser lista de textos")
-    for k in ("infusoes", "sistemas"):
-        v = ficha.get(k)
-        if v is None:
-            continue
-        ok = isinstance(v, list) and all(
-            isinstance(x, list) and len(x) == 2 and isinstance(x[0], str) and x[0].strip()
-            and isinstance(x[1], list) and all(isinstance(i, str) for i in x[1]) for x in v)
-        if not ok:
-            erros.append(f"{L}: `ficha.{k}` tem de ser [[\"RÓTULO\", [\"item\", …]], …] (item único também vai "
-                         "numa lista)")
-    erros += _series(leito, L)
-    for k in ("vigiar", "exames", "lab"):
-        v = ficha.get(k)
-        if v is not None and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
-            erros.append(f"{L}: `ficha.{k}` tem de ser lista de textos")
+def _forma(leito, ficha, L):
+    """Erros de forma: o que o modelos.py (o contrato) diz do leito, mais o campo que mudou de nome."""
+    erros = [f"{L}: {frase}" for frase in modelos.erros_de_forma(leito)]
     if ficha.get("dx") is not None:
         erros.append(f"{L}: `ficha.dx` foi renomeado para `ficha.hd` (hipóteses diagnósticas)")
-    for k in ("alergia", "hd", "disp", "janela_controles", "janela_balanco", "lab_titulo"):
-        if ficha.get(k) is not None and not isinstance(ficha[k], str):
-            erros.append(f"{L}: `ficha.{k}` tem de ser texto")
-    return erros
-
-
-def _celula_ok(v):
-    return isinstance(v, (int, float, str)) and not isinstance(v, bool)
-
-
-def _serie_ok(serie, L, onde):
-    """Série por hora ({"07": 146}), lista ([146, "?"]) ou agregado ({"max", "min", "flag"})."""
-    if isinstance(serie, list):
-        return [] if all(_celula_ok(v) for v in serie) else [f"{L}: `{onde}` com célula que não é número nem texto"]
-    if isinstance(serie, dict):
-        if set(serie) <= motor.AGREGADO:
-            return []
-        ruins = motor.chaves_fora_de_hora(serie)
-        if ruins:
-            return [f"{L}: `{onde}` com chave que não é hora da folha: {', '.join(map(str, ruins))}"]
-        if not all(_celula_ok(v) or (isinstance(v, list) and all(_celula_ok(x) for x in v)) for v in serie.values()):
-            return [f"{L}: `{onde}` com célula que não é número nem texto"]
-        return []
-    return [f"{L}: `{onde}` tem de ser série por hora ({{\"07\": 146}}) ou lista, veio {type(serie).__name__}"]
-
-
-def _series(leito, L):
-    erros = []
-    vitais = leito.get("vitais")
-    if vitais is not None and not isinstance(vitais, dict):
-        erros.append(f"{L}: `vitais` tem de ser {{\"PAS\": {{\"07\": 146}}, …}}")
-    for nome, serie in (vitais or {}).items() if isinstance(vitais, dict) else []:
-        erros += _serie_ok(serie, L, f"vitais.{nome}")
-    for lado in ("ganhos", "perdas"):
-        itens = leito.get(lado)
-        if itens is None:
-            continue
-        if not isinstance(itens, list) or not all(isinstance(i, dict) for i in itens):
-            erros.append(f"{L}: `{lado}` tem de ser lista de {{\"nome\", \"serie\"}}")
-            continue
-        for i in itens:
-            if not isinstance(i.get("nome"), str):
-                erros.append(f"{L}: item de `{lado}` sem `nome` em texto")
-            if i.get("serie") is not None:
-                erros += _serie_ok(i["serie"], L, f"{lado}.{i.get('nome')}")
-            elif not _celula_ok(i.get("ml")):
-                erros.append(f"{L}: item de `{lado}` \"{i.get('nome')}\" sem `serie` nem `ml`")
-    conf = leito.get("conferencia_enfermagem")
-    if conf is not None and not (isinstance(conf, dict) and all(_celula_ok(v) for v in conf.values())):
-        erros.append(f"{L}: `conferencia_enfermagem` tem de ser {{\"ganhos\": 1840, …}}")
     return erros
 
 
@@ -186,8 +114,6 @@ def _peso(leito, meta, L):
     p = leito.get("peso")
     if p is None:
         return [], []
-    if not isinstance(p, dict):
-        return [f"{L}: `peso` tem de ser {{\"kg\": 66, \"altura_cm\": 153}}"], []
     erros, avisos = [], []
     kg = p.get("kg")
     if isinstance(kg, str) and kg.strip() == "?":
@@ -214,8 +140,6 @@ SE_PRECISAR = re.compile(r"\bACM\b|\bSOS\b|sem uso|se necess|a crit[ée]rio", re
 def _infusoes(leito, ficha, L):
     """`infusoes_continuas`: droga da tabela, diluição da prescrição e vazão; e nada repetido à mão ao lado."""
     itens = leito.get("infusoes_continuas")
-    if itens is not None and not (isinstance(itens, list) and all(isinstance(i, dict) for i in itens)):
-        return [f"{L}: `infusoes_continuas` tem de ser lista de {{\"droga\", \"ampolas\", \"diluente_ml\", …}}"], []
     erros, avisos, ids = [], [], []
     for it in itens or []:
         nome = it.get("droga")
@@ -252,7 +176,7 @@ def _infusoes(leito, ficha, L):
                 erros.append(f"{onde}: `{k}` tem de ser número > 0 (veio {it[k]!r})")
         mlh = it.get("ml_h")
         if isinstance(mlh, (dict, list)):
-            e = _serie_ok(mlh, L, f"infusoes_continuas.{nome}.ml_h")
+            e = [f"{L}: {frase}" for frase in modelos.frases_serie(mlh, f"infusoes_continuas.{nome}.ml_h")]
             erros += e
             celulas = (motor.por_hora(mlh) or (None, []))[1] if isinstance(mlh, dict) else mlh
             fora = [v for v in celulas if _numero(v) is not None and not _na_faixa(_numero(v), "ml_h")]
@@ -285,6 +209,12 @@ def _infusoes(leito, ficha, L):
     return erros, avisos
 
 
+def _fora_do_contrato(dado, parte, onde=""):
+    """Aviso de cada chave que o contrato não tem: nada a lê, então o que está nela não sai em lugar nenhum."""
+    return [f"`{campo}` não é campo do contrato: nada lê essa chave (nome digitado errado?)"
+            for campo in modelos.campos_desconhecidos(dado, parte, onde) if campo not in RENOMEADO]
+
+
 def validar_leito(leito, meta):
     erros, avisos = [], []
     L = f"L{leito.get('leito', '?')}"
@@ -300,9 +230,10 @@ def validar_leito(leito, meta):
             erros.append(f"{L}: falta `ficha.{k}`")
     if leito.get("diagnostico") is not None:
         erros.append(f"{L}: `diagnostico` foi renomeado para `hd` (hipóteses diagnósticas)")
-    tipo = _tipos(leito, ficha, L)
-    if tipo:
-        return erros + tipo, avisos  # o resto das checagens supõe os tipos certos
+    forma = _forma(leito, ficha, L)
+    if forma:
+        return erros + forma, avisos  # o resto das checagens supõe a forma certa
+    avisos += [f"{L}: {a}" for a in _fora_do_contrato(leito, modelos.Leito)]
     e, a = _coerencia(leito, ficha, L)
     erros += e; avisos += a
     for checa in (_peso(leito, meta, L), _infusoes(leito, ficha, L)):
@@ -455,6 +386,7 @@ def validar(plantao):
                      "os dias de ATB e de UTI")
     if "horas_balanco" in meta:
         erros += _horas_balanco(meta["horas_balanco"], "meta")
+    avisos += _fora_do_contrato({k: v for k, v in plantao.items() if k != "leitos"}, modelos.Plantao)
     leitos = plantao.get("leitos", [])
     if not leitos:
         erros.append("nenhum leito no JSON")

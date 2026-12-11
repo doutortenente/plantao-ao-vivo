@@ -13,6 +13,8 @@ entrada/
 /*.json
 plantao*.json
 !data/exemplo/plantao.json
+# o contrato em JSON Schema (gerado pelo contrato/modelos.py) não é dado de plantão
+!docs/schema-plantao.json
 leito*.json
 nota*.txt
 *.docx
