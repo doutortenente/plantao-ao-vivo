@@ -1,22 +1,20 @@
 # -*- coding: utf-8 -*-
 """Prescrição na ficha-cola (21-22/11/2026): PROFILAXIA = TEV + LAMG; ACM (a princípio suspenso) na coluna 3;
-a prescrição inteira, um item por linha. Rodar: python3 -m unittest discover -s tests"""
+a prescrição inteira, um item por linha. Rodar: uv run pytest"""
 import copy
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "gerador"))
-import ficha_cola  # noqa: E402
+from plantao_ao_vivo.gerador import ficha_cola  # noqa: E402
 from docx import Document  # noqa: E402
 from docx.oxml.ns import qn  # noqa: E402
 
 QN_T = qn("w:t")
 
-EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+EXEMPLO = json.loads((RAIZ / "data" / "exemplo" / "plantao.json").read_text(encoding="utf-8"))
 
 
 class LamgEmProfilaxia(unittest.TestCase):

@@ -2,16 +2,14 @@
 """Ficha-cola: em TNE, a água pela sonda vai na linha DIETA (pedido de 02/11/2026)."""
 import copy
 import json
-import sys
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "gerador"))
-import ficha_cola  # noqa: E402
-import validar  # noqa: E402
+from plantao_ao_vivo.gerador import ficha_cola  # noqa: E402
+from plantao_ao_vivo.contrato import validar  # noqa: E402
 
-EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+EXEMPLO = json.loads((RAIZ / "data" / "exemplo" / "plantao.json").read_text(encoding="utf-8"))
 
 
 def com_dieta(itens):

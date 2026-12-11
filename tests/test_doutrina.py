@@ -6,17 +6,15 @@ ensinar a coisa errada: corrija o texto, não o teste.
 """
 import re
 import subprocess
-import sys
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as motor  # noqa: E402
+from plantao_ao_vivo.motor import build_passagem as motor  # noqa: E402
 
 # textos que ensinam o formato (amostras OCR e o histórico de decisões ficam de fora)
-DOUTRINA = [p for p in RAIZ.rglob("*.md")
-            if "amostras" not in p.parts and p.name != "DECISOES.md" and ".git" not in p.parts]
+FORA = {"amostras", ".git", ".venv", "node_modules", "build", "dist"}  # o que não é texto do projeto
+DOUTRINA = [p for p in RAIZ.rglob("*.md") if p.name != "DECISOES.md" and not FORA & set(p.parts)]
 LIMIARES_EM = [RAIZ / "docs" / "BRIEFING.md", RAIZ / "skills" / "controles-vitais-janela" / "SKILL.md",
                RAIZ / "extracao-web" / "README.md"]
 
@@ -76,7 +74,7 @@ class Doutrina(unittest.TestCase):
         except (OSError, subprocess.CalledProcessError):
             self.skipTest("sem git")
         # n8n/: definição de fluxo exportada (sem dado de paciente), não é plantão
-        permitidos = ("gerador/exemplo/", "skills/sasi-ingest-export/assets/", "tests/fixtures/", "n8n/")
+        permitidos = ("data/exemplo/", "skills/sasi-ingest-export/assets/", "tests/fixtures/", "n8n/")
         dados = [a for a in arquivos if re.search(r"\.(json|docx|pdf)$", a) and not a.startswith(permitidos)]
         self.assertEqual(dados, [], "JSON/Word/PDF de plantão versionado (só exemplos fictícios)")
 

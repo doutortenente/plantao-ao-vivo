@@ -1,18 +1,16 @@
 # -*- coding: utf-8 -*-
-"""Testes do gerador/conferir.py. Rodar: python3 -m unittest discover -s tests"""
+"""Testes do plantao_ao_vivo/gerador/conferir.py. Rodar: uv run pytest"""
 import json
 import os
 import shutil
-import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "gerador"))
-import conferir as C  # noqa: E402
-import estilo as E  # noqa: E402
+from plantao_ao_vivo.gerador import conferir as C  # noqa: E402
+from plantao_ao_vivo.gerador import estilo as E  # noqa: E402
 
 from docx import Document  # noqa: E402
 from docx.oxml import OxmlElement  # noqa: E402
@@ -94,10 +92,9 @@ class Docx(unittest.TestCase):
 @unittest.skipUnless(TEM_PDF, "sem LibreOffice/pdfinfo")
 class Paginas(unittest.TestCase):
     def test_conta_folhas_por_leito(self):
-        sys.path.insert(0, str(RAIZ / "gerador"))
-        import gerar_docx
-        import ficha_cola
-        dados = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+        from plantao_ao_vivo.gerador import gerar_docx
+        from plantao_ao_vivo.gerador import ficha_cola
+        dados = json.loads((RAIZ / "data" / "exemplo" / "plantao.json").read_text(encoding="utf-8"))
         with tempfile.TemporaryDirectory() as tmp:
             evo, cola = Path(tmp) / "evo.docx", Path(tmp) / "cola.docx"
             gerar_docx.gerar_evolucoes(dados, evo)
@@ -109,10 +106,9 @@ class Paginas(unittest.TestCase):
             self.assertTrue(any("1 folha por leito" in e for e in erros))
 
     def test_pdf_mais_velho_que_o_docx_e_refeito(self):
-        sys.path.insert(0, str(RAIZ / "gerador"))
-        import gerar_docx
-        import ficha_cola
-        dados = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+        from plantao_ao_vivo.gerador import gerar_docx
+        from plantao_ao_vivo.gerador import ficha_cola
+        dados = json.loads((RAIZ / "data" / "exemplo" / "plantao.json").read_text(encoding="utf-8"))
         with tempfile.TemporaryDirectory() as tmp:
             evo, cola = Path(tmp) / "evo.docx", Path(tmp) / "cola.docx"
             gerar_docx.gerar_evolucoes(dados, evo)

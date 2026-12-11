@@ -1,0 +1,2 @@
+# Parâmetros do projeto. A pasta do plantão entra pela linha de comando
+# (--params=pasta=...) e é lida no catálogo (conf/base/catalog.yml).

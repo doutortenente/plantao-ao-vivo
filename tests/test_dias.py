@@ -2,13 +2,11 @@
 """Dias de ATB (início = D0) e de UTI (admissão = D1), decisão de 19/10/2026."""
 import datetime as dt
 import json
-import sys
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as m  # noqa: E402
+from plantao_ao_vivo.motor import build_passagem as m  # noqa: E402
 
 DIA = dt.date(2026, 1, 1)
 
@@ -43,7 +41,7 @@ class Uti(unittest.TestCase):
         self.assertNotIn("dia_uti", plantao["leitos"][0])  # o original não muda
 
     def test_exemplo_ja_esta_certo(self):
-        dados = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+        dados = json.loads((RAIZ / "data" / "exemplo" / "plantao.json").read_text(encoding="utf-8"))
         prep, avisos = m.preparar(dados)
         self.assertEqual(avisos, [])
         self.assertEqual(prep["leitos"][0]["dia_uti"], "D3 UTI")
@@ -52,7 +50,7 @@ class Uti(unittest.TestCase):
 
 
 def exemplo(mudar=None, data=None):
-    dados = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+    dados = json.loads((RAIZ / "data" / "exemplo" / "plantao.json").read_text(encoding="utf-8"))
     if data:
         dados["meta"]["data"] = data
     if mudar:

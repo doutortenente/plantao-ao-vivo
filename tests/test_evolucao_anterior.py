@@ -1,17 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Leitor da evolução anterior. Rodar: python3 -m unittest discover -s tests"""
+"""Leitor da evolução anterior. Rodar: uv run pytest"""
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "gerador"))
-import evolucao_anterior as EA  # noqa: E402
-import gerar_docx  # noqa: E402
+from plantao_ao_vivo.preparo import evolucao_anterior as EA  # noqa: E402
+from plantao_ao_vivo.gerador import gerar_docx  # noqa: E402
 
-EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+EXEMPLO = json.loads((RAIZ / "data" / "exemplo" / "plantao.json").read_text(encoding="utf-8"))
 
 
 class LerEvolucao(unittest.TestCase):

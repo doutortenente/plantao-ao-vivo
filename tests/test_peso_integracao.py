@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Peso no plantão de ponta a ponta: motor (evolução), ficha-cola, validar e checagens.
-Rodar: python3 -m unittest discover -s tests
+Rodar: uv run pytest
 
 Caso-base: Nair, leito 11, noturno de 31/10/2026 (dados reais do plantão, sem identificação). Valores esperados
 feitos à mão: noradrenalina 4 amp + 234 ml = 64 mcg/ml; 3 e 2 ml/h em 66 kg = 0,048 e 0,032 mcg/kg/min;
@@ -8,17 +8,14 @@ dobutamina 4 amp + 170 ml = 4.000 mcg/ml, 5 ml/h = 5,05 mcg/kg/min; diurese 300 
 Cockcroft-Gault (140 - 90) x 66 / (72 x 1,5) x 0,85 = 26 ml/min; peso predito 45,5 + 0,91 x 0,6 = 46 kg,
 VC 276 - 368 ml."""
 import copy
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "gerador"))
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as motor  # noqa: E402
-import checagens  # noqa: E402
-import validar as V  # noqa: E402
+from plantao_ao_vivo.motor import build_passagem as motor  # noqa: E402
+from plantao_ao_vivo.motor import checagens  # noqa: E402
+from plantao_ao_vivo.contrato import validar as V  # noqa: E402
 
 META = {"unidade": "UTI 2", "data": "31/10/2026", "turno": "noturno", "janela": "07 - 19 h",
         "recorte": "07 - 19 h", "horas_balanco": 12, "data_prescricao": "31/10"}
@@ -178,7 +175,7 @@ class Evolucao(unittest.TestCase):
 
 class Ficha(unittest.TestCase):
     def test_ficha_mostra_peso_doses_debito_clcr_e_vc(self):
-        import ficha_cola
+        from plantao_ao_vivo.gerador import ficha_cola
         from docx import Document
         l, m = leito()
         with tempfile.TemporaryDirectory() as tmp:
@@ -198,7 +195,7 @@ class Ficha(unittest.TestCase):
         self.assertNotIn("(64 mcg/ml), 3", texto)  # a linha da evolução não vira célula do balanço
 
     def test_ordem_dva_sedacao_mesmo_com_dva_manual(self):
-        import ficha_cola
+        from plantao_ao_vivo.gerador import ficha_cola
         l, m = leito()
         l["infusoes_continuas"] = [{"droga": "fentanil", "ampolas": 5, "diluente_ml": 0, "ml_h": 1}]
         l["ficha"]["infusoes"].insert(1, ["DVA", ["Isoproterenol 1 mg/250 ml 5 ml/h"]])
@@ -207,7 +204,7 @@ class Ficha(unittest.TestCase):
         self.assertEqual(rotulos, ["DVA", "SEDAÇÃO", "ATB", "VM"])
 
     def test_droga_manual_entra_na_mesma_linha_dva(self):
-        import ficha_cola
+        from plantao_ao_vivo.gerador import ficha_cola
         from docx import Document
         l, m = leito()
         l["ficha"]["infusoes"].insert(0, ["DVA", ["Isoproterenol 1 mg/250 ml 5 ml/h"]])
@@ -300,7 +297,7 @@ class Checagens(unittest.TestCase):
 
 class FlagNaEvolucao(unittest.TestCase):
     def test_kdigo_em_negrito(self):
-        import gerar_docx
+        from plantao_ao_vivo.gerador import gerar_docx
         from docx import Document
         l, m = leito()
         with tempfile.TemporaryDirectory() as tmp:

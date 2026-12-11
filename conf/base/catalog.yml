@@ -1,0 +1,19 @@
+# Onde cada dado do plantão mora no disco.
+# Tudo fica dentro de UMA pasta por plantão. Sem dizer nada, é data/plantao;
+# para outra pasta: uv run kedro run --params=pasta=data/exemplo
+_pasta: ${runtime_params:pasta, data/plantao}
+
+plantao:
+  type: json.JSONDataset
+  filepath: ${_pasta}/plantao.json
+
+evolucoes_txt:
+  type: text.TextDataset
+  filepath: ${_pasta}/saida/evolucoes.txt
+
+avisos_motor:
+  type: json.JSONDataset
+  filepath: ${_pasta}/saida/avisos.json
+  save_args:
+    ensure_ascii: false
+    indent: 2

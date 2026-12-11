@@ -1,13 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Regras da sincronização com o OneDrive (sync/plantao_sync.py). Rodar: python3 -m unittest discover -s tests"""
-import sys
+"""Regras da sincronização com o OneDrive (plantao_ao_vivo/entrega/plantao_sync.py). Rodar: uv run pytest"""
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "sync"))
-import plantao_sync as S  # noqa: E402
+from plantao_ao_vivo.entrega import plantao_sync as S  # noqa: E402
 
 AGORA = datetime(2026, 11, 22, 13, 0, tzinfo=timezone.utc)
 VELHA = AGORA - timedelta(days=5)

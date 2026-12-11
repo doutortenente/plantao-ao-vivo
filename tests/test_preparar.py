@@ -1,22 +1,20 @@
 # -*- coding: utf-8 -*-
-"""preparar.py com uma entrada fictícia. Rodar: python3 -m unittest discover -s tests"""
+"""preparar.py com uma entrada fictícia. Rodar: uv run pytest"""
 import copy
 import json
 import shutil
 import struct
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "gerador"))
-import gerar_docx  # noqa: E402
-import office  # noqa: E402
-import preparar  # noqa: E402
+from plantao_ao_vivo.gerador import gerar_docx  # noqa: E402
+from plantao_ao_vivo.gerador import office  # noqa: E402
+from plantao_ao_vivo.preparo import preparar  # noqa: E402
 
 TEM = all(shutil.which(x) for x in ("soffice", "pdfinfo", "pdftoppm", "pdftotext"))
-EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+EXEMPLO = json.loads((RAIZ / "data" / "exemplo" / "plantao.json").read_text(encoding="utf-8"))
 
 
 def pdf_de(arquivo, pasta):

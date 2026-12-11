@@ -2,19 +2,16 @@
 """Cabeçalho da ficha-cola: Idade/Sexo/Peso/Altura/HD e balanço sem Ganhos."""
 import copy
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "gerador"))
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
 
-import build_passagem as motor  # noqa: E402
-import ficha_cola  # noqa: E402
+from plantao_ao_vivo.motor import build_passagem as motor  # noqa: E402
+from plantao_ao_vivo.gerador import ficha_cola  # noqa: E402
 
-EXEMPLO = RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json"
+EXEMPLO = RAIZ / "data" / "exemplo" / "plantao.json"
 
 
 def texto_ficha(dados):

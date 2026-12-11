@@ -1,17 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Testes dos cruzamentos de segurança. Rodar: python3 -m unittest discover -s tests"""
+"""Testes dos cruzamentos de segurança. Rodar: uv run pytest"""
 import copy
 import json
-import sys
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as motor  # noqa: E402
-import checagens as C  # noqa: E402
+from plantao_ao_vivo.motor import build_passagem as motor  # noqa: E402
+from plantao_ao_vivo.motor import checagens as C  # noqa: E402
 
-EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+EXEMPLO = json.loads((RAIZ / "data" / "exemplo" / "plantao.json").read_text(encoding="utf-8"))
 
 
 def leito(mudar=None):

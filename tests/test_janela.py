@@ -1,12 +1,10 @@
 # -*- coding: utf-8 -*-
 """Janela pela hora: o motor confere a janela de 24 h pelas horas das séries (erro de 11/10/2026)."""
-import sys
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as m  # noqa: E402
+from plantao_ao_vivo.motor import build_passagem as m  # noqa: E402
 
 SLOTS = m.SLOTS
 
@@ -71,11 +69,10 @@ class FichaSegueAJanelaDoMotor(unittest.TestCase):
     def test_titulo_da_ficha_segue_o_rebaixamento_do_motor(self):
         import json
         import tempfile
-        sys.path.insert(0, str(RAIZ / "gerador"))
-        import ficha_cola
+        from plantao_ao_vivo.gerador import ficha_cola
         from docx import Document
         from docx.oxml.ns import qn
-        dados = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+        dados = json.loads((RAIZ / "data" / "exemplo" / "plantao.json").read_text(encoding="utf-8"))
         l = dados["leitos"][0]
         series = list(l["vitais"].values()) + [it.get("serie") for it in l["ganhos"] + l["perdas"]]
         for serie in series:  # tira o diurno da folha inteira (vitais e balanço): só sobra 19 a 05 h
@@ -138,16 +135,14 @@ class JanelaReal(unittest.TestCase):
         self.assertEqual(r["secoes"][0][0], "Balanço 07 - 23 h:")
 
     def test_ficha_usa_a_janela_real_do_balanco(self):
-        sys.path.insert(0, str(RAIZ / "gerador"))
-        import ficha_cola
+        from plantao_ao_vivo.gerador import ficha_cola
         l = dict(leito(SLOTS[:8]), ficha={})
         self.assertEqual(ficha_cola.janelas(l, {"janela": "24 h", "data": "28/11/2026"}, "07 - 21 h", "07 - 19 h"),
                          ("07 - 21 h", "07 - 19 h"))
 
     def test_ficha_sem_folha_de_vitais_nao_diz_07_05(self):
         # 05/12/2026 L02: só a página do balanço; CONTROLES saía "05/12 · 07 - 05 h" com a grade vazia
-        sys.path.insert(0, str(RAIZ / "gerador"))
-        import ficha_cola
+        from plantao_ao_vivo.gerador import ficha_cola
         l = {"leito": "02", "nome": "X", "ficha": {},
              "perdas": [{"nome": "diurese", "serie": {"10": 500, "22": 500}}]}
         self.assertEqual(ficha_cola.janelas(l, {"janela": "24 h", "data": "05/12/2026"}, "24 h", "07 - 23 h"),
@@ -202,8 +197,7 @@ class JanelaNoturna(unittest.TestCase):
         self.assertEqual(r["janela"], "07 - 23 h")
 
     def test_ficha_da_noite_diz_07_19(self):
-        sys.path.insert(0, str(RAIZ / "gerador"))
-        import ficha_cola
+        from plantao_ao_vivo.gerador import ficha_cola
         l = dict(self._leito(), ficha={})
         self.assertEqual(ficha_cola.janelas(l, dict(self.META), "07 - 19 h", "07 - 19 h"), ("07 - 19 h", "07 - 19 h"))
 

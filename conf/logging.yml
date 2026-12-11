@@ -1,0 +1,25 @@
+# O Kedro fala muito por padrão. Aqui só aparece aviso e erro dele,
+# e as mensagens do próprio projeto.
+version: 1
+disable_existing_loggers: false
+
+formatters:
+  simples:
+    format: "%(message)s"
+
+handlers:
+  console:
+    class: logging.StreamHandler
+    level: INFO
+    formatter: simples
+    stream: ext://sys.stderr
+
+loggers:
+  kedro:
+    level: WARNING
+  plantao_ao_vivo:
+    level: INFO
+
+root:
+  handlers: [console]
+  level: WARNING

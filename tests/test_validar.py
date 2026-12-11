@@ -1,16 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Testes do gerador/validar.py. Rodar: python3 -m unittest discover -s tests"""
+"""Testes do plantao_ao_vivo/contrato/validar.py. Rodar: uv run pytest"""
 import copy
 import json
-import sys
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "gerador"))
-import validar as V  # noqa: E402
+from plantao_ao_vivo.contrato import validar as V  # noqa: E402
 
-EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+EXEMPLO = json.loads((RAIZ / "data" / "exemplo" / "plantao.json").read_text(encoding="utf-8"))
 
 
 def com(mudar):

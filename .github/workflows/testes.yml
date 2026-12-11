@@ -1,5 +1,5 @@
 # Testes do repositório a cada push e PR (com LibreOffice, para os testes de PDF).
-# No GitHub não roda processamento (27/11/2026): sem esteira e sem exemplo de ponta a ponta.
+# No GitHub não roda processamento (27/11/2026): só os testes.
 # Times New Roman não existe no runner: o LibreOffice usa a Liberation Serif (mesma métrica).
 name: testes
 
@@ -29,7 +29,11 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libreoffice-writer poppler-utils fonts-liberation
-          pip install -r esteira/requirements.txt
+          pip install uv
+          uv sync --locked
+
+      - name: Erros de código (ruff)
+        run: uv run ruff check .
 
       - name: Testes
-        run: python -m unittest discover -s tests -v
+        run: uv run pytest -v

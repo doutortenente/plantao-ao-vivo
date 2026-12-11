@@ -1,3 +1,10 @@
+# ── dado de plantão nunca entra no repositório ──────────────────────────────
+# A pasta de trabalho do plantão fica em data/ (entrada, preparo, plantao.json, saida).
+# Só o exemplo fictício é versionado.
+data/**
+!data/**/
+!data/exemplo/plantao.json
+!data/.gitkeep
 saida/
 entrada/
 *.plantao.json
@@ -5,13 +12,32 @@ entrada/
 # dados do plantão soltos na raiz ou com nome curto (plantao.json, leito02.json, nota.txt)
 /*.json
 plantao*.json
+!data/exemplo/plantao.json
 leito*.json
 nota*.txt
 *.docx
 *.pdf
-!gerador/exemplo/*.json
+*.duckdb
+*.duckdb.wal
+
+# ── Kedro ────────────────────────────────────────────────────────────────────
+# conf/local é só da máquina (chaves e ajustes locais); conf/base vai para o repositório
+conf/local/**
+!conf/local/.gitkeep
+conf/**/*credentials*
+*.log
+
+# ── Python ───────────────────────────────────────────────────────────────────
+.venv/
 __pycache__/
 *.pyc
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# ── máquina ──────────────────────────────────────────────────────────────────
 .env
 .env.*
 .DS_Store
