@@ -1,11 +1,21 @@
-"""Registro dos pipelines: cada pasta em `pipelines/` vira um nome para `kedro run --pipelines=<nome>`."""
+"""Registro dos pipelines: os comandos do plantão, pelo nome que vai em `kedro run --pipelines=<nome>`.
+
+Sem dizer qual, o `kedro run` faz o `gerar`: do JSON do plantão à entrega.
+
+A lista é escrita à mão (e não achada pelo `find_pipelines` do Kedro) porque o Kedro, quando recebe
+`--pipelines=<nome>`, só carrega o pipeline pedido, e o padrão aqui aponta para um deles.
+"""
 from __future__ import annotations
 
-from kedro.framework.project import find_pipelines
 from kedro.pipeline import Pipeline
+
+from plantao_ao_vivo.pipelines import calcular, gerar, preparar, validar
+
+COMANDOS = {"preparar": preparar, "validar": validar, "calcular": calcular, "gerar": gerar}
+PADRAO = "gerar"
 
 
 def register_pipelines() -> dict[str, Pipeline]:
-    pipelines = find_pipelines(raise_errors=True)
-    pipelines["__default__"] = sum(pipelines.values())
+    pipelines = {nome: modulo.create_pipeline() for nome, modulo in COMANDOS.items()}
+    pipelines["__default__"] = pipelines[PADRAO]
     return pipelines

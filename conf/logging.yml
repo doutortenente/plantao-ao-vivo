@@ -17,6 +17,13 @@ handlers:
 loggers:
   kedro:
     level: WARNING
+  # Quando uma etapa para, quem explica é a mensagem da própria etapa, uma vez, no fim.
+  # Sem estas duas linhas o Kedro repete a mensagem e sugere retomar pelo meio, o que não vale aqui:
+  # o plantão é sempre gerado inteiro. Erro inesperado continua aparecendo, com a pilha completa.
+  kedro.pipeline.node:
+    level: CRITICAL
+  kedro.runner:
+    level: CRITICAL
   plantao_ao_vivo:
     level: INFO
 

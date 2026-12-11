@@ -1,10 +1,13 @@
-"""Etapa da conta: do JSON do plantão ao texto das evoluções e aos avisos do rodapé."""
+"""Só a conta: a prévia do texto das evoluções e dos avisos do rodapé, sem Word.
+
+A prévia fica em <pasta>/previa, fora de <pasta>/saida: o que está em saida é a última versão gerada, e é contra
+ela que a próxima geração diz o que mudou."""
 from kedro.pipeline import Pipeline, node
 
-from plantao_ao_vivo.motor import build_passagem as motor
+from plantao_ao_vivo.pipelines import nos
 
 
 def create_pipeline(**kwargs) -> Pipeline:
     return Pipeline([
-        node(motor.build, inputs="plantao", outputs=["evolucoes_txt", "avisos_motor"], name="calcular"),
+        node(nos.calcular, inputs="plantao", outputs=["previa_evolucoes", "previa_avisos"], name="calcular"),
     ])

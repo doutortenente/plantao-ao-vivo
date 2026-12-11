@@ -1,2 +1,4 @@
-# Parâmetros do projeto. A pasta do plantão entra pela linha de comando
-# (--params=pasta=...) e é lida no catálogo (conf/base/catalog.yml).
+# Parâmetros dos comandos. Qualquer um muda na linha de comando: --params=pasta=...,sem_ajuste=true
+pasta: ${globals:pasta}   # a pasta do plantão
+entrada:                  # onde está o material que chegou; vazio = <pasta>/entrada
+sem_ajuste: false         # true = não mede a ficha-cola no LibreOffice (a folha pode estourar)

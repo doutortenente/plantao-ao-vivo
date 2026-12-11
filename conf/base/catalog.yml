@@ -1,19 +1,28 @@
 # Onde cada dado do plantão mora no disco.
-# Tudo fica dentro de UMA pasta por plantão. Sem dizer nada, é data/plantao;
+# Tudo fica dentro de UMA pasta por plantão. Sem dizer nada, é a do conf/base/globals.yml;
 # para outra pasta: uv run kedro run --params=pasta=data/exemplo
-_pasta: ${runtime_params:pasta, data/plantao}
+#
+#   <pasta>/entrada/        o material que chegou              (comando preparar)
+#   <pasta>/preparo/        inventário, recortes, laudos       (comando preparar)
+#   <pasta>/plantao.json    o JSON do plantão, escrito na leitura
+#   <pasta>/previa/         só a conta, para olhar antes       (comando calcular)
+#   <pasta>/saida/          os Word, o PDF, evolucoes.txt, mensagem.md e historico/   (comando gerar)
+#
+# Os Word têm a data e o turno no nome e saem com a versão anterior guardada em historico/:
+# quem escreve é a etapa (plantao_ao_vivo/etapas.py), não o catálogo.
+_pasta: ${runtime_params:pasta, ${globals:pasta}}
 
 plantao:
   type: json.JSONDataset
   filepath: ${_pasta}/plantao.json
 
-evolucoes_txt:
+previa_evolucoes:
   type: text.TextDataset
-  filepath: ${_pasta}/saida/evolucoes.txt
+  filepath: ${_pasta}/previa/evolucoes.txt
 
-avisos_motor:
+previa_avisos:
   type: json.JSONDataset
-  filepath: ${_pasta}/saida/avisos.json
+  filepath: ${_pasta}/previa/avisos.json
   save_args:
     ensure_ascii: false
     indent: 2

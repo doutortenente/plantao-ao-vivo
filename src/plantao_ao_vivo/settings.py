@@ -4,6 +4,10 @@ A configuração mora em `conf/`: `conf/base` vai para o repositório e `conf/lo
 fica só na máquina (é onde entra o que não pode ser versionado).
 """
 
+from plantao_ao_vivo.hooks import ArquivoDoPlantao
+
+HOOKS = (ArquivoDoPlantao(),)
+
 CONFIG_LOADER_ARGS = {
     "base_env": "base",
     "default_run_env": "local",
