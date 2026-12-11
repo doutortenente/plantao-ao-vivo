@@ -25,6 +25,10 @@ jobs:
         with:
           python-version: "3.12"
 
+      - uses: actions/setup-node@v4  # o leitor de PDF do comando exames (pdf.js) pede Node 22
+        with:
+          node-version: "22"
+
       - name: Dependências (o mesmo script que prepara a sessão na nuvem)
         run: |
           pip install uv

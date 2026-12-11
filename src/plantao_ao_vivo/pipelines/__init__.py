@@ -1,6 +1,7 @@
 """Os comandos do Kedro: uma pasta por comando (`uv run kedro run --pipelines=<pasta>`).
 
   preparar  arruma o material que chegou (antes da leitura)
+  exames    busca os exames dos leitos no Banco de Resultados (precisa do usuário e da senha do site no ambiente)
   validar   confere o JSON do plantão, sem gerar nada
   calcular  só a conta: prévia do texto das evoluções e dos avisos, sem Word
   gerar     valida, gera os Word e o PDF, confere e monta a entrega (é o `kedro run` sem dizer qual)

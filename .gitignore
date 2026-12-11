@@ -39,6 +39,9 @@ dist/
 .pytest_cache/
 .ruff_cache/
 
+# ── Node (leitor de PDF do comando exames; a versão fica no n8n/exames/package-lock.json) ──
+node_modules/
+
 # ── máquina ──────────────────────────────────────────────────────────────────
 .env
 .env.*

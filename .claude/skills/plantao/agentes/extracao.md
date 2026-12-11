@@ -14,7 +14,7 @@ diz os leitos e os caminhos:
   (2 páginas por leito; o leito sai do cabeçalho).
 - Prescrições: `$W/preparo/prescricao/<arquivo>/pagina-NN.png` (misturam prescrição, manuscrito, nutrição e
   infecto).
-- Exames do Banco de Resultados (o orquestrador puxa antes de disparar, pela `.claude/skills/exames-navegador` ou pela
+- Exames do Banco de Resultados (o orquestrador puxa antes de disparar, pelo comando `exames`, pela `.claude/skills/exames-navegador` ou pela
   `exames-lab`): `$W/labs-site.json` (linhas `laboratorio` por leito) e a série de 72 h em `$W/labs72.json`.
 - Laudos em PDF, se ele mandou: `$P/inputs/<pasta de labs>/` e o texto em `$W/preparo/labs/*.txt`.
 - Série de 72 h montada pelo script (BETA): `$W/labs72.json` e os avisos em `$W/labs72.err`.

@@ -172,3 +172,11 @@ Feito: o que está em `docs/DECISOES.md`, seção "Repositório refeito".
   `scripts/preparar_nuvem.sh` como script de preparo do próprio ambiente deixa a sessão pronta mais cedo; ainda não
   foi feito (a sessão que refez o repositório não tinha como editar o ambiente).
 - [ ] Conferir, numa sessão de nuvem de verdade, que o gancho rodou (`soffice --version` e `uv run pytest -q`).
+- [ ] Exames pelo comando `exames`: falta a primeira entrada de verdade no site. Ele põe no ambiente de nuvem
+  (`Plantao-ao-vivo-workspace`, linha "Environment variables", uma por linha) `RESULTADOS_USUARIO=...` e
+  `RESULTADOS_SENHA=...`; valor com `#` vai entre aspas, senão o resto da linha some. Numa sessão nova, o Claude
+  roda `node n8n/exames/terminal.js --entrar` (só entra e faz uma busca que não acha ninguém). Código 5 dizendo
+  que a página não mostrou o formulário = a entrada do site é montada por script: abrir a página de entrada, ver
+  os nomes dos dois campos e pôr `RESULTADOS_CAMPOS=campoDoUsuario,campoDaSenha` no ambiente (são os mesmos nomes
+  que estão na credencial "Banco de Resultados" do n8n). Depois, um plantão de verdade com o `exames` e as linhas
+  conferidas contra o que a `exames-navegador` dá para o mesmo paciente.

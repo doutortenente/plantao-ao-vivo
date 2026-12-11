@@ -15,13 +15,15 @@ correções listadas em `docs/DECISOES.md`. Refeito em 11/12/2026: o código num
 | Evoluções anteriores (docx/txt) | `DD-MM-AA-utiN-evolucoes-<turno>.docx` (ex.: `11-10-26-uti2-evolucoes-diurno.docx`) — por leito, só os 7 blocos que mudam |
 | Folhas de controle (scan PDF) | `DD-MM-AA-utiN-ficha-cola-<turno>.docx` — 1 folha paisagem por leito |
 | Prescrições do dia (scan PDF) | Rodapé "Conferir" (ilegíveis e divergências) — no chat, fora do bloco |
-| Laboratório: direto do Banco de Resultados (skills `exames-navegador` e `exames-lab`) ou laudo em PDF | Alertas e bloco final de conduta — no chat |
+| Laboratório: direto do Banco de Resultados (comando `exames`, skills `exames-navegador` e `exames-lab`) ou laudo em PDF | Alertas e bloco final de conduta — no chat |
 
 ## Fluxo
 
 1. O preparo (`preparo/preparar.py`) arruma o material: inventário, recortes das folhas, labs em texto e evolução
-   anterior. O laboratório vem do Banco de Resultados (`.claude/skills/exames-navegador` no Claude in Chrome,
-   `.claude/skills/exames-lab` pelo n8n), com o leitor calibrado em laudos reais; PDF solto vai pelo `labs.py`.
+   anterior. O laboratório vem do Banco de Resultados, com o leitor calibrado em laudos reais, por um de três
+   caminhos: o comando `exames` (sem navegador, com o usuário e a senha do site no ambiente),
+   `.claude/skills/exames-navegador` no Claude in Chrome ou `.claude/skills/exames-lab` pelo n8n. PDF solto vai pelo
+   `labs.py`.
 2. O Claude lê o material (skill `.claude/skills/plantao/SKILL.md`, doutrina em
    `.claude/skills/controles-vitais-janela/`), ou a página `extracao-web` exporta o JSON.
 3. O Claude monta um JSON no contrato `docs/schema-plantao.md` com os números **crus** (células, séries). A forma
@@ -47,6 +49,7 @@ preparado fica em `<pasta>/preparo/`, o JSON em `<pasta>/plantao.json` e a entre
 
 ```
 uv run kedro run --pipelines=preparar --params=pasta=<pasta>,entrada=<material>   # arruma o material
+uv run kedro run --pipelines=exames   --params=pasta=<pasta>                      # busca os exames no site do laboratório
 uv run kedro run --pipelines=validar  --params=pasta=<pasta>                      # só confere o JSON
 uv run kedro run --pipelines=calcular --params=pasta=<pasta>                      # só a conta (prévia do texto)
 uv run kedro run --params=pasta=<pasta>                                           # valida, gera, confere e entrega
@@ -57,7 +60,8 @@ uv run python -m plantao_ao_vivo.gerador.gerar_admissao nota.txt saida/         
 ```
 
 Saída ≠ 0 = não entregar: 2 = JSON faltando, quebrado ou fora do contrato (ou sem LibreOffice); 3 = leito que não
-coube em 1 folha; 4 = erro na conferência. Os comandos de antes continuam valendo, com outro jeito de chamar:
+coube em 1 folha; 4 = erro na conferência; 5 = o site de exames recusou a entrada ou não respondeu (só no
+`exames`). Os comandos de antes continuam valendo, com outro jeito de chamar:
 `uv run python -m plantao_ao_vivo.gerador.gerar_docx plantao.json --saida saida/` (e o mesmo para
 `preparo.preparar`, `contrato.validar`, `exames.labs`, `exames.labs_72h` e `preparo.evolucao_anterior`).
 
@@ -72,17 +76,19 @@ src/plantao_ao_vivo/            o código, num pacote só
   motor/                        a conta: build_passagem.py, checagens.py, bic.py, peso.py
   contrato/                     forma do JSON do plantão (modelos.py, Pydantic) e validação antes de gerar (validar.py)
   preparo/                      preparar.py (material: inventário, recortes, labs em texto) e evolucao_anterior.py
-  exames/                       labs.py (laudo em PDF, BETA) e labs_72h.py (série de 72 h da ficha-cola)
+  exames/                       labs.py (laudo em PDF, BETA), labs_72h.py (série de 72 h da ficha-cola) e site.py
+                                (o comando exames: pedido, chamada do terminal.js e arquivos na pasta do plantão)
   gerador/                      gerar_docx.py (evolução + ficha-cola), ficha_cola.py, estilo.py, conferir.py,
                                 gerar_admissao.py (admissão em A4) e office.py (LibreOffice)
   entrega/                      entrega.py (histórico, diff por leito e mensagem.md), plantao_sync.py (OneDrive)
                                 e sasi.py (os números do plantão com os nomes de campo do SASI, em arquivo)
   banco/                        os plantões guardados num arquivo DuckDB: carga.py (guardar) e consulta.py (ler, SQL)
   etapas.py                     as etapas do plantão, uma função cada (ler, validar, gerar, calcular, conferir, entregar)
-  pipelines/                    os comandos do Kedro: preparar, validar, calcular, gerar, guardar e sasi
+  pipelines/                    os comandos do Kedro: preparar, exames, validar, calcular, gerar, guardar e sasi
 conf/                           configuração do Kedro: onde fica a pasta do plantão e o que cada comando lê e grava
 data/exemplo/plantao.json       caso fictício para teste (data/plantao/ é a pasta padrão de trabalho, fora do git)
-scripts/preparar_nuvem.sh       deixa a máquina pronta (LibreOffice, poppler, fonte, rclone, bibliotecas): nuvem e CI
+scripts/preparar_nuvem.sh       deixa a máquina pronta (LibreOffice, poppler, fonte, rclone, bibliotecas e o leitor
+                                de PDF dos exames): nuvem e CI
 docs/
   BRIEFING.md                   formato do texto clínico — fonte única
   formato-entrega.md            como ficam os dois Word
@@ -104,8 +110,9 @@ docs/
     exames-lab/                 Hermes chama o fluxo n8n de exames (labs da internação, presos à data da coleta)
     exames-navegador/           o mesmo fluxo na aba do Chrome dele (Claude in Chrome), sem n8n e sem PDF baixado
   agents/                       agentes do Claude Code para o plantão (extração e clínico)
-n8n/exames/                     fluxo "Exames - Banco de Resultados": leitor do laudo, resposta, fluxo exportado e
-                                navegador.js (o fluxo rodando na página do site)
+n8n/exames/                     fluxo "Exames - Banco de Resultados": leitor do laudo, resposta, fluxo exportado,
+                                navegador.js (o fluxo rodando na página do site) e terminal.js (o mesmo fluxo sem
+                                navegador, para o comando exames)
 extracao-web/                   página-artefato que lê os scans no navegador e exporta o JSON (ver README dela)
 .github/workflows/testes.yml    a cada push e PR: só os testes, sem processamento
 tests/                          motor, checagens, dias, janela, contrato, conferir, gerador, comandos, página, doutrina…

@@ -12,6 +12,9 @@ a seção "Laboratório:" do `docs/BRIEFING.md` e o JSON da série de 72 h da fi
 O PDF é lido ali mesmo, na página. Nada sai para terceiros: os CDNs só entregam código. Carregar o código do
 repositório e o pdf.js na página foi autorizado por ele em 29/11/2026.
 
+**Não usar** onde o usuário e a senha do site estão no ambiente (`RESULTADOS_USUARIO` e `RESULTADOS_SENHA`, como na
+sessão da nuvem): lá vale o comando `exames` (`uv run kedro run --pipelines=exames --params=pasta=$W`, no
+`CLAUDE.md`), que roda este mesmo código sem aba e sem navegador e já grava os arquivos na pasta do plantão.
 **Não usar** no Tijolão com o n8n ao alcance (lá vale `.claude/skills/exames-lab`, que dá o mesmo resultado e guarda no banco
 do n8n). Laudo em PDF já na pasta do plantão e sem acesso ao site: `labs.py` e `labs_72h.py` (BETA).
 

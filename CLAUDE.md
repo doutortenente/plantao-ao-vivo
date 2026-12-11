@@ -45,9 +45,10 @@ Admissão de leito novo: só `.claude/skills/admissao-uti/SKILL.md` (não a `sas
   anticoagulantes). O motor só o usa para alergia.
 - **PROFILAXIA = TEV + LAMG** (21/11/2026): o pantoprazol vai em PROFILAXIA, não em TGI. O gerador move sozinho IBP e
   anti-H2 escritos em outro sistema.
-- **Laboratório** (29/11/2026): vem do Banco de Resultados, sem ele baixar PDF. No Claude in Chrome,
-  `.claude/skills/exames-navegador`; no Tijolão, `.claude/skills/exames-lab` (n8n). As linhas de cada leito vão como estão para
-  `laboratorio`. Ficha = série de 72 h (22/11/2026): `uv run python -m plantao_ao_vivo.exames.labs_72h --valores <JSON do painel>` (ou
+- **Laboratório** (29/11/2026): vem do Banco de Resultados, sem ele baixar PDF. Três caminhos, com o mesmo leitor e
+  as mesmas linhas: o comando `exames` (11/12/2026, sem navegador; passo 0 da Entrega), onde o usuário e a senha do
+  site estão no ambiente; no Claude in Chrome, `.claude/skills/exames-navegador`; no Tijolão,
+  `.claude/skills/exames-lab` (n8n). As linhas de cada leito vão como estão para `laboratorio`. Ficha = série de 72 h (22/11/2026): `uv run python -m plantao_ao_vivo.exames.labs_72h --valores <JSON do painel>` (ou
   `<pasta dos labs>`, com PDF) monta `ficha.lab` (eletrólitos também em série). Na evolução continua UR/CR seriais e
   eletrólitos só com o atual.
 - **Gasometria** (05/12/2026, erro repetido): da gaso só pH, pCO2, pO2, HCO3, BE, SatO2 e lactato, e a linha leva a
@@ -100,7 +101,7 @@ Admissão de leito novo: só `.claude/skills/admissao-uti/SKILL.md` (não a `sas
   do Kedro). Mapa completo no `README.md`.
 - Bibliotecas travadas no `uv.lock`. Todo comando roda **na raiz do repositório**, com `uv run` na frente.
 - Sessão na nuvem do Claude Code: ao começar, o gancho de `.claude/settings.json` roda `scripts/preparar_nuvem.sh`
-  (LibreOffice, poppler, fonte Liberation e as bibliotecas). Se faltar `soffice` ou `pdfinfo`, o gancho não rodou
+  (LibreOffice, poppler, fonte Liberation, as bibliotecas e o leitor de PDF do comando `exames`). Se faltar `soffice` ou `pdfinfo`, o gancho não rodou
   nessa sessão: rodar `bash scripts/preparar_nuvem.sh --aqui` antes de qualquer outra coisa. Esse mesmo script serve
   de script de preparo do ambiente de nuvem dele, se ele pedir para gravar lá.
 - No Tijolão: depois de atualizar o repositório, `uv sync` uma vez (põe as bibliotecas numa `.venv` dentro da pasta
@@ -123,6 +124,17 @@ vírgula não passa no `--params`: usar os comandos diretos do fim desta seção
    `preparo/evolucao-do-banco.txt`. É o texto que o motor escreveu, sem o que ele mudou à mão no Word: o arquivo que
    ele manda vale sempre mais, e antes de usar a do banco conferir se o paciente do leito é o mesmo. Banco com mais
    de uma unidade: dizer qual com `unidade=UTI 2` no `--params`.
+
+   Exames do site, antes da leitura: `uv run kedro run --pipelines=exames --params=pasta=$W` entra no Banco de
+   Resultados, busca cada paciente e grava `$W/labs-site.json` (as linhas do Laboratório por leito, que vão como
+   estão para `laboratorio`), `$W/labs-site.txt` (o mesmo para ler, com coletas, culturas, pendentes e avisos) e
+   `$W/labs72.json` (a série de 72 h da ficha; avisos em `$W/labs72.err`). De quem buscar: `$W/labs-pedido.json`,
+   `{"pacientes": [{"leito": "08", "nome": "NOME COMPLETO", "desde": "AAAA-MM-DD"}]}` (ou `"dia_uti": "D6"` no
+   lugar de `desde`); a lista leito → nome vem dele, não se chuta paciente. Sem esse arquivo, vale o
+   `$W/plantao.json`, se já existir. Rodar de novo baixa só os laudos novos (`$W/preparo/laudos-lidos.json`).
+   O usuário e a senha do site ficam em `RESULTADOS_USUARIO` e `RESULTADOS_SENHA`, nas variáveis do ambiente, e só
+   ele põe: o Claude não digita, não lê e não mostra a senha, e o comando também não. Sem as duas, o comando para
+   com 2 e diz o que falta; aí vale a `exames-navegador` (aba dele) ou a `exames-lab` (n8n).
 1. Escrever `$W/plantao.json` (`docs/schema-plantao.md`). Para conferir antes de gerar, sem gravar entrega:
    - `uv run kedro run --pipelines=validar --params=pasta=$W`: erros e avisos do contrato;
    - `uv run kedro run --pipelines=calcular --params=pasta=$W`: só a conta, com o texto em `$W/previa/evolucoes.txt` e
@@ -135,7 +147,8 @@ vírgula não passa no `--params`: usar os comandos diretos do fim desta seção
    - `$W/saida/mensagem.md` traz o rascunho do chat; a versão anterior vai para `$W/saida/historico/`.
 
    Saída ≠ 0 = não entregar. 2 = falta o `plantao.json`, ele não é JSON válido, não passou na validação ou falta o
-   LibreOffice; 3 = algum leito não coube em 1 folha; 4 = a conferência achou erro. O motivo vem em uma frase.
+   LibreOffice; 3 = algum leito não coube em 1 folha; 4 = a conferência achou erro; 5 (só no `exames`) = o site
+   recusou a entrada ou não respondeu. O motivo vem em uma frase.
 3. Olhar TODOS os PNG das páginas.
 4. Mandar os dois `.docx` (e o `.pdf` da ficha). No chat, partir do `mensagem.md`: alertas críticos uma vez só (os
    `ALERTA:` de segurança no topo), rodapé "Conferir", bloco final de conduta com metas numéricas. O `mensagem.md`

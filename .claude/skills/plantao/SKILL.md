@@ -45,7 +45,8 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    termina, o clínico faz a fase 2 desses leitos. O orquestrador junta `extracao-LXX.json` + `clinico-LXX.json` no
    JSON do plantão, aplica o que o Dr. ditou no chat (vale por cima), revisa o texto e segue para o passo 6. Os
    passos 1 a 5 abaixo são o que os agentes fazem. O laboratório do site (passo 2) o orquestrador puxa ANTES de
-   disparar e grava em `$W/labs-site.json` e `$W/labs72.json`: agente não tem navegador.
+   disparar e grava em `$W/labs-site.json` e `$W/labs72.json`: agente não tem navegador. Com as chaves do site no
+   ambiente é um comando só: gravar `$W/labs-pedido.json` e rodar o `exames` (passo 2).
 1. **Evolução anterior.** `uv run python -m plantao_ao_vivo.preparo.evolucao_anterior anterior.docx` devolve, por leito, `exame_fisico`
    (cópia literal), `plano_anterior`, `laboratorio_anterior` e o `peso` para o JSON. Leito não reconhecido = ler na mão.
    Leito que veio sem arquivo de evolução: o `preparar` traz a do último plantão guardado no banco, marcada com
@@ -53,11 +54,18 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    Conferir o `nome` contra o paciente de hoje antes de usar: leito trocado de paciente não herda nada.
    **Inventário.** Listar leitos pelas evoluções. Conferir que cada leito tem folha de controle, prescrição e lab.
    Leito sem lab do dia → dizer no chat. Número de leito divergente entre folha e prescrição → dizer no chat.
-2. **Laboratório** (29/11/2026: do Banco de Resultados). No Claude in Chrome, `.claude/skills/exames-navegador`; no Tijolão,
-   `.claude/skills/exames-lab` (n8n). Os dois usam o leitor calibrado em laudos reais e devolvem, por leito, as linhas do
+2. **Laboratório** (29/11/2026: do Banco de Resultados). Com `RESULTADOS_USUARIO` e `RESULTADOS_SENHA` no ambiente
+   (sessão na nuvem; só ele põe, o Claude não digita nem lê a senha): gravar `$W/labs-pedido.json`,
+   `{"pacientes": [{"leito": "08", "nome": "NOME COMPLETO", "desde": "AAAA-MM-DD"}]}` (ou `"dia_uti": "D6"`; a
+   lista leito → nome vem dele), e rodar `uv run kedro run --pipelines=exames --params=pasta=$W`. Sai
+   `$W/labs-site.json`, `$W/labs-site.txt` (para ler) e `$W/labs72.json`, já prontos. Código 2 = falta o pedido ou
+   a chave; 5 = o site recusou a entrada ou não respondeu. Sem as chaves: no Claude in Chrome,
+   `.claude/skills/exames-navegador`; no Tijolão, `.claude/skills/exames-lab` (n8n). Os três usam o leitor calibrado em
+   laudos reais e devolvem, por leito, as linhas do
    Laboratório do BRIEFING presas à data da coleta (série `anterior => atual`; UR e CR na linha dos eletrólitos, que
    vão sem série; amostra da máquina de diálise fora). `leito.laboratorio` = essas linhas, como estão. Ficha-cola:
-   gravar o JSON do painel em `$W/labs-site.json` e rodar `uv run python -m plantao_ao_vivo.exames.labs_72h --valores $W/labs-site.json
+   o comando `exames` já grava o `$W/labs72.json`; pelos outros dois caminhos, gravar o JSON do painel em
+   `$W/labs-site.json` e rodar `uv run python -m plantao_ao_vivo.exames.labs_72h --valores $W/labs-site.json
    --json` (`ficha.lab_titulo` e `ficha.lab`, série de 72 h com eletrólitos). Sem o site, laudo em PDF:
    `uv run python -m plantao_ao_vivo.exames.labs laudo.pdf --anterior "<linhas de Laboratório da evolução
    anterior>"` (BETA: conferir contra o PDF; divergência vale o PDF e vai para o Conferir) e

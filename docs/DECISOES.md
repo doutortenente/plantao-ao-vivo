@@ -174,7 +174,8 @@ configurar o ambiente na nuvem. O que mudou, na ordem em que foi feito:
    Arquivo que falta, JSON quebrado ou com a estrutura errada vira erro em uma frase, sem pilha de erro.
 4. **Comandos.** Um comando do Kedro por etapa: `preparar`, `validar`, `calcular` (prévia) e `gerar` (valida, gera,
    confere e entrega; é o padrão). As etapas são funções em `etapas.py`; o comando de antes (`gerar_docx`) chama as
-   mesmas funções, na mesma ordem. Código de saída: 2 = arquivo ou validação, 3 = leito não coube, 4 = conferência.
+   mesmas funções, na mesma ordem. Código de saída: 2 = arquivo ou validação, 3 = leito não coube, 4 = conferência
+   (e, no `exames` do item 8, 5 = o site recusou a entrada ou não respondeu).
 5. **Instruções.** `CLAUDE.md`, `README.md`, skills e docs com os caminhos e os comandos novos
    (`docs/instrucoes-projeto.md` v1.5).
 6. **Banco.** Cada plantão entregue é guardado num arquivo DuckDB (`banco/plantao.duckdb`, ao lado das pastas dos
@@ -197,6 +198,19 @@ configurar o ambiente na nuvem. O que mudou, na ordem em que foi feito:
    teria como ser testado sem escrever no banco de verdade. A gravação segue pela skill `sasi-ingest-export`,
    agora copiando os números do arquivo. Fora do arquivo, de propósito: tudo o que é texto ou julgamento (sistemas,
    impressão, conduta, pendências, gravidade, tipo de nota) e o `confidence`.
+8. **Exames.** Comando `exames` (`exames/site.py` + `n8n/exames/terminal.js`): entra no Banco de Resultados, busca
+   os pacientes do `labs-pedido.json` (ou os leitos do `plantao.json`) e grava na pasta do plantão o
+   `labs-site.json`, o `labs-site.txt` e a série de 72 h (`labs72.json`). O leitor é um só: o `terminal.js` chama o
+   `ler()` do `navegador.js`, com o `ler_laudo.js` e o `montar_resposta.js` sem mudança e a mesma versão do pdf.js.
+   O usuário e a senha ficam nas variáveis do ambiente (`RESULTADOS_USUARIO`, `RESULTADOS_SENHA`), postas por ele.
+   **Sem o Playwright**, que estava na proposta: o fluxo do n8n já entrava no site com um pedido HTTP simples, então
+   um navegador controlado por código só traria um programa de uns 300 MB para instalar e manter, mais lento e
+   mais frágil, para chegar aos mesmos dois endereços. Se um dia o site passar a exigir navegador (entrada montada
+   por script, por exemplo), o Playwright volta a fazer sentido e só o `terminal.js` muda.
+   Não testado contra o site de verdade: a sessão que escreveu o comando não alcança o site e não tem a senha. Os
+   testes rodam contra um site de mentira que imita a entrada, a busca e o PDF (`tests/fixtures/site_ficticio.js`).
+   Os nomes dos campos do formulário de entrada não estão no repositório (ficam na credencial do n8n), por isso o
+   comando lê o formulário da própria página.
 
 Como foi conferido: com o exemplo, a saída de antes da reforma foi guardada e comparada com a nova, tanto pelo
 comando de antes quanto pelo do Kedro. Os Word têm o mesmo XML por dentro, os PDF têm o mesmo texto e o mesmo

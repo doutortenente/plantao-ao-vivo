@@ -1,0 +1,8 @@
+{
+  "name": "plantao-exames",
+  "private": true,
+  "description": "Leitor de PDF (pdf.js) do terminal.js: a mesma versão do n8n e do navegador.js (PDFJS_VERSAO).",
+  "dependencies": {
+    "pdfjs-dist": "6.3.289"
+  }
+}

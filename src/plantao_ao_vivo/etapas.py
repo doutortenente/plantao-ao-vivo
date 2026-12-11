@@ -30,7 +30,7 @@ from plantao_ao_vivo.motor import build_passagem as motor
 
 
 class Parou(Exception):
-    """A etapa não pode seguir. `codigo` é o código de saída do comando (2, 3 ou 4)."""
+    """A etapa não pode seguir. `codigo` é o código de saída do comando (2, 3 ou 4; 5 no `exames`)."""
 
     def __init__(self, mensagem, codigo):
         super().__init__(mensagem)

@@ -56,7 +56,7 @@ def sem(caminho):
 class Registro(unittest.TestCase):
     def test_os_comandos(self):
         pipelines = pipeline_registry.register_pipelines()
-        self.assertEqual(sorted(pipelines), ["__default__", "calcular", "gerar", "guardar", "preparar", "sasi", "validar"])
+        self.assertEqual(sorted(pipelines), ["__default__", "calcular", "exames", "gerar", "guardar", "preparar", "sasi", "validar"])
         self.assertIs(pipelines["__default__"], pipelines["gerar"])
 
     def test_o_gerar_valida_antes_e_entrega_por_ultimo(self):

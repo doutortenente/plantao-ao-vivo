@@ -217,6 +217,13 @@ def bloco(coletas, por_coleta=False, ate=None):
     return {"lab_titulo": titulo, "lab": lab}
 
 
+def serie_do_site(dados, por_coleta=False):
+    """JSON do painel do site -> ({leito: {lab_titulo, lab}}, avisos): o mesmo que `--valores <arquivo> --json`."""
+    por_leito, avisos = ler_valores(dados)
+    ate = max((q.date() for c in por_leito.values() for q, _, _ in c), default=None)
+    return {L: bloco(c, por_coleta, ate) for L, c in sorted(por_leito.items())}, avisos
+
+
 def main():
     ap = argparse.ArgumentParser(description="Laboratório seriado de 72 h para a ficha-cola (BETA)")
     ap.add_argument("entrada", nargs="*", help="pasta(s) ou laudos (PDF com texto / .txt), nome LL-...")

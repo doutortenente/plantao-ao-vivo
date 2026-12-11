@@ -8,6 +8,9 @@ description: Labs da internação (Banco de Resultados) via n8n
 O fluxo n8n "Exames - Banco de Resultados" busca o paciente pelo nome no resultados.com.br e devolve todos os exames
 desde a admissão, cada valor com a data da coleta.
 
+Fora do Tijolão, com o usuário e a senha do site no ambiente (`RESULTADOS_USUARIO` e `RESULTADOS_SENHA`), o mesmo
+resultado sai pelo comando `exames`, sem n8n: `uv run kedro run --pipelines=exames --params=pasta=$W` (`CLAUDE.md`).
+
 ```bash
 curl -s -X POST http://127.0.0.1:5678/webhook/exames-lab -H 'Content-Type: application/json' \
   -d '{"pacientes":[{"leito":"08","nome":"NOME COMPLETO","desde":"2026-10-24"}]}'

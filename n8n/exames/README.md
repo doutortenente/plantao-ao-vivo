@@ -8,7 +8,8 @@ O fluxo do n8n "Exames - Banco de Resultados" faz o seguinte:
 4. devolve cada valor preso à **data da coleta**, nunca à data da liberação.
 
 Quem chama é o Hermes, pela skill `.claude/skills/exames-lab/SKILL.md` deste repositório. O Claude in Chrome roda o mesmo
-fluxo na própria aba do site (`navegador.js`, abaixo), pela skill `.claude/skills/exames-navegador/SKILL.md`.
+fluxo na própria aba do site (`navegador.js`, abaixo), pela skill `.claude/skills/exames-navegador/SKILL.md`. Sem
+navegador e sem n8n, o comando `exames` roda o mesmo fluxo pelo `terminal.js` (abaixo).
 
 ## Como funciona
 
@@ -87,13 +88,43 @@ PDF baixado e sem o n8n.
 Mudança no leitor vale para os dois caminhos: no n8n, depois de publicar (abaixo); no navegador, quando entrar na
 `main` (o jsDelivr guarda o `@main` por até 12 h).
 
+## No terminal (`terminal.js`, 11/12/2026)
+
+O mesmo fluxo sem navegador e sem n8n, para o comando `exames` (`uv run kedro run --pipelines=exames
+--params=pasta=<pasta do plantão>`, que monta o pedido e grava os arquivos; ver `src/plantao_ao_vivo/exames/site.py`).
+
+```bash
+node n8n/exames/terminal.js --entrar                                   # só confere a entrada no site
+node n8n/exames/terminal.js --pedido pedido.json --saida resposta.json --cache laudos-lidos.json
+```
+
+- **Entrada como a do n8n**: um POST em `/Autenticacao/Auth` e a sessão que o site devolve (cookie). Os nomes dos
+  campos de usuário e senha são lidos do formulário da própria página de entrada, junto com os campos ocultos; se
+  a página não trouxer o formulário, `RESULTADOS_CAMPOS="campoDoUsuario,campoDaSenha"` diz os nomes.
+- **Chaves no ambiente**: `RESULTADOS_USUARIO` e `RESULTADOS_SENHA`, que só o Dr. põe. Não ficam em arquivo, não
+  aparecem em mensagem de erro (saem como `***`) e só vão para o endereço do próprio site.
+- **Busca, PDF e leitura**: tudo pelo `ler()` do `navegador.js`, com `ler_laudo.js` e `montar_resposta.js` sem
+  mudança e o pdfjs-dist 6.3.289 instalado pelo `package.json` desta pasta (`npm ci --omit=optional --prefix
+  n8n/exames`; o `scripts/preparar_nuvem.sh` faz isso). Pede Node 22.
+- **Laudos já lidos** ficam no arquivo do `--cache` (só o texto): rodar de novo baixa só os novos.
+- **Código de saída**: 0 = leu; 2 = falta pedido, chave ou instalação; 5 = o site recusou a entrada ou não
+  respondeu. A frase do motivo sai numa linha só, começada por `exames:`.
+
+Por que sem Playwright (estava na proposta da reforma): o fluxo do n8n já entrava no site com um pedido HTTP
+simples, sem navegador. Um navegador de verdade só acrescentaria um programa de 300 MB para instalar e manter,
+mais lento e mais frágil, para chegar aos mesmos dois endereços.
+
 ## Testes
 
 ```bash
-node --test tests/exames_n8n.test.js tests/exames_navegador.test.js
+node --test tests/exames_n8n.test.js tests/exames_navegador.test.js tests/exames_terminal.test.js
 ```
 
-O CI roda esses testes por meio de `tests/test_exames_n8n.py` e `tests/test_exames_navegador.py`. Os laudos dos testes
+O `exames_terminal.test.js` roda o `terminal.js` contra um site de mentira (`tests/fixtures/site_ficticio.js`), com
+PDF de verdade gerado na hora e o pdf.js de verdade; nenhum teste fala com o site real.
+
+O CI roda esses testes por meio de `tests/test_exames_n8n.py`, `tests/test_exames_navegador.py` e
+`tests/test_exames_terminal.py`. Os laudos dos testes
 são fictícios: `tests/fixtures/laudo-n8n-ficticio.txt` e os montados no próprio teste.
 
 ## Publicar uma mudança no n8n

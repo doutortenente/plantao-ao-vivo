@@ -13,6 +13,7 @@ import click
 from plantao_ao_vivo import banco, etapas
 from plantao_ao_vivo.banco import carga, consulta
 from plantao_ao_vivo.entrega import sasi as arquivos_do_sasi
+from plantao_ao_vivo.exames import site as exames_do_site
 from plantao_ao_vivo.gerador import conferir as conferencia
 from plantao_ao_vivo.preparo import preparar as preparo
 
@@ -186,3 +187,19 @@ def sasi(pronto, pasta):
             log.info(f"aviso: L{numero}: {aviso}")
     log.info(f"SASI: {len(escrito['leitos'])} leito(s) e {escrito['linhas']} linha(s) de sinais vitais em "
              f"{escrito['pasta']}. Nada foi gravado no Supabase: a gravação é do deploy.")
+
+
+@_etapa
+def exames(pasta):
+    """Busca os exames dos leitos no Banco de Resultados e grava em <pasta> as linhas do Laboratório e a série de 72 h."""
+    try:
+        feito = exames_do_site.puxar(pasta, ao_progresso=log.info)
+    except exames_do_site.Erro as erro:
+        raise etapas.Parou(f"ERRO: {str(erro).rstrip('.')}.", erro.codigo) from None
+    for aviso in feito["avisos"]:
+        log.info("aviso: " + aviso)
+    if feito["sem_coleta"]:
+        log.info("sem coleta nas últimas horas: leito(s) " + ", ".join(feito["sem_coleta"]))
+    log.info(f"Exames: {len(feito['leitos'])} leito(s) do {feito['origem']}, {feito['laudos']} laudo(s) no site e "
+             f"{feito['baixados']} baixado(s) agora, em {Path(pasta) / exames_do_site.SITE} (para ler: "
+             f"{exames_do_site.PAINEL}); série de 72 h da ficha em {exames_do_site.SERIE}.")
