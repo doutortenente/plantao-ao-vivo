@@ -7,7 +7,7 @@ tags: [sasi, template, evolucao, reference]
 Produz texto **copiável e colável** direto na evolução oficial. Estilo SOAP adaptado à realidade UTI-BR, ancorado no
 TEMPLATE-BASE CANÔNICO SASI v2 (Ramo C).
 
-> Desde 11/10/2026 a nota de admissão tem skill própria (`skills/admissao-uti`), com modelo próprio: este template
+> Desde 11/10/2026 a nota de admissão tem skill própria (`.claude/skills/admissao-uti`), com modelo próprio: este template
 > não é mais espelho dela e serve só ao "Exportar Evolução" do SASI. Evolução do plantão: `docs/BRIEFING.md`.
 
 **Entrada esperada:** snapshot da evolução (JSONB) + cadastrais do paciente + histórico 72h (se disponível). **Saída:**

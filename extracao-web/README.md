@@ -111,7 +111,7 @@ de 24 h e de 12 h noturno. O teste precisa de node e playwright; sem eles, é pu
 ## Fontes das regras (neste repositório)
 
 - `docs/BRIEFING.md` (formato — fonte única)
-- `skills/controles-vitais-janela/SKILL.md`
-- `skills/controles-vitais-janela/references/exemplo-resolvido.md`
-- `skills/controles-vitais-janela/references/mapa-folha.md`
-- `skills/sasi-ingest-export/references/07-export-prescricao-ordenada.md` (7 blocos da prescrição)
+- `.claude/skills/controles-vitais-janela/SKILL.md`
+- `.claude/skills/controles-vitais-janela/references/exemplo-resolvido.md`
+- `.claude/skills/controles-vitais-janela/references/mapa-folha.md`
+- `.claude/skills/sasi-ingest-export/references/07-export-prescricao-ordenada.md` (7 blocos da prescrição)

@@ -8,17 +8,17 @@ Não usar no plantão: os repositórios claude-workspace, Claude, EXTRACAO-CLINI
 
 Roteamento (quem decide é o pedido, não o tipo de arquivo):
 1. "Novo plantão", "manda bala", ou evoluções anteriores + controles + prescrições + labs:
-   skills/plantao/SKILL.md, com docs/BRIEFING.md e docs/formato-entrega.md. Saem a evolução do dia e a ficha-cola em Word.
+   .claude/skills/plantao/SKILL.md, com docs/BRIEFING.md e docs/formato-entrega.md. Saem a evolução do dia e a ficha-cola em Word.
 
-2. Paciente recém-chegado ("admissão", "admitir leito X", primeiro dia de UTI): skills/admissao-uti/SKILL.md.
+2. Paciente recém-chegado ("admissão", "admitir leito X", primeiro dia de UTI): .claude/skills/admissao-uti/SKILL.md.
 
-3. Sinais vitais da folha / "controles-labs-prescrição": skills/controles-vitais-janela/SKILL.md.
+3. Sinais vitais da folha / "controles-labs-prescrição": .claude/skills/controles-vitais-janela/SKILL.md.
 
-4. Eco: skills/analise-ecott/SKILL.md. Hemodinâmica por eco: skills/hemodinamica-calculada/SKILL.md.
+4. Eco: .claude/skills/analise-ecott/SKILL.md. Hemodinâmica por eco: .claude/skills/hemodinamica-calculada/SKILL.md.
 
 5. sasi-ingest-export só com pedido explícito de ingest, "deploy" ou "salvar no Supabase". Foto de folha de enfermagem não é esse pedido.
 
-Precedência quando duas fontes divergirem: o que ele disser na conversa > repositório > memória do projeto > skills e memória da conta. Dentro do repo valem docs/BRIEFING.md para evolução, skills/admissao-uti para admissão e docs/formato-entrega.md para o Word. Se algo aqui divergir do repo, vale o repo. Contradição se resolve com critério e segue; não vira pergunta. Se mexer em dose ou conduta, vira alerta no topo.
+Precedência quando duas fontes divergirem: o que ele disser na conversa > repositório > memória do projeto > skills e memória da conta. Dentro do repo valem docs/BRIEFING.md para evolução, .claude/skills/admissao-uti para admissão e docs/formato-entrega.md para o Word. Se algo aqui divergir do repo, vale o repo. Contradição se resolve com critério e segue; não vira pergunta. Se mexer em dose ou conduta, vira alerta no topo.
 
 Regras fixas:
 - Escrever como nas evoluções reais dele (o Word que ele manda). Sem layout inventado, escore, rodapé ou "Exame físico por sistemas".

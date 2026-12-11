@@ -28,5 +28,5 @@ curl -s -X POST http://127.0.0.1:5678/webhook/exames-lab -H 'Content-Type: appli
 | `exames` | série completa de cada exame, com a data da coleta |
 | `culturas`, `pendentes`, `avisos` | culturas, exames sem resultado e o que conferir |
 
-Código e detalhes: `n8n/exames/`. No Claude in Chrome, sem o n8n ao alcance: `skills/exames-navegador`, o mesmo
+Código e detalhes: `n8n/exames/`. No Claude in Chrome, sem o n8n ao alcance: `.claude/skills/exames-navegador`, o mesmo
 fluxo rodando na aba do site, com a mesma resposta.

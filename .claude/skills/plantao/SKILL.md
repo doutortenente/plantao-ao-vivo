@@ -15,8 +15,8 @@ description: >
 
 > Reescrita em 11/10/2026 (repositório `plantao-ao-vivo`). A versão de 18/07/2026 entregava `.md` no OneDrive e
 > confiava no rodapé da folha de balanço; as duas coisas mudaram (ver `docs/DECISOES.md`).
-> Doutrina de transcrição: `skills/controles-vitais-janela`. Formato do texto: `docs/BRIEFING.md`.
-> Formato dos Word: `docs/formato-entrega.md`. Conta: `skills/sasi-ingest-export/scripts/build_passagem.py`.
+> Doutrina de transcrição: `.claude/skills/controles-vitais-janela`. Formato do texto: `docs/BRIEFING.md`.
+> Formato dos Word: `docs/formato-entrega.md`. Conta: `src/plantao_ao_vivo/motor/build_passagem.py`.
 
 ## Entrada
 
@@ -48,13 +48,13 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    (cópia literal), `plano_anterior`, `laboratorio_anterior` e o `peso` para o JSON. Leito não reconhecido = ler na mão.
    **Inventário.** Listar leitos pelas evoluções. Conferir que cada leito tem folha de controle, prescrição e lab.
    Leito sem lab do dia → dizer no chat. Número de leito divergente entre folha e prescrição → dizer no chat.
-2. **Laboratório** (29/11/2026: do Banco de Resultados). No Claude in Chrome, `skills/exames-navegador`; no Tijolão,
-   `skills/exames-lab` (n8n). Os dois usam o leitor calibrado em laudos reais e devolvem, por leito, as linhas do
+2. **Laboratório** (29/11/2026: do Banco de Resultados). No Claude in Chrome, `.claude/skills/exames-navegador`; no Tijolão,
+   `.claude/skills/exames-lab` (n8n). Os dois usam o leitor calibrado em laudos reais e devolvem, por leito, as linhas do
    Laboratório do BRIEFING presas à data da coleta (série `anterior => atual`; UR e CR na linha dos eletrólitos, que
    vão sem série; amostra da máquina de diálise fora). `leito.laboratorio` = essas linhas, como estão. Ficha-cola:
    gravar o JSON do painel em `$W/labs-site.json` e rodar `python3 gerador/labs_72h.py --valores $W/labs-site.json
    --json` (`ficha.lab_titulo` e `ficha.lab`, série de 72 h com eletrólitos). Sem o site, laudo em PDF:
-   `python3 skills/sasi-ingest-export/scripts/labs.py laudo.pdf --anterior "<linhas de Laboratório da evolução
+   `python3 src/plantao_ao_vivo/exames/labs.py laudo.pdf --anterior "<linhas de Laboratório da evolução
    anterior>"` (BETA: conferir contra o PDF; divergência vale o PDF e vai para o Conferir) e
    `python3 gerador/labs_72h.py <pasta dos labs> --json` (`--por-coleta` para cálcio 8/8 h e afins).
 3. **Folhas de controle.** Ler os PNG que o `preparar.py` gerou (150 dpi visão geral, metades a 300 dpi).

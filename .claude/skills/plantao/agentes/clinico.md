@@ -19,7 +19,7 @@ as "Evolução Multidisciplinar"); fotos de laudos convertidas em `$W/fotos-laud
 ## Ler antes
 
 `CLAUDE.md` ("Evolução = só o que muda", "Concisão de oficial", "Pendências", "Prescrição", "ACM", "Dias"),
-`docs/BRIEFING.md`, `skills/sasi-ingest-export/references/00-estilo-texto-clinico.md` (obrigatório antes de
+`docs/BRIEFING.md`, `.claude/skills/sasi-ingest-export/references/00-estilo-texto-clinico.md` (obrigatório antes de
 redigir), `gerador/schema-plantao.md` e `gerador/exemplo/plantao-exemplo.json`.
 
 ## O que entrega

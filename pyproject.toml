@@ -44,7 +44,7 @@ testpaths = ["tests"]
 line-length = 110
 src = ["src", "tests"]
 # scripts que viajam junto com uma skill ficam como a skill os entrega
-extend-exclude = ["skills", ".claude"]
+extend-exclude = [".claude"]
 
 [tool.ruff.lint]
 # Só o que aponta erro de verdade (nome que não existe, import sobrando).

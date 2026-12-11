@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-gerar_admissao.py — Word da nota de admissão (skills/admissao-uti), no padrão das evoluções reais do Dr.
+gerar_admissao.py — Word da nota de admissão (.claude/skills/admissao-uti), no padrão das evoluções reais do Dr.
 
 A4 (decisão de 19/10/2026; antes era Carta), margens esq. 1,25, dir. 1,34, sup. e inf. 2,5 cm, Times New Roman 10,
 espaçamento simples. Negrito só nas duas linhas de cabeçalho, na frase "Paciente de...", nos títulos de seção, nos

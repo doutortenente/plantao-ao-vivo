@@ -11,7 +11,7 @@ description: >
   plantão", "sumário por janela", "formata por janela", "extrai os parâmetros",
   "passa o mapa de sinais vitais", "24h", "12h", "turno noturno/diurno" — mesmo
   sem citar a palavra "skill". Opera em ZERO ALUCINAÇÃO: campo sem fonte legível
-  vira `?`, nunca é inventado. NÃO gera a evolução do dia (isso é skills/plantao)
+  vira `?`, nunca é inventado. NÃO gera a evolução do dia (isso é .claude/skills/plantao)
   nem JSON Supabase (sasi-ingest-export, só com pedido explícito). Esta skill produz APENAS o
   sumário tático por janela em texto copiável + flags + conduta isolada.
 ---
@@ -41,7 +41,7 @@ gestão do plantão: quem só lê a paisagem perde o predador escondido no mato.
 
 **Escopo:** transcrição + sumário por janela. NADA além disso.
 
-- Quer a evolução do dia e a ficha-cola? → `skills/plantao`.
+- Quer a evolução do dia e a ficha-cola? → `.claude/skills/plantao`.
 - Quer JSON pro Supabase (pedido explícito de ingest/"salvar no Supabase")? → `sasi-ingest-export`.
 - Quer nota de admissão? → `admissao-uti`.
 
@@ -114,7 +114,7 @@ Layout completo da folha em `references/mapa-folha.md`. Resumo operacional:
 - Perdas: Diurese · SNG/SNE · Evacuação · Resíduo Gástrico · Dreno.
 - **Balanço = soma das CÉLULAS, nunca o total escrito à mão** (corrigido 11/10/2026; ver docs/BRIEFING.md §4).
   Os rodapés `Ganhos 6-18h`, `Ganhos 19-6h`, `D:` e `BH:` servem só de CONFERÊNCIA. Divergência vai para o
-  rodapé da resposta, fora do bloco. A conta é do motor `skills/sasi-ingest-export/scripts/build_passagem.py`.
+  rodapé da resposta, fora do bloco. A conta é do motor `src/plantao_ao_vivo/motor/build_passagem.py`.
   Exemplo real (11/10/2026, UF de CVVHDF): rodapé diurno 960 ml; células 70 ml/h × 4 + 80 ml/h × 8 = 920 ml.
 - **Ingesta** = soma das células de ganho dos dois turnos (rodapé só confere).
 - **Evacuação:** contar + qualidade + quantidade (ex.: "4x líquida +++/4"). Sem registro legível →
@@ -333,7 +333,7 @@ Regras:
 1. Identificar todos os leitos e parear SV + balanço.
 2. Definir janela (default 24 h; recortar turno se pedido) e rotular.
 3. Transcrever q2h sob zero alucinação (`?` no ilegível; FR×FC por fisiologia).
-4. Passar as séries cruas ao motor (`skills/sasi-ingest-export/scripts/build_passagem.py`): ele faz Máx - Mín,
+4. Passar as séries cruas ao motor (`src/plantao_ao_vivo/motor/build_passagem.py`): ele faz Máx - Mín,
    flags e balanço somando CÉLULAS. O LLM não faz conta.
 5. Extrair Sup O2 / Dieta / células de ganho e perda / Evacuação; rodapé da folha só para conferência.
 6. Detectar BIC/DVA e dispositivos; incerto vai para o Conferir.

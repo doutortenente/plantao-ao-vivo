@@ -9,10 +9,10 @@ Instruções para o Claude quando o Dr. Nicolas manda o material do plantão ("n
 
 1. `docs/BRIEFING.md` — formato do texto clínico (fonte única).
 2. `docs/formato-entrega.md` — como ficam os dois Word.
-3. `skills/plantao/SKILL.md` — passo a passo.
-4. `skills/controles-vitais-janela/SKILL.md` — como ler a folha de controle.
+3. `.claude/skills/plantao/SKILL.md` — passo a passo.
+4. `.claude/skills/controles-vitais-janela/SKILL.md` — como ler a folha de controle.
 
-Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest-export`).
+Admissão de leito novo: só `.claude/skills/admissao-uti/SKILL.md` (não a `sasi-ingest-export`).
 
 ## Regras que já custaram caro (não repetir)
 
@@ -46,7 +46,7 @@ Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest
 - **PROFILAXIA = TEV + LAMG** (21/11/2026): o pantoprazol vai em PROFILAXIA, não em TGI. O gerador move sozinho IBP e
   anti-H2 escritos em outro sistema.
 - **Laboratório** (29/11/2026): vem do Banco de Resultados, sem ele baixar PDF. No Claude in Chrome,
-  `skills/exames-navegador`; no Tijolão, `skills/exames-lab` (n8n). As linhas de cada leito vão como estão para
+  `.claude/skills/exames-navegador`; no Tijolão, `.claude/skills/exames-lab` (n8n). As linhas de cada leito vão como estão para
   `laboratorio`. Ficha = série de 72 h (22/11/2026): `python3 gerador/labs_72h.py --valores <JSON do painel>` (ou
   `<pasta dos labs>`, com PDF) monta `ficha.lab` (eletrólitos também em série). Na evolução continua UR/CR seriais e
   eletrólitos só com o atual.
@@ -66,10 +66,10 @@ Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest
   da admissão = D1: campo `admissao_uti`). D escrito à mão que diverge é corrigido e vira aviso.
 - **Zero alucinação**: ilegível vira `?` e vai para o rodapé; dose só com fonte legível; separar medido de inferido.
 - **Nada de `(revisar)` dentro do bloco colável.**
-- **Conta é do motor** (`skills/sasi-ingest-export/scripts/build_passagem.py`), nunca do LLM.
+- **Conta é do motor** (`src/plantao_ao_vivo/motor/build_passagem.py`), nunca do LLM.
 - **Agentes** (28/11/2026): quem extrai não analisa. Extração (controles, balanço, labs, prescrição) num agente por
   grupo de até 4 leitos; análise clínica (HD, pendências, plano, alertas) em outro agente. Contrato e regras em
-  `skills/plantao/agentes/`; no Claude Code, `.claude/agents/plantao-extracao.md` e `plantao-clinico.md`. O médico
+  `.claude/skills/plantao/agentes/`; no Claude Code, `.claude/agents/plantao-extracao.md` e `plantao-clinico.md`. O médico
   não roda comando: o Claude executa.
 - **Conferir curto** (28/11/2026): só o que depende dele, no máximo 5 itens por leito. Nota de processo e aviso que o
   motor já dá não entram (em 28/11 saíram 207 itens).

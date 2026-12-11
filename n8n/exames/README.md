@@ -7,8 +7,8 @@ O fluxo do n8n "Exames - Banco de Resultados" faz o seguinte:
 3. lê todos os laudos desde a admissão;
 4. devolve cada valor preso à **data da coleta**, nunca à data da liberação.
 
-Quem chama é o Hermes, pela skill `skills/exames-lab/SKILL.md` deste repositório. O Claude in Chrome roda o mesmo
-fluxo na própria aba do site (`navegador.js`, abaixo), pela skill `skills/exames-navegador/SKILL.md`.
+Quem chama é o Hermes, pela skill `.claude/skills/exames-lab/SKILL.md` deste repositório. O Claude in Chrome roda o mesmo
+fluxo na própria aba do site (`navegador.js`, abaixo), pela skill `.claude/skills/exames-navegador/SKILL.md`.
 
 ## Como funciona
 

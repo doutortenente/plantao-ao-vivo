@@ -14,7 +14,7 @@ diz os leitos e os caminhos:
   (2 páginas por leito; o leito sai do cabeçalho).
 - Prescrições: `$W/saida/preparo/prescricao/<arquivo>/pagina-NN.png` (misturam prescrição, manuscrito, nutrição e
   infecto).
-- Exames do Banco de Resultados (o orquestrador puxa antes de disparar, pela `skills/exames-navegador` ou pela
+- Exames do Banco de Resultados (o orquestrador puxa antes de disparar, pela `.claude/skills/exames-navegador` ou pela
   `exames-lab`): `$W/labs-site.json` (linhas `laboratorio` por leito) e a série de 72 h em `$W/labs72.json`.
 - Laudos em PDF, se ele mandou: `$P/inputs/<pasta de labs>/` e o texto em `$W/saida/preparo/labs/*.txt`.
 - Série de 72 h montada pelo script (BETA): `$W/labs72.json` e os avisos em `$W/labs72.err`.
@@ -22,8 +22,8 @@ diz os leitos e os caminhos:
 
 ## Ler antes
 
-`CLAUDE.md`, `gerador/schema-plantao.md` (inteiro), `skills/controles-vitais-janela/SKILL.md`,
-`skills/plantao/SKILL.md` (passos 1 a 4), `docs/formato-entrega.md` (ficha) e `gerador/exemplo/plantao-exemplo.json`.
+`CLAUDE.md`, `gerador/schema-plantao.md` (inteiro), `.claude/skills/controles-vitais-janela/SKILL.md`,
+`.claude/skills/plantao/SKILL.md` (passos 1 a 4), `docs/formato-entrega.md` (ficha) e `gerador/exemplo/plantao-exemplo.json`.
 
 ## O que entrega
 

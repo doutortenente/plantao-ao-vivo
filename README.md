@@ -19,13 +19,13 @@ correções listadas em `docs/DECISOES.md`.
 ## Fluxo
 
 1. `gerador/preparar.py` arruma a pasta de entrada: inventário, recortes das folhas, labs em texto e evolução
-   anterior. O laboratório vem do Banco de Resultados (`skills/exames-navegador` no Claude in Chrome,
-   `skills/exames-lab` pelo n8n), com o leitor calibrado em laudos reais; PDF solto vai pelo `labs.py`.
-2. O Claude lê o material (skill `skills/plantao/SKILL.md`, doutrina em `skills/controles-vitais-janela/`), ou a
+   anterior. O laboratório vem do Banco de Resultados (`.claude/skills/exames-navegador` no Claude in Chrome,
+   `.claude/skills/exames-lab` pelo n8n), com o leitor calibrado em laudos reais; PDF solto vai pelo `labs.py`.
+2. O Claude lê o material (skill `.claude/skills/plantao/SKILL.md`, doutrina em `.claude/skills/controles-vitais-janela/`), ou a
    página `extracao-web` exporta o JSON.
 3. O Claude monta um JSON no contrato `gerador/schema-plantao.md` com os números **crus** (células, séries).
    Hipóteses diagnósticas: campo `hd` no leito (`vitais.Dx` continua sendo glicemia).
-4. O motor `skills/sasi-ingest-export/scripts/build_passagem.py` faz toda a conta e cruza a prescrição
+4. O motor `src/plantao_ao_vivo/motor/build_passagem.py` faz toda a conta e cruza a prescrição
    (`checagens.py`):
    - Máx - Mín, flags e balanço pela soma das células;
    - dias de ATB (início = D0) e de UTI (admissão = D1);
@@ -60,7 +60,7 @@ docs/
   DECISOES.md                   decisões do operador e correções feitas neste repo
   PENDENTE.md                   o que ficou em aberto entre sessões (ler antes de continuar)
   instrucoes-projeto.md         texto das instruções do projeto no claude.ai (versionado)
-skills/
+.claude/skills/
   plantao/                      orquestrador do plantão
   controles-vitais-janela/      transcrição das folhas de controle (+ referências e amostras)
   sasi-ingest-export/           ingest SASI, templates e o MOTOR (scripts/build_passagem.py)
@@ -110,5 +110,5 @@ tests/                          motor, checagens, dias, janela, validar, conferi
 
 Os plantões do dia não são versionados: a pasta `saida/`, os Word gerados e os JSON de plantão (`DD-MM-AA-utiN-plantao.json`)
 estão no `.gitignore`. O único JSON versionado é o exemplo fictício. As amostras OCR em
-`skills/controles-vitais-janela/references/amostras/` são folhas reais de 2026 (as mesmas do `claude-workspace`),
+`.claude/skills/controles-vitais-janela/references/amostras/` são folhas reais de 2026 (as mesmas do `claude-workspace`),
 mantidas como referência de layout.

@@ -17,9 +17,9 @@ ficam sincronizados com o OneDrive.
 
 ### 1. Exames de laboratório: feito (12/11/2026)
 
-Fluxo "Exames - Banco de Resultados", tabelas `exames_valores` e `exames_laudos`, skill `skills/exames-lab/SKILL.md`.
+Fluxo "Exames - Banco de Resultados", tabelas `exames_valores` e `exames_laudos`, skill `.claude/skills/exames-lab/SKILL.md`.
 Pendências na seção 8 do `docs/PENDENTE.md`. Desde 29/11/2026 o mesmo fluxo roda também sem o n8n, na aba do Chrome
-dele (`n8n/exames/navegador.js`, skill `skills/exames-navegador`).
+dele (`n8n/exames/navegador.js`, skill `.claude/skills/exames-navegador`).
 
 ### 2. Sincronizar `entrada/` e `saida/` com o OneDrive (rclone)
 

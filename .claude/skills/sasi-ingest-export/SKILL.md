@@ -1,6 +1,6 @@
 ---
 name: sasi-ingest-export
-description: "SASI (Supabase) — ingest e export estruturado, SÓ com pedido explícito: 'ingerir leito X', 'salvar no Supabase', 'deploy', 'exportar evolução/turno para o SASI'. Foto de folha de enfermagem, controles, labs ou prescrição sozinhos NÃO são esse pedido (instruções do projeto, regra 5): plantão vai para skills/plantao, controles para controles-vitais-janela, admissão para admissao-uti. Extrai dados para a tabela eventos_clinicos/evolucoes com ZERO ALUCINAÇÃO (campo sem fonte legível = null + warning). O motor scripts/build_passagem.py desta pasta é usado pelo gerador do plantão e faz toda a conta."
+description: "SASI (Supabase) — ingest e export estruturado, SÓ com pedido explícito: 'ingerir leito X', 'salvar no Supabase', 'deploy', 'exportar evolução/turno para o SASI'. Foto de folha de enfermagem, controles, labs ou prescrição sozinhos NÃO são esse pedido (instruções do projeto, regra 5): plantão vai para .claude/skills/plantao, controles para controles-vitais-janela, admissão para admissao-uti. Extrai dados para a tabela eventos_clinicos/evolucoes com ZERO ALUCINAÇÃO (campo sem fonte legível = null + warning). O motor scripts/build_passagem.py desta pasta é usado pelo gerador do plantão e faz toda a conta."
 ---
 
 # 🪖 SASI — Ingest & Export Clínico
@@ -17,7 +17,7 @@ SASI: "ingerir leito N", "salvar no Supabase", "deploy", "exportar evolução/tu
 SASI (instruções do projeto, regra 5).
 
 Foto ou PDF de folha de enfermagem, laboratório, laudo ou prescrição, sozinhos, **não** são esse pedido: plantão vai
-para `skills/plantao`, controles para `controles-vitais-janela`, admissão para `admissao-uti`. Com o pedido feito, o
+para `.claude/skills/plantao`, controles para `controles-vitais-janela`, admissão para `admissao-uti`. Com o pedido feito, o
 material que entra é esse (folha, exame, laudo, prescrição, texto livre).
 
 ---

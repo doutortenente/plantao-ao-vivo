@@ -68,7 +68,7 @@ Normalize e classifique, sempre marcando a fonte de cada número:
 ### FASE 4 — Hemodinâmica + Nota + Conduta
 
 Se há dados calculáveis (VTI, diâmetro, VCI, VRT, PAM, E/e'), **INVOQUE a skill `hemodinamica-calculada`**: monte o
-JSON, rode `skills/hemodinamica-calculada/scripts/calc_hemo.py`, e traga débito/IC/RVS/PSAP/fluido-resp pra dentro da nota.
+JSON, rode `.claude/skills/hemodinamica-calculada/scripts/calc_hemo.py`, e traga débito/IC/RVS/PSAP/fluido-resp pra dentro da nota.
 
 Saídas (uma ou mais, conforme pedido):
 

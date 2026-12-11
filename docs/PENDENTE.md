@@ -105,10 +105,10 @@ exemplo e passa.
 Feito: o fluxo "Exames - Banco de Resultados" (detalhes em `n8n/exames/README.md`).
 - Está publicado; aceita chamada do PC e de fora.
 - Guarda tudo nas tabelas do n8n e lê só laudo novo.
-- O Hermes chama pela skill `skills/exames-lab/SKILL.md`.
+- O Hermes chama pela skill `.claude/skills/exames-lab/SKILL.md`.
 - O leitor foi calibrado em 227 laudos reais. O plano do resto está em `docs/PLANO-N8N.md`.
 
-- [x] Ligar o fluxo no passo a passo do plantão (29/11/2026): passo 2 da `skills/plantao` e `agentes/extracao.md`.
+- [x] Ligar o fluxo no passo a passo do plantão (29/11/2026): passo 2 da `.claude/skills/plantao` e `agentes/extracao.md`.
   O orquestrador puxa os exames do site (exames-navegador no Chrome, exames-lab no Tijolão) antes de disparar os
   agentes; o `labs.py` continua para o PDF que chegar em `entrada/`.
 - [ ] Antibiograma por disco-difusão: a tabela S/I/R vem em colunas, e o texto do PDF perde a coluna. Hoje sai
@@ -137,7 +137,7 @@ Feito: prescrição inteira na ficha, ACM na coluna 3, LAMG em PROFILAXIA, varia
 
 ## 10. Exames no navegador (29/11/2026, branch `feat/exames-navegador`)
 
-Feito: skill `skills/exames-navegador` e `n8n/exames/navegador.js`, o fluxo de exames do n8n rodando na aba do Chrome
+Feito: skill `.claude/skills/exames-navegador` e `n8n/exames/navegador.js`, o fluxo de exames do n8n rodando na aba do Chrome
 em que ele está logado (mesmo leitor e mesma resposta; sem senha, sem PDF baixado). `labs_72h.py --valores` monta a
 série da ficha a partir do painel. Testado no site real: 8 leitos, 29 laudos, nenhum aviso, 14 s. Docs errados
 corrigidos (vitais um item por linha, esteira desativada, PROJECT_ANATOMY, caminhos quebrados).
