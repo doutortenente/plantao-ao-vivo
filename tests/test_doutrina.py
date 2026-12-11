@@ -74,7 +74,9 @@ class Doutrina(unittest.TestCase):
         except (OSError, subprocess.CalledProcessError):
             self.skipTest("sem git")
         # n8n/: definição de fluxo exportada (sem dado de paciente), não é plantão
-        permitidos = ("data/exemplo/", ".claude/skills/sasi-ingest-export/assets/", "tests/fixtures/", "n8n/")
+        # .claude/settings.json: configuração do Claude Code (gancho que prepara a sessão na nuvem)
+        permitidos = ("data/exemplo/", ".claude/skills/sasi-ingest-export/assets/", "tests/fixtures/", "n8n/",
+                      ".claude/settings.json")
         dados = [a for a in arquivos if re.search(r"\.(json|docx|pdf)$", a) and not a.startswith(permitidos)]
         self.assertEqual(dados, [], "JSON/Word/PDF de plantão versionado (só exemplos fictícios)")
 
