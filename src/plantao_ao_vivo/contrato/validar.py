@@ -4,6 +4,8 @@
 validar.py — confere o JSON do plantão ANTES de gerar (o checklist do docs/BRIEFING.md §5 em código).
 
 Erros (o gerar_docx.py não gera):
+  - arquivo que não existe ou não é JSON (`ler`), e JSON sem o mínimo de estrutura (`estrutura`): objeto no topo,
+    `meta` objeto, `leitos` lista de objetos. Saem em uma frase, antes de qualquer outra checagem;
   - campo que o gerador exige e falta (antes dava KeyError no meio da ficha-cola); `meta.data` fora de dd/mm/aaaa
     (sem ela o motor não conta os dias); campo com tipo errado (lista onde é texto, linha da ficha fora de
     [rótulo, [itens]]) — antes estourava no meio da ficha, com a evolução já gravada. A forma de cada campo
@@ -374,9 +376,48 @@ def _coerencia(leito, ficha, L):
     return erros, avisos
 
 
+class Ilegivel(ValueError):
+    """O arquivo do plantão não existe ou não é JSON. A mensagem é uma frase, pronta para mostrar."""
+
+
+def ler(caminho):
+    """Lê o JSON do plantão do disco. Arquivo que falta ou que não é JSON levanta `Ilegivel`."""
+    caminho = Path(caminho)
+    if not caminho.is_file():
+        raise Ilegivel(f"não achei {caminho}: é o JSON do plantão, escrito depois de ler o material "
+                       "(docs/schema-plantao.md)")
+    try:
+        return json.loads(caminho.read_text(encoding="utf-8"))
+    except UnicodeDecodeError:
+        raise Ilegivel(f"{caminho} não está em UTF-8") from None
+    except json.JSONDecodeError as e:
+        raise Ilegivel(f"{caminho} não é um JSON válido (linha {e.lineno}, coluna {e.colno}): {e.msg}") from None
+
+
+def estrutura(plantao):
+    """O mínimo para o resto conseguir ler: objeto no topo, `meta` objeto e `leitos` lista de objetos.
+
+    Devolve os erros (lista vazia = pode seguir). Tem de passar ANTES do motor.preparar e do validar(),
+    que supõem esse mínimo."""
+    if not isinstance(plantao, dict):
+        return [f"o JSON do plantão tem de ser um objeto com `meta` e `leitos`, veio {type(plantao).__name__}"]
+    erros = []
+    if not isinstance(plantao.get("meta", {}), dict):
+        erros.append(f"`meta` tem de ser um objeto, veio {type(plantao['meta']).__name__}")
+    leitos = plantao.get("leitos", [])
+    if not isinstance(leitos, list):
+        erros.append(f"`leitos` tem de ser uma lista de leitos, veio {type(leitos).__name__}")
+    else:
+        erros += [f"leitos[{i}] tem de ser um objeto (um leito), veio {type(leito).__name__}"
+                  for i, leito in enumerate(leitos) if not isinstance(leito, dict)]
+    return erros
+
+
 def validar(plantao):
     """Devolve (erros, avisos) do plantão inteiro."""
-    erros, avisos = [], []
+    erros, avisos = estrutura(plantao), []
+    if erros:
+        return erros, avisos  # o resto das checagens supõe a estrutura certa
     meta = plantao.get("meta", {})
     for k in META_OBRIGATORIO:
         if not meta.get(k):
@@ -402,10 +443,16 @@ def validar(plantao):
 
 
 def main():
-    plantao = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-    plantao, avisos_dias = motor.preparar(plantao)  # como no gerar_docx: dia_uti pode vir de admissao_uti
-    erros, avisos = validar(plantao)
-    avisos = avisos_dias + avisos
+    try:
+        plantao = ler(sys.argv[1])
+    except Ilegivel as ilegivel:
+        print(f"ERRO: {ilegivel}")
+        sys.exit(2)
+    erros, avisos = estrutura(plantao), []
+    if not erros:
+        plantao, avisos_dias = motor.preparar(plantao)  # como no gerar_docx: dia_uti pode vir de admissao_uti
+        erros, avisos = validar(plantao)
+        avisos = avisos_dias + avisos
     for e in erros:
         print("ERRO: " + e)
     for a in avisos:

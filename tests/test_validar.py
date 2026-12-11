@@ -2,6 +2,9 @@
 """Testes do plantao_ao_vivo/contrato/validar.py. Rodar: uv run pytest"""
 import copy
 import json
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -183,6 +186,53 @@ class RevisaoDe21Out(unittest.TestCase):
         erros, _ = com(lambda l, d: (l["vitais"].__setitem__("Dx", {"max": 180, "min": 90, "flag": 0}),
                                      l["vitais"].__setitem__("TAX", [36.5, "?"])))
         self.assertFalse(any("vitais" in e for e in erros), erros)
+
+
+class ArquivoEEstrutura(unittest.TestCase):
+    """O que vem antes do contrato: o arquivo tem de ser JSON, e o JSON tem de ter o mínimo de estrutura.
+    Antes, cada um destes casos acabava numa pilha de erro do Python."""
+
+    def test_fora_da_estrutura_e_erro_e_nao_estouro(self):
+        for dados, trecho in (([], "tem de ser um objeto com `meta` e `leitos`, veio list"),
+                              ("texto", "veio str"),
+                              ({"meta": 1, "leitos": []}, "`meta` tem de ser um objeto, veio int"),
+                              ({"meta": {}, "leitos": "07"}, "`leitos` tem de ser uma lista de leitos, veio str"),
+                              ({"meta": {}, "leitos": [{}, None]}, "leitos[1] tem de ser um objeto (um leito)")):
+            with self.subTest(dados=dados):
+                erros, avisos = V.validar(dados)
+                self.assertTrue(any(trecho in e for e in erros), erros)
+                self.assertEqual(V.estrutura(dados), erros)
+                self.assertEqual(avisos, [])
+
+    def test_exemplo_tem_a_estrutura(self):
+        self.assertEqual(V.estrutura(EXEMPLO), [])
+
+    def test_ler(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            arquivo = Path(tmp) / "plantao.json"
+            with self.assertRaisesRegex(V.Ilegivel, "não achei .*plantao.json"):
+                V.ler(arquivo)
+            arquivo.write_text('{"meta": {},\n "leitos": [', encoding="utf-8")
+            with self.assertRaisesRegex(V.Ilegivel, r"não é um JSON válido \(linha 2, coluna \d+\)"):
+                V.ler(arquivo)
+            arquivo.write_bytes("{\"nome\": \"José\"}".encode("latin-1"))
+            with self.assertRaisesRegex(V.Ilegivel, "não está em UTF-8"):
+                V.ler(arquivo)
+            arquivo.write_text(json.dumps(EXEMPLO, ensure_ascii=False), encoding="utf-8")
+            self.assertEqual(V.ler(arquivo), EXEMPLO)
+
+    def test_comando_para_com_2_e_uma_frase(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for nome, conteudo, trecho in (("quebrado.json", "{", "ERRO: "), ("lista.json", "[]", "veio list"),
+                                           ("falta.json", None, "ERRO: não achei")):
+                with self.subTest(nome=nome):
+                    if conteudo is not None:
+                        (Path(tmp) / nome).write_text(conteudo, encoding="utf-8")
+                    r = subprocess.run([sys.executable, "-m", "plantao_ao_vivo.contrato.validar",
+                                        str(Path(tmp) / nome)], capture_output=True, text=True)
+                    self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                    self.assertIn(trecho, r.stdout)
+                    self.assertNotIn("Traceback", r.stderr)
 
 
 if __name__ == "__main__":
