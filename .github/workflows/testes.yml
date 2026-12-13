@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   testes:
-    runs-on: ubuntu-24.04  # mesmo LibreOffice 24.2 do Tijolão (Mint 22.3); o 26.04 traz o 26.2, que desenha a ficha mais alta
+    runs-on: ubuntu-24.04  # mesmo LibreOffice 24.2 do Tijolão (Mint 22.3)
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +24,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      # Os wrappers unittest pulam os testes JavaScript se 'node' não estiver disponível.
+      # Instalar explicitamente evita que o CI fique verde sem testar o leitor de exames.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
 
       - name: Dependências
         run: |
