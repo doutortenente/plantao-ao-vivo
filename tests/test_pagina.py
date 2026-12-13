@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Página de extração (extracao-web) × motor: o bloco da página e o motor rodando sobre o JSON que ela exporta têm
-de dar os mesmos números. Precisa de node + playwright (Chromium); sem eles o teste é pulado.
-Rodar: python3 -m unittest discover -s tests"""
+"""Página de extração (extracao-web) × motor: números devem coincidir.
+Localmente, o teste pode ser pulado sem Playwright; no CI é obrigatório.
+"""
 import json
 import os
 import re
@@ -30,15 +30,20 @@ def _node_env():
 
 
 ENV = _node_env()
+REQUIRE_BROWSER = os.environ.get("PLANTAO_CI_REQUIRE_BROWSER") == "1"
 
 
-@unittest.skipUnless(ENV, "sem node + playwright")
+@unittest.skipUnless(ENV or REQUIRE_BROWSER, "sem node + playwright")
 class Pagina(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if ENV is None:
+            raise RuntimeError("CI exige Node e Playwright instalados; teste da página não pode ser ignorado")
         r = subprocess.run(["node", str(RAIZ / "tests" / "pagina" / "teste_pagina.js"), str(PAGINA)], env=ENV,
                            capture_output=True, text=True, timeout=120)
         if r.returncode:
+            if REQUIRE_BROWSER:
+                raise RuntimeError(f"Chromium não abriu no CI: {r.stderr[-1500:]}")
             raise unittest.SkipTest(f"Chromium não abriu: {r.stderr[-300:]}")
         saida = json.loads(r.stdout)
         cls.bed = saida["beds"][0]
@@ -69,13 +74,13 @@ class Pagina(unittest.TestCase):
         bloco = self.bed["texto"]
         self.assertIn("[1x < 70]", bloco)
         self.assertIn("[2x > 37,8]", bloco)
-        self.assertIn("SpO2: 94 - 90 % (2L) [1x < 92]", bloco)  # suporte antes do flag, como o motor
+        self.assertIn("SpO2: 94 - 90 % (2L) [1x < 92]", bloco)
         self.assertNotRegex(bloco, r"(?i)\(revisar|confirmar\)|⚠")
         self.assertTrue(any("leitura incerta" in p for p in self.bed["pend"]))
-        self.assertTrue(any("BIC \"NORA\"" in p for p in self.bed["pend"]))
+        self.assertTrue(any('BIC "NORA"' in p for p in self.bed["pend"]))
 
     def test_conta_pelas_celulas_e_rodape_so_confere(self):
-        self.assertNotIn("Ingesta hídrica", self.bed["texto"])  # 02/11/2026: fora do bloco
+        self.assertNotIn("Ingesta hídrica", self.bed["texto"])
         self.assertIn("BH: + 1.056 ml", self.bed["texto"])
         self.assertTrue(any("rodapé Ganhos diz 1.836, células somam 1.736" in p for p in self.bed["pend"]))
 
@@ -83,7 +88,7 @@ class Pagina(unittest.TestCase):
         meta, leito = self.plantao["meta"], self.plantao["leitos"][0]
         self.assertEqual(meta, {"unidade": "UTI 2", "data": "01/01/2026", "turno": "diurno", "janela": "24 h",
                                 "data_prescricao": "01/01"})
-        self.assertEqual(list(leito["vitais"]["PAS"]), list(motor.SLOTS))  # horas na ordem da folha
+        self.assertEqual(list(leito["vitais"]["PAS"]), list(motor.SLOTS))
         self.assertEqual(leito["vitais"]["SpO2"]["23"], "?")
         for item in leito["ganhos"] + leito["perdas"]:
             self.assertIsNotNone(motor.classify(item["nome"]), item["nome"])

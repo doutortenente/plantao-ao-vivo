@@ -1,6 +1,4 @@
-# Testes do repositório a cada push e PR (com LibreOffice, para os testes de PDF).
-# No GitHub não roda processamento (27/11/2026): sem esteira e sem exemplo de ponta a ponta.
-# Times New Roman não existe no runner: o LibreOffice usa a Liberation Serif (mesma métrica).
+# CI de testes apenas; nenhum dado real de paciente deve ser processado aqui.
 name: testes
 
 on:
@@ -16,26 +14,26 @@ concurrency:
 
 jobs:
   testes:
-    runs-on: ubuntu-24.04  # mesmo LibreOffice 24.2 do Tijolão (Mint 22.3)
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      # Os wrappers unittest pulam os testes JavaScript se 'node' não estiver disponível.
-      # Instalar explicitamente evita que o CI fique verde sem testar o leitor de exames.
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-
-      - name: Dependências
+      - name: Dependências Python e documentos
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libreoffice-writer poppler-utils fonts-liberation
           pip install -r esteira/requirements.txt
-
+      - name: Playwright e Chromium para testes da página
+        run: |
+          npm install --global playwright@1.58.2
+          npx playwright install --with-deps chromium
       - name: Testes
+        env:
+          PLANTAO_CI_REQUIRE_BROWSER: "1"
         run: python -m unittest discover -s tests -v
