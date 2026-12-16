@@ -10,7 +10,13 @@
 const UNIDADE_BRIEFING = { HB: 'g/dl', HT: '%', PLAQ: '/mm3', LEUCO: '/mm3', UR: 'mg/dl', CR: 'mg/dl' };
 const RE_GRUPO_CULTURA = /CULTURA|SWAB|URINA C\/|ANTIBIOGRAMA|INIBIT|DIFFICILE/i;
 const GASO = ['pH', 'pCO2', 'pO2', 'HCO3', 'BE', 'SatO2', 'Lactato'];
-const OUTROS = ['PCR', 'Troponina', 'D-dímero', 'INR'];
+const OUTROS = ['PCR', 'Troponina', 'D-dímero', 'INR', 'TTPA'];
+// exame que o leitor deixa sem sigla, pela chave do nome (grupo|exame, chaveTexto). O TTPA vem com dois nomes:
+// um exame só, uma série pela hora da coleta
+const SIGLA_NOME = {
+  'TEMPODETROMBOPLASTINAPARCIAL|TEMPODETROMBOPLASTINAPARCIALATIVADO': 'TTPA',
+  'TEMPODETROMBOPLASTINAPARCIAL|PARCIALATIVADO': 'TTPA',
+};
 const JANELA_H = 36; // "atual" = colhido nas 36 h antes do pedido (cobre a coleta da madrugada nos dois turnos)
 const PENDENTE_DIAS = 7; // pendência mais velha que isso vira só contagem nos avisos
 
@@ -26,6 +32,11 @@ function chaveTexto(s) {
 
 const daMaquina = (r) => /máquina/.test(String(r.obs || ''));
 const sufixo = (r) => (String(r.chave || '').match(/#\d+$/) || [''])[0];
+const porNome = (r) => SIGLA_NOME[chaveTexto(r.grupo) + '|' + chaveTexto(r.exame)] || '';
+const siglaDe = (r) => r.sigla || porNome(r);
+const chaveSerie = (r) => (porNome(r) || chaveTexto(r.grupo) + '|' + chaveTexto(r.exame) + sufixo(r)) + (daMaquina(r) ? '|MAQ' : '');
+// sem zero à direita (docs/BRIEFING.md, "Números"): 61,70 => 61,7; 97,00 => 97
+const semZero = (v) => String(v).replace(/^(-?\d[\d.]*),(\d*?)0+$/, (m, i, d) => (d ? i + ',' + d : i));
 const isoTxt = (v) => {
   const d = v instanceof Date ? v : new Date(String(v || ''));
   return isNaN(d) ? String(v || '') : d.toISOString();
@@ -76,7 +87,9 @@ function laboratorio(S, janelaIni) {
     const partes = GASO.map((k) => (S[k] || []).filter((r) => r.coleta === t).pop()).map((r, i) => (r ? GASO[i] + ' ' + r.valor : null));
     linhas.push('Gaso (' + dataBr(t) + '): ' + partes.filter(Boolean).join(' / ')); // data e hora da coleta no rótulo, sempre (05/12/2026)
   }
-  const o = OUTROS.filter((k) => ult(k)).map((k) => k + ' ' + ult(k).valor);
+  const o = OUTROS.filter((k) => ult(k)).map((k) => (k === 'TTPA'
+    ? k + ' ' + (ant(k) ? semZero(ant(k).valor) + ' => ' : '') + semZero(ult(k).valor) + ' s'
+    : k + ' ' + ult(k).valor));
   if (o.length) linhas.push('Outros: ' + o.join(' / '));
   return linhas;
 }
@@ -90,13 +103,13 @@ function montarPaciente(p, linhasBrutas, extras) {
   const linhas = linhasBrutas.map((r) => Object.assign({}, r, { coleta: isoTxt(r.coleta), liberado: r.liberado ? isoTxt(r.liberado) : null }))
     .filter((r) => Date.parse(r.coleta) <= refMs);
   const S = {};
-  for (const r of semRepetir(linhas.filter((x) => x.sigla && !daMaquina(x)), (x) => x.sigla)) (S[r.sigla] = S[r.sigla] || []).push(r);
+  for (const r of semRepetir(linhas.filter((x) => siglaDe(x) && !daMaquina(x)), siglaDe)) (S[siglaDe(r)] = S[siglaDe(r)] || []).push(r);
   const coletas = {};
   for (const k of Object.keys(S)) {
     const s = S[k];
     coletas[k] = { atual: dataBr(s[s.length - 1].coleta), anterior: s.length > 1 ? dataBr(s[s.length - 2].coleta) : null };
   }
-  const todas = semRepetir(linhas, (r) => chaveTexto(r.grupo) + '|' + chaveTexto(r.exame) + sufixo(r) + (daMaquina(r) ? '|MAQ' : ''));
+  const todas = semRepetir(linhas, chaveSerie);
   const series = new Map();
   const cult = new Map();
   for (const r of todas) {
@@ -106,10 +119,10 @@ function montarPaciente(p, linhasBrutas, extras) {
       cult.get(k).itens.push(r);
       continue;
     }
-    const k = chaveTexto(r.grupo) + '|' + chaveTexto(r.exame) + sufixo(r) + (daMaquina(r) ? '|MAQ' : '');
+    const k = chaveSerie(r);
     if (!series.has(k)) {
-      const nome = chaveTexto(r.grupo) === chaveTexto(r.exame) ? r.exame : r.exame + ' (' + r.grupo + ')';
-      series.set(k, { nome: nome + (daMaquina(r) ? ' [máquina]' : ''), sigla: daMaquina(r) ? '' : (r.sigla || ''), unidade: '', referencia: '', serie: [] });
+      const nome = porNome(r) ? porNome(r) + ' (' + r.grupo + ')' : chaveTexto(r.grupo) === chaveTexto(r.exame) ? r.exame : r.exame + ' (' + r.grupo + ')';
+      series.set(k, { nome: nome + (daMaquina(r) ? ' [máquina]' : ''), sigla: daMaquina(r) ? '' : siglaDe(r), unidade: '', referencia: '', serie: [] });
     }
     const s = series.get(k);
     s.serie.push(r.valor + ' (' + dataBr(r.coleta) + ')');
