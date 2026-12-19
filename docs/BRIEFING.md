@@ -41,7 +41,7 @@ HB: v1 => v2 g/dl | HT: v1 => v2 % | PLAQ: v1 => v2 /mm3
 LEUCO: v1 => v2 /mm3 (seg/bast)
 UR: v1 => v2 mg/dl | CR: v1 => v2 mg/dl | NA: .. | K: .. | MG: .. | CAI: .. | P: ..  ← eletrólitos SEM série (só o atual)
 Gaso (dd/mm hh:mm): pH / pCO2 / pO2 / HCO3 / BE / SatO2 / Lactato   ← só estes 7, nesta ordem, da gasometria mais recente; data e hora da coleta no rótulo, SEMPRE
-Outros: PCR / troponina / D-dímero / INR (se houver)
+Outros: PCR / troponina / D-dímero / INR / TTPA v1 => v2 s (se houver)
 CLCR (Cockcroft-Gault): ... ml/min    ← motor, com peso e a linha CR (não escrever à mão)
 
 (Gasometria, 05/12/2026: do bloco GASOMETRIA do laudo saem só pH, pCO2, pO2, HCO3, BE-ecf (= BE), SO2% (= SatO2) e

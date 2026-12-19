@@ -54,7 +54,9 @@ desligado e sem credencial no n8n) ficaram de fora.
 Para cada paciente, a resposta traz:
 
 - `laboratorio`: linhas da seção "Laboratório:" do `docs/BRIEFING.md`.
-  - A série "anterior => atual" vale para HB, HT, PLAQ, LEUCO, UR e CR; os eletrólitos saem só com o atual.
+  - A série "anterior => atual" vale para HB, HT, PLAQ, LEUCO, UR, CR e TTPA; os eletrólitos saem só com o atual.
+  - O TTPA vem do laudo sem sigla e com dois nomes ("Tempo de Tromboplastina Parcial Ativado" e "Parcial Ativado"):
+    `SIGLA_NOME` junta os dois num exame só, pela hora da coleta, na linha Outros e em `exames`.
   - "Atual" é só o que foi colhido nas 36 h antes do pedido. Valor mais velho não entra nas linhas e fica em `exames`.
 - `coletas`: a data e hora da coleta de cada valor usado nas linhas.
 - `culturas`.

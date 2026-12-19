@@ -138,11 +138,17 @@
   const chave = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   // sigla da ficha: a do leitor; cálcio total e albumina (só a série de 72 h usa) pelo nome do exame
   const SIGLA_FICHA = { CALCIO: 'CA', CALCIOTOTAL: 'CA', ALBUMINA: 'ALB' };
+  // TTPA: sem sigla do leitor e com dois nomes no laudo; mesma tabela do SIGLA_NOME de montar_resposta.js
+  const SIGLA_NOME = {
+    'TEMPODETROMBOPLASTINAPARCIAL|TEMPODETROMBOPLASTINAPARCIALATIVADO': 'TTPA',
+    'TEMPODETROMBOPLASTINAPARCIAL|PARCIALATIVADO': 'TTPA',
+  };
   // as que a série de 72 h imprime (gerador/labs_72h.py, ORDEM); o resto não precisa ir no JSON do painel
-  const SIGLAS_72H = new Set(['HB', 'PLAQ', 'LEUCO', 'UR', 'CR', 'NA', 'K', 'MG', 'P', 'CA', 'CAI', 'ALB', 'pH', 'pCO2', 'HCO3', 'Lactato', 'PCR', 'Troponina', 'INR']);
+  const SIGLAS_72H = new Set(['HB', 'PLAQ', 'LEUCO', 'UR', 'CR', 'NA', 'K', 'MG', 'P', 'CA', 'CAI', 'ALB', 'pH', 'pCO2', 'HCO3', 'Lactato', 'PCR', 'Troponina', 'INR', 'TTPA']);
   function siglaFicha(r) {
     if (/máquina/.test(String(r.obs || ''))) return '';
-    const s = r.sigla || (chave(r.grupo) === chave(r.exame) ? (SIGLA_FICHA[chave(r.exame)] || '') : '');
+    const s = r.sigla || SIGLA_NOME[chave(r.grupo) + '|' + chave(r.exame)]
+      || (chave(r.grupo) === chave(r.exame) ? (SIGLA_FICHA[chave(r.exame)] || '') : '');
     return SIGLAS_72H.has(s) ? s : '';
   }
 
@@ -340,7 +346,7 @@
   }
 
   const anterior = raiz.PlantaoExames;
-  const api = { PDFJS_VERSAO, pedidoPacientes, documentos, parseText, textoDoPdf, base64ParaBytes, desdeDoDia, ler, json, textoDoPainel, rodar, mostrar,
+  const api = { PDFJS_VERSAO, pedidoPacientes, documentos, parseText, textoDoPdf, base64ParaBytes, desdeDoDia, siglaFicha, ler, json, textoDoPainel, rodar, mostrar,
     base: baseScript || (anterior && anterior.base) || '', cache: (anterior && anterior.cache) || new Map(), ultima: null };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.PlantaoExames = api;

@@ -116,3 +116,41 @@ test('resposta: seção Laboratório do BRIEFING, anterior => atual, janela de 3
   assert.deepEqual(velho.pacientes[0].laboratorio, []);
   assert.match(velho.pacientes[0].avisos.join(' '), /nenhuma coleta nas 36 h/);
 });
+
+// TTPA sem sigla e com dois nomes no laudo (leito 09, plantão de 15/12/2026: heparina em bomba e o TTPA sumiu da evolução)
+const GRUPO_TTPA = 'TEMPO DE TROMBOPLASTINA PARCIAL';
+const TTPA_A = 'Tempo de Tromboplastina Parcial Ativado';
+const TTPA_B = 'Parcial Ativado';
+const linhaTtpa = (exame, valor, dia, hora) => ({
+  chave: 'x|' + dia + hora + '|' + exame, paciente: NOME, grupo: GRUPO_TTPA, exame, sigla: '', valor, unidade: 'seg.',
+  coleta: new Date('2026-12-' + dia + 'T' + hora + ':00-03:00').toISOString(),
+});
+const LINHAS_TTPA = [
+  ['33,80', '11', '22:02'], ['27,20', '12', '00:39'], ['97,00', '12', '15:18'], ['56,70', '13', '01:16'], ['61,30', '14', '00:21'], ['54,30', '15', '01:27'],
+].map(([v, d, h]) => linhaTtpa(TTPA_A, v, d, h)).concat([
+  ['51,00', '12', '09:15'], ['50,00', '13', '07:18'], ['56,10', '13', '11:17'], ['55,50', '14', '04:54'], ['61,90', '14', '11:53'], ['61,70', '14', '17:17'],
+].map(([v, d, h]) => linhaTtpa(TTPA_B, v, d, h)));
+
+test('TTPA: os dois nomes do laudo viram um exame só, anterior => atual na linha Outros', () => {
+  const linhas = LINHAS_TTPA.concat([{ chave: 'x|INR', paciente: NOME, grupo: 'TEMPO DE ATIVIDADE DA PROTROMBINA', exame: 'INR', sigla: 'INR',
+    valor: '1.10', coleta: new Date('2026-12-15T01:27:00-03:00').toISOString() }]);
+  const pacientes = [{ leito: '09', nome: NOME, desde: '2026-12-11' }];
+  const documentos = { docs: [], pacientes: [{ nome: NOME, docs: 1 }] };
+  const ref = new Date('2026-12-15T07:00:00-03:00').toISOString();
+  const p = montarResposta({ pacientes, documentos, linhas, lidos: [], agora: ref, ref }).pacientes[0];
+  assert.deepEqual(p.laboratorio, ['Outros: INR 1.10 / TTPA 61,7 => 54,3 s']);
+  assert.deepEqual(p.coletas.TTPA, { atual: '15/12 01:27', anterior: '14/12 17:17' });
+  const ttpa = p.exames.filter((e) => e.sigla === 'TTPA');
+  assert.equal(ttpa.length, 1, 'uma série só, com as coletas dos dois nomes pela hora');
+  assert.equal(ttpa[0].serie, '33,80 (11/12 22:02) | 27,20 (12/12 00:39) | 51,00 (12/12 09:15) | 97,00 (12/12 15:18) | 56,70 (13/12 01:16)'
+    + ' | 50,00 (13/12 07:18) | 56,10 (13/12 11:17) | 61,30 (14/12 00:21) | 55,50 (14/12 04:54) | 61,90 (14/12 11:53)'
+    + ' | 61,70 (14/12 17:17) | 54,30 (15/12 01:27)');
+  assert.ok(!p.exames.some((e) => e.sigla !== 'TTPA' && /Tromboplastina|Parcial Ativado/.test(e.nome)));
+});
+
+test('TTPA: os dois nomes entram na série de 72 h da ficha (navegador.js -> labs_72h.py)', () => {
+  const NAV = require(path.join(RAIZ, 'n8n/exames/navegador.js'));
+  assert.equal(NAV.siglaFicha(linhaTtpa(TTPA_A, '54,30', '15', '01:27')), 'TTPA');
+  assert.equal(NAV.siglaFicha(linhaTtpa(TTPA_B, '61,70', '14', '17:17')), 'TTPA');
+  assert.equal(NAV.siglaFicha({ grupo: GRUPO_TTPA, exame: 'Relação', sigla: '', valor: '1,8' }), '');
+});

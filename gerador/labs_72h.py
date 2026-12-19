@@ -37,9 +37,9 @@ import labs  # noqa: E402
 ORDEM = [("HB", "Hb"), ("PLAQ", "Plaq"), ("LEUCO", "Leuco"), ("UR", "Ur"), ("CR", "Cr"), ("NA", "Na"), ("K", "K"),
          ("MG", "Mg"), ("P", "P"), ("CA", "Ca"), ("CAI", "CaI"), ("ALB", "Alb"), ("pH", "pH"), ("pCO2", "pCO2"),
          ("HCO3", "HCO3"),
-         ("Lactato", "Lac"), ("PCR", "PCR"), ("Troponina", "Trop"), ("INR", "INR")]
+         ("Lactato", "Lac"), ("PCR", "PCR"), ("Troponina", "Trop"), ("INR", "INR"), ("TTPA", "TTPA")]
 PARES = {("Hb", "Plaq"), ("Ur", "Cr"), ("Na", "K"), ("Mg", "P"), ("Mg", "CaI"), ("Ca", "CaI"), ("CaI", "Alb"),
-         ("CaI", "Lac"), ("pH", "pCO2"), ("HCO3", "Lac"), ("PCR", "Trop"), ("Trop", "INR")}
+         ("CaI", "Lac"), ("pH", "pCO2"), ("HCO3", "Lac"), ("PCR", "Trop"), ("Trop", "INR"), ("INR", "TTPA")}
 LARGURA_CM = 7.9   # coluna CONTROLES (8,3 cm) menos as margens da célula
 COLETA = re.compile(r"Data da Coleta:\s*(\d{2}/\d{2}/\d{4})(?:\s+(\d{2}):(\d{2}))?")
 DATA_NOME = re.compile(r"(\d{2})-(\d{2})-(\d{2})(?!\d)")
@@ -84,7 +84,7 @@ def _valor(sigla, v):
     v = v.strip()
     if sigla in ("HB", "HT", "UR"):
         v = _limpo(v, 1)
-    elif sigla in ("NA", "pCO2", "HCO3"):
+    elif sigla in ("NA", "pCO2", "HCO3", "TTPA"):
         v = _limpo(v)
     elif sigla == "pH" and re.fullmatch(r"\d,\d{3,}", v):
         v = f"{round(float(v.replace(',', '.')), 2):.2f}".replace(".", ",")  # 7,297 -> 7,30
