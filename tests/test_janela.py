@@ -154,5 +154,13 @@ class JanelaReal(unittest.TestCase):
                          ("05/12", "07 - 23 h"))
 
 
+    def test_ficha_sem_vitais_ignora_a_janela_copiada_do_exemplo(self):  # revisão 20/12/2026
+        sys.path.insert(0, str(RAIZ / "gerador"))
+        import ficha_cola
+        l = {"leito": "02", "nome": "X", "ficha": {"janela_controles": "05/12  ·  07 - 05 h"},
+             "perdas": [{"nome": "diurese", "serie": {"10": 500, "04": 500}}]}
+        self.assertEqual(ficha_cola.janelas(l, {"janela": "24 h", "data": "05/12/2026"}, "24 h", "24 h")[0],
+                         "05/12")
+
 if __name__ == "__main__":
     unittest.main()

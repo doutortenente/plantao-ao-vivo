@@ -292,7 +292,8 @@ def janelas(leito, meta, jan=None, jan_bal=None):
     rebaixou = jan != "24 h" and re.fullmatch(r"24\s*h(oras)?", str(pedida).strip(), re.I)
     d = motor._data(meta.get("data"))
     padrao_c = f"{d:%d/%m}  ·  07 - 05 h" if jan == "24 h" and d else (jan if jan != "24 h" else "07 - 05 h")
-    if not any(k in (leito.get("vitais") or {}) for k in motor.ORDEM_VITAIS):
+    sem_vitais = not any(k in (leito.get("vitais") or {}) for k in motor.ORDEM_VITAIS)
+    if sem_vitais:
         # 05/12/2026 L02: a página dos sinais vitais não veio; a grade sai em branco e o título não diz "07 - 05 h"
         padrao_c = f"{d:%d/%m}" if d else ""
     jan_b = jan_bal or jan
@@ -300,7 +301,7 @@ def janelas(leito, meta, jan=None, jan_bal=None):
     rebaixou = rebaixou or (jan_b != "24 h" and re.fullmatch(r"24\s*h(oras)?", str(pedida).strip(), re.I))
     if rebaixou:
         return padrao_c, padrao_b
-    return f.get("janela_controles") or padrao_c, f.get("janela_balanco") or padrao_b
+    return (padrao_c if sem_vitais else f.get("janela_controles") or padrao_c), f.get("janela_balanco") or padrao_b
 
 
 # ── colunas ────────────────────────────────────────────────────────────────

@@ -67,12 +67,14 @@ class Validar(unittest.TestCase):
         self.assertTrue(any("(revisar)" in e for e in erros))
 
     def test_gaso_sem_a_hora_da_coleta_e_erro(self):  # 05/12/2026: a hora da coleta não sai da linha Gaso
-        for linha in ("Gaso: pH 7,31 / Lactato 3,1", "Gaso A: pH 7,31", "Gaso (arterial): pH 7,31"):
+        for linha in ("Gaso: pH 7,31 / Lactato 3,1", "Gaso A: pH 7,31", "Gaso (arterial): pH 7,31",
+                      "Gasometria arterial: pH 7,31 / Na 126", "GASO: pH 7,31"):  # revisão 20/12/2026
             def mudar(l, d, linha=linha):
                 l["laboratorio"][-1] = linha
             erros, _ = com(mudar)
             self.assertTrue(any("linha Gaso sem a data e a hora" in e for e in erros), (linha, erros))
-        for linha in ("Gaso (05/12 00:34): pH 7,31", "Gaso A (05/12 00:34): pH 7,31", "Gaso (?): pH 7,31"):
+        for linha in ("Gaso (05/12 00:34): pH 7,31", "Gaso A (05/12 00:34): pH 7,31", "Gaso (?): pH 7,31",
+                      "Gasometria arterial (05/12 00:34): pH 7,31"):
             def mudar(l, d, linha=linha):
                 l["laboratorio"][-1] = linha
             erros, _ = com(mudar)
