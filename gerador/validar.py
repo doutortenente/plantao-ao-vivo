@@ -53,8 +53,8 @@ PROFILAXIA_TEV_LAMG = re.compile(
 SETAS = re.compile(r"[↑↓→]|(?<![<>=!])=(?![=>])")
 DUVIDA = re.compile(r"(?<![\w])\?(?![\w])|\d\?|\?\d|\bD\?")  # "?" sozinho, colado a número, ou "D?"
 # Linha Gaso: o rótulo leva a data e a hora da coleta ("Gaso (05/12 00:34):"); sem hora na fonte, "?" (05/12/2026)
-GASO_LINHA = re.compile(r"(?i)\s*gaso\b")
-GASO_ROTULO = re.compile(r"(?i)\s*gaso\b[^:(]*\((?=[^)]*(?:\d{1,2}:\d{2}|\?))[^)]*\)\s*:")
+GASO_LINHA = re.compile(r"(?i)\s*gaso(metria)?\b")
+GASO_ROTULO = re.compile(r"(?i)\s*gaso(metria)?\b[^:(]*\((?=[^)]*(?:\d{1,2}:\d{2}|\?))[^)]*\)\s*:")
 DATA = re.compile(r"^\s*\d{2}/\d{2}/\d{4}\s*$")
 TEXTO = ("leito", "nome", "idade_sexo", "dia_uti", "alergia", "hd", "dispositivos", "dieta", "sup_o2",
          "evacuacao", "admissao_uti", "iniciais", "janela")

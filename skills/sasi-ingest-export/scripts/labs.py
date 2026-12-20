@@ -53,6 +53,11 @@ GASO = ("pH", "pCO2", "pO2", "HCO3", "BE", "SatO2", "Lactato")
 COLETA = re.compile(r"(?i)data\s+da\s+coleta\s*:?\s*(\d{2})/(\d{2})(?:/\d{2,4})?(?:\s+(\d{2}):(\d{2}))?")
 TITULO_GASO = re.compile(r"\s*GASOMETRIA\b")
 TITULO_URINA = re.compile(r"\s*(EXAME\s+DE\s+URINA|URINA\b|EAS\b|SUMARIO\s+DE\s+URINA|URO?ANALISE)")
+# título de exame do soro sozinho na linha: fecha o bloco GASOMETRIA/URINA aberto (os subtítulos do gasômetro, como
+# SERINGA e CALCULADO, não estão aqui)
+TITULO_SORO = re.compile(r"\s*(HEMOGRAMA|BIOQUIMICA|COAGULOGRAMA|FUNCAO\s+RENAL|UREIA|CREATININA|SODIO|POTASSIO|"
+                         r"MAGNESIO|FOSFORO|CALCIO(\s+IONICO|\s+TOTAL)?|PROTEINA\s+C\s+REATIVA|PCR|TROPONINA\w*|"
+                         r"D-?DIMERO|TEMPO\s+DE\s+PROTROMBINA|TTPA|ALBUMINA)\s*$")
 # milhar com ponto (150.000) | decimal com ponto (1.7, 7.31, -2.5: 1 ou 2 casas não é milhar) | inteiro ou vírgula
 NUMERO = re.compile(r"(?<![\w,.])((?<!-)[<>]\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+\.\d{1,2}|-?\d+(?:,\d+)?)(?![\w])")
 # o nome pode fechar com "%" ("SO2%" do gasômetro = SatO2)
@@ -89,6 +94,8 @@ def extrair(texto):
     GASO_COLETA leva a data e a hora da coleta dela ("04/12 22:23"; sem a hora no laudo, "04/12 ?")."""
     valores, avisos, ignorar = {}, [], False
     bloco, lidos, fora, blocos_gaso = None, 0, [], 0
+    data_antes = False                     # o bloco aberto teve a "Data da Coleta" antes dos valores
+    ultima_coleta, coleta_antes_gaso, datas_depois_gaso = None, None, 0
     for linha in texto.splitlines():
         sem = unicodedata.normalize("NFD", linha.upper())
         sem = "".join(c for c in sem if unicodedata.category(c) != "Mn")
@@ -100,17 +107,33 @@ def extrair(texto):
         # blocos GASOMETRIA e EXAME DE URINA: do título (no começo da linha) até a 1ª "Data da Coleta" depois de algum
         # valor dele (a data pode vir antes dos valores, conforme o laboratório; a de antes também é a dele)
         if TITULO_GASO.match(sem):
-            bloco, lidos, fora = "gaso", 0, []
+            bloco, lidos, fora, data_antes = "gaso", 0, [], False
             blocos_gaso += 1
+            if blocos_gaso == 1:
+                coleta_antes_gaso, datas_depois_gaso = ultima_coleta, 0
         elif TITULO_URINA.match(sem):
-            bloco, lidos, fora = "urina", 0, []
-        elif "DATA DA COLETA" in sem and bloco:
+            bloco, lidos, fora, data_antes = "urina", 0, [], False
+        elif bloco and TITULO_SORO.match(sem):  # começou outro exame: o que o gasômetro tinha a mais fica de fora
+            if bloco == "gaso" and not lidos:   # "GASOMETRIA" só citada (lista do pedido): não conta como bloco
+                blocos_gaso -= 1
+            bloco, fora = None, []
+            continue
+        elif "DATA DA COLETA" in sem:
             c = COLETA.search(linha)
+            ultima_coleta = c or ultima_coleta
+            if blocos_gaso == 1:
+                datas_depois_gaso += 1
             if bloco == "gaso" and c and blocos_gaso == 1 and "GASO_COLETA" not in valores:  # a do 1º bloco: os
                 hora = f"{c.group(3)}:{c.group(4)}" if c.group(3) else "?"               # valores dele ficam
                 valores["GASO_COLETA"] = f"{c.group(1)}/{c.group(2)} {hora}"
-            if lidos:
+            if bloco and lidos:
+                if data_antes and fora:  # a data deste fim pode ser do exame seguinte, sem título no laudo
+                    nome = "GASOMETRIA" if bloco == "gaso" else "do EXAME DE URINA"
+                    avisos.append(f"lab: bloco {nome} com a \"Data da Coleta\" antes dos valores e sem o título do "
+                                  f"exame seguinte; ficaram de fora {', '.join(dict.fromkeys(fora))}: ler no PDF")
                 bloco, fora = None, []
+            elif bloco:
+                data_antes = True
         m = NOME_INICIO.match(linha)
         if not m:
             continue
@@ -145,6 +168,13 @@ def extrair(texto):
         nome = "GASOMETRIA" if bloco == "gaso" else "do EXAME DE URINA"
         avisos.append(f"lab: bloco {nome} sem \"Data da Coleta\" depois dos valores; ficaram de fora "
                       f"{', '.join(dict.fromkeys(fora))}: ler no PDF")
+    if (any(k in valores for k in GASO) and "GASO_COLETA" not in valores and coleta_antes_gaso
+            and not datas_depois_gaso):  # uma "Data da Coleta" só, no topo do laudo: é a da gaso também
+        c = coleta_antes_gaso
+        hora = f"{c.group(3)}:{c.group(4)}" if c.group(3) else "?"
+        valores["GASO_COLETA"] = f"{c.group(1)}/{c.group(2)} {hora}"
+        avisos.append(f"lab: gasometria sem \"Data da Coleta\" própria; o rótulo usa a do topo do laudo "
+                      f"({valores['GASO_COLETA']}): conferir no PDF")
     if any(k in valores for k in GASO) and "?" in valores.get("GASO_COLETA", "?"):
         avisos.append("lab: gasometria sem a hora da coleta no laudo: o rótulo sai \"Gaso (?)\", ler no PDF")
     return valores, avisos

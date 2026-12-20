@@ -31,6 +31,18 @@ class Gaso(unittest.TestCase):
             self.assertEqual(M.lab_limpo(f"{rotulo} pH 7,31 / Na 126 / Lac 3,1"), f"{rotulo} pH 7,31 / Lactato 3,1")
 
 
+    def test_item_com_dois_pontos(self):  # revisão 20/12/2026: "pCO2: 34" sumia e o Na ficava
+        self.assertEqual(M.lab_limpo("Gaso (05/12 00:34): pH 7,31 / pCO2: 34 / Na 126"),
+                         "Gaso (05/12 00:34): pH 7,31 / pCO2 34")
+        self.assertEqual(M.lab_limpo("Gaso (05/12 00:34): pH: 7,31 / pCO2: 34 / Na: 126"),
+                         "Gaso (05/12 00:34): pH 7,31 / pCO2 34")
+
+    def test_rotulo_gasometria_e_maiusculo(self):  # revisão 20/12/2026: Na e K do gasômetro passavam
+        self.assertEqual(M.lab_limpo("Gasometria arterial (05/12 00:34): pH 7,31 / Na 126 / K 3,1"),
+                         "Gasometria arterial (05/12 00:34): pH 7,31")
+        self.assertEqual(M.lab_limpo("GASO (05/12 00:34): pH 7,31 / Na 126"), "GASO (05/12 00:34): pH 7,31")
+
+
 class Decimais(unittest.TestCase):
     def test_sem_zero_a_direita(self):
         self.assertEqual(M.lab_limpo("HB: 9,70 => 9,30 g/dl | HT: 27,80 => 44,00 % | PLAQ: 318.000 => 287.000 /mm3"),
@@ -72,6 +84,11 @@ class Plano(unittest.TestCase):
     def test_profilaxias_numa_linha(self):
         l = "5. Profilaxias: TEV: Clexane 40 mg SC 1x/dia; LAMG: Pantozol 40 mg EV; cabeceira 30º."
         self.assertEqual(M.conduta_limpa([l]), [l])
+
+
+    def test_subitens_das_profilaxias_nao_quebram(self):  # revisão 20/12/2026
+        linhas = ["5. Profilaxias:", "- Enoxaparina 40 mg SC; pantoprazol 40 mg EV.", "6. Renal: diurético."]
+        self.assertEqual(M.conduta_limpa(linhas), linhas)
 
 
 class Bloco(unittest.TestCase):

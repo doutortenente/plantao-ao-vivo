@@ -148,6 +148,34 @@ class Gasometria(unittest.TestCase):
     def test_anterior_le_a_linha_com_a_hora(self):
         self.assertEqual(labs.anteriores(["Gaso (04/12 22:23): pH 7,509 / pCO2 43,0"]), {"pH": "7,509", "pCO2": "43,0"})
 
+    def test_exame_seguinte_com_data_no_fim_nao_some(self):  # revisão 20/12/2026: a Hb 10,2 sumia sem aviso
+        txt = ("GASOMETRIA ARTERIAL\nData da Coleta: 05/12/2026 00:34\npH : 7,40\nHEMOGRAMA\nHEMOGLOBINA : 10,2\n"
+               "Data da Coleta: 05/12/2026 06:00\n")
+        valores, avisos = labs.extrair(txt)
+        self.assertEqual((valores["pH"], valores["HB"], valores["GASO_COLETA"]), ("7,40", "10,2", "05/12 00:34"))
+        self.assertEqual(avisos, [])
+
+    def test_gasometria_na_lista_do_pedido_nao_engole_o_hemograma(self):
+        txt = ("GASOMETRIA ARTERIAL, HEMOGRAMA\nHEMOGRAMA\nHEMOGLOBINA : 10,2\nData da Coleta: 05/12/2026 06:00\n"
+               "GASOMETRIA ARTERIAL\npH : 7,40\nData da Coleta: 05/12/2026 00:34\n")
+        valores, _ = labs.extrair(txt)
+        self.assertEqual((valores["HB"], valores["pH"], valores["GASO_COLETA"]), ("10,2", "7,40", "05/12 00:34"))
+
+    def test_coleta_unica_no_topo_vale_para_a_gaso(self):  # revisão 20/12/2026: saía "Gaso (?)" e sem Na/K do soro
+        txt = ("Data da Coleta: 05/12/2026 00:34\nGASOMETRIA ARTERIAL\npH : 7,40\nSODIO : 126\nBIOQUIMICA\n"
+               "SODIO : 139\nPOTASSIO : 4,1\n")
+        valores, avisos = labs.extrair(txt)
+        self.assertEqual((valores["pH"], valores["NA"], valores["K"], valores["GASO_COLETA"]),
+                         ("7,40", "139", "4,1", "05/12 00:34"))
+        self.assertTrue(any("topo do laudo" in a for a in avisos), avisos)
+        self.assertFalse(any("ficaram de fora" in a for a in avisos), avisos)
+
+    def test_data_antes_dos_valores_e_sem_titulo_seguinte_avisa(self):
+        txt = ("GASOMETRIA ARTERIAL\nData da Coleta: 05/12/2026 00:34\npH : 7,40\nHEMOGLOBINA : 10,2\n"
+               "Data da Coleta: 05/12/2026 06:00\n")
+        _, avisos = labs.extrair(txt)
+        self.assertTrue(any("ficaram de fora" in a and "HB" in a for a in avisos), avisos)
+
     def test_bloco_sem_data_no_fim_avisa_o_que_ficou_de_fora(self):
         _, avisos = labs.extrair("GASOMETRIA\npH : 7,40\nNa : 126\nSODIO : 139\n")
         self.assertTrue(any("sem \"Data da Coleta\"" in a and "NA" in a for a in avisos), avisos)

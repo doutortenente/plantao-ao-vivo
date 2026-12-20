@@ -346,12 +346,12 @@ _UMA_CASA = {"CR", "K", "MG"}
 
 def _gaso_limpa(linha):
     # o rótulo fica como veio, com a data e a hora da coleta: "Gaso (05/12 00:34):", "Gaso A (05/12 00:34):"
-    m = re.match(r"^(Gaso\b[^:(]*(?:\([^)]*\))?\s*:)\s*(.*)$", linha)
+    m = re.match(r"(?i)^(Gaso(?:metria)?\b[^:(]*(?:\([^)]*\))?\s*:)\s*(.*)$", linha)
     if not m:
         return linha
     achados = {}
     for item in re.split(r"\s+[/|]\s+", m.group(2).strip()):
-        km = re.match(r"^(\S+)\s+(.+)$", item.strip())
+        km = re.match(r"^([^\s:=]+)\s*[:=]?\s*(.+)$", item.strip())
         if not km:
             continue
         chave = checagens._sem_acento(km.group(1)).replace(" ", "")
@@ -416,8 +416,13 @@ def _partes_fora_de_parenteses(txt, sep=";"):
 def conduta_limpa(linhas):
     """Plano como o BRIEFING manda (05/12/2026, "quebra de linhas"): item com uma ordem fica na linha do tema; com
     duas ou mais ("2. Tema: a; b."), cada ordem vai para o seu "- ". Profilaxias ficam numa linha só."""
-    out = []
+    out, profilaxia = [], False
     for l in (re.sub(r"\s+", " ", str(x)).strip() for x in linhas):
+        if re.match(r"^\d+\.\s", l):
+            profilaxia = bool(re.match(r"^\d+\.\s*Profilaxia", l, re.I))
+        if l.startswith("- ") and profilaxia:  # os "- " das Profilaxias também ficam numa linha só
+            out.append(l)
+            continue
         if l.startswith("- "):  # um "- " com duas ordens vira dois
             partes = _partes_fora_de_parenteses(l[2:])
             if len(partes) < 2:
