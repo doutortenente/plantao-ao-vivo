@@ -113,8 +113,6 @@ Generated: 2026-11-29 | 117 files | ~256.9K tokens if all read
 | sync/README.md | 50 | 622 | docs |
 | docs/instrucoes-projeto.md | 48 | 985 | docs |
 | skills/exames-lab/SKILL.md | 32 | 326 | docs |
-| .claude/agents/plantao-clinico.md | 10 | 160 | docs |
-| .claude/agents/plantao-extracao.md | 9 | 150 | docs |
 | gerador/requirements.txt | 6 | 78 | docs |
 | esteira/requirements.txt | 3 | 39 | docs |
 | extracao-web/extracao-controles-labs-prescricao.html | 1088 | 15.5K | other |
