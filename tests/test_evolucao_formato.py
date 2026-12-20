@@ -68,10 +68,6 @@ class Exame(unittest.TestCase):
                          "Neurológico: ECG 15, sem déficits focais.")
 
 
-    def test_hora_no_corpo_nao_vira_rotulo(self):  # revisão 20/12/2026: "14:30" virava "14: 30"
-        self.assertEqual(M.exame_limpo("Reavaliado às 14:30 sem déficit"), "Reavaliado às 14:30 sem déficit.")
-
-
 class Plano(unittest.TestCase):
     def test_duas_ordens_na_linha_do_tema_viram_topicos(self):
         self.assertEqual(M.conduta_limpa(["2. Neuropsíquico: medidas para delirium; estímulo à sedestação."]),

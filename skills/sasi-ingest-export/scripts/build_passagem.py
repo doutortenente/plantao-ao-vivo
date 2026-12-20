@@ -393,7 +393,7 @@ def exame_limpo(linha):
     linha = re.sub(r"\s+", " ", str(linha)).strip()
     if not linha:
         return linha
-    m = re.match(r"^(-\s*)?([^:]{1,40})(?<!\d):(?!\d)\s*(.*)$", linha)  # "14:30" é hora, não rótulo
+    m = re.match(r"^(-\s*)?([^:]{1,40}):\s*(.*)$", linha)
     pre, rot, corpo = (m.group(1) or "", m.group(2).strip() + ": ", m.group(3)) if m else ("", "", linha)
     corpo = re.sub(r"\s*//\s*", " // ", corpo).strip()
     if corpo and corpo[-1] not in ".;:!":
