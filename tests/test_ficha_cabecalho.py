@@ -75,8 +75,34 @@ class Balanco(unittest.TestCase):
         dados = json.loads(EXEMPLO.read_text(encoding="utf-8"))
         l = dados["leitos"][0]
         r = motor.compute_leito(l, dados["meta"])
-        _, bal = ficha_cola.linhas_controle(r, l)
+        _, bal = ficha_cola.celulas_da_grade(r)
         self.assertFalse(any(k == "Ganhos" for k, _ in bal))
+
+    def test_perda_de_nome_comprido_sai_inteira_na_grade(self):
+        # 37 letras: a perda entrava no BH e sumia da grade, calada
+        dados = json.loads(EXEMPLO.read_text(encoding="utf-8"))
+        dados["leitos"][0]["perdas"].append({"nome": "dreno penrose região inguinal direita", "ml": 300})
+        txt = texto_ficha(dados)
+        self.assertIn("Dreno penrose região inguinal direita\n300 ml\n", txt)
+        self.assertIn("BH\n+100 ml\n", txt)  # 400 do exemplo menos os 300 do dreno
+
+    def test_evacuacao_com_volume_nos_colchetes_sai_inteira(self):
+        for escrito, na_grade in (("2x [melena, 300 ml]", "2x [melena, 300 ml]"), ("2x, 300 ml", "2x, 300")):
+            dados = json.loads(EXEMPLO.read_text(encoding="utf-8"))
+            dados["leitos"][0]["evacuacao"] = escrito  # sem colchetes, a grade aprovada não traz a unidade
+            self.assertIn(f"Evac.\n{na_grade}\n", texto_ficha(dados))
+
+    def test_grade_com_pontuacao_nos_nomes_e_nos_textos_livres(self):
+        dados = json.loads(EXEMPLO.read_text(encoding="utf-8"))
+        dados["leitos"][0].update(evacuacao="2x [melena]", dieta="SNE | água: 200 ml 6/6 h",
+                                  outros_balanco=["PVC: 8 | SF 0,9%: 20 ml/h", "BH: + 100 ml"])
+        dados["leitos"][0]["perdas"] += [{"nome": "dreno | tórax", "ml": 200}, {"nome": "dreno: tórax", "ml": 100}]
+        txt = texto_ficha(dados)
+        for celula in ("Dreno | tórax\n200 ml\n", "Dreno: tórax\n100 ml\n", "BH\n+100 ml\n",
+                       "Evac.\n2x [melena]\n"):
+            self.assertIn(celula, txt)
+        for falsa in ("PVC", "SF 0,9%", "água\n"):
+            self.assertNotIn(falsa, txt)
 
 
 if __name__ == "__main__":

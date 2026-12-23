@@ -95,6 +95,15 @@ class Validar(unittest.TestCase):
         self.assertNotIn("não vai na ficha-cola", txt)
         self.assertNotIn("classe OFTALMO", txt)
 
+    def test_barra_vertical_em_texto_livre_avisa_o_campo(self):  # não cria célula na grade da ficha
+        casos = {"dieta": "SNE | água: 200 ml 6/6 h", "sup_o2": "cateter | 3 L/min",
+                 "outros_balanco": ["PVC: 8 | SF 0,9%: 20 ml/h", "UF programada: 2.000 ml | 4 h"]}
+        for campo, valor in casos.items():
+            erros, avisos = com(lambda l, d: l.__setitem__(campo, valor))
+            self.assertEqual(erros, [])
+            self.assertEqual(len(avisos), 1, avisos)  # um por campo, mesmo com duas linhas
+            self.assertIn(f"L99: `{campo}` com \" | \"", avisos[0])
+
     def test_item_acm_fora_do_bloco_acm_avisa(self):
         _, avisos = com(lambda l, d: l["ficha"]["sistemas"].append(["CV", ["Tridil 50 mg/250 ml EV em BIC ACM"]]))
         self.assertTrue(any("é ACM (a princípio suspenso): vai no bloco ACM" in a for a in avisos), avisos)

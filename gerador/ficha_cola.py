@@ -305,45 +305,24 @@ def janelas(leito, meta, jan=None, jan_bal=None):
 
 
 # ── colunas ────────────────────────────────────────────────────────────────
-def linhas_controle(r, leito):
-    calculadas = set(r.get("calculadas") or [])  # peso, débito e bombas: a ficha mostra do jeito dela
-    jan_linhas = [l for l in r["secoes"][0][1] if l not in calculadas]
-    out = []
-    for l in jan_linhas:
-        out += [x.strip() for x in l.split(" | ")] if " | " in l else [l]
-    infus = set(leito.get("outros_balanco", []))
-    vit, bal = {}, []
-    for l in out:
-        if l in infus:
-            continue
-        m = re.match(r"^([^:]{1,30}):\s*(.*)$", l)
-        if not m:
-            continue
-        rot, resto = m.group(1), m.group(2)
-        flags = re.findall(r"\[([^\]]+)\]", resto)
-        val = re.sub(r"\s*\[[^\]]+\]", "", resto).strip()
-        val = re.sub(r"\s*(mmHg|bpm|rpm|ºC|mg/dl)$", "", val)
-        val = re.sub(r"\s*%(\s*\(.*\))?$", " %", val) if rot == "SpO2" else val
-        flag = "  ".join(f.replace(" ", "") for f in flags)
-        if rot in ("PAS", "PAD", "PAM", "FC", "FR", "SpO2", "TAX", "Dx"):
-            vit[rot] = (val, flag)
-        elif rot in ("Dieta", "Sup O2"):
-            continue
-        else:
-            rot = {"Ingesta hídrica": "Ganhos", "Resíduo gástrico": "Resíduo", "UF (CVVHDF)": "UF",
-                   "Débito SNG": "SNG"}.get(rot, rot)
-            if rot == "Ganhos":
-                continue
-            v = val.replace(" ml", "")
-            if rot == "BH":
-                v = v.replace("+ ", "+").replace("- ", "-")
-            bal.append((rot, v))
+ROTULO_CURTO = {"Resíduo gástrico": "Resíduo", "UF (CVVHDF)": "UF", "Débito SNG": "SNG"}  # a coluna é estreita
+
+
+def celulas_da_grade(r):
+    """As células da grade do motor do jeito que a ficha imprime: ({vital: (valor, flag)}, [(rótulo, valor)])."""
+    vit = {nome: (c["valor"] + (" %" if nome == "SpO2" else ""), "  ".join(f.replace(" ", "") for f in c["flags"]))
+           for nome, c in r["celulas"]["vitais"].items()}
+    bal = []
+    for nome, valor in r["celulas"]["balanco"]:
+        if nome == "Evacuação" and not re.search(r"\[.+\]", valor):  # texto entre colchetes sai como foi escrito
+            valor = valor.replace(" ml", "")
+        bal.append((ROTULO_CURTO.get(nome, nome), valor))
     return vit, bal
 
 
 def col_controles(C, r, leito, jan_c, jan_b):
     sec(C, f"CONTROLES  {jan_c}", first=True)
-    vit, bal = linhas_controle(r, leito)
+    vit, bal = celulas_da_grade(r)
     pares = [("PAS", "FR"), ("PAD", "SpO2"), ("PAM", "TAX"), ("FC", None)]
     w = [1.0, 1.75, 1.3] * 2
     g = grade(C, len(pares), 6, w, linhas=False)  # a zebra faz o papel do fio entre as linhas
@@ -379,7 +358,7 @@ def col_controles(C, r, leito, jan_c, jan_b):
         row, off = i // 2, (i % 2) * 2
         c0, c1 = g3.rows[row].cells[off], g3.rows[row].cells[off + 1]
         t(P(c0, True, 0), k, b=True)
-        valor = t(P(c1, True, 0), v + ("" if k in ("Evacuação",) else " ml"), b=(k == "BH"))
+        valor = t(P(c1, True, 0), v, b=(k == "BH"))
         if k == "BH":
             caixinha(valor)
     for row in g3.rows[:n]:

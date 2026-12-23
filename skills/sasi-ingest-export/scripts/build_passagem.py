@@ -569,6 +569,14 @@ def _calc_clcr(lab, dados, trs=False):
 
 # ── montagem por leito (estrutura usada pelo texto E pelo gerador .docx) ────
 def compute_leito(leito, meta=None):
+    """Tudo o que se tira de um leito: `secoes` (as linhas da evolução), `celulas` (as células da grade da ficha-cola,
+    não as da folha), avisos e contas.
+
+    `celulas["vitais"]`: {"PAS": {"valor": "132 - 88", "flags": ["1x < 90"]}, …}, sem unidade, na ordem da folha.
+    `celulas["balanco"]`: [(nome, valor), …], na ordem do bloco, com unidade ("1.450 ml"); o BH leva o sinal colado
+    ("+400 ml"; na evolução, "+ 400 ml") e a evacuação é o texto dela. Toda perda que entra na conta do BH está ali:
+    as de diurese somadas em "Diurese", as fecais em "Evacuação", as outras com o nome inteiro. Dieta, suporte de O2,
+    `outros_balanco`, peso, débito urinário e bombas não são célula da grade."""
     meta = meta or {}
     avisos = list(leito.get("avisos", []))
     nome = leito.get("nome") or leito.get("iniciais", "?")
@@ -585,6 +593,13 @@ def compute_leito(leito, meta=None):
     jan_bal = janela_do_balanco(leito, meta, jan)
     avisos += av_jan
     linhas = []
+    cel_vitais, cel_balanco = {}, []
+
+    def item_balanco(nome_item, valor):
+        """O item do balanço entra na evolução e na grade de uma vez: nenhum fica só num lado."""
+        linhas.append(f"{nome_item}: {valor}")
+        cel_balanco.append((nome_item, str(valor).strip()))
+
     sup = leito.get("sup_o2")
     vm = _eh_vm(sup)
     propria = _sup_linha_propria(sup)
@@ -597,6 +612,7 @@ def compute_leito(leito, meta=None):
             val = " / ".join(dx) if dx else f"{tmax} / {tmin}"
         else:
             val = f"{tmax} - {tmin}"
+        cel_vitais[nm] = {"valor": val, "flags": [f[1:-1] for f in flags]}  # "[1x < 90]" -> "1x < 90"
         linha = f"{nm}: {val} {UNID[nm]}"
         if nm == "SpO2" and sup and not propria:
             linha += f" ({sup})"
@@ -607,11 +623,10 @@ def compute_leito(leito, meta=None):
             linhas.append(f"Sup O2: {sup}")
     if sup and propria and "Dx" not in vitais:
         linhas.append(f"Sup O2: {sup}")
-    calculadas = []  # linhas que o motor escreveu a partir do peso e das bombas (a ficha não as lê como célula)
     l_peso, dados, av = _calc_peso(leito, meta, vm)
     avisos += av
     if l_peso:
-        linhas.append(l_peso); calculadas.append(l_peso)
+        linhas.append(l_peso)
 
     bal = calc_balanco(leito.get("ganhos"), leito.get("perdas"))
     avisos += bal["avisos"]
@@ -637,27 +652,29 @@ def compute_leito(leito, meta=None):
         txt = leito.get("evacuacao") or ""
         if evac_ml:
             txt = (txt + ", " if txt else "") + f"{_fmt(evac_ml)} ml"
-        linhas.append(f"Evacuação: {txt}")
+        item_balanco("Evacuação", txt)
     outras = [(n[:1].upper() + n[1:], ml) for n, ml in bal["itens_perda"]
               if not re.search(r"diur|urin|svd|evacua|fezes", n, re.I)]
     debito, trs = None, _em_trs(leito)
     if any(DIURESE.search(n) for n, _ in bal["itens_perda"]):
-        linhas.append(f"Diurese: {_fmt(diur)} ml")
+        item_balanco("Diurese", f"{_fmt(diur)} ml")
         if dados:
             l_deb, debito, av = _calc_debito(diur, dados, leito, meta, jan, trs)
             avisos += av
             if l_deb:
-                linhas.append(l_deb); calculadas.append(l_deb)
+                linhas.append(l_deb)
     for n, ml in outras:
-        linhas.append(f"{n}: {_fmt(ml)} ml")
+        item_balanco(n, f"{_fmt(ml)} ml")
     infusoes, av = _calc_infusoes(leito, dados)
     avisos += av
     for it in infusoes:
-        linhas.append(it["evolucao"]); calculadas.append(it["evolucao"])
+        linhas.append(it["evolucao"])
     linhas += leito.get("outros_balanco", [])
     if tem_bal:
         b = bal["balanco"]
-        linhas.append(f"BH: {'+' if b >= 0 else '-'} {_fmt(abs(b))} ml")
+        sinal, bh = "+" if b >= 0 else "-", f"{_fmt(abs(b))} ml"
+        linhas.append(f"BH: {sinal} {bh}")  # fora do item_balanco: na grade, o sinal vai colado
+        cel_balanco.append(("BH", sinal + bh))
 
     if tem_bal and not any(nm in (vitais or {}) for nm in ORDEM_VITAIS):
         # 05/12/2026 L02: a página dos sinais vitais não veio e o título dizia "Sinais vitais 24 h" sem vital nenhum
@@ -697,13 +714,13 @@ def compute_leito(leito, meta=None):
     return {"cabecalho": cab, "secoes": secoes, "avisos": avisos, "balanco": bal, "janela": jan,
             "janela_balanco": jan_bal,
             "peso": dados.get("peso"), "pp": dados.get("pp"), "vc": dados.get("vc"), "debito": debito, "clcr": clcr,
-            "infusoes": infusoes, "calculadas": calculadas}
+            "infusoes": infusoes, "celulas": {"vitais": cel_vitais, "balanco": cel_balanco}}
 
 
 def compactar(linhas):
     """Bloco de sinais vitais + balanço como a evolução imprime: um item por linha (29/11/2026: o Dr. desfez à mão a
     linha única de 02/11 nos leitos 02 e 03), com o débito urinário na linha da diurese. O motor guarda as linhas em
-    `secoes` (a ficha-cola lê item a item); quem imprime a evolução passa por aqui."""
+    `secoes`, uma por item; quem imprime a evolução passa por aqui."""
     out = []
     for l in (l.strip() for l in linhas if l and l.strip()):
         if l.startswith("Débito urinário") and out and out[-1].startswith("Diurese"):

@@ -15,6 +15,7 @@ Avisos (vão para o "Conferir"):
   - PROFILAXIA com item que não é TEV/LAMG; item que não vai na ficha (colírio, pele…);
   - hipóteses ou dispositivos diferentes entre leito e ficha; número do lab da ficha que não está em `laboratorio`;
     ATB da ficha que não está nas terapias (e vice-versa);
+  - " | " na dieta, no suporte de O2 ou em `outros_balanco`: esse texto fica só na evolução;
   - setas na Impressão; plano sem linha de Profilaxias; menos itens de plano que problemas na Impressão;
   - pendências fora de 3 a 7; mais de 3 alertas.
 
@@ -330,6 +331,11 @@ def validar_leito(leito, meta):
         for txt in _textos(leito.get(campo, [])):
             if DUVIDA.search(txt):
                 avisos.append(f"{L}: \"?\" em `{campo}`: {txt[:70]}")
+    for campo in ("dieta", "sup_o2", "outros_balanco"):  # texto livre não vira célula da grade
+        com_barra = [txt for txt in _textos(leito.get(campo)) if " | " in txt]
+        if com_barra:
+            avisos.append(f"{L}: `{campo}` com \" | \": o texto sai só na evolução, não na grade da ficha "
+                          f"(para sair na ficha, `ficha.infusoes`): {com_barra[0][:70]}")
     for txt in leito.get("laboratorio") or []:  # 05/12/2026: a hora da coleta da gaso não sai da linha
         if GASO_LINHA.match(txt) and not GASO_ROTULO.match(txt):
             erros.append(f"{L}: linha Gaso sem a data e a hora da coleta no rótulo: escreva \"Gaso (dd/mm hh:mm): …\" "

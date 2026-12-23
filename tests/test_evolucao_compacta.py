@@ -40,13 +40,13 @@ class BlocoCompacto(unittest.TestCase):
                                   "Diurese: 1.200 ml | Débito urinário: 1,37 ml/kg/h em 12 h", "BH: + 232 ml"])
 
     def test_motor_guarda_as_linhas_separadas(self):
-        r = motor.compute_leito(self.leito, self.meta)  # a ficha-cola lê item a item
+        r = motor.compute_leito(self.leito, self.meta)  # quem junta é o compactar, na hora de imprimir
         self.assertGreater(len(r["secoes"][0][1]), 5)
         self.assertFalse(any("Ingesta" in l for l in r["secoes"][0][1]))
 
     def test_ficha_sem_ganhos_no_balanco(self):
         r = motor.compute_leito(self.leito, self.meta)
-        _, bal = ficha_cola.linhas_controle(r, self.leito)
+        _, bal = ficha_cola.celulas_da_grade(r)
         self.assertFalse(any(k == "Ganhos" for k, _ in bal))
 
     def test_word_da_evolucao_tem_um_paragrafo_por_item(self):

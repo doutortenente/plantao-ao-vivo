@@ -129,6 +129,10 @@ ingesta, reposição, DVA, sedação, bicarbonato, glicose, ATB... / diurese, d�
 dreno, drenagem, hemovac, colostomia, ileostomia, evacuação, UF, CVVHDF, diálise...). Nome desconhecido é ERRO no
 validar: ficaria fora da conta e o BH sairia errado.
 
+Toda perda que entra no BH sai na grade da ficha-cola, com o nome inteiro, mesmo comprido (as de diurese somadas em
+Diurese; as fecais, em Evac.). `dieta`, `sup_o2` e `outros_balanco` são texto livre: saem inteiros na evolução e nunca
+viram célula da grade; com " | " no texto, o validar avisa o campo.
+
 ## Bloco `ficha` (ficha-cola, modelo aprovado em 12/10/2026)
 
 Um por leito, obrigatório. Sem ele o gerador para com erro (a ficha-cola antiga foi aposentada em 19/10/2026).
