@@ -1,14 +1,21 @@
 # -*- coding: utf-8 -*-
 """Dias de ATB (início = D0) e de UTI (admissão = D1), decisão de 19/10/2026."""
+import copy
 import datetime as dt
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
+sys.path.insert(0, str(RAIZ / "gerador"))
 import build_passagem as m  # noqa: E402
+import ficha_cola  # noqa: E402
+import gerar_docx  # noqa: E402
+from docx import Document  # noqa: E402
+from docx.oxml.ns import qn  # noqa: E402
 
 DIA = dt.date(2026, 1, 1)
 
@@ -144,6 +151,80 @@ class RevisaoDe21Out(unittest.TestCase):
     def test_item_que_nao_e_texto_passa_para_o_validar(self):
         prep, _ = m.preparar(exemplo(lambda l: l["terapias"].append(123)))
         self.assertEqual(prep["leitos"][0]["terapias"][-1], 123)
+
+
+def com_d9_errado():
+    """O exemplo com o D do ATB e o dia de UTI escritos errados (o certo é D2 e D3)."""
+    def mudar(l):
+        l["terapias"] = ["ATB: Ceftriaxona 2 g EV 1x/dia (D9, I: 30/12)"]
+        l.update(admissao_uti="30/12/2025", dia_uti="D9 UTI")
+    return exemplo(mudar)
+
+
+def so_com_as_datas():
+    """O exemplo cru: só a admissão na UTI e o início do ATB, sem nenhum dia contado."""
+    def mudar(l):
+        l.pop("dia_uti")
+        l["admissao_uti"] = "30/12/2025"
+        l["impressao"] = ["1. PAC grave em ceftriaxona (D?, I: 30/12)."]
+        next(x for x in l["ficha"]["infusoes"] if x[0] == "ATB")[1] = ["Ceftriaxona 2 g EV 1x/dia (D?, I: 30/12)"]
+    return exemplo(mudar)
+
+
+def texto_do_word(gerar, plantao):
+    """Todo o texto do documento gerado, com o das tabelas."""
+    with tempfile.TemporaryDirectory() as tmp:
+        caminho = Path(tmp) / "x.docx"
+        gerar(plantao, caminho)
+        return "".join(t.text or "" for t in Document(str(caminho)).element.body.iter(qn("w:t")))
+
+
+def chaves(valor, onde=""):
+    """O caminho de cada chave do plantão, em qualquer profundidade."""
+    if isinstance(valor, dict):
+        return {f"{onde}.{k}" for k in valor}.union(*(chaves(v, f"{onde}.{k}") for k, v in valor.items()))
+    if isinstance(valor, list):
+        return set().union(*(chaves(v, f"{onde}[{i}]") for i, v in enumerate(valor)))
+    return set()
+
+
+class CruOuPreparado(unittest.TestCase):
+    """Plantão cru ou preparado dá o mesmo resultado: quem chama não precisa saber se os dias já foram contados."""
+
+    def test_motor_da_o_mesmo_texto_e_os_mesmos_avisos(self):
+        cru = com_d9_errado()
+        texto, avisos = m.build(cru)
+        self.assertIn("D3 UTI", texto)
+        self.assertIn("L99: dia de UTI estava D9, a conta dá D3 (admissão = D1) — corrigido", avisos)
+        self.assertIn("L99: ATB: estava D9, a conta dá D2 (início 30/12 = D0) — corrigido", avisos)
+        self.assertEqual(m.build(m.preparar(cru)[0]), (texto, avisos))
+
+    def test_preparar_de_novo_nao_muda_nada(self):
+        cru = com_d9_errado()
+        antes = copy.deepcopy(cru)
+        prep, avisos = m.preparar(cru)
+        self.assertEqual(len(avisos), 2)
+        self.assertEqual(prep["leitos"][0]["dia_uti"], "D3 UTI")
+        esperado = copy.deepcopy(prep)
+        self.assertEqual(m.preparar(prep), (esperado, avisos))
+        self.assertEqual(m.preparar(copy.deepcopy(prep)), (esperado, avisos))
+        self.assertEqual(cru, antes)  # o plantão de entrada não muda
+
+    def test_preparado_gravado_em_json_so_ganha_o_dia_de_uti(self):
+        cru = so_com_as_datas()
+        gravado = json.loads(json.dumps(m.preparar(cru)[0]))
+        self.assertEqual(chaves(gravado) - chaves(cru), {".leitos[0].dia_uti"})
+
+    def test_evolucao_do_plantao_cru_traz_os_dias(self):
+        texto = texto_do_word(gerar_docx.gerar_evolucoes, so_com_as_datas())
+        self.assertIn("D3 UTI", texto)
+        self.assertIn("ceftriaxona (D2, I: 30/12)", texto)
+
+    def test_ficha_do_plantao_cru_traz_os_dias(self):
+        texto = texto_do_word(ficha_cola.gerar, so_com_as_datas())
+        self.assertIn("D3 UTI", texto)
+        self.assertIn("(D2, I: 30/12)", texto)
+        self.assertNotIn("D?", texto)
 
 
 if __name__ == "__main__":

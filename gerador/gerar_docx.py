@@ -106,6 +106,7 @@ def rotulo_valor(p, linha, tam=None):
 
 # ── EVOLUÇÕES ────────────────────────────────────────────────────────────────
 def gerar_evolucoes(plantao, caminho):
+    plantao, _ = motor.preparar(plantao)  # cru ou preparado, os dias saem certos
     meta = plantao.get("meta", {})
     doc = Document(); base(doc)
     s = doc.sections[0]
@@ -181,7 +182,6 @@ def main():
         print("ERRO: leito(s) " + ", ".join(sem_ficha) + " sem o bloco `ficha` (gerador/schema-plantao.md). "
               "A ficha-cola antiga foi aposentada; monte o bloco e gere de novo.", file=sys.stderr)
         sys.exit(2)
-    plantao_original = plantao
     plantao, _ = motor.preparar(plantao)  # dias de ATB (início = D0) e de UTI (admissão = D1)
     import validar
     erros_v, avisos_v = validar.validar(plantao)
@@ -215,7 +215,7 @@ def main():
     else:
         print("AVISO: sem LibreOffice, o PDF da ficha-cola não foi gerado.", file=sys.stderr)
     print(evo); print(cola)
-    texto, avisos = motor.build(plantao_original)
+    texto, avisos = motor.build(plantao)
     avisos = sorted(avisos_v + avisos, key=lambda w: "ALERTA:" not in w)  # segurança no topo do Conferir
     (pasta / "evolucoes.txt").write_text(texto, encoding="utf-8")
     if avisos:

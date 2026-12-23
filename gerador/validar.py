@@ -19,7 +19,7 @@ Avisos (vão para o "Conferir"):
   - setas na Impressão; plano sem linha de Profilaxias; menos itens de plano que problemas na Impressão;
   - pendências fora de 3 a 7; mais de 3 alertas.
 
-Uso: python3 gerador/validar.py plantao.json   (o gerar_docx.py chama validar() sozinho, depois do motor.preparar)
+Uso: python3 gerador/validar.py plantao.json   (o gerar_docx.py chama validar() sozinho)
 """
 import json
 import re
@@ -452,7 +452,9 @@ def _coerencia(leito, ficha, L):
 
 
 def validar(plantao):
-    """Devolve (erros, avisos) do plantão inteiro."""
+    """Devolve (erros, avisos) do plantão inteiro, cru ou preparado. Os avisos da contagem dos dias não vêm aqui: são
+    do motor."""
+    plantao, _ = motor.preparar(plantao)
     erros, avisos = [], []
     meta = plantao.get("meta", {})
     for k in META_OBRIGATORIO:
@@ -479,7 +481,7 @@ def validar(plantao):
 
 def main():
     plantao = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-    plantao, avisos_dias = motor.preparar(plantao)  # como no gerar_docx: dia_uti pode vir de admissao_uti
+    plantao, avisos_dias = motor.preparar(plantao)  # para os avisos da contagem dos dias
     erros, avisos = validar(plantao)
     avisos = avisos_dias + avisos
     for e in erros:

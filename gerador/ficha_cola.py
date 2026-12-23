@@ -707,6 +707,7 @@ def sanear(doc):
 
 
 def gerar(plantao, caminho, cfg=None, folga=0.0):
+    plantao, _ = motor.preparar(plantao)  # cru ou preparado, os dias saem certos
     meta = plantao["meta"]
     doc = Document()
     st = doc.styles["Normal"]; st.font.name = FONTE; st.font.size = Pt(E.CORPO)
@@ -782,7 +783,7 @@ def ajustar(plantao, folga=E.FOLGA_MEDICAO):
 
 
 if __name__ == "__main__":
-    pl, _ = motor.preparar(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")))  # dias de ATB e de UTI
+    pl = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     cfg, nao_coube = ajustar(pl)
     gerar(pl, sys.argv[2], cfg)
     print(sys.argv[2])

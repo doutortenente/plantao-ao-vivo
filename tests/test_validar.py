@@ -23,6 +23,18 @@ class Validar(unittest.TestCase):
     def test_exemplo_passa_limpo(self):
         self.assertEqual(V.validar(EXEMPLO), ([], []))
 
+    def test_plantao_cru_e_preparado_dao_o_mesmo(self):
+        cru = copy.deepcopy(EXEMPLO)
+        leito = cru["leitos"][0]
+        del leito["dia_uti"]  # sai de `admissao_uti`
+        leito["laboratorio"] = "\n".join(leito["laboratorio"])  # texto com quebras de linha vale como lista
+        leito["conduta"][1] += " (revisar)"
+        preparado, _ = V.motor.preparar(cru)
+        erros, avisos = V.validar(cru)
+        self.assertEqual(erros, ["L99: \"(revisar)\" em `conduta`: dúvida vai para o Conferir, nunca para o bloco"])
+        self.assertEqual(V.validar(preparado), (erros, avisos))
+        self.assertNotIn("dia_uti", leito)  # validar não altera o plantão que recebe
+
     def test_campo_obrigatorio(self):
         erros, _ = com(lambda l, d: (l["ficha"].pop("lab"), l.pop("hd"), d["meta"].pop("data_prescricao")))
         self.assertIn("L99: falta `ficha.lab`", erros)

@@ -936,11 +936,26 @@ def _dia_uti(leito, data, L):
     return avisos
 
 
+class _Preparado(dict):
+    """O plantão preparado: um dict comum que se lembra dos avisos da contagem dos dias.
+
+    Os avisos ficam num atributo, e não numa chave, para não entrarem no JSON gravado. Sem eles, contar de novo um
+    texto já corrigido não acharia mais o D errado, e o aviso sumiria."""
+    avisos_dias = ()
+
+
 def preparar(payload):
-    """Cópia do plantão com os dias calculados (ATB e UTI). Devolve (plantao, avisos por leito 'Lxx: …').
+    """O plantão com os dias calculados (ATB e UTI), sem alterar o recebido. Devolve (plantao, avisos 'Lxx: …').
+
+    Preparar de novo não muda nada: o plantão que já saiu daqui volta ele mesmo, com os mesmos avisos. Por isso, quem
+    muda uma data e quer os dias recontados parte do plantão cru; o `copy.deepcopy` do preparado continua preparado.
+    Já o preparado refeito como dict comum (`dict()`, `.copy()`, ida e volta por JSON) é contado de novo: os dias saem
+    iguais, mas os avisos de D corrigido se perdem.
 
     Campos de texto em string (com quebras de linha) viram lista. Linha de ficha fora do formato
     [rótulo, [itens]] fica como está (o validar acusa)."""
+    if isinstance(payload, _Preparado):
+        return payload, list(payload.avisos_dias)
     dados = copy.deepcopy(payload)
     meta = dados.get("meta", {})
     data = _data(meta.get("data"))
@@ -993,10 +1008,13 @@ def preparar(payload):
                                   "conferir")
             if re.search(r"\(D\?,", t) and not checagens.suspenso(t):
                 avisos.append(f"{L}: \"D?\" não calculado em `{onde}`: {t[:70]}")
-    return dados, list(dict.fromkeys(avisos))
+    dados = _Preparado(dados)
+    dados.avisos_dias = tuple(dict.fromkeys(avisos))
+    return dados, list(dados.avisos_dias)
 
 
 def build(payload):
+    """(texto da evolução, avisos) do plantão, cru ou preparado; os ALERTA vêm primeiro."""
     payload, avisos_dias = preparar(payload)
     if "leitos" in payload:
         meta, leitos = payload.get("meta", {}), payload["leitos"]
