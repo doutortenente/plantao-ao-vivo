@@ -45,9 +45,6 @@ python3 gerador/gerar_admissao.py nota.txt saida/               # admissão (A4)
 python3 gerador/validar.py plantao.json                         # só validar
 ```
 
-A esteira (Airtable → GitHub Actions) foi desativada em 27/11/2026 e saiu do repositório em 23/12/2026: no GitHub
-roda só o CI dos testes.
-
 O que falta e os achados ainda não conferidos: `docs/PENDENTE.md`.
 
 ## Estrutura
@@ -89,7 +86,7 @@ gerador/
   requirements.txt
 extracao-web/                   página-artefato que lê os scans no navegador e exporta o JSON (ver README dela)
 sync/                           OneDrive ↔ Tijolão pelo rclone, rodado pelo Claude sob demanda (ver README dela)
-.github/workflows/              testes.yml (a cada push e PR; desde 27/11/2026 só os testes, sem processamento)
+.github/workflows/              testes.yml (a cada push e PR)
 .claude/agents/                 agentes do Claude Code para o plantão (extração e clínico)
 docs/superpowers/               desenhos e planos de implementação
 tests/                          motor, checagens, dias, janela, validar, conferir, gerador, página, doutrina…

@@ -123,4 +123,4 @@ Generated: 2026-11-29 | 117 files | ~256.9K tokens if all read
 2. n8n/exames/fluxo-exames-banco-de-resultados.json — 784 lines (~12.1K tokens)
 3. skills/sasi-ingest-export/scripts/build_passagem.py — 916 lines (~10.7K tokens)
 4. gerador/ficha_cola.py — 807 lines (~8.9K tokens)
-6. skills/controles-vitais-janela/references/amostras/prescricao-uti2-2026-06-21.md — 1421 lines (~6.7K tokens)
+5. skills/controles-vitais-janela/references/amostras/prescricao-uti2-2026-06-21.md — 1421 lines (~6.7K tokens)

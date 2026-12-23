@@ -51,8 +51,6 @@ exemplo e passa.
 
 - ~~Mandar 1 PDF real de laboratório, para calibrar o `labs.py`~~: o laboratório do plantão sai do site pelo leitor
   calibrado (exames-lab e exames-navegador). O `labs.py` só fica para PDF solto; calibrar se voltar a ser usado.
-- ~~Ligar a esteira (Airtable)~~: desativada em 27/11/2026 e retirada do repositório em 23/12/2026
-  (`docs/DECISOES.md`).
 - Apagar ou atualizar as skills da conta claude.ai com o mesmo nome das do repositório (`sasi-ingest-export`,
   `admissao-uti`), que competem com elas.
 - O `api/tokens.md` do design system se regenera ao abrir a página do artefato.
@@ -83,8 +81,7 @@ exemplo e passa.
   feita para □ (5,4 pt, da própria fonte) no exame e nas PENDÊNCIAS; o PDF não usa mais fonte reserva e a linha não
   quebra nas duas máquinas. Teste novo `GlifosDaFonte` (em `test_ficha_exame.py`) reprova qualquer caractere da
   ficha que a fonte do corpo não tenha. A folga extra nas linhas não foi preciso.
-  **27/11/2026:** a esteira `plantao.yml` saiu do repo; o CI roda só os testes do repositório, com LibreOffice, e
-  esses testes conferem a ficha em 1 folha.
+  **27/11/2026:** o CI roda os testes com LibreOffice, e esses testes conferem a ficha em 1 folha.
 - [ ] Imprimir 1 folha na impressora do plantão e olhar os cinzas (`PAPEL_CINZA_FAIXA` D0D0D0, `_SUB` E0E0E0,
   `_ZEBRA` EFEFEF em `gerador/estilo.py`). Se a zebra sumir no papel, escurecer ali.
 - [ ] Conferir num plantão real cheio: com o exame, a faixa de baixo ficou ~1 cm mais alta. No teste com um leito

@@ -7,8 +7,7 @@ evolucao_anterior.py — lê a evolução anterior (.docx ou .txt) e devolve, po
   plano_anterior        → o motor alerta droga que o plano mandou suspender e continua prescrita
   laboratorio_anterior  → o anterior da série "anterior -> atual" (labs.py)
   peso_kg, altura_cm    → o peso e a altura (linha "Peso:"), para o JSON do dia
-  nome                  → de quem é a evolução ("" se o cabeçalho não diz); `do_paciente` só entrega os dados acima
-                          quando o nome é o do mesmo paciente
+  nome                  → de quem é a evolução ("" se o cabeçalho não diz)
 
 Leitos: linha "LEITO 99 …" ou "02 - NOME" (formato da admissão). Seções pelos títulos do BRIEFING (e "Exame Físico
 Geral" da admissão). Leito sem exame físico reconhecido vira aviso: aí o Claude lê na mão.
@@ -34,7 +33,6 @@ ANTES_DO_NOME = re.compile(r"""(?:
   | d\s?\?
   | [mf]\b(?=\s*(?:[–—,;|·/()]|-\s|$))
 )*""", re.I | re.X)
-CONECTIVOS = {"DA", "DE", "DO", "DAS", "DOS"}  # o "E" fica de fora: pode ser inicial
 SECOES = {
     "exame_fisico": re.compile(r"^exame fisico( geral)?$"),
     "plano_anterior": re.compile(r"^plano terapeutico( e condutas)?$"),
@@ -42,7 +40,8 @@ SECOES = {
 }
 # linha que o motor acrescenta ao Laboratório: é conta, não resultado de exame
 CONTA_DO_MOTOR = re.compile(r"^CLCR \(Cockcroft-Gault\):")
-# linha "Peso:" que o motor põe no bloco; a de antes de 23/12/2026 traz "(fonte, data)" depois do kg, que se larga
+# linha "Peso:" que o motor põe no bloco de sinais vitais; a de antes de 23/12/2026 traz "(fonte, data)" depois do kg,
+# que se larga. Dentro do exame, do plano e do laboratório, linha que começa com "Peso:" é texto dele e é copiada
 PESO = re.compile(r"(?:^|\|\s*)Peso:\s*(\d+(?:,\d+)?)\s*kg(?:\s*\([^)]*\))?"
                   r"(?:\s*\|\s*Altura:\s*(\d+(?:,\d+)?)\s*cm)?")
 
@@ -102,7 +101,7 @@ def ler(linhas):
             continue
         if atual is None:
             continue
-        mp = PESO.search(linha.strip())
+        mp = None if secao else PESO.search(linha.strip())
         if mp:
             leitos[atual]["peso_kg"] = _numero(mp.group(1))
             if mp.group(2):
@@ -124,47 +123,6 @@ def ler(linhas):
     if not leitos:
         avisos.append("nenhum leito reconhecido na evolução anterior (cabeçalho 'LEITO XX' ou 'XX - NOME')")
     return leitos, avisos
-
-
-def _pedacos(nome):
-    """(pedaços com 3 letras ou mais, na ordem; pedaços curtos: iniciais e "SA"), sem acento nem conectivo."""
-    todos = [p for p in re.findall(r"[A-Z]+", _norm(nome or "").upper()) if p not in CONECTIVOS]
-    return [p for p in todos if len(p) >= 3], {p for p in todos if len(p) < 3}
-
-
-def _situacao(nome_a, nome_b):
-    longos_a, curtos_a = _pedacos(nome_a)
-    longos_b, curtos_b = _pedacos(nome_b)
-    if not longos_a or not longos_b:
-        return "sem_nome"
-    if longos_a == longos_b and curtos_a == curtos_b:
-        return "mesmo"
-    if not set(longos_a) & set(longos_b):
-        return "outro"
-    menor, curtos, maior, curtos_maior = longos_a, curtos_a, longos_b, curtos_b
-    if (len(longos_b), len(curtos_b)) < (len(longos_a), len(curtos_a)):
-        menor, curtos, maior, curtos_maior = longos_b, curtos_b, longos_a, curtos_a
-    if len(menor) < 2 or [p for p in maior if p in menor] != menor:
-        return "duvida"
-    # cada inicial do nome mais curto abrevia um pedaço do mais longo que ainda não casou; senão é outro nome do meio
-    sobra = (set(maior) - set(menor)) | curtos_maior
-    casa = all(c in curtos_maior or (len(c) == 1 and any(p.startswith(c) for p in sobra)) for c in curtos)
-    return "mesmo" if casa else "duvida"
-
-
-def do_paciente(registro, nome, confirmado=None):
-    """(o que pode ser copiado do registro de `ler`, situacao): o registro só sai se o paciente é o mesmo; senão, {}.
-
-    situacao, tirada do nome e nunca do leito:
-      "mesmo"     nomes iguais, ou o mais curto cabe inteiro no mais longo, com 2 pedaços ou mais, na mesma ordem
-      "outro"     nenhum pedaço em comum
-      "duvida"    coincidem só em parte
-      "sem_nome"  um dos dois não tem nome legível
-    confirmado: True (alguém conferiu) libera "duvida" e "sem_nome", nunca "outro"; False é sempre "outro"."""
-    situacao = "outro" if confirmado is False else _situacao(registro.get("nome"), nome)
-    if confirmado and situacao != "outro":
-        situacao = "mesmo"
-    return (registro if situacao == "mesmo" else {}), situacao
 
 
 def main():

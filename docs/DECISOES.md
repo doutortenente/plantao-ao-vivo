@@ -96,19 +96,13 @@ Origem: `doutortenente/claude-workspace`. O que estava desatualizado ou errado e
 8. `gerador/entrega.py`: versão anterior em `historico/`, diff por leito e rascunho do chat em `mensagem.md`.
 9. Admissão em arquivo testado (`gerador/gerar_admissao.py`, A4).
 10. CI (`.github/workflows/testes.yml`): testes e o exemplo gerado e conferido a cada push e PR.
-11. Esteira etapa 3 (retirada do repositório em 23/12/2026): lia os scans com a API do Claude, montava o JSON do
-    leito e devolvia no Airtable a ficha-cola, o rascunho e o "Conferir".
-    - As PENDÊNCIAS que a esteira imprime são só as ordens escritas na prescrição: texto que o modelo escrevesse não
-      vai para o papel sem revisão.
-    - O balanço sai pela coluna impressa da folha.
-    - O log do Actions (repositório público) só tem contagens.
-12. Página `extracao-web`, republicada no mesmo link:
+11. Página `extracao-web`, republicada no mesmo link:
     - conta pelas células;
     - usa os limiares do motor;
     - tira as marcas de dúvida do bloco;
     - exporta o JSON do plantão;
     - tem teste que compara a página com o motor.
-13. `tests/test_doutrina.py`: docs, skills e a página não podem contradizer o BRIEFING nem o motor.
+12. `tests/test_doutrina.py`: docs, skills e a página não podem contradizer o BRIEFING nem o motor.
 
 Revisão adversarial das etapas 1 a 8, com cada achado reproduzido antes de corrigir: commit
 `fix(motor): corrige os achados da revisão adversarial`.
@@ -124,9 +118,6 @@ Cada achado foi reproduzido antes de corrigir e ganhou teste (commit `fix(revisa
   AINH, Pip/Tazo, SMX-TMP, Enoxa, HBPM, Flagyl, Dalacin, Fentanest, Ceftriaxone.
 - Motor: "1.450" no rodapé = 1450 ml; janela "24h" e "24 horas" é conferida; vital só com máx/mín é conferido
   contra o limiar.
-- Esteira: foto no lugar do PDF, página de outro paciente e folha ou prescrição faltando = erro (status
-  "falhou"). Ficha reprovada na conferência não volta para o Airtable. O disparo precisa da opção "enviado" no
-  Status, que ainda não existe na tabela.
 
 ## Formato de entrega da evolução (02/11/2026)
 

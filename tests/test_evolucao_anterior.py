@@ -86,6 +86,21 @@ Peso: 81 kg (balança, leito, 30/10/2026) | Altura: 160 cm
         for l in leitos.values():
             self.assertNotIn("peso", l)
 
+    def test_linha_que_comeca_com_peso_no_exame_e_no_plano_nao_some(self):  # revisão de 23/12/2026
+        texto = """LEITO 11 — FULANA
+Sinais vitais + balanço 24 h:
+Peso: 82 kg | Altura: 160 cm
+Exame físico:
+Peso: 82 kg, edema 3+/4+ em MMII
+Plano terapêutico e Condutas:
+Peso: 82 kg (ganho de 6 kg): furosemida 40 mg EV; suspendo Tramal
+"""
+        leitos, _ = EA.ler(texto.splitlines())
+        self.assertEqual(leitos["11"]["exame_fisico"], ["Peso: 82 kg, edema 3+/4+ em MMII"])
+        self.assertEqual(leitos["11"]["plano_anterior"],
+                         ["Peso: 82 kg (ganho de 6 kg): furosemida 40 mg EV; suspendo Tramal"])
+        self.assertEqual((leitos["11"]["peso_kg"], leitos["11"]["altura_cm"]), (82, 160))
+
     def test_formato_da_admissao_e_varios_leitos(self):
         texto = """02 - FULANO FICTÍCIO
 ADMISSÃO UTI 2 - 10-10-26
@@ -124,53 +139,6 @@ Impressão / Problemas ativos:
             arq.write_bytes("LEITO 05\nExame físico:\nBEG\n".encode("utf-8-sig"))
             linhas = EA.linhas_do_arquivo(arq)
         self.assertEqual(linhas[0], "LEITO 05")
-
-
-class MesmoPaciente(unittest.TestCase):
-    """O leito troca de dono: só se copia da evolução anterior com o paciente conferido pelo nome."""
-
-    def confere(self, situacao, anterior, hoje, confirmado=None):
-        registro = {"nome": anterior, "exame_fisico": ["Neurológico: RASS 0."]}
-        dados, achada = EA.do_paciente(registro, hoje, confirmado)
-        self.assertEqual(achada, situacao)
-        self.assertEqual(dados.get("exame_fisico"), ["Neurológico: RASS 0."] if situacao == "mesmo" else None)
-        if situacao != "mesmo":
-            self.assertEqual(dados, {})
-
-    def test_mesmo_paciente(self):
-        for a, b in (("MARIA SILVA", "MARIA SILVA"), ("MARIA", "Maria"),
-                     ("JOÃO S. PEREIRA", "Joao Silva Pereira"), ("ANTONIO DOS SANTOS LIMA", "ANTONIO SANTOS LIMA"),
-                     ("MARIA J. SILVA", "MARIA SILVA"), ("JOSE SOUZA E LIMA", "JOSE SOUZA LIMA"),
-                     ("MARIA SILVA", "MARIA JOSE SILVA")):  # limite: só pelo nome não há como distinguir
-            with self.subTest(f"{a} x {b}"):
-                self.confere("mesmo", a, b)
-                self.confere("mesmo", b, a)
-
-    def test_nome_que_coincide_so_em_parte_fica_em_duvida(self):
-        for a, b in (("MARIA APARECIDA DA SILVA", "MARIA JOSE DA SILVA"), ("JOSE SILVA", "PEDRO SILVA"),
-                     ("MARIA J. SILVA", "MARIA APARECIDA SILVA"), ("MARIA", "MARIA SILVA"),
-                     ("MARIA S. SILVA", "MARIA APARECIDA SILVA"),  # o S. não é o Silva que já casou
-                     ("MARIA E. SILVA", "MARIA APARECIDA SILVA"), ("MARIA J. SILVA", "MARIA A. SILVA"),
-                     ("JOSE SA", "JOSE LI"), ("MARIA SA SILVA", "MARIA LI SILVA"),
-                     ("MARIA JOSE SILVA", "JOSE MARIA SILVA")):
-            with self.subTest(f"{a} x {b}"):
-                self.confere("duvida", a, b)
-                self.confere("duvida", b, a)
-
-    def test_outro_paciente_e_sem_nome(self):
-        self.confere("outro", "JOSE PEREIRA", "MARIA INVENTADA")
-        self.confere("outro", "ANTONIO DOS SANTOS", "MARIA DOS ANJOS")  # conectivo não casa
-        for a, b in (("", "MARIA SILVA"), ("MARIA SILVA", ""), ("MARIA SILVA", None), ("X", "MARIA SILVA")):
-            with self.subTest(f"{a} x {b}"):
-                self.confere("sem_nome", a, b)
-
-    def test_confirmacao_explicita(self):
-        self.confere("mesmo", "JOSE SILVA", "PEDRO SILVA", True)
-        self.confere("mesmo", "", "MARIA SILVA", True)
-        self.confere("outro", "JOSE PEREIRA", "MARIA INVENTADA", True)
-        for a, b in (("MARIA SILVA", "MARIA SILVA"), ("JOSE SILVA", "PEDRO SILVA"), ("", "MARIA SILVA")):
-            with self.subTest(f"{a} x {b}"):
-                self.confere("outro", a, b, False)  # homônimo
 
 
 if __name__ == "__main__":

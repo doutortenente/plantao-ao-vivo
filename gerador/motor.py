@@ -12,7 +12,7 @@ O plantão e o leito
   - compute_leito(leito, meta) -> dict: as contas de um leito do plantão preparado (as seções da evolução, as células
     da grade, peso e altura do cabeçalho da ficha-cola, avisos).
   - compactar(linhas): as linhas de sinais vitais + balanço como a evolução imprime.
-Data e hora da folha: ler_data, ler_hora, por_hora, chaves_fora_de_hora.
+Data e hora da folha: ler_data, por_hora, chaves_fora_de_hora.
 Vocabulário da folha: classify, AGREGADO, ORDEM_VITAIS.
 Módulos: bic (bombas), labs (leitura de laudo) e peso (peso, idade e sexo). Neles, use só os nomes sem "_".
 """
@@ -24,4 +24,4 @@ import bic  # noqa: E402,F401
 import labs  # noqa: E402,F401
 import peso  # noqa: E402,F401
 from build_passagem import (AGREGADO, ORDEM_VITAIS, build, chaves_fora_de_hora, classify,  # noqa: E402,F401
-                            compactar, compute_leito, ler_data, ler_hora, por_hora, preparar)
+                            compactar, compute_leito, ler_data, por_hora, preparar)
