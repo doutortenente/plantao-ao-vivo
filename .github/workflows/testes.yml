@@ -1,5 +1,4 @@
 # Testes do repositório a cada push e PR (com LibreOffice, para os testes de PDF).
-# No GitHub não roda processamento (27/11/2026): sem exemplo de ponta a ponta.
 # Times New Roman não existe no runner: o LibreOffice usa a Liberation Serif (mesma métrica).
 name: testes
 
