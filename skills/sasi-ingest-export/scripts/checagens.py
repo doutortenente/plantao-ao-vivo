@@ -3,11 +3,10 @@
 checagens.py — cruzamentos de segurança da prescrição (rodam dentro do motor, build_passagem.py).
 
 Não mudam nada no texto: cada achado vira aviso "ALERTA: …", que sai no topo do "Conferir" e no chat.
-  1. Alergia × prescrição (pelo grupo de alergia; penicilina × cefalosporina/carbapenêmico como reação cruzada).
+  1. Alergia × prescrição (pela classe da droga; penicilina × cefalosporina/carbapenêmico como reação cruzada).
   2. Sem profilaxia de TEV nem anticoagulação, e o plano não justifica (contraindicação, plaquetopenia,
      sangramento, deambulando…). A linha "Profilaxias: TEV …" do plano sozinha não dispensa o alerta.
-  3. Duplicidade: dois IBP, dois anticoagulantes, ou a mesma droga em dois itens da ficha (salvo a que a lista marca
-     com `repete`: antiemético e bomba com resgate).
+  3. Duplicidade: dois IBP, dois anticoagulantes, ou a mesma droga em dois itens da ficha.
   4. Droga que o plano anterior mandou suspender e continua prescrita (precisa de `plano_anterior`). Lê por oração:
      "suspendo X e mantenho Y" só suspende X; "não suspender X", "se sangrar, suspender X" e "avaliar suspensão"
      não contam.
@@ -16,17 +15,93 @@ Item ACM ("a critério médico": bloco ACM ou "ACM" no item) é a princípio sus
 uso para TEV, duplicidade e suspenso-no-plano (Clexane prescrito + Xarelto ACM não são 2 anticoagulantes); para alergia
 conta, porque pode ser dado.
 
-Os nomes e o grupo de alergia de cada droga vêm da lista de drogas (drogas.py). Droga fora dela não é checada.
-Alergia escrita como classe ("AINE", "sulfa", "beta-lactâmico", "fluoroquinolona", "anti-inflamatório") também vale
-(ALERGIA_CLASSE).
+O dicionário abaixo é a única fonte: marca e genérico → classe. Droga fora dele não é checada.
+Para acrescentar: uma linha em DROGAS. Alergia escrita como classe ("AINE", "sulfa", "beta-lactâmico",
+"fluoroquinolona", "anti-inflamatório") também vale (ALERGIA_CLASSE).
 """
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bic  # noqa: E402
-from drogas import DROGAS, sem_acento as _sem_acento  # noqa: E402
+
+# genérico: (classe, marcas e grafias que também identificam a droga)
+DROGAS = {
+    "dipirona": ("dipirona", ["novalgina", "metamizol", "anador", "lisador", "buscopan composto"]),
+    "paracetamol": ("paracetamol", ["tylenol", "acetaminofeno"]),
+    # penicilinas
+    "penicilina": ("penicilina", ["benzetacil", "penicilina cristalina", "benzilpenicilina", "penicilina g", "pnc"]),
+    "amoxicilina": ("penicilina", ["clavulin", "amoxil", "amox/clav", "amoxi/clav", "amoxicilina-clavulanato"]),
+    "ampicilina": ("penicilina", ["unasyn", "ampi-sulbactam", "ampi/sulbactam", "ampicilina-sulbactam"]),
+    "oxacilina": ("penicilina", []),
+    "piperacilina": ("penicilina", ["tazocin", "piperacilina-tazobactam", "pip-tazo", "pip/tazo", "piptazo",
+                                    "pipetazo"]),
+    # cefalosporinas
+    "cefalotina": ("cefalosporina", ["keflin"]),
+    "cefazolina": ("cefalosporina", ["kefazol"]),
+    "cefalexina": ("cefalosporina", ["keflex"]),
+    "cefuroxima": ("cefalosporina", ["zinacef"]),
+    "ceftriaxona": ("cefalosporina", ["rocefin", "triaxin", "ceftriaxone"]),
+    "cefotaxima": ("cefalosporina", ["claforan"]),
+    "ceftazidima": ("cefalosporina", ["fortaz"]),
+    "cefepima": ("cefalosporina", ["maxcef", "cefepime"]),
+    "ceftarolina": ("cefalosporina", ["zinforo"]),
+    "ceftazidima-avibactam": ("cefalosporina", ["torgena"]),
+    # carbapenêmicos
+    "meropenem": ("carbapenemico", ["meronem", "mero"]),
+    "imipenem": ("carbapenemico", ["tienam"]),
+    "ertapenem": ("carbapenemico", ["invanz"]),
+    # outros ATB
+    "sulfametoxazol": ("sulfonamida", ["bactrim", "trimetoprima", "smx-tmp", "smx/tmp", "smx+tmp", "smz-tmp", "smt-tmp"]),
+    "ciprofloxacino": ("quinolona", ["cipro"]),
+    "levofloxacino": ("quinolona", ["levaquin", "tavanic"]),
+    "moxifloxacino": ("quinolona", ["avalox"]),
+    "azitromicina": ("macrolideo", ["zitromax"]),
+    "claritromicina": ("macrolideo", ["klaricid"]),
+    "vancomicina": ("glicopeptideo", ["vancocina"]),
+    "metronidazol": ("nitroimidazol", ["flagyl"]),
+    "clindamicina": ("lincosamida", ["dalacin"]),
+    "teicoplanina": ("glicopeptideo", ["targocid"]),
+    "gentamicina": ("aminoglicosideo", []),
+    "amicacina": ("aminoglicosideo", []),
+    "polimixina": ("polimixina", ["polimixina b"]),
+    "linezolida": ("oxazolidinona", ["zyvox"]),
+    # AINEs
+    "cetoprofeno": ("aine", ["profenid"]),
+    "ibuprofeno": ("aine", ["alivium"]),
+    "diclofenaco": ("aine", ["voltaren", "cataflam"]),
+    "tenoxicam": ("aine", ["tilatil"]),
+    "cetorolaco": ("aine", ["toragesic", "ketorolaco"]),
+    "parecoxibe": ("aine", ["bextra"]),
+    "nimesulida": ("aine", []),
+    "acido acetilsalicilico": ("aine", ["aas", "aspirina"]),
+    # opioides
+    "morfina": ("opioide", ["dimorf"]),
+    "fentanil": ("opioide", ["fentanila", "fentanest"]),
+    "tramadol": ("opioide", ["tramal"]),
+    "metadona": ("opioide", ["mytedom"]),
+    "oxicodona": ("opioide", ["oxycontin"]),
+    "codeina": ("opioide", []),
+    "meperidina": ("opioide", ["dolantina"]),
+    "nalbufina": ("opioide", ["nubain"]),
+    "remifentanil": ("opioide", ["ultiva"]),
+    "sufentanil": ("opioide", ["sufenta"]),
+    # IBP e anticoagulantes (duplicidade e TEV)
+    "pantoprazol": ("ibp", ["pantozol"]),
+    "omeprazol": ("ibp", ["losec"]),
+    "esomeprazol": ("ibp", ["nexium"]),
+    "lansoprazol": ("ibp", []),
+    "enoxaparina": ("anticoagulante", ["clexane", "enoxa", "hbpm"]),
+    "heparina": ("anticoagulante", ["hnf", "liquemine"]),
+    "fondaparinux": ("anticoagulante", ["arixtra"]),
+    "dalteparina": ("anticoagulante", ["fragmin"]),
+    "rivaroxabana": ("anticoagulante", ["xarelto"]),
+    "apixabana": ("anticoagulante", ["eliquis"]),
+    "dabigatrana": ("anticoagulante", ["pradaxa"]),
+    "varfarina": ("anticoagulante", ["marevan"]),
+}
 
 # como a alergia pode vir escrita (sem acento, minúsculo, "β" = "beta") → classes que ela cobre
 ALERGIA_CLASSE = (
@@ -65,7 +140,12 @@ SO_LISTA = re.compile(r"\([^)]*\)|\d+[.,]?\d*|\b(mg|g|mcg|ui|ml|ev|vo|sc|im|sne|
 HEPARINA_SELO = re.compile(r"selo|lock|cateter|heparinizad|flush|permeabil")
 
 
-_TERMOS = sorted(((t, g) for g, d in DROGAS.items() for t in (g, *d.nomes)), key=lambda x: -len(x[0]))
+def _sem_acento(txt):
+    return "".join(c for c in unicodedata.normalize("NFD", str(txt).lower()) if unicodedata.category(c) != "Mn")
+
+
+_TERMOS = sorted(((_sem_acento(t), g) for g, (_, marcas) in DROGAS.items() for t in [g] + marcas),
+                 key=lambda x: -len(x[0]))
 
 
 def _termos_em(s):
@@ -86,8 +166,7 @@ def drogas_em(texto):
 def droga_antes(texto, pos, alcance=60):
     """Genérico citado mais perto antes da posição `pos` (até `alcance` caracteres) na MESMA oração, ou None.
     A oração começa depois do último ";", "+" ou ", " fora de parênteses: "Ceftriaxona (D5) + Metronidazol (D3)"
-    não atribui o D3 à ceftriaxona. Droga que a lista marca com `conta_dia=False` (bomba, antiemético, proteção
-    gástrica) não entra: "Tazocin com noradrenalina em desmame (D3)" fala do Tazocin."""
+    não atribui o D3 à ceftriaxona."""
     s = _sem_acento(texto)
     inicio, prof = 0, 0
     for i in range(pos - 1, -1, -1):
@@ -99,8 +178,7 @@ def droga_antes(texto, pos, alcance=60):
         elif prof == 0 and (c in ";+·" or (c == "," and s[i + 1:i + 2] == " ")):
             inicio = i + 1
             break
-    perto = [(m.end() + inicio, g) for m, g in _termos_em(s[inicio:pos])
-             if pos - (m.end() + inicio) <= alcance and DROGAS[g].conta_dia]
+    perto = [(m.end() + inicio, g) for m, g in _termos_em(s[inicio:pos]) if pos - (m.end() + inicio) <= alcance]
     return max(perto)[1] if perto else None
 
 
@@ -247,9 +325,9 @@ def checar(leito):
             if re.search(rx, alergia):
                 classes |= cls
         for g in drogas_em(alergia):
-            classes.add(DROGAS[g].grupo)
+            classes.add(DROGAS[g][0])
         for g in com_acm:
-            cls = DROGAS[g].grupo
+            cls = DROGAS[g][0]
             if cls in classes:
                 alertas.append(f"ALERTA: alergia a {escrita} e {g} prescrito ({cls})")
             elif any(cls in CRUZADA.get(c, ()) for c in classes):
@@ -258,12 +336,12 @@ def checar(leito):
 
     # 2. TEV
     # selo de cateter com heparina não é profilaxia
-    tem_anticoag = any(DROGAS[g].grupo == "anticoagulante" for t in textos for g in prescritas_em(t)
+    tem_anticoag = any(DROGAS[g][0] == "anticoagulante" for t in textos for g in prescritas_em(t)
                        if not (g == "heparina" and HEPARINA_SELO.search(_sem_acento(t))))
     tem_mecanica = any(MECANICA_TEV.search(_sem_acento(t)) for t in textos)
     # justificativa só vale se a mesma oração não prescreve a profilaxia ("TEV: Enoxaparina 40 mg até deambular")
     justificado = any(re.search(r"\btev\b", o) and SEM_TEV_JUSTIFICADO.search(o)
-                      and not any(DROGAS[g].grupo == "anticoagulante" for g in drogas_em(o))
+                      and not any(DROGAS[g][0] == "anticoagulante" for g in drogas_em(o))
                       for c in lista(leito.get("conduta")) for o in re.split(r"[;.]", _sem_acento(c)))
     if not (tem_anticoag or tem_mecanica or justificado):
         alertas.append("ALERTA: sem profilaxia de TEV nem anticoagulação prescrita, e o plano não diz por quê")
@@ -275,10 +353,10 @@ def checar(leito):
         for g in gs:
             contagem[g] = contagem.get(g, 0) + 1
     for g, n in contagem.items():
-        if n > 1 and not DROGAS[g].repete:
+        if n > 1:
             alertas.append(f"ALERTA: {g} aparece em {n} itens da prescrição")
     for cls, nome in (("ibp", "IBP"), ("anticoagulante", "anticoagulante")):
-        gs = [g for g in contagem if DROGAS[g].grupo == cls]
+        gs = [g for g in contagem if DROGAS[g][0] == cls]
         if len(gs) > 1:
             alertas.append(f"ALERTA: dois {nome} prescritos ({', '.join(gs)})")
 

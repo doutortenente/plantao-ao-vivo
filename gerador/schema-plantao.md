@@ -75,12 +75,10 @@ Campo sem fonte → omitido. Ilegível → `"?"` dentro da série.
 ```
 
 Cruzamentos de segurança (`skills/sasi-ingest-export/scripts/checagens.py`, rodam no motor): alergia × prescrição
-pelo grupo de alergia, falta de profilaxia de TEV (só o plano que diz por quê — contraindicação, plaquetopenia,
-sangramento — dispensa o alerta), duplicidade (IBP, anticoagulante, mesma droga em dois itens, salvo a
-que a lista marca com `repete`: antiemético e bomba com resgate) e droga suspensa no `plano_anterior` (lido por oração:
-"não suspender" e "se sangrar, suspender" não contam). Item suspenso não conta como prescrito. Saem como `ALERTA:` no
-topo do "Conferir". Droga fora da lista de drogas (`drogas.py`, na mesma pasta) não é checada: acrescente lá uma linha,
-com a fonte e as marcas que o começo do arquivo explica.
+pela classe da droga, falta de profilaxia de TEV (só o plano que diz por quê — contraindicação, plaquetopenia,
+sangramento — dispensa o alerta), duplicidade (IBP, anticoagulante, mesma droga em dois itens) e droga suspensa no
+`plano_anterior` (lido por oração: "não suspender" e "se sangrar, suspender" não contam). Item suspenso não conta como
+prescrito. Saem como `ALERTA:` no topo do "Conferir". Droga fora do dicionário `DROGAS` não é checada: acrescente lá.
 
 O D do ATB é escrito em todos os textos do leito (terapias, plano, evolução, impressão, ficha); "(D3)" sem a data de
 início não é recalculado, mas vira aviso se divergir da conta, e "D?" que sobra vai para o "Conferir". Trecho que diz

@@ -8,10 +8,8 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-sys.path.insert(0, str(RAIZ / "gerador"))
 import build_passagem as motor  # noqa: E402
 import checagens as C  # noqa: E402
-import validar  # noqa: E402
 
 EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
 
@@ -312,111 +310,3 @@ class CondicaoNoItem(unittest.TestCase):
     def test_duplicidade_de_verdade_continua(self):
         self.assertIn("dipirona aparece em 2 itens", self.com(["Novalgina (dipirona) 1 g EV 6/6 h", "Dipirona 1 g EV SN"]))
 
-
-def alertas_da_geracao(mudar):
-    """Os ALERTA do exemplo com uma mudança, pelo caminho inteiro da geração sem o Word: preparar, validar, motor."""
-    plantao = copy.deepcopy(EXEMPLO)
-    mudar(plantao["leitos"][0])
-    plantao, _ = motor.preparar(plantao)
-    erros, _ = validar.validar(plantao)
-    if erros:
-        raise AssertionError(erros)
-    return [a for a in motor.build(plantao)[1] if "ALERTA:" in a]
-
-
-def prescrever(l, rotulo, *itens):
-    l["ficha"]["sistemas"].append([rotulo, list(itens)])
-
-
-class ListaUnicaDeDrogas(unittest.TestCase):
-    """Plasil, Zofran e as drogas de bomba não estavam na lista das checagens: a alergia passava calada."""
-
-    def test_alergia_a_antiemetico_e_a_droga_de_bomba(self):
-        # o exemplo já traz Zofran (ondansetrona) no SN e a bomba de Hyponor
-        def plasil(l):
-            prescrever(l, "TGI", "Plasil 10 mg EV 8/8 h")
-
-        def dormonid(l):
-            l["infusoes_continuas"].append({"droga": "Dormonid", "ampolas": 3, "diluente_ml": 120, "ml_h": 4})
-        for alergia, mudar, droga in (("Plasil", plasil, "metoclopramida"),
-                                      ("Metoclopramida", plasil, "metoclopramida"),
-                                      ("Zofran", None, "ondansetrona"), ("Ondansetrona", None, "ondansetrona"),
-                                      ("Midazolam", dormonid, "midazolam"), ("Dormonid", dormonid, "midazolam"),
-                                      ("Noradrenalina", None, "noradrenalina")):
-            def com(l, a=alergia, m=mudar):
-                l["alergia"] = a
-                if m:
-                    m(l)
-            with self.subTest(alergia):
-                self.assertEqual(alertas_da_geracao(com),
-                                 [f"L99: ALERTA: alergia a {alergia} e {droga} prescrito ({droga})"])
-
-    def test_alergia_a_plasil_nao_alerta_com_zofran(self):
-        self.assertEqual(alertas_da_geracao(lambda l: l.__setitem__("alergia", "Plasil")), [])
-
-    def test_fixo_mais_resgate_da_droga_nova_nao_e_duplicidade(self):
-        def zofran_fixo(l):
-            prescrever(l, "TGI", "Zofran (ondansetrona) 8 mg EV 8/8 h")
-
-        def dormonid(l):
-            l["infusoes_continuas"].append({"droga": "midazolam", "ampolas": 3, "diluente_ml": 120, "ml_h": 4})
-            prescrever(l, "SN", "Dormonid 5 mg EV SN")
-        self.assertEqual(alertas_da_geracao(zofran_fixo), [])
-        self.assertEqual(alertas_da_geracao(dormonid), [])
-
-    def test_fentanil_em_bomba_mais_resgate_continua_alertando(self):
-        def mudar(l):
-            l["infusoes_continuas"].append({"droga": "fentanil", "ampolas": 5, "diluente_ml": 0, "ml_h": 1})
-            prescrever(l, "SN", "Fentanil 50 mcg EV SN")
-        self.assertEqual(alertas_da_geracao(mudar), ["L99: ALERTA: fentanil aparece em 2 itens da prescrição"])
-
-    def test_rabeprazol_conta_como_ibp(self):
-        def mudar(l):
-            l["ficha"]["sistemas"][0] = ["TGI", ["Omeprazol 40 mg EV 1x/dia"]]
-            prescrever(l, "TGI", "Rabeprazol 20 mg VO 1x/dia")
-        self.assertEqual(alertas_da_geracao(mudar), ["L99: ALERTA: dois IBP prescritos (omeprazol, rabeprazol)"])
-
-    def test_droga_citada_depois_da_condicao_do_plasil_nao_duplica(self):
-        def mudar(l):
-            prescrever(l, "ANALGESIA", "Tramal (tramadol) 100 mg EV 8/8 h")
-            prescrever(l, "SN", "Plasil 10 mg EV se náusea refratária a tramadol")
-        self.assertEqual(alertas_da_geracao(mudar), [])
-
-    def test_lista_de_suspensos_atravessa_a_droga_nova(self):
-        def mudar(l):
-            l["plano_anterior"] = ["1. Suspendo Tramal, Plasil e Clexane."]
-            prescrever(l, "ANALGESIA", "Tramal (tramadol) 100 mg EV 8/8 h")
-        self.assertEqual(sorted(alertas_da_geracao(mudar)), [
-            "L99: ALERTA: o plano anterior mandou suspender enoxaparina e ele continua na prescrição",
-            "L99: ALERTA: o plano anterior mandou suspender tramadol e ele continua na prescrição"])
-
-    def test_droga_nova_suspensa_no_plano_anterior_e_ainda_prescrita(self):
-        # como já era com fentanil e morfina
-        self.assertEqual(
-            alertas_da_geracao(lambda l: l.__setitem__("plano_anterior", ["1. Suspendo noradrenalina."])),
-            ["L99: ALERTA: o plano anterior mandou suspender noradrenalina e ele continua na prescrição"])
-
-    def test_dia_de_antibiotico_continua_do_antibiotico(self):
-        # bomba, antiemético e proteção gástrica não têm D: o "(D3)" segue conferido com o Tazocin, que a conta dá D2
-        for texto in ("Tazocin com noradrenalina em desmame (D3)", "Tazocin com Plasil (D3)",
-                      "Tazocin com ranitidina (D3)", "Tazocin com famotidina (D3)",
-                      "Tazocin e rabeprazol mantidos (D3)"):
-            with self.subTest(texto):
-                plantao = copy.deepcopy(EXEMPLO)
-                plantao["leitos"][0]["conduta"].append(f"5. {texto}.")
-                avisos = motor.preparar(plantao)[1]
-                self.assertEqual(len(avisos), 1, avisos)
-                self.assertIn("mas a conta dá D2 para piperacilina: conferir", avisos[0])
-
-    def test_nora_que_informou_a_alergia_nao_e_noradrenalina(self):
-        # o exemplo tem a bomba de Hyponor; "nora" só vale como nome de bomba
-        for alergia in ("Dipirona, segundo a nora", "Nega alergias (informado pela nora)"):
-            with self.subTest(alergia):
-                self.assertEqual(alertas_da_geracao(lambda l, a=alergia: l.__setitem__("alergia", a)), [])
-
-    def test_bomba_escrita_nora_cruza_com_a_alergia(self):
-        def mudar(l):
-            l["alergia"] = "Noradrenalina"
-            l["infusoes_continuas"][0]["droga"] = "nora"
-        self.assertEqual(alertas_da_geracao(mudar),
-                         ["L99: ALERTA: alergia a Noradrenalina e noradrenalina prescrito (noradrenalina)"])

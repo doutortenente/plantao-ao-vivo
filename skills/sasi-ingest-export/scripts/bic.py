@@ -8,9 +8,9 @@ para UTI". Apresentação (massa e volume por ampola), unidade de dose, teto e a
 As contas (`concentracao`, `dose`, casas decimais) são as funções `conc`, `doseDe` e `casas` do app, em Python.
 Mudou no app, muda aqui (e os testes em tests/test_bic.py usam o autoteste do app como gabarito).
 
-O que é deste repositório (não do app): os outros nomes (marcas vistas nas prescrições da Beneficência), que vêm da
-lista de drogas (drogas.py), o grupo da ficha-cola (DVA, SEDAÇÃO, BNM) e a regra de que a dose sai da diluição
-PRESCRITA (ampolas + diluente), nunca de uma diluição padrão suposta.
+O que é deste repositório (não do app): os apelidos (marcas vistas nas prescrições da Beneficência), o grupo da
+ficha-cola (DVA, SEDAÇÃO, BNM) e a regra de que a dose sai da diluição PRESCRITA (ampolas + diluente), nunca de uma
+diluição padrão suposta.
 
 Entrada (um item de `infusoes_continuas` do leito, gerador/schema-plantao.md):
   {"droga": "Hyponor", "ampolas": 4, "diluente_ml": 234, "ml_h": {"07": 3, "16": 2}}
@@ -20,34 +20,39 @@ Entrada (um item de `infusoes_continuas` do leito, gerador/schema-plantao.md):
   - `mg_por_ampola` e `ml_por_ampola`: só se a apresentação for outra (noradrenalina em mg de BASE).
 """
 import re
+import unicodedata
 from decimal import ROUND_HALF_UP, Decimal
 
-from drogas import DROGAS, sem_acento
-
 # id: nome, massa por ampola (mg; vasopressina em UI), ml por ampola, unidade da concentração, modo da dose,
-# unidade da dose, teto, fonte do teto (texto do app), grupo na ficha
+# unidade da dose, teto, fonte do teto (texto do app), grupo na ficha, apelidos
 TABELA = {
-    "noradrenalina": ("Noradrenalina", 4, 4, "mcg/ml", "mcgkgmin", "mcg/kg/min", 1, "definido por você", "DVA"),
-    "vasopressina": ("Vasopressina", 20, 1, "UI/ml", "uimin", "UI/min", 0.07, "bula", "DVA"),
-    "adrenalina": ("Adrenalina", 1, 1, "mcg/ml", "mcgkgmin", "mcg/kg/min", 2, "planilha e bula", "DVA"),
-    "dobutamina": ("Dobutamina", 250, 20, "mcg/ml", "mcgkgmin", "mcg/kg/min", 20, "planilha", "DVA"),
-    "milrinone": ("Milrinone", 10, 10, "mcg/ml", "mcgkgmin", "mcg/kg/min", 0.785, "planilha, 1,13 mg/kg/dia", "DVA"),
-    "nitroprussiato": ("Nitroprussiato", 50, 2, "mcg/ml", "mcgkgmin", "mcg/kg/min", 10, "planilha e bula", "DVA"),
-    "nitroglicerina": ("Nitroglicerina", 50, 10, "mcg/ml", "mcgmin", "mcg/min", 200, "planilha", "DVA"),
-    "dopamina": ("Dopamina", 50, 10, "mcg/ml", "mcgkgmin", "mcg/kg/min", 20, "planilha", "DVA"),
-    "fentanil": ("Fentanil", 0.5, 10, "mcg/ml", "mcgh", "mcg/h", 200, "planilha", "SEDAÇÃO"),
-    "midazolam": ("Midazolam", 50, 10, "mg/ml", "mgkgh", "mg/kg/h", None, "", "SEDAÇÃO"),
+    "noradrenalina": ("Noradrenalina", 4, 4, "mcg/ml", "mcgkgmin", "mcg/kg/min", 1, "definido por você", "DVA",
+                      ["norepinefrina", "hyponor", "nora"]),
+    "vasopressina": ("Vasopressina", 20, 1, "UI/ml", "uimin", "UI/min", 0.07, "bula", "DVA", ["encrise"]),
+    "adrenalina": ("Adrenalina", 1, 1, "mcg/ml", "mcgkgmin", "mcg/kg/min", 2, "planilha e bula", "DVA",
+                   ["epinefrina"]),
+    "dobutamina": ("Dobutamina", 250, 20, "mcg/ml", "mcgkgmin", "mcg/kg/min", 20, "planilha", "DVA",
+                   ["dobutrex", "dobuta"]),
+    "milrinone": ("Milrinone", 10, 10, "mcg/ml", "mcgkgmin", "mcg/kg/min", 0.785, "planilha, 1,13 mg/kg/dia", "DVA",
+                  ["milrinona", "primacor"]),
+    "nitroprussiato": ("Nitroprussiato", 50, 2, "mcg/ml", "mcgkgmin", "mcg/kg/min", 10, "planilha e bula", "DVA",
+                       ["nipride"]),
+    "nitroglicerina": ("Nitroglicerina", 50, 10, "mcg/ml", "mcgmin", "mcg/min", 200, "planilha", "DVA", ["tridil"]),
+    "dopamina": ("Dopamina", 50, 10, "mcg/ml", "mcgkgmin", "mcg/kg/min", 20, "planilha", "DVA", ["revivan"]),
+    "fentanil": ("Fentanil", 0.5, 10, "mcg/ml", "mcgh", "mcg/h", 200, "planilha", "SEDAÇÃO",
+                 ["fentanila", "fentanest", "fenta"]),
+    "midazolam": ("Midazolam", 50, 10, "mg/ml", "mgkgh", "mg/kg/h", None, "", "SEDAÇÃO", ["dormonid", "mida"]),
     "propofol": ("Propofol", 200, 20, "mcg/ml", "mcgkgmin", "mcg/kg/min", 67, "limite clínico de UTI (4 mg/kg/h)",
-                 "SEDAÇÃO"),
-    "cetamina": ("Cetamina", 100, 2, "mg/ml", "mgkgh", "mg/kg/h", 1, "planilha", "SEDAÇÃO"),
-    "dexmedetomidina": ("Dexmedetomidina", 0.2, 2, "mcg/ml", "mcgkgh", "mcg/kg/h", 1.4, "planilha", "SEDAÇÃO"),
-    "morfina": ("Morfina", 10, 1, "mg/ml", "mgh", "mg/h", None, "", "SEDAÇÃO"),
-    "rocuronio": ("Rocurônio", 50, 5, "mcg/ml", "mcgkgmin", "mcg/kg/min", 12, "planilha (bula vai até 16)", "BNM"),
+                 "SEDAÇÃO", ["diprivan", "propovan"]),
+    "cetamina": ("Cetamina", 100, 2, "mg/ml", "mgkgh", "mg/kg/h", 1, "planilha", "SEDAÇÃO", ["ketamina", "ketalar"]),
+    "dexmedetomidina": ("Dexmedetomidina", 0.2, 2, "mcg/ml", "mcgkgh", "mcg/kg/h", 1.4, "planilha", "SEDAÇÃO",
+                        ["precedex"]),
+    "morfina": ("Morfina", 10, 1, "mg/ml", "mgh", "mg/h", None, "", "SEDAÇÃO", ["dimorf"]),
+    "rocuronio": ("Rocurônio", 50, 5, "mcg/ml", "mcgkgmin", "mcg/kg/min", 12, "planilha (bula vai até 16)", "BNM",
+                  ["esmeron"]),
 }
-# a última coluna, os outros nomes, vem da lista de drogas, pelo genérico
-TABELA = {i: (*d, [*DROGAS[i].nomes, *DROGAS[i].so_bomba]) for i, d in TABELA.items()}
 GRUPOS = ("DVA", "SEDAÇÃO", "BNM")  # ordem das linhas na ficha-cola
-# outros nomes que são marca: na ficha a droga sai com a marca da prescrição; sinônimo e abreviação ("norepinefrina",
+# apelidos que são marca: na ficha a droga sai com a marca da prescrição; sinônimo e abreviação ("norepinefrina",
 # "nora", "dobuta") saem pelo genérico
 MARCAS = {"hyponor", "encrise", "dobutrex", "primacor", "nipride", "tridil", "revivan", "fentanest", "dormonid",
           "diprivan", "propovan", "ketalar", "precedex", "dimorf", "esmeron"}
@@ -59,21 +64,22 @@ HORA = re.compile(r"^(\d{1,2})(?:\s*h(?:\s*\d{2})?|:\d{2})?$")  # o mesmo da fol
 
 
 def _norm(txt):
-    return re.sub(r"\s+", " ", sem_acento(txt or "").strip())
+    s = unicodedata.normalize("NFD", str(txt or "").strip().lower())
+    return re.sub(r"\s+", " ", "".join(c for c in s if unicodedata.category(c) != "Mn"))
 
 
 def achar(nome):
-    """Droga da tabela pelo genérico, pelo nome do app ou por outro nome (o texto inteiro, não um pedaço)."""
+    """Droga da tabela pelo genérico, pelo nome do app ou por um apelido (o texto inteiro, não um pedaço)."""
     alvo = _norm(nome)
-    for i, (n, mg, ml, cu, modo, du, teto, fonte, grupo, nomes) in TABELA.items():
-        if alvo and alvo in {i, _norm(n)} | {_norm(a) for a in nomes}:
+    for i, (n, mg, ml, cu, modo, du, teto, fonte, grupo, apelidos) in TABELA.items():
+        if alvo and alvo in {i, _norm(n)} | {_norm(a) for a in apelidos}:
             return {"id": i, "nome": n, "mg": mg, "ml": ml, "cu": cu, "modo": modo, "du": du, "teto": teto,
-                    "fonte_teto": fonte, "grupo": grupo, "nomes": nomes}
+                    "fonte_teto": fonte, "grupo": grupo, "apelidos": apelidos}
     return None
 
 
 def mencionadas(texto):
-    """Ids das drogas da tabela citadas num texto (genérico ou outro nome, palavra inteira), na ordem da tabela."""
+    """Ids das drogas da tabela citadas num texto (genérico, nome ou apelido, palavra inteira), na ordem da tabela."""
     palavras = set(re.findall(r"[a-z0-9]+", _norm(texto)))
     return [i for i, d in TABELA.items() if palavras & ({i, _norm(d[0])} | {_norm(a) for a in d[-1]})]
 
@@ -172,8 +178,8 @@ def vazoes(ml_h):
 
 
 def _serie_do_balanco(d, ganhos):
-    """Série do balanço cujo nome traz a droga (genérico ou outro nome, palavra inteira): célula = ml/h da bomba."""
-    nomes = {d["id"], _norm(d["nome"])} | {_norm(a) for a in d["nomes"]}
+    """Série do balanço cujo nome traz a droga (genérico ou apelido, palavra inteira): célula = ml/h da bomba."""
+    nomes = {d["id"], _norm(d["nome"])} | {_norm(a) for a in d["apelidos"]}
     for g in ganhos or []:
         if not isinstance(g, dict) or g.get("serie") is None:
             continue
