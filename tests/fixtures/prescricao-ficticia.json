@@ -1,0 +1,175 @@
+{
+  "meta": {
+    "unidade": "UTI 9",
+    "data": "02/01/2026",
+    "turno": "noturno",
+    "janela": "24 h",
+    "data_prescricao": "02/01"
+  },
+  "leitos": [
+    {
+      "leito": "98",
+      "nome": "PACIENTE FICTÍCIO DA PRESCRIÇÃO",
+      "idade_sexo": "55F",
+      "dia_uti": "D4 UTI",
+      "admissao_uti": "30/12/2025",
+      "hd": "Choque séptico  ·  SDRA",
+      "alergia": "nega",
+      "dispositivos": "TOT 30/12  ·  CVC VJID 30/12  ·  SVD 30/12",
+      "dieta": "enteral 40 ml/h",
+      "sup_o2": "VM",
+      "peso": {"kg": 60, "altura_cm": 160, "fonte": "balança", "data": "31/12/2025"},
+      "vitais": {
+        "PAS": {"07": 118, "13": 92, "19": 105, "01": 121, "05": 116},
+        "PAD": {"07": 62, "13": 48, "19": 55, "01": 64, "05": 60},
+        "PAM": {"07": 81, "13": 63, "19": 72, "01": 83, "05": 79},
+        "FC": {"07": 98, "13": 114, "19": 102, "01": 92, "05": 90},
+        "FR": {"07": 20, "13": 24, "19": 22, "01": 20, "05": 20},
+        "SpO2": {"07": 94, "13": 91, "19": 95, "01": "?", "05": 96},
+        "TAX": {"07": 36.8, "13": 38.1, "19": 37.2, "01": 36.6, "05": 36.5},
+        "Dx": {"07": 188, "13": 204, "19": 162, "01": 145}
+      },
+      "ganhos": [
+        {"nome": "dieta SNE", "serie": {"07": 240, "13": 240, "19": 240, "01": 240}},
+        {"nome": "diluição", "serie": {"07": 100, "19": 100}}
+      ],
+      "perdas": [
+        {"nome": "diurese (SVD)", "serie": {"07": 200, "13": 120, "19": 180, "01": 250, "05": 150}}
+      ],
+      "evacuacao": "presente (01/01)",
+      "infusoes_continuas": [
+        {"droga": "Hyponor", "ampolas": 4, "diluente_ml": 234, "ml_h": {"07": 4, "13": 8, "19": 6}},
+        {"droga": "fenta", "ampolas": 5, "diluente_ml": 200, "ml_h": 5}
+      ],
+      "laboratorio": [
+        "HB: 9,6 => 9,2 g/dl | PLAQ: 160.000 => 148.000 /mm3",
+        "UR: 44 => 51 mg/dl | CR: 1,1 => 1,2 mg/dl | NA: 140 | K: 4,1",
+        "Gaso A (02/01 05:10): pH 7,33 / pCO2 44 / HCO3 22 / BE -3 / Lactato 1,9"
+      ],
+      "terapias": [
+        "ATB: Meronem 1 g EV 8/8h (D3, I: 30/12); Vancomicina 1 g EV 12/12h (D?, I: 31/12)."
+      ],
+      "exame_fisico": [
+        "Neurológico: RASS -3, pupilas isocóricas.",
+        "Respiratório: MV presente, crepitações em bases."
+      ],
+      "evolucao": [
+        "Febre de 38,1 ºC às 13 h, com hemoculturas colhidas.",
+        "Azitromicina (D3, I: 29/12) suspensa em 01/01."
+      ],
+      "impressao": [
+        "Choque séptico de foco pulmonar, estável.",
+        "SDRA moderada, em melhora."
+      ],
+      "conduta": [
+        "1. Infeccioso:",
+        "- Meronem (D3) + Vancomicina (D?, I: 31/12); vancocinemia amanhã;",
+        "2. Respiratório: VC 6 ml/kg; meta SpO2 92 - 96 %.",
+        "3. Profilaxias: TEV: Enoxaparina 40 mg/dia; LAMG: Pantoprazol 40 mg; cabeceira 30º."
+      ],
+      "alertas": [],
+      "avisos": [],
+      "ficha": {
+        "infusoes": [
+          ["DVA", ["noradrenalina4mg/4ml: 2 frascos de reserva"]],
+          ["ATB", [
+            "Meronem (meropenem) 1 g EV 8/8 h (D3, I: 30/12) => 06-14-22",
+            "Vancomicina 1 g EV 12/12 h (D?, I: 31/12) => 10-22",
+            "Polimixina B 500.000 UI EV 12/12 h (D?)",
+            "Fluconazol 400 mg EV 1x/dia (D2)",
+            "Azitromicina 500 mg EV 1x/dia (D2, I: 29/12) suspensa em 01/01"
+          ]],
+          ["VM", ["PCV 14 · PEEP **10** · FiO2 40 %"]],
+          ["DIETA", ["Enteral 40 ml/h SNE · Água 100 ml 6/6 h"]]
+        ],
+        "sistemas": [
+          ["NEURO", [
+            "Dipirona 1 g EV 6/6 h => 10-16-22-04",
+            "**Tramal (tramadol) 100 mg EV 8/8 h => 06-14-22**",
+            "**Fenobarbital** 100 mg EV 12/12 h => 08:30-20:30",
+            "Haldol 5 mg EV ACM"
+          ]],
+          ["TGI", [
+            "Pantozol (pantoprazol) 40 mg EV 1x/dia => 06",
+            "pantoprazol40mg VO jejum",
+            "Omeprazol 40 mg EV 1x/dia suspenso em 01/01",
+            "Bromoprida 10 mg EV 8/8 h, manter mesmo sem omeprazol",
+            "Lactulose 20 ml SNE 8/8 h => 06-14-22",
+            "Simeticona 40 gotas SNE SOS"
+          ]],
+          ["GLICEMIA", [
+            "Dx 6/6 h · Insulina regular SC conforme Dx",
+            "Glicose 50 % 40 ml EV se Dx < 70"
+          ]],
+          ["ENDÓCRINO", ["Insulina NPH 10 UI SC 12/12 h => 08-20 · Dx 6/6 h"]],
+          ["PELE", ["Dersani TOP 12/12 h"]],
+          ["PROFILAXIA", ["Clexane (enoxaparina) 40 mg SC 1x/dia => 22"]],
+          ["SN", [
+            "Zofran (ondansetrona) 8 mg EV até 8/8 h SN",
+            "Paracetamol 750 mg SNE 6/6 h se Tax > 37,8"
+          ]],
+          ["ACM", ["Xarelto (rivaroxabana) 20 mg VO 1x/dia => 18", "Losec (omeprazol) 40 mg EV"]],
+          ["SUSPENSAS", ["Azitromicina 500 mg EV 1x/dia (D2, I: 29/12)", "Nexium 40 mg EV => 06"]]
+        ],
+        "vigiar": [
+          "Meta PAM ≥ 65",
+          "Vancomicina (D?, I: 31/12): vancocinemia amanhã",
+          "**Hemoculturas** de 01/01: cobrar parcial"
+        ],
+        "exames": ["RX tórax 01/01: infiltrado bilateral"],
+        "lab_titulo": "LABORATÓRIO 01/01 -> 02/01",
+        "lab": ["Hb 9,6 => 9,2 | Plaq 160 => 148 mil", "Ur 44 => 51 | Cr 1,1 => 1,2 | **Lactato 1,9**"]
+      }
+    },
+    {
+      "leito": "97",
+      "nome": "PACIENTE FICTÍCIO SEM BOMBA",
+      "idade_sexo": "72M",
+      "dia_uti": "D2 UTI",
+      "admissao_uti": "01/01/2026",
+      "hd": "Hemorragia digestiva alta  ·  DRC dialítica",
+      "alergia": "Dipirona (urticária)",
+      "dispositivos": "Permcath VJID",
+      "vitais": {
+        "PAS": {"07": 134, "19": 128, "05": 131},
+        "PAD": {"07": 72, "19": 70, "05": 74},
+        "PAM": {"07": 93, "19": 89, "05": 93},
+        "FC": {"07": 84, "19": 80, "05": 78},
+        "FR": {"07": 18, "19": 17, "05": 18},
+        "SpO2": {"07": 96, "19": 97, "05": 96},
+        "TAX": {"07": 36.4, "19": 36.6, "05": 36.5}
+      },
+      "ganhos": [{"nome": "soro EV", "serie": {"07": 200, "19": 200, "05": 100}}],
+      "perdas": [{"nome": "diurese espontânea", "serie": {"07": 100, "19": 150, "05": 50}}],
+      "laboratorio": ["HB: 7,8 => 8,1 g/dl | UR: 140 => 96 mg/dl | CR: 5,2 => 3,9 mg/dl"],
+      "terapias": [],
+      "exame_fisico": ["TGI: abdome flácido, indolor."],
+      "evolucao": ["Sem novo sangramento desde 01/01."],
+      "impressao": ["Hemorragia digestiva alta, controlada."],
+      "conduta": [
+        "1. TGI: Losec 12/12 h; EDA de controle se novo sangramento.",
+        "2. Profilaxias: TEV: contraindicada pelo sangramento ativo recente; LAMG: Losec."
+      ],
+      "alertas": [],
+      "avisos": [],
+      "ficha": {
+        "infusoes": [
+          ["O2", ["AA"]],
+          ["TRS", ["HD convencional 4 h => 08"]],
+          ["DIETA", ["VO branda para DRC"]]
+        ],
+        "sistemas": [
+          ["TGI", ["Losec 40 mg EV 12/12 h => 06-18", "Ranitidina 50 mg EV 1x/dia"]],
+          ["CV", [
+            "Carvedilol 6,25 mg VO => 08 · Carvedilol 12,5 mg VO => 20",
+            "Anlodipino 5 mg VO 1x/dia => 08"
+          ]],
+          ["SN", ["Plasil 10 mg EV 8/8 h SOS"]],
+          ["SUSPENSOS", ["AAS 100 mg VO 1x/dia => 12"]]
+        ],
+        "vigiar": ["Hb 6/6 h", "HD amanhã cedo", "Reserva de 2 CH"],
+        "lab": ["Hb 7,8 => 8,1", "Ur 140 => 96 | Cr 5,2 => 3,9"]
+      }
+    }
+  ]
+}
