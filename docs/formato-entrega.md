@@ -36,7 +36,8 @@ os dias de ATB e as checagens, mas não é impresso).
 Sem traço, sem quebra de página e sem recuo (19/12/2026): os leitos saem um depois do outro, separados por uma
 linha em branco, e os itens numerados e os de "- " começam na margem. O cabeçalho do leito anda junto com o começo
 do leito: não fica sozinho no pé da página. O espaçamento é enxuto (título com 7 pt antes e 2 pt depois, linha com
-0,5 pt depois) e o rótulo em negrito vai até os dois-pontos, mesmo com hora entre parênteses ("Gaso (05/12 00:34):").
+0,5 pt depois), porque 2 ou 3 linhas soltas na folha seguinte são papel perdido (05/12/2026), e o rótulo em negrito
+vai até os dois-pontos, mesmo com hora entre parênteses ("Gaso (05/12 00:34):").
 
 ## Ficha-cola (paisagem, 1 folha por leito — obrigatório)
 

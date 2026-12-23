@@ -88,8 +88,8 @@ exemplo e passa.
   fictício pesado, o exame compacto manteve a mesma fonte do modelo antigo (9,5 pt), mas é um caso só.
 - [ ] Design system "Plantão ao Vivo" (artefato do claude.ai, fora do repo): acrescentar `papel-cinza-faixa`,
   `papel-cinza-sub`, `papel-cinza-zebra` e `papel-folha` (borda); trocar `GradeControles` por `ExameFisico`; tirar
-  `papel-faixa-controles`, `papel-faixa-intercorrencias`, `papel-grade-rotulo` e `papel-grade-celula`, que saíram de
-  `gerador/estilo.py`.
+  `papel-faixa-controles`, `papel-faixa-intercorrencias`, `papel-grade-rotulo`, `papel-grade-celula` e
+  `papel-cinza-secao` (o fio da evolução, 23/12/2026), que saíram de `gerador/estilo.py`.
 
 ## 7. Limites conhecidos (não são erro)
 

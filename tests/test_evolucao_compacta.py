@@ -18,25 +18,29 @@ import gerar_docx  # noqa: E402
 EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
 
 
+def paragrafos_da_evolucao(plantao):
+    """Os parágrafos do Word da evolução que o gerador faz para o plantão."""
+    from docx import Document
+    with tempfile.TemporaryDirectory() as tmp:
+        caminho = Path(tmp) / "evo.docx"
+        gerar_docx.gerar_evolucoes(plantao, caminho)
+        return Document(caminho).paragraphs
+
+
 class WordDaEvolucao(unittest.TestCase):
     """Pedido de 19/12/2026, cobrado de novo em 23/12/2026: a evolução sai sem traço, sem quebra de página e sem recuo."""
 
     @classmethod
     def setUpClass(cls):
-        from docx import Document
-        cls.plantao = json.loads(json.dumps(EXEMPLO))  # dois leitos: com um só não há o que separar
-        cls.plantao["leitos"].append(dict(cls.plantao["leitos"][0], leito="98"))
-        with tempfile.TemporaryDirectory() as tmp:
-            caminho = Path(tmp) / "evo.docx"
-            gerar_docx.gerar_evolucoes(cls.plantao, caminho)
-            cls.paragrafos = Document(caminho).paragraphs
+        dois = json.loads(json.dumps(EXEMPLO))  # dois leitos: com um só não há o que separar
+        dois["leitos"].append(dict(dois["leitos"][0], leito="98"))
+        cls.paragrafos = paragrafos_da_evolucao(dois)
 
     def test_sem_traco(self):
         from docx.oxml.ns import qn
         com_traco = [p.text for p in self.paragrafos
                      if p._p.pPr is not None and p._p.pPr.find(qn("w:pBdr")) is not None]
         self.assertEqual(com_traco, [])
-
 
     def test_sem_quebra_de_pagina_e_um_paragrafo_vazio_entre_os_leitos(self):
         from docx.oxml.ns import qn
@@ -49,12 +53,10 @@ class WordDaEvolucao(unittest.TestCase):
         for i in cabecalhos[1:]:  # o que separa um leito do outro é um parágrafo vazio, como no Word de 19/12/2026
             self.assertEqual((textos[i - 1], bool(textos[i - 2])), ("", True), textos[i])
 
-
     def test_sem_recuo(self):
         com_recuo = [p.text for p in self.paragrafos
                      if p.paragraph_format.left_indent or p.paragraph_format.first_line_indent]
         self.assertEqual(com_recuo, [])
-
 
     def test_cabecalho_do_leito_nao_fica_sozinho_no_pe_da_pagina(self):
         for i, p in enumerate(self.paragrafos):
@@ -95,11 +97,7 @@ class BlocoCompacto(unittest.TestCase):
         self.assertFalse(any(k == "Ganhos" for k, _ in bal))
 
     def test_word_da_evolucao_tem_um_paragrafo_por_item(self):
-        from docx import Document
-        with tempfile.TemporaryDirectory() as tmp:
-            caminho = Path(tmp) / "evo.docx"
-            gerar_docx.gerar_evolucoes(EXEMPLO, caminho)
-            pars = [p.text for p in Document(caminho).paragraphs]
+        pars = [p.text for p in paragrafos_da_evolucao(EXEMPLO)]
         i = next(i for i, t in enumerate(pars) if t.startswith("Sinais vitais + balanço"))
         self.assertTrue(pars[i + 1].startswith("PAS: ") and " | " not in pars[i + 1], pars[i + 1])
         self.assertTrue(pars[i + 2].startswith("PAD: "), pars[i + 2])
