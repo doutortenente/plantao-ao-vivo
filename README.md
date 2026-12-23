@@ -45,9 +45,6 @@ python3 gerador/gerar_admissao.py nota.txt saida/               # admissão (A4)
 python3 gerador/validar.py plantao.json                         # só validar
 ```
 
-A esteira (Airtable → GitHub Actions) foi desativada em 27/11/2026: no GitHub roda só o CI dos testes. O código e
-os testes dela continuam aqui; o `esteira/README.md` fica como registro.
-
 O que falta e os achados ainda não conferidos: `docs/PENDENTE.md`.
 
 ## Estrutura
@@ -88,18 +85,16 @@ gerador/
   exemplo/plantao-exemplo.json  caso fictício para teste
   requirements.txt
 extracao-web/                   página-artefato que lê os scans no navegador e exporta o JSON (ver README dela)
-esteira/                        esteira Airtable → GitHub Actions, desativada em 27/11/2026 (registro no README dela)
 sync/                           OneDrive ↔ Tijolão pelo rclone, rodado pelo Claude sob demanda (ver README dela)
-.github/workflows/              testes.yml (a cada push e PR; desde 27/11/2026 só os testes, sem processamento)
+.github/workflows/              testes.yml (a cada push e PR)
 .claude/agents/                 agentes do Claude Code para o plantão (extração e clínico)
 docs/superpowers/               desenhos e planos de implementação
-tests/                          motor, checagens, dias, janela, validar, conferir, gerador, esteira, página, doutrina…
+tests/                          motor, checagens, dias, janela, validar, conferir, gerador, página, doutrina…
 ```
 
 ## Requisitos
 
-- Python 3.10+ e `pip install -r gerador/requirements.txt` (python-docx). O CI instala
-  `esteira/requirements.txt`, que acrescenta o SDK `anthropic` para os testes da esteira (desativada).
+- Python 3.10+ e `pip install -r gerador/requirements.txt` (python-docx).
 - LibreOffice (`soffice`) e poppler-utils (`pdfinfo`, `pdftoppm`, `pdftotext`) para o ajuste da ficha-cola, a
   conferência e o preparo. Sem LibreOffice, `--sem-ajuste` gera os Word, mas a conferência dá erro: sem PDF não se
   contam as folhas.

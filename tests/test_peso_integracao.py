@@ -27,7 +27,7 @@ NAIR = {
     "leito": "11", "nome": "Paciente Teste", "idade_sexo": "90F", "dia_uti": "D4 UTI",
     "hd": "AVCi", "alergia": "nega", "dispositivos": "TOT", "dieta": "SNE 40 ml/h",
     "sup_o2": "VM em PCV, PEEP 6, FiO2 30%",
-    "peso": {"kg": 66, "altura_cm": 153, "fonte": "EcoTT", "data": "06/12/2025"},
+    "peso_kg": 66, "altura_cm": 153,
     "vitais": {"PAM": {"07": 81, "09": 89, "19": 95}},
     "ganhos": [{"nome": "dieta SNE", "serie": {h: 40 for h in HORAS}},
                {"nome": "noradrenalina", "serie": {h: (3 if int(h) < 16 else 2) for h in HORAS}},
@@ -42,7 +42,7 @@ NAIR = {
               "vigiar": ["a", "b", "c"], "lab": ["Ur 84,4 | Cr 1,5"]},
 }
 
-PESO = "Peso: 66 kg (EcoTT, 06/12/2025) | Altura: 153 cm | Peso predito: 46 kg (VC 6 - 8 ml/kg: 276 - 368 ml)"
+PESO = "Peso: 66 kg | Altura: 153 cm | Peso predito: 46 kg (VC 6 - 8 ml/kg: 276 - 368 ml)"
 DEBITO = "Débito urinário: 0,38 ml/kg/h em 12 h [KDIGO 2 pelo débito]"
 NORA = "Noradrenalina: 16 mg/250 ml (64 mcg/ml), 3 => 2 ml/h (0,05 => 0,03 mcg/kg/min)"
 DOBUTA = "Dobutamina: 1.000 mg/250 ml (4.000 mcg/ml), 5 ml/h (5,05 mcg/kg/min)"
@@ -85,9 +85,8 @@ class Evolucao(unittest.TestCase):
         self.assertTrue(i["Sup O2"] < i["Peso"] < i["Dieta"] < i["Diurese"] < i["Débito"] < i["Noradrenalina"]
                         < i["BH"], i)
 
-    def test_avisos_de_peso_antigo_e_creatinina_subindo(self):
+    def test_aviso_de_creatinina_subindo(self):
         r, _, _ = bloco(*leito())
-        self.assertTrue(any("peso de 06/12/2025 (há 329 dias)" in a for a in r["avisos"]), r["avisos"])
         self.assertTrue(any("creatinina em ascensão" in a for a in r["avisos"]), r["avisos"])
 
     def test_janela_de_24_h_usa_24_h(self):
@@ -146,15 +145,15 @@ class Evolucao(unittest.TestCase):
         self.assertTrue(any("TRS" in a and "Cockcroft" in a for a in r["avisos"]), r["avisos"])
 
     def test_obesidade_avisa_que_cockcroft_superestima(self):
-        r, _, sec = bloco(*leito(lambda l, m: l["peso"].__setitem__("kg", 90)))  # IMC 38
+        r, _, sec = bloco(*leito(lambda l, m: l.__setitem__("peso_kg", 90)))  # IMC 38
         self.assertTrue(any("IMC" in a and "superestima" in a for a in r["avisos"]), r["avisos"])
 
     def test_sem_vm_nao_mostra_vc(self):
         _, linhas, _ = bloco(*leito(lambda l, m: l.__setitem__("sup_o2", "AA")))
-        self.assertIn("Peso: 66 kg (EcoTT, 06/12/2025) | Altura: 153 cm", linhas)
+        self.assertIn("Peso: 66 kg | Altura: 153 cm", linhas)
 
     def test_sem_peso_nada_por_kg(self):
-        r, linhas, sec = bloco(*leito(lambda l, m: l.pop("peso")))
+        r, linhas, sec = bloco(*leito(lambda l, m: l.pop("peso_kg")))
         self.assertFalse(any(x.startswith(("Peso", "Débito")) for x in linhas))
         self.assertIn("Noradrenalina: 16 mg/250 ml (64 mcg/ml), 3 => 2 ml/h", linhas)
         self.assertNotIn(CLCR, sec["Laboratório:"])
@@ -230,19 +229,24 @@ class Validar(unittest.TestCase):
         self.assertEqual(V.validar(self.plantao())[0], [])
 
     def test_peso_so_com_kg_passa(self):  # 29/11/2026
-        self.assertEqual(self.erros(lambda l, m: l.__setitem__("peso", {"kg": 66})), [])
+        self.assertEqual(self.erros(lambda l, m: l.pop("altura_cm")), [])
 
-    def test_peso_fora_de_faixa(self):
-        casos = [
-            ("data", lambda l, m: l["peso"].__setitem__("data", "06/12")),
-            ("depois do plantão", lambda l, m: l["peso"].__setitem__("data", "01/11/2026")),
-            ("kg", lambda l, m: l["peso"].__setitem__("kg", 500)),
-            ("altura", lambda l, m: l["peso"].__setitem__("altura_cm", 300)),
-        ]
-        for n, (trecho, mudar) in enumerate(casos):
-            with self.subTest(n=n, trecho=trecho):
+    def test_peso_e_altura_fora_de_faixa(self):
+        casos = [("`peso_kg`", lambda l, m: l.__setitem__("peso_kg", 500)),
+                 ("`altura_cm`", lambda l, m: l.__setitem__("altura_cm", 300))]
+        for campo, mudar in casos:
+            with self.subTest(campo=campo):
                 e = self.erros(mudar)
-                self.assertTrue(any("`peso`" in x and trecho in x for x in e), e)
+                self.assertTrue(any(campo in x for x in e), e)
+
+    def test_bloco_peso_antigo_nao_passa(self):  # 23/12/2026: peso e altura são dois números do leito
+        e = self.erros(lambda l, m: l.__setitem__("peso", {"kg": 66, "altura_cm": 153, "fonte": "EcoTT"}))
+        self.assertTrue(any("`peso_kg`" in x and "`altura_cm`" in x for x in e), e)
+
+    def test_peso_ilegivel_avisa_e_nao_erra(self):
+        erros, avisos = V.validar(self.plantao(lambda l, m: l.__setitem__("peso_kg", "?")))[:2]
+        self.assertEqual(erros, [])
+        self.assertTrue(any("`peso_kg` ilegível" in a for a in avisos), avisos)
 
     def test_horas_balanco(self):
         e = self.erros(lambda l, m: m.__setitem__("horas_balanco", 30))
@@ -263,6 +267,13 @@ class Validar(unittest.TestCase):
             with self.subTest(trecho):
                 e = self.erros(mudar)
                 self.assertTrue(any("infusoes_continuas" in x and trecho in x for x in e), e)
+
+    def test_volume_menor_que_o_das_ampolas_sai_com_as_duas_casas(self):
+        def mudar(l, m):
+            l["infusoes_continuas"][0].pop("diluente_ml")
+            l["infusoes_continuas"][0]["volume_final_ml"] = 12.25  # menor que as 4 ampolas de 4 ml
+        self.assertIn("L11: `infusoes_continuas` (Hyponor): `volume_final_ml` (12,25 ml) menor que o das ampolas "
+                      "(16 ml)", self.erros(mudar))
 
     def test_linha_manual_de_dva_com_infusoes_continuas_e_erro(self):
         def mudar(l, m):

@@ -16,12 +16,8 @@
       "hd": "Pneumonia comunitária grave  ·  Choque séptico  ·  LRA KDIGO I  ·  HAS",
       "alergia": "Dipirona",
       "dieta": "enteral 50 ml/h",
-      "peso": {
-        "kg": 70,
-        "altura_cm": 172,
-        "fonte": "balança",
-        "data": "01/01/2026"
-      },
+      "peso_kg": 70,
+      "altura_cm": 172,
       "vitais": {
         "PAS": {
           "07": 132,

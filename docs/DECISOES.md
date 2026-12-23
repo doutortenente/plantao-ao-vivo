@@ -30,9 +30,10 @@
 | 22/11/2026 | Pendências da ficha tiradas das evoluções anteriores dele (o plano), mais as condutas que ele ditar no plantão. |
 | 22/11/2026 | Sincronização com o OneDrive pelo rclone (`sync/plantao_sync.py`), rodada pelo Claude no começo do plantão e depois da entrega. Sem timer: o de 2 min saiu no mesmo dia, a pedido dele. `000_PLANTÂO_AO_VIVO/` só com o plantão vigente, os anteriores em `Plantao-ao-vivo-historico/` (ideia dele). |
 | 12/10/2026 | Ficha-cola: modelo novo aprovado (`gerador/ficha_cola.py`) — hipóteses no cabeçalho (hoje rótulo **HD:** e JSON `hd`; na época imprimia como Dx), prescrição em 2 blocos (infusões/terapias + por sistemas), controles em grade, PDF junto. Profilaxia só TEV/LAMG. Folha que estoura no Word = erro grave. |
-| 27/11/2026 | No GitHub não roda processamento: sai a esteira (`plantao.yml`); o CI (`testes.yml`) roda só os testes do repositório (com LibreOffice, para os testes de PDF), sem gerar o exemplo de ponta a ponta. |
 | 29/11/2026 | Evolução: sinais vitais + balanço com um item por linha (ele desfez à mão a linha única nos leitos 02 e 03 de 28/11); o débito urinário fica na linha da diurese. |
 | 29/11/2026 | Laboratório do plantão direto do Banco de Resultados, sem ele baixar PDF: skill `exames-navegador` (Claude in Chrome, na sessão dele, com o leitor do fluxo n8n) ou `exames-lab` (n8n). Série de 72 h da ficha pelo `labs_72h.py --valores`. |
+| 23/12/2026 | Peso e altura são dois números do leito (`peso_kg` e `altura_cm`), sem fonte e sem data, como na evolução real dele. Sai o bloco `peso` com fonte e data (01/11/2026) e o aviso de peso antigo; o validador recusa o bloco antigo. |
+| 23/12/2026 | A esteira (`esteira/`, desativada desde 27/11/2026) sai do repositório, com os testes e o SDK `anthropic` que só ela usava. |
 
 ## Correções feitas ao montar este repositório (11/10/2026)
 
@@ -95,20 +96,13 @@ Origem: `doutortenente/claude-workspace`. O que estava desatualizado ou errado e
 8. `gerador/entrega.py`: versão anterior em `historico/`, diff por leito e rascunho do chat em `mensagem.md`.
 9. Admissão em arquivo testado (`gerador/gerar_admissao.py`, A4).
 10. CI (`.github/workflows/testes.yml`): testes e o exemplo gerado e conferido a cada push e PR.
-11. Esteira etapa 3 (`esteira/`): lê os scans com a API do Claude, monta o JSON do leito e devolve no Airtable a
-    ficha-cola, o rascunho e o "Conferir". Fica dormente sem o segredo `ANTHROPIC_API_KEY` (passo a passo em
-    `esteira/README.md`).
-    - As PENDÊNCIAS que a esteira imprime são só as ordens escritas na prescrição: texto que o modelo escrevesse não
-      vai para o papel sem revisão.
-    - O balanço sai pela coluna impressa da folha.
-    - O log do Actions (repositório público) só tem contagens.
-12. Página `extracao-web`, republicada no mesmo link:
+11. Página `extracao-web`, republicada no mesmo link:
     - conta pelas células;
     - usa os limiares do motor;
     - tira as marcas de dúvida do bloco;
     - exporta o JSON do plantão;
     - tem teste que compara a página com o motor.
-13. `tests/test_doutrina.py`: docs, skills e a página não podem contradizer o BRIEFING nem o motor.
+12. `tests/test_doutrina.py`: docs, skills e a página não podem contradizer o BRIEFING nem o motor.
 
 Revisão adversarial das etapas 1 a 8, com cada achado reproduzido antes de corrigir: commit
 `fix(motor): corrige os achados da revisão adversarial`.
@@ -124,9 +118,6 @@ Cada achado foi reproduzido antes de corrigir e ganhou teste (commit `fix(revisa
   AINH, Pip/Tazo, SMX-TMP, Enoxa, HBPM, Flagyl, Dalacin, Fentanest, Ceftriaxone.
 - Motor: "1.450" no rodapé = 1450 ml; janela "24h" e "24 horas" é conferida; vital só com máx/mín é conferido
   contra o limiar.
-- Esteira: foto no lugar do PDF, página de outro paciente e folha ou prescrição faltando = erro (status
-  "falhou"). Ficha reprovada na conferência não volta para o Airtable. O disparo precisa da opção "enviado" no
-  Status, que ainda não existe na tabela.
 
 ## Formato de entrega da evolução (02/11/2026)
 

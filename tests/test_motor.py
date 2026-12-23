@@ -45,7 +45,7 @@ class RevisaoDe21Out(unittest.TestCase):
     """Achados da revisão adversarial final (21/10/2026)."""
 
     def test_hora_com_minutos_e_24(self):
-        self.assertEqual([m._hora(x) for x in ("7h30", "07:30", "7 h", "24", "25")], ["07", "07", "07", "00", None])
+        self.assertEqual([m.ler_hora(x) for x in ("7h30", "07:30", "7 h", "24", "25")], ["07", "07", "07", "00", None])
 
     def test_milhar_em_ml(self):
         self.assertEqual(m._num("1.450", ml=True), (1450.0, None))
@@ -109,6 +109,60 @@ class Exemplo(unittest.TestCase):
         txt, avisos = m.build(dados)
         self.assertIn("LEITO 99", txt)
         self.assertIn("BH: + 400 ml", txt)
+
+
+class PesoAltura(unittest.TestCase):
+    """Peso e altura do cabeçalho da ficha-cola saem prontos do motor; o que falta ou não se lê sai "?"."""
+
+    def test_o_que_a_ficha_mostra(self):
+        casos = [({"peso_kg": 72.5, "altura_cm": 172}, ("72,5 kg", "172 cm")),
+                 ({"peso_kg": "66,5"}, ("66,5 kg", "?")),
+                 ({"altura_cm": 165}, ("?", "165 cm")),  # a altura vale mesmo sem o kg
+                 ({"peso_kg": "?", "altura_cm": 0}, ("?", "?")),
+                 ({"peso_kg": "nan", "altura_cm": "inf"}, ("?", "?")),  # o float() lê os dois; medida não são
+                 ({}, ("?", "?"))]
+        for medidas, esperado in casos:
+            with self.subTest(medidas=medidas):
+                self.assertEqual(m.compute_leito({"leito": "1", "nome": "X", **medidas})["peso_altura"], esperado)
+
+
+class CelulasDaGrade(unittest.TestCase):
+    """O que vai para a grade da ficha-cola sai do motor como dado, não como linha de texto."""
+
+    def test_celulas_do_exemplo(self):
+        dados = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+        cel = m.compute_leito(dados["leitos"][0], dados["meta"])["celulas"]
+        self.assertEqual(cel["vitais"], {
+            "PAS": {"valor": "132 - 88", "flags": ["1x < 90"]},
+            "PAD": {"valor": "70 - 47", "flags": ["2x < 50"]},
+            "PAM": {"valor": "90 - 60", "flags": ["2x < 65"]},
+            "FC": {"valor": "112 - 88", "flags": ["5x > 100"]},
+            "FR": {"valor": "24 - 18", "flags": ["4x > 20"]},
+            "SpO2": {"valor": "96 - 91", "flags": ["1x < 92"]},
+            "TAX": {"valor": "38,2 - 36,4", "flags": ["2x > 37,8"]},
+            "Dx": {"valor": "212 / 168 / 154 / 140", "flags": ["1x > 180"]},
+        })
+        self.assertEqual(cel["balanco"], [("Evacuação", "ausente (última 30/12)"), ("Diurese", "1.450 ml"),
+                                          ("Resíduo gástrico", "50 ml"), ("BH", "+400 ml")])
+
+    def test_pontuacao_no_nome_da_perda_e_na_evacuacao(self):
+        leito = {"leito": "1", "nome": "X", "evacuacao": "2x [melena]", "ganhos": [{"nome": "soro EV", "ml": 1000}],
+                 "perdas": [{"nome": "dreno | tórax", "ml": 200}, {"nome": "dreno: tórax", "ml": 400}]}
+        self.assertEqual(m.compute_leito(leito)["celulas"]["balanco"],
+                         [("Evacuação", "2x [melena]"), ("Dreno | tórax", "200 ml"), ("Dreno: tórax", "400 ml"),
+                          ("BH", "+400 ml")])
+
+    def test_texto_livre_nao_cria_nem_apaga_celula(self):
+        leito = {"leito": "1", "nome": "X", "dieta": "SNE | água: 200 ml 6/6 h", "vitais": {"SpO2": [96, 95]},
+                 "sup_o2": "cateter | FC: 3 L/min", "ganhos": [{"nome": "soro EV", "ml": 500}],
+                 "perdas": [{"nome": "diurese", "ml": 100}],
+                 "outros_balanco": ["PVC: 8 | SF 0,9%: 20 ml/h", "BH: + 400 ml"]}
+        r = m.compute_leito(leito)
+        self.assertEqual(r["celulas"], {"vitais": {"SpO2": {"valor": "96 - 95", "flags": []}},
+                                        "balanco": [("Diurese", "100 ml"), ("BH", "+400 ml")]})
+        for linha in ("SpO2: 96 - 95 % (cateter | FC: 3 L/min)", "Dieta: SNE | água: 200 ml 6/6 h",
+                      "PVC: 8 | SF 0,9%: 20 ml/h"):  # na evolução, o texto continua inteiro
+            self.assertIn(linha, r["secoes"][0][1])
 
 
 if __name__ == "__main__":

@@ -136,7 +136,8 @@ HORA = re.compile(r"^(\d{1,2})(?:\s*h(?:\s*\d{2})?|:\d{2})?$")  # "7", "07", "7h
 AGREGADO = {"max", "min", "flag"}
 
 
-def _hora(k):
+def ler_hora(k):
+    """Hora da folha em dois dígitos: "7h30" -> "07"; "24" -> "00"; o que não é hora -> None."""
     m = HORA.match(str(k).strip())
     return f"{int(m.group(1)) % 24:02d}" if m and int(m.group(1)) <= 24 else None
 
@@ -153,16 +154,16 @@ def chaves_fora_de_hora(dados):
     """Chaves de uma série em dict que não são hora da folha (o agregado max/min/flag não conta)."""
     if not isinstance(dados, dict) or set(dados) <= AGREGADO:
         return []
-    return [k for k in dados if not _hora(k)]
+    return [k for k in dados if not ler_hora(k)]
 
 
 def por_hora(dados):
     """{'07': 146, '09': [120, 118], …} -> (horas, valores em ordem). Outra coisa -> None."""
-    if not isinstance(dados, dict) or not dados or not all(_hora(k) for k in dados):
+    if not isinstance(dados, dict) or not dados or not all(ler_hora(k) for k in dados):
         return None
     horas, valores = [], []
     for k, v in dados.items():
-        horas.append(_hora(k))
+        horas.append(ler_hora(k))
         valores += v if isinstance(v, list) else [v]
     return horas, valores
 
@@ -269,7 +270,7 @@ def resumo_vital(nome, dados):
         avisos.append(f"{nome}: formato inválido ({str(dados)[:30]}) — fora do bloco")
         return "?", "?", [], avisos, None
     if ph:
-        horas_ileg = ", ".join(f"{_hora(k)} h" for k, v in dados.items()
+        horas_ileg = ", ".join(f"{ler_hora(k)} h" for k, v in dados.items()
                                if any(_num(x) == (None, "?") for x in (v if isinstance(v, list) else [v])))
         dados = ph[1]
     if isinstance(dados, dict):
@@ -446,16 +447,16 @@ def conduta_limpa(linhas):
 
 
 # ── peso: o que depende dele (peso.py e bic.py fazem a conta; aqui só o texto) ───────────────────────────────────
-def _calc_peso(leito, meta, vm):
+def _calc_peso(leito, vm):
     """Linha 'Peso: …' do bloco e os dados para a ficha. Sem peso -> (None, {}, [])."""
-    p = PESO.ler(leito)
-    if not p:
+    kg, altura = PESO.medidas(leito)
+    if kg is None:
         return None, {}, []
     avisos = []
     idade, sexo = PESO.idade_sexo(leito.get("idade_sexo"))
+    p = {"kg": kg, "altura_cm": altura}
     dados = {"peso": p, "idade": idade, "sexo": sexo, "pp": None, "vc": None}
-    origem = ", ".join(x for x in (p["fonte"], p["data"]) if x)
-    partes = [f"Peso: {_fmt(p['kg'])} kg" + (f" ({origem})" if origem else "")]
+    partes = [f"Peso: {_fmt(kg)} kg"]
     if not sexo:
         avisos.append("`idade_sexo` fora do formato \"90F\": peso predito e ClCr não calculados")
     if p["altura_cm"]:
@@ -467,11 +468,15 @@ def _calc_peso(leito, meta, vm):
                 partes.append(f"Peso predito: {_fmt(round(dados['pp']))} kg "
                               f"(VC 6 - 8 ml/kg: {dados['vc'][0]} - {dados['vc'][1]} ml)")
     elif vm:
-        avisos.append("em VM sem `altura_cm` no `peso`: peso predito e VC alvo (6 - 8 ml/kg) não calculados")
-    n = PESO.dias(p, _data(meta.get("data")))
-    if n is not None and n > 30:
-        avisos.append(f"peso de {p['data']} (há {n} dias): confirmar se ainda vale")
+        avisos.append("em VM sem `altura_cm`: peso predito e VC alvo (6 - 8 ml/kg) não calculados")
     return " | ".join(partes), dados, avisos
+
+
+def _peso_altura(leito):
+    """(peso, altura) do cabeçalho da ficha-cola: "70 kg", "172 cm". O que falta ou não se lê sai "?", cada um por si:
+    a altura vale mesmo sem o kg."""
+    kg, altura = PESO.medidas(leito)
+    return "?" if kg is None else f"{_fmt(kg)} kg", "?" if altura is None else f"{_fmt(altura)} cm"
 
 
 DIURESE = re.compile(r"diur|urin|svd", re.I)
@@ -569,6 +574,16 @@ def _calc_clcr(lab, dados, trs=False):
 
 # ── montagem por leito (estrutura usada pelo texto E pelo gerador .docx) ────
 def compute_leito(leito, meta=None):
+    """Tudo o que se tira de um leito: `secoes` (as linhas da evolução), `celulas` (as células da grade da ficha-cola,
+    não as da folha), avisos e contas.
+
+    `celulas["vitais"]`: {"PAS": {"valor": "132 - 88", "flags": ["1x < 90"]}, …}, sem unidade, na ordem da folha.
+    `celulas["balanco"]`: [(nome, valor), …], na ordem do bloco, com unidade ("1.450 ml"); o BH leva o sinal colado
+    ("+400 ml"; na evolução, "+ 400 ml") e a evacuação é o texto dela. Toda perda que entra na conta do BH está ali:
+    as de diurese somadas em "Diurese", as fecais em "Evacuação", as outras com o nome inteiro. Dieta, suporte de O2,
+    `outros_balanco`, peso, débito urinário e bombas não são célula da grade.
+
+    `peso_altura`: ("70 kg", "?"), o peso e a altura do cabeçalho da ficha-cola; "?" no que falta ou não se lê."""
     meta = meta or {}
     avisos = list(leito.get("avisos", []))
     nome = leito.get("nome") or leito.get("iniciais", "?")
@@ -585,6 +600,13 @@ def compute_leito(leito, meta=None):
     jan_bal = janela_do_balanco(leito, meta, jan)
     avisos += av_jan
     linhas = []
+    cel_vitais, cel_balanco = {}, []
+
+    def item_balanco(nome_item, valor):
+        """O item do balanço entra na evolução e na grade de uma vez: nenhum fica só num lado."""
+        linhas.append(f"{nome_item}: {valor}")
+        cel_balanco.append((nome_item, str(valor).strip()))
+
     sup = leito.get("sup_o2")
     vm = _eh_vm(sup)
     propria = _sup_linha_propria(sup)
@@ -597,6 +619,7 @@ def compute_leito(leito, meta=None):
             val = " / ".join(dx) if dx else f"{tmax} / {tmin}"
         else:
             val = f"{tmax} - {tmin}"
+        cel_vitais[nm] = {"valor": val, "flags": [f[1:-1] for f in flags]}  # "[1x < 90]" -> "1x < 90"
         linha = f"{nm}: {val} {UNID[nm]}"
         if nm == "SpO2" and sup and not propria:
             linha += f" ({sup})"
@@ -607,11 +630,10 @@ def compute_leito(leito, meta=None):
             linhas.append(f"Sup O2: {sup}")
     if sup and propria and "Dx" not in vitais:
         linhas.append(f"Sup O2: {sup}")
-    calculadas = []  # linhas que o motor escreveu a partir do peso e das bombas (a ficha não as lê como célula)
-    l_peso, dados, av = _calc_peso(leito, meta, vm)
+    l_peso, dados, av = _calc_peso(leito, vm)
     avisos += av
     if l_peso:
-        linhas.append(l_peso); calculadas.append(l_peso)
+        linhas.append(l_peso)
 
     bal = calc_balanco(leito.get("ganhos"), leito.get("perdas"))
     avisos += bal["avisos"]
@@ -637,27 +659,29 @@ def compute_leito(leito, meta=None):
         txt = leito.get("evacuacao") or ""
         if evac_ml:
             txt = (txt + ", " if txt else "") + f"{_fmt(evac_ml)} ml"
-        linhas.append(f"Evacuação: {txt}")
+        item_balanco("Evacuação", txt)
     outras = [(n[:1].upper() + n[1:], ml) for n, ml in bal["itens_perda"]
               if not re.search(r"diur|urin|svd|evacua|fezes", n, re.I)]
     debito, trs = None, _em_trs(leito)
     if any(DIURESE.search(n) for n, _ in bal["itens_perda"]):
-        linhas.append(f"Diurese: {_fmt(diur)} ml")
+        item_balanco("Diurese", f"{_fmt(diur)} ml")
         if dados:
             l_deb, debito, av = _calc_debito(diur, dados, leito, meta, jan, trs)
             avisos += av
             if l_deb:
-                linhas.append(l_deb); calculadas.append(l_deb)
+                linhas.append(l_deb)
     for n, ml in outras:
-        linhas.append(f"{n}: {_fmt(ml)} ml")
+        item_balanco(n, f"{_fmt(ml)} ml")
     infusoes, av = _calc_infusoes(leito, dados)
     avisos += av
     for it in infusoes:
-        linhas.append(it["evolucao"]); calculadas.append(it["evolucao"])
+        linhas.append(it["evolucao"])
     linhas += leito.get("outros_balanco", [])
     if tem_bal:
         b = bal["balanco"]
-        linhas.append(f"BH: {'+' if b >= 0 else '-'} {_fmt(abs(b))} ml")
+        sinal, bh = "+" if b >= 0 else "-", f"{_fmt(abs(b))} ml"
+        linhas.append(f"BH: {sinal} {bh}")  # fora do item_balanco: na grade, o sinal vai colado
+        cel_balanco.append(("BH", sinal + bh))
 
     if tem_bal and not any(nm in (vitais or {}) for nm in ORDEM_VITAIS):
         # 05/12/2026 L02: a página dos sinais vitais não veio e o título dizia "Sinais vitais 24 h" sem vital nenhum
@@ -696,14 +720,15 @@ def compute_leito(leito, meta=None):
     avisos = checagens.checar(leito) + avisos  # alergia × prescrição, TEV, duplicidade, suspenso: no topo
     return {"cabecalho": cab, "secoes": secoes, "avisos": avisos, "balanco": bal, "janela": jan,
             "janela_balanco": jan_bal,
-            "peso": dados.get("peso"), "pp": dados.get("pp"), "vc": dados.get("vc"), "debito": debito, "clcr": clcr,
-            "infusoes": infusoes, "calculadas": calculadas}
+            "peso": dados.get("peso"), "peso_altura": _peso_altura(leito), "pp": dados.get("pp"),
+            "vc": dados.get("vc"), "debito": debito, "clcr": clcr, "infusoes": infusoes,
+            "celulas": {"vitais": cel_vitais, "balanco": cel_balanco}}
 
 
 def compactar(linhas):
     """Bloco de sinais vitais + balanço como a evolução imprime: um item por linha (29/11/2026: o Dr. desfez à mão a
     linha única de 02/11 nos leitos 02 e 03), com o débito urinário na linha da diurese. O motor guarda as linhas em
-    `secoes` (a ficha-cola lê item a item); quem imprime a evolução passa por aqui."""
+    `secoes`, uma por item; quem imprime a evolução passa por aqui."""
     out = []
     for l in (l.strip() for l in linhas if l and l.strip()):
         if l.startswith("Débito urinário") and out and out[-1].startswith("Diurese"):
@@ -831,7 +856,7 @@ TEXTOS_LEITO = ("terapias", "conduta", "evolucao", "impressao")
 TEXTOS_FICHA = ("vigiar", "exames")
 
 
-def _data(txt, ref=None):
+def ler_data(txt, ref=None):
     """'01/01/2026' ou '30/12' (ano tirado de ref: a data mais recente que não passa de ref)."""
     m = re.match(r"^\s*(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?", str(txt or ""))
     if not m:
@@ -861,7 +886,7 @@ def dias_atb(texto, data, calculados=None):
 
     def troca(m, trecho):
         escrito, d, mes, ano = m.group(1), m.group(2), m.group(3), m.group(4)
-        inicio = _data(f"{d}/{mes}" + (f"/{ano}" if ano else ""), data)
+        inicio = ler_data(f"{d}/{mes}" + (f"/{ano}" if ano else ""), data)
         if not inicio or inicio > data:
             avisos.append(f"ATB com início inválido ou depois do plantão: {m.group(0)}")
             return m.group(0)
@@ -895,7 +920,7 @@ def _dia_uti(leito, data, L):
         return []
     if not data:
         return []  # o aviso de meta.data já saiu
-    adm = _data(adm_txt, data)
+    adm = ler_data(adm_txt, data)
     if not adm:
         return [f"{L}: admissao_uti ilegível ({adm_txt}): dia de UTI não calculado"]
     n = (data - adm).days + 1
@@ -919,14 +944,29 @@ def _dia_uti(leito, data, L):
     return avisos
 
 
+class _Preparado(dict):
+    """O plantão preparado: um dict comum que se lembra dos avisos da contagem dos dias.
+
+    Os avisos ficam num atributo, e não numa chave, para não entrarem no JSON gravado. Sem eles, contar de novo um
+    texto já corrigido não acharia mais o D errado, e o aviso sumiria."""
+    avisos_dias = ()
+
+
 def preparar(payload):
-    """Cópia do plantão com os dias calculados (ATB e UTI). Devolve (plantao, avisos por leito 'Lxx: …').
+    """O plantão com os dias calculados (ATB e UTI), sem alterar o recebido. Devolve (plantao, avisos 'Lxx: …').
+
+    Preparar de novo não muda nada: o plantão que já saiu daqui volta ele mesmo, com os mesmos avisos. Por isso, quem
+    muda uma data e quer os dias recontados parte do plantão cru; o `copy.deepcopy` do preparado continua preparado.
+    Já o preparado refeito como dict comum (`dict()`, `.copy()`, ida e volta por JSON) é contado de novo: os dias saem
+    iguais, mas os avisos de D corrigido se perdem.
 
     Campos de texto em string (com quebras de linha) viram lista. Linha de ficha fora do formato
     [rótulo, [itens]] fica como está (o validar acusa)."""
+    if isinstance(payload, _Preparado):
+        return payload, list(payload.avisos_dias)
     dados = copy.deepcopy(payload)
     meta = dados.get("meta", {})
-    data = _data(meta.get("data"))
+    data = ler_data(meta.get("data"))
     leitos = dados.get("leitos", [dados] if "leito" in dados else [])
     avisos = []
     if meta.get("data") and not (data and re.fullmatch(r"\s*\d{1,2}/\d{1,2}/\d{4}\s*", str(meta["data"]))):
@@ -976,10 +1016,13 @@ def preparar(payload):
                                   "conferir")
             if re.search(r"\(D\?,", t) and not checagens.suspenso(t):
                 avisos.append(f"{L}: \"D?\" não calculado em `{onde}`: {t[:70]}")
-    return dados, list(dict.fromkeys(avisos))
+    dados = _Preparado(dados)
+    dados.avisos_dias = tuple(dict.fromkeys(avisos))
+    return dados, list(dados.avisos_dias)
 
 
 def build(payload):
+    """(texto da evolução, avisos) do plantão, cru ou preparado; os ALERTA vêm primeiro."""
     payload, avisos_dias = preparar(payload)
     if "leitos" in payload:
         meta, leitos = payload.get("meta", {}), payload["leitos"]

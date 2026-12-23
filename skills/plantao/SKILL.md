@@ -23,7 +23,13 @@ description: >
 - O material chega pelo OneDrive (`000_PLANTÂO_AO_VIVO/<plantão>/`). Antes de ler, rodar no Tijolão
   `python3 ~/.local/bin/plantao_sync.py -v`: desce para `~/Downloads/DOCS-E-RASCUNHOS-PLANTOES/<plantão>/`, com as
   páginas dos PDFs escaneados em `paginas-jpg/`. Ler as páginas pelo Desktop Commander (`read_multiple_files`, 4 por
-  vez); PDF de 20 MB não passa pela ponte de arquivos.
+  vez); PDF de 20 MB não passa pela ponte de arquivos. Ler o fim da saída do sync (tabela em
+  `sync/README.md`, "Como ler o resultado"). Com `FALHA descer`, `FALHA listar` ou `FALHA rodada`, o material pode não
+  estar inteiro: rodar de novo; persistindo, dizer no chat o que faltou. `AVISO descer` na pasta do plantão: ela não
+  desceu, pedir no chat o nome `DD-MM-AA-…`. `FALHA páginas`: dizer qual PDF não foi lido. `FALHA arquivar` e
+  `FALHA subir` não impedem a leitura.
+  `sync: NÃO rodou`: esperar e repetir. Sem linha final `sync: …`, o script instalado é o antigo: procurar `ERRO` na
+  saída do `-v`.
 - Evoluções anteriores (docx ou txt, um leito após o outro; ou o PDF escaneado das evoluções dele: ler as páginas).
 - Folhas de controle: 2 páginas por leito (sinais vitais + balanço), modelo Beneficência Portuguesa.
 - Prescrições do dia (eletrônica impressa + anotação à mão).
@@ -45,7 +51,9 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    passos 1 a 5 abaixo são o que os agentes fazem. O laboratório do site (passo 2) o orquestrador puxa ANTES de
    disparar e grava em `$W/labs-site.json` e `$W/labs72.json`: agente não tem navegador.
 1. **Evolução anterior.** `python3 gerador/evolucao_anterior.py anterior.docx` devolve, por leito, `exame_fisico`
-   (cópia literal), `plano_anterior`, `laboratorio_anterior` e o `peso` para o JSON. Leito não reconhecido = ler na mão.
+   (cópia literal), `plano_anterior`, `laboratorio_anterior`, `peso_kg` e `altura_cm` para o JSON, e o `nome` de quem
+   é a evolução: só copiar se for o do paciente de hoje; nome que coincide só em parte, ou ausente, não se copia até
+   alguém confirmar. Leito não reconhecido = ler na mão.
    **Inventário.** Listar leitos pelas evoluções. Conferir que cada leito tem folha de controle, prescrição e lab.
    Leito sem lab do dia → dizer no chat. Número de leito divergente entre folha e prescrição → dizer no chat.
 2. **Laboratório** (29/11/2026: do Banco de Resultados). No Claude in Chrome, `skills/exames-navegador`; no Tijolão,
@@ -76,7 +84,7 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    infusões/terapias + por sistemas, 3 a 7 pendências tiradas do plano das evoluções anteriores dele e das condutas
    que ele ditar, exames e lab de 72 h).
    Cabeçalho da ficha-cola (gerador): `Idade`/`Sexo` legíveis a partir de `idade_sexo`; `Peso`/`Altura` sempre
-   (bloco `peso`, sem fonte/data no cabeçalho; ver `docs/formato-entrega.md`). Balanço da ficha sem Ganhos.
+   (`peso_kg` e `altura_cm`; ver `docs/formato-entrega.md`). Balanço da ficha sem Ganhos.
    Em TNE, a linha DIETA leva a água pela sonda (volume e frequência, sem os horários).
    ATB com `(I: dd/mm)`: o motor escreve o D (início = D0). Dia de UTI pela `admissao_uti` (admissão = D1).
    Peso, débito em ml/kg/h, KDIGO pelo débito, ClCr, dose das bombas e VC alvo: o motor escreve (contrato, seções
@@ -104,4 +112,8 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
 - Supabase: fora do fluxo padrão. Só se o operador pedir.
 - OneDrive: entrada e saída pelo `plantao_sync.py`, que o Claude roda no começo e de novo depois da entrega (sem
   timer; `sync/README.md`). A entrega vai também para `<plantão>/outputs/` no Tijolão; arquivo refeito com sufixo
-  `-v2`, `-v3`.
+  `-v2`, `-v3`. Depois da entrega, ler de novo o fim da saída do sync: `sync: rodada completa`, sem `AVISO subir` na
+  pasta do plantão = subiu. `FALHA subir`, `FALHA listar`, `FALHA rodada` ou esse `AVISO subir`: a entrega pode não ter
+  chegado ao OneDrive, rodar de novo e, persistindo, avisar no chat. `sync: NÃO rodou`: esperar e repetir.
+  `FALHA páginas`, `FALHA arquivar` ou a falta da linha final (script antigo: rodar com `-v` e procurar `ERRO`) não
+  seguram a entrega.

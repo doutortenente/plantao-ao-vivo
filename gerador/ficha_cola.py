@@ -8,19 +8,17 @@ não em cinza, alerta em caixinha e fios cinza entre as linhas da prescrição."
 import json, re, subprocess, sys, tempfile
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as motor  # noqa: E402
-import estilo as E  # noqa: E402
-import office  # noqa: E402
+import estilo as E
+import motor
+import office
 
-from docx import Document  # noqa: E402
-from docx.enum.section import WD_ORIENT  # noqa: E402
-from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_ROW_HEIGHT_RULE, WD_TABLE_ALIGNMENT  # noqa: E402
-from docx.enum.text import WD_BREAK, WD_TAB_ALIGNMENT  # noqa: E402
-from docx.oxml import OxmlElement  # noqa: E402
-from docx.oxml.ns import qn  # noqa: E402
-from docx.shared import Cm, Pt  # noqa: E402
+from docx import Document
+from docx.enum.section import WD_ORIENT
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_ROW_HEIGHT_RULE, WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_BREAK, WD_TAB_ALIGNMENT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Cm, Pt
 
 FONTE = E.FONTE
 S = {"tam": E.CORPO, "ls": E.ENTRELINHA_FICHA}
@@ -241,7 +239,7 @@ CABECALHO = {"alergia": "alergia", "hd": "hd", "disp": "dispositivos"}
 
 def idade_sexo_ficha(txt):
     """Linhas do cabeçalho: idade legível e sexo por extenso (o JSON continua 90F)."""
-    idade, sexo = motor.PESO.idade_sexo(txt)
+    idade, sexo = motor.peso.idade_sexo(txt)
     if idade is None:
         bruto = str(txt or "?").strip() or "?"
         return bruto, "?"
@@ -258,24 +256,6 @@ def rotulo_cabecalho(celula, rotulo, after=0):
     return q
 
 
-def peso_altura_ficha(leito):
-    """Peso e altura só para o cabeçalho: leem o bloco `peso` do JSON, sem fonte/data; não dependem do motor."""
-    p = leito.get("peso")
-    if not isinstance(p, dict):
-        return "?", "?"
-
-    def _campo(chave, unidade):
-        bruto = p.get(chave)
-        if bruto in (None, "", "?"):
-            return "?"
-        n = motor.PESO._num(bruto)
-        if n is None or n <= 0:
-            return "?"
-        return f"{motor._fmt(n)} {unidade}"
-
-    return _campo("kg", "kg"), _campo("altura_cm", "cm")
-
-
 def dado(leito, chave):
     v = leito["ficha"].get(chave)
     return v if v not in (None, "") else (leito.get(CABECALHO[chave]) or "")
@@ -290,7 +270,7 @@ def janelas(leito, meta, jan=None, jan_bal=None):
     pedida = leito.get("janela") or meta.get("janela") or "24 h"
     jan = jan or pedida
     rebaixou = jan != "24 h" and re.fullmatch(r"24\s*h(oras)?", str(pedida).strip(), re.I)
-    d = motor._data(meta.get("data"))
+    d = motor.ler_data(meta.get("data"))
     padrao_c = f"{d:%d/%m}  ·  07 - 05 h" if jan == "24 h" and d else (jan if jan != "24 h" else "07 - 05 h")
     sem_vitais = not any(k in (leito.get("vitais") or {}) for k in motor.ORDEM_VITAIS)
     if sem_vitais:
@@ -305,45 +285,24 @@ def janelas(leito, meta, jan=None, jan_bal=None):
 
 
 # ── colunas ────────────────────────────────────────────────────────────────
-def linhas_controle(r, leito):
-    calculadas = set(r.get("calculadas") or [])  # peso, débito e bombas: a ficha mostra do jeito dela
-    jan_linhas = [l for l in r["secoes"][0][1] if l not in calculadas]
-    out = []
-    for l in jan_linhas:
-        out += [x.strip() for x in l.split(" | ")] if " | " in l else [l]
-    infus = set(leito.get("outros_balanco", []))
-    vit, bal = {}, []
-    for l in out:
-        if l in infus:
-            continue
-        m = re.match(r"^([^:]{1,30}):\s*(.*)$", l)
-        if not m:
-            continue
-        rot, resto = m.group(1), m.group(2)
-        flags = re.findall(r"\[([^\]]+)\]", resto)
-        val = re.sub(r"\s*\[[^\]]+\]", "", resto).strip()
-        val = re.sub(r"\s*(mmHg|bpm|rpm|ºC|mg/dl)$", "", val)
-        val = re.sub(r"\s*%(\s*\(.*\))?$", " %", val) if rot == "SpO2" else val
-        flag = "  ".join(f.replace(" ", "") for f in flags)
-        if rot in ("PAS", "PAD", "PAM", "FC", "FR", "SpO2", "TAX", "Dx"):
-            vit[rot] = (val, flag)
-        elif rot in ("Dieta", "Sup O2"):
-            continue
-        else:
-            rot = {"Ingesta hídrica": "Ganhos", "Resíduo gástrico": "Resíduo", "UF (CVVHDF)": "UF",
-                   "Débito SNG": "SNG"}.get(rot, rot)
-            if rot == "Ganhos":
-                continue
-            v = val.replace(" ml", "")
-            if rot == "BH":
-                v = v.replace("+ ", "+").replace("- ", "-")
-            bal.append((rot, v))
+ROTULO_CURTO = {"Resíduo gástrico": "Resíduo", "UF (CVVHDF)": "UF", "Débito SNG": "SNG"}  # a coluna é estreita
+
+
+def celulas_da_grade(r):
+    """As células da grade do motor do jeito que a ficha imprime: ({vital: (valor, flag)}, [(rótulo, valor)])."""
+    vit = {nome: (c["valor"] + (" %" if nome == "SpO2" else ""), "  ".join(f.replace(" ", "") for f in c["flags"]))
+           for nome, c in r["celulas"]["vitais"].items()}
+    bal = []
+    for nome, valor in r["celulas"]["balanco"]:
+        if nome == "Evacuação" and not re.search(r"\[.+\]", valor):  # texto entre colchetes sai como foi escrito
+            valor = valor.replace(" ml", "")
+        bal.append((ROTULO_CURTO.get(nome, nome), valor))
     return vit, bal
 
 
 def col_controles(C, r, leito, jan_c, jan_b):
     sec(C, f"CONTROLES  {jan_c}", first=True)
-    vit, bal = linhas_controle(r, leito)
+    vit, bal = celulas_da_grade(r)
     pares = [("PAS", "FR"), ("PAD", "SpO2"), ("PAM", "TAX"), ("FC", None)]
     w = [1.0, 1.75, 1.3] * 2
     g = grade(C, len(pares), 6, w, linhas=False)  # a zebra faz o papel do fio entre as linhas
@@ -379,7 +338,7 @@ def col_controles(C, r, leito, jan_c, jan_b):
         row, off = i // 2, (i % 2) * 2
         c0, c1 = g3.rows[row].cells[off], g3.rows[row].cells[off + 1]
         t(P(c0, True, 0), k, b=True)
-        valor = t(P(c1, True, 0), v + ("" if k in ("Evacuação",) else " ml"), b=(k == "BH"))
+        valor = t(P(c1, True, 0), v, b=(k == "BH"))
         if k == "BH":
             caixinha(valor)
     for row in g3.rows[:n]:
@@ -650,7 +609,7 @@ def pagina(doc, meta, leito, n_anot, n_inter, primeiro, compacto=False, variante
     q = P(a, after=0); q.alignment = 1; t(q, leito["leito"], b=True, tam=E.LEITO)
     nome = leito["nome"].title().replace(" Da ", " da ").replace(" De ", " de ")
     idade, sexo = idade_sexo_ficha(leito["idade_sexo"])
-    peso, altura = peso_altura_ficha(leito)
+    peso, altura = r["peso_altura"]
     demo = S["tam"] - 1  # 9 pt nas linhas do nome: mesmo truque do modelo antigo (tudo no 1º parágrafo)
     q = P(b, True, 0)
     t(q, nome, b=True, tam=E.NOME)
@@ -728,6 +687,7 @@ def sanear(doc):
 
 
 def gerar(plantao, caminho, cfg=None, folga=0.0):
+    plantao, _ = motor.preparar(plantao)  # cru ou preparado, os dias saem certos
     meta = plantao["meta"]
     doc = Document()
     st = doc.styles["Normal"]; st.font.name = FONTE; st.font.size = Pt(E.CORPO)
@@ -803,7 +763,7 @@ def ajustar(plantao, folga=E.FOLGA_MEDICAO):
 
 
 if __name__ == "__main__":
-    pl, _ = motor.preparar(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")))  # dias de ATB e de UTI
+    pl = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     cfg, nao_coube = ajustar(pl)
     gerar(pl, sys.argv[2], cfg)
     print(sys.argv[2])

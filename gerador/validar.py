@@ -15,21 +15,19 @@ Avisos (vão para o "Conferir"):
   - PROFILAXIA com item que não é TEV/LAMG; item que não vai na ficha (colírio, pele…);
   - hipóteses ou dispositivos diferentes entre leito e ficha; número do lab da ficha que não está em `laboratorio`;
     ATB da ficha que não está nas terapias (e vice-versa);
+  - " | " na dieta, no suporte de O2 ou em `outros_balanco`: esse texto fica só na evolução;
   - setas na Impressão; plano sem linha de Profilaxias; menos itens de plano que problemas na Impressão;
   - pendências fora de 3 a 7; mais de 3 alertas.
 
-Uso: python3 gerador/validar.py plantao.json   (o gerar_docx.py chama validar() sozinho, depois do motor.preparar)
+Uso: python3 gerador/validar.py plantao.json   (o gerar_docx.py chama validar() sozinho)
 """
 import json
 import re
 import sys
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import bic  # noqa: E402
-import build_passagem as motor  # noqa: E402
-import peso as PESO  # noqa: E402
+import motor
+from motor import bic
 
 META_OBRIGATORIO = ("unidade", "data", "turno", "data_prescricao")
 LEITO_OBRIGATORIO = ("leito", "nome", "idade_sexo", "dia_uti")
@@ -183,29 +181,19 @@ def _horas_balanco(valor, onde):
     return []
 
 
-def _peso(leito, meta, L):
-    """`peso` = {"kg", "altura_cm", "fonte", "data" dd/mm/aaaa}; só o kg é preciso."""
-    p = leito.get("peso")
-    if p is None:
-        return [], []
-    if not isinstance(p, dict):
-        return [f"{L}: `peso` tem de ser {{\"kg\": 66, \"altura_cm\": 153}}"], []
+def _peso(leito, L):
+    """`peso_kg` e `altura_cm`: dois números do leito, os dois opcionais. O bloco antigo `peso` não passa."""
+    if "peso" in leito:
+        return [f"{L}: `peso` saiu do formato: use os dois números `peso_kg` e `altura_cm`"], []
     erros, avisos = [], []
-    kg = p.get("kg")
+    kg = leito.get("peso_kg")
     if isinstance(kg, str) and kg.strip() == "?":
-        avisos.append(f"{L}: `peso` ilegível (\"?\"): nada por kg foi calculado")
-    elif not _na_faixa(_numero(kg), "kg"):
-        erros.append(f"{L}: `peso`: kg tem de ser número de 30 a 250 (veio {kg!r})")
-    alt = p.get("altura_cm")
+        avisos.append(f"{L}: `peso_kg` ilegível (\"?\"): nada por kg foi calculado")
+    elif kg is not None and not _na_faixa(_numero(kg), "kg"):
+        erros.append(f"{L}: `peso_kg` tem de ser número de 30 a 250 (veio {kg!r})")
+    alt = leito.get("altura_cm")
     if alt is not None and not _na_faixa(_numero(alt), "altura_cm"):
-        erros.append(f"{L}: `peso`: altura_cm tem de ser número de 120 a 230 (veio {alt!r})")
-    d = PESO.data(p.get("data")) if p.get("data") not in (None, "") else None
-    if p.get("data") not in (None, "") and d is None:
-        erros.append(f"{L}: `peso`: data tem de ser dd/mm/aaaa (veio {p.get('data')!r})")
-    elif d:
-        hoje = motor._data(meta.get("data"))
-        if hoje and d > hoje:
-            erros.append(f"{L}: `peso`: data {p['data'].strip()} depois do plantão ({meta['data']})")
+        erros.append(f"{L}: `altura_cm` tem de ser número de 120 a 230 (veio {alt!r})")
     return erros, avisos
 
 
@@ -247,8 +235,8 @@ def _infusoes(leito, ficha, L):
             if not _na_faixa(n, "ml"):
                 erros.append(f"{onde}: `{chave}` tem de ser número de 0 a 1.000 ml (veio {v!r})")
             elif chave == "volume_final_ml" and n > 0 and amp and n < amp * ml_amp:
-                erros.append(f"{onde}: `volume_final_ml` ({motor._fmt(n)} ml) menor que o das ampolas "
-                             f"({motor._fmt(amp * ml_amp)} ml)")
+                erros.append(f"{onde}: `volume_final_ml` ({bic.fmt(n)} ml) menor que o das ampolas "
+                             f"({bic.fmt(amp * ml_amp)} ml)")
         for k in ("mg_por_ampola", "ml_por_ampola"):
             if it.get(k) is not None and not (_numero(it[k]) or 0) > 0:
                 erros.append(f"{onde}: `{k}` tem de ser número > 0 (veio {it[k]!r})")
@@ -307,7 +295,7 @@ def validar_leito(leito, meta):
         return erros + tipo, avisos  # o resto das checagens supõe os tipos certos
     e, a = _coerencia(leito, ficha, L)
     erros += e; avisos += a
-    for checa in (_peso(leito, meta, L), _infusoes(leito, ficha, L)):
+    for checa in (_peso(leito, L), _infusoes(leito, ficha, L)):
         erros += checa[0]; avisos += checa[1]
     if "horas_balanco" in leito:
         erros += _horas_balanco(leito["horas_balanco"], L)
@@ -330,6 +318,11 @@ def validar_leito(leito, meta):
         for txt in _textos(leito.get(campo, [])):
             if DUVIDA.search(txt):
                 avisos.append(f"{L}: \"?\" em `{campo}`: {txt[:70]}")
+    for campo in ("dieta", "sup_o2", "outros_balanco"):  # texto livre não vira célula da grade
+        com_barra = [txt for txt in _textos(leito.get(campo)) if " | " in txt]
+        if com_barra:
+            avisos.append(f"{L}: `{campo}` com \" | \": o texto sai só na evolução, não na grade da ficha "
+                          f"(para sair na ficha, `ficha.infusoes`): {com_barra[0][:70]}")
     for txt in leito.get("laboratorio") or []:  # 05/12/2026: a hora da coleta da gaso não sai da linha
         if GASO_LINHA.match(txt) and not GASO_ROTULO.match(txt):
             erros.append(f"{L}: linha Gaso sem a data e a hora da coleta no rótulo: escreva \"Gaso (dd/mm hh:mm): …\" "
@@ -446,7 +439,9 @@ def _coerencia(leito, ficha, L):
 
 
 def validar(plantao):
-    """Devolve (erros, avisos) do plantão inteiro."""
+    """Devolve (erros, avisos) do plantão inteiro, cru ou preparado. Os avisos da contagem dos dias não vêm aqui: são
+    do motor."""
+    plantao, _ = motor.preparar(plantao)
     erros, avisos = [], []
     meta = plantao.get("meta", {})
     for k in META_OBRIGATORIO:
@@ -473,7 +468,7 @@ def validar(plantao):
 
 def main():
     plantao = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-    plantao, avisos_dias = motor.preparar(plantao)  # como no gerar_docx: dia_uti pode vir de admissao_uti
+    plantao, avisos_dias = motor.preparar(plantao)  # para os avisos da contagem dos dias
     erros, avisos = validar(plantao)
     avisos = avisos_dias + avisos
     for e in erros:

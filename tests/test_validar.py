@@ -23,6 +23,18 @@ class Validar(unittest.TestCase):
     def test_exemplo_passa_limpo(self):
         self.assertEqual(V.validar(EXEMPLO), ([], []))
 
+    def test_plantao_cru_e_preparado_dao_o_mesmo(self):
+        cru = copy.deepcopy(EXEMPLO)
+        leito = cru["leitos"][0]
+        del leito["dia_uti"]  # sai de `admissao_uti`
+        leito["laboratorio"] = "\n".join(leito["laboratorio"])  # texto com quebras de linha vale como lista
+        leito["conduta"][1] += " (revisar)"
+        preparado, _ = V.motor.preparar(cru)
+        erros, avisos = V.validar(cru)
+        self.assertEqual(erros, ["L99: \"(revisar)\" em `conduta`: dúvida vai para o Conferir, nunca para o bloco"])
+        self.assertEqual(V.validar(preparado), (erros, avisos))
+        self.assertNotIn("dia_uti", leito)  # validar não altera o plantão que recebe
+
     def test_campo_obrigatorio(self):
         erros, _ = com(lambda l, d: (l["ficha"].pop("lab"), l.pop("hd"), d["meta"].pop("data_prescricao")))
         self.assertIn("L99: falta `ficha.lab`", erros)
@@ -94,6 +106,15 @@ class Validar(unittest.TestCase):
         # 22/11/2026: a ficha leva a prescrição inteira (colírio, pele, tópicos): nada de "não vai na ficha-cola"
         self.assertNotIn("não vai na ficha-cola", txt)
         self.assertNotIn("classe OFTALMO", txt)
+
+    def test_barra_vertical_em_texto_livre_avisa_o_campo(self):  # não cria célula na grade da ficha
+        casos = {"dieta": "SNE | água: 200 ml 6/6 h", "sup_o2": "cateter | 3 L/min",
+                 "outros_balanco": ["PVC: 8 | SF 0,9%: 20 ml/h", "UF programada: 2.000 ml | 4 h"]}
+        for campo, valor in casos.items():
+            erros, avisos = com(lambda l, d: l.__setitem__(campo, valor))
+            self.assertEqual(erros, [])
+            self.assertEqual(len(avisos), 1, avisos)  # um por campo, mesmo com duas linhas
+            self.assertIn(f"L99: `{campo}` com \" | \"", avisos[0])
 
     def test_item_acm_fora_do_bloco_acm_avisa(self):
         _, avisos = com(lambda l, d: l["ficha"]["sistemas"].append(["CV", ["Tridil 50 mg/250 ml EV em BIC ACM"]]))

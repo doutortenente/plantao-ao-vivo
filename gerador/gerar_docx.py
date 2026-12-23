@@ -21,9 +21,10 @@ O ajuste (padrão) mede cada leito no LibreOffice para a ficha caber em 1 folha.
 Com --sem-ajuste a ficha ainda é medida uma vez com a folga de 1,5 cm (o Word desenha mais alto que o LibreOffice):
 passou de 1 folha por leito, é erro. Sem LibreOffice, --sem-ajuste gera os Word mas a conferência dá erro (sem PDF
 nem contagem de páginas não se entrega).
-Antes de gerar roda gerador/validar.py (erro = não gera). No fim roda gerador/conferir.py (fonte, tamanho, cor,
-texto proibido, 1 folha por leito, PNG de cada página) e gerador/entrega.py (versão anterior em historico/, diff por
-leito e o rascunho do chat em mensagem.md). Os ALERTA (segurança) saem no topo do Conferir.
+A sequência mora em gerador/entrega.py (entregar_plantao): antes de gerar roda gerador/validar.py (erro = não gera); no
+fim, gerador/conferir.py (fonte, tamanho, cor, texto proibido, 1 folha por leito, PNG de cada página); a versão anterior
+vai para historico/, e o rascunho do chat, com o diff por leito na tela, para mensagem.md. Os ALERTA (segurança) saem no
+topo do Conferir. Este arquivo só desenha a evolução, dá nome aos arquivos e atende o comando.
 Saída: 0 = ok; 2 = JSON sem bloco `ficha`, que não passou na validação, ou sem LibreOffice (sem --sem-ajuste);
 3 = algum leito não coube em 1 folha; 4 = a conferência achou erro.
 Contrato do JSON: gerador/schema-plantao.md
@@ -31,16 +32,13 @@ Contrato do JSON: gerador/schema-plantao.md
 import argparse
 import json
 import re
-import shutil
 import sys
-import tempfile
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as motor  # noqa: E402
+import entrega  # noqa: E402
 import estilo as E  # noqa: E402
+import motor  # noqa: E402
 
 from docx import Document  # noqa: E402
 from docx.oxml import OxmlElement  # noqa: E402
@@ -106,6 +104,7 @@ def rotulo_valor(p, linha, tam=None):
 
 # ── EVOLUÇÕES ────────────────────────────────────────────────────────────────
 def gerar_evolucoes(plantao, caminho):
+    plantao, _ = motor.preparar(plantao)  # cru ou preparado, os dias saem certos
     meta = plantao.get("meta", {})
     doc = Document(); base(doc)
     s = doc.sections[0]
@@ -174,81 +173,12 @@ def main():
     ap.add_argument("--sem-ajuste", action="store_true")
     a = ap.parse_args()
     plantao = json.loads(Path(a.json).read_text(encoding="utf-8"))
-    meta = plantao.get("meta", {})
-
-    sem_ficha = [l.get("leito", "?") for l in plantao["leitos"] if "ficha" not in l]
-    if sem_ficha:
-        print("ERRO: leito(s) " + ", ".join(sem_ficha) + " sem o bloco `ficha` (gerador/schema-plantao.md). "
-              "A ficha-cola antiga foi aposentada; monte o bloco e gere de novo.", file=sys.stderr)
-        sys.exit(2)
-    plantao_original = plantao
-    plantao, _ = motor.preparar(plantao)  # dias de ATB (início = D0) e de UTI (admissão = D1)
-    import validar
-    erros_v, avisos_v = validar.validar(plantao)
-    if erros_v:
-        print("ERRO: o JSON não passou na validação (gerador/validar.py):", file=sys.stderr)
-        for e in erros_v:
-            print("- " + e, file=sys.stderr)
-        sys.exit(2)
-    soffice = shutil.which("soffice")
-    if not a.sem_ajuste and not (soffice and shutil.which("pdfinfo")):
-        print("ERRO: o ajuste da ficha-cola precisa do LibreOffice (soffice) e do pdfinfo (poppler-utils). "
-              "Instale os dois ou rode com --sem-ajuste (a folha pode estourar).", file=sys.stderr)
-        sys.exit(2)
-
-    pasta = Path(a.saida); pasta.mkdir(parents=True, exist_ok=True)
-    turno = re.sub(r"\s+", "-", meta.get("turno", "").strip().lower())
-    sufixo = f"-{turno}" if turno else ""
-    evo = pasta / nome_arquivo(meta, "evolucoes" + sufixo, "docx")
-    cola = pasta / nome_arquivo(meta, "ficha-cola" + sufixo, "docx")
-    import entrega
-    historico = entrega.guardar_anterior(pasta, [evo.name, cola.name, evo.with_suffix(".pdf").name,
-                                                 cola.with_suffix(".pdf").name, "mensagem.md", "evolucoes.txt"])
-    gerar_evolucoes(plantao, evo)
-
-    import ficha_cola
-    cfg, nao_coube = ({}, []) if a.sem_ajuste else ficha_cola.ajustar(plantao)
-    ficha_cola.gerar(plantao, cola, cfg)
-    if soffice:
-        import office
-        office.para_pdf(cola, pasta)
-    else:
-        print("AVISO: sem LibreOffice, o PDF da ficha-cola não foi gerado.", file=sys.stderr)
-    print(evo); print(cola)
-    texto, avisos = motor.build(plantao_original)
-    avisos = sorted(avisos_v + avisos, key=lambda w: "ALERTA:" not in w)  # segurança no topo do Conferir
-    (pasta / "evolucoes.txt").write_text(texto, encoding="utf-8")
-    if avisos:
-        print("\nRodapé (conferir — fora do bloco):")
-        for w in avisos:
-            print("- " + w)
-    import conferir
-    erros, avisos_conf, pngs = conferir.conferir(evo, cola, len(plantao["leitos"]))
-    if a.sem_ajuste and soffice and shutil.which("pdfinfo"):
-        with tempfile.TemporaryDirectory() as tmp:
-            medida = Path(tmp) / "medida.docx"
-            ficha_cola.gerar(plantao, medida, cfg, folga=E.FOLGA_MEDICAO)
-            n_med = ficha_cola.n_paginas(medida)
-        if n_med != len(plantao["leitos"]):
-            erros.append(f"com a folga de medição de {E.FOLGA_MEDICAO:g} cm (o Word desenha mais alto) a ficha-cola dá "
-                         f"{n_med} página(s) para {len(plantao['leitos'])} leito(s): gere sem --sem-ajuste")
-    print(conferir.relatorio(erros, avisos_conf, pngs))
-    if historico and (historico / "evolucoes.txt").exists():
-        mudou = entrega.diff_por_leito((historico / "evolucoes.txt").read_text(encoding="utf-8"), texto)
-        print(f"\nVersão anterior guardada em {historico}. Mudou: "
-              + (", ".join(f"L{k} ({len(v)} linha(s))" for k, v in mudou.items()) or "nada no texto da evolução"))
-        for leito, linhas in mudou.items():
-            print(f"  L{leito}:"); print("\n".join("    " + x for x in linhas))
-    msg = pasta / "mensagem.md"
-    msg.write_text(entrega.mensagem(plantao, avisos, [evo, cola, cola.with_suffix(".pdf")], erros + [
-        f"leito {n} não coube em 1 folha" for n in nao_coube], historico), encoding="utf-8")
-    print(f"Rascunho do chat: {msg}")
-    if nao_coube:
-        print("\nERRO: leito(s) " + ", ".join(nao_coube) + " não couberam em 1 folha nem em 9 pt sem anotações. "
-              "A prescrição não perde item (22/11/2026): encurte o texto das pendências e dos exames desses leitos e gere de novo.", file=sys.stderr)
-        sys.exit(3)
-    if erros:
-        sys.exit(4)
+    rodada = entrega.entregar_plantao(plantao, a.saida, ajuste=not a.sem_ajuste)
+    if rodada.relatorio:
+        print(rodada.relatorio)
+    if rodada.relatorio_de_erro:
+        print(rodada.relatorio_de_erro, file=sys.stderr)
+    sys.exit(rodada.codigo)
 
 
 if __name__ == "__main__":

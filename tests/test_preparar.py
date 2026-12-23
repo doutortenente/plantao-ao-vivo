@@ -108,6 +108,10 @@ class SuspeitasDoPendente(unittest.TestCase):
             preparar.preparar(ent, tmp / "preparo")
             lidos = json.loads((tmp / "preparo" / "evolucao_anterior.json").read_text(encoding="utf-8"))
             self.assertEqual(sorted(lidos), ["98", "99"])
+            for leito in ("98", "99"):  # de quem é cada leito, e o resto como antes
+                self.assertEqual(lidos[leito]["nome"], "PACIENTE FICTÍCIO DE EXEMPLO")
+                self.assertEqual(set(lidos[leito]), {"nome", "exame_fisico", "plano_anterior", "laboratorio_anterior",
+                                                     "peso_kg", "altura_cm"})
 
     def test_mesmo_leito_em_dois_arquivos_de_evolucao_vira_aviso(self):
         with tempfile.TemporaryDirectory() as tmp:

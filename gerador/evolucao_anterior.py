@@ -6,7 +6,8 @@ evolucao_anterior.py — lê a evolução anterior (.docx ou .txt) e devolve, po
   exame_fisico          → cópia literal (o Dr. altera ao "canetar"; só sai o que ficou falso)
   plano_anterior        → o motor alerta droga que o plano mandou suspender e continua prescrita
   laboratorio_anterior  → o anterior da série "anterior -> atual" (labs.py)
-  peso                  → o peso (linha "Peso:"), para o JSON do dia
+  peso_kg, altura_cm    → o peso e a altura (linha "Peso:"), para o JSON do dia
+  nome                  → de quem é a evolução ("" se o cabeçalho não diz)
 
 Leitos: linha "LEITO 99 …" ou "02 - NOME" (formato da admissão). Seções pelos títulos do BRIEFING (e "Exame Físico
 Geral" da admissão). Leito sem exame físico reconhecido vira aviso: aí o Claude lê na mão.
@@ -20,17 +21,29 @@ import unicodedata
 from pathlib import Path
 
 LEITO = re.compile(r"^\s*(?:LEITO\s+(\d{1,3})\b|(\d{2,3})\s+[-–—]\s+[A-ZÀ-Ú])")
+# onde o nome acaba no cabeçalho: travessão, vírgula, iniciais entre parênteses, idade, "D2 UTI" ou data
+FIM_DO_NOME = re.compile(r"\s*[–—]|\s+-|\s*[,;:|·/()]|\s*\b(?:\w*\d|D\?|UTI\b)")
+# o que pode vir entre o número do leito e o nome: pontuação, rótulo, idade, sexo, unidade, dia de UTI, data e turno.
+# O "?" não entra: no lugar do nome, quer dizer ilegível, e o que vem depois dele não é o nome
+ANTES_DO_NOME = re.compile(r"""(?:
+    [^\w?]
+  | (?:nome(?:\s+do\s+paciente)?|paciente|idade|sexo|unidade)\s*:
+  | \w*\d\w*(?:\s*(?:anos?|meses|m[eê]s|dias?|[amf])\b(?!\.))?
+  | (?:uti|anos?|meses|masculino|feminino|plant[aã]o|diurno|noturno)\b
+  | d\s?\?
+  | [mf]\b(?=\s*(?:[–—,;|·/()]|-\s|$))
+)*""", re.I | re.X)
 SECOES = {
     "exame_fisico": re.compile(r"^exame fisico( geral)?$"),
     "plano_anterior": re.compile(r"^plano terapeutico( e condutas)?$"),
     "laboratorio_anterior": re.compile(r"^laboratorio$"),
 }
-# linha que o motor acrescenta ao Laboratório (build_passagem._calc_clcr): é conta, não resultado de exame
+# linha que o motor acrescenta ao Laboratório: é conta, não resultado de exame
 CONTA_DO_MOTOR = re.compile(r"^CLCR \(Cockcroft-Gault\):")
-# linha "Peso:" do bloco (build_passagem._calc_peso), com ou sem "(fonte, data)"
-PESO = re.compile(r"(?:^|\|\s*)Peso:\s*(\d+(?:,\d+)?)\s*kg\s*\((.+),\s*(\d{2}/\d{2}/\d{4})\)"
+# linha "Peso:" que o motor põe no bloco de sinais vitais; a de antes de 23/12/2026 traz "(fonte, data)" depois do kg,
+# que se larga. Dentro do exame, do plano e do laboratório, linha que começa com "Peso:" é texto dele e é copiada
+PESO = re.compile(r"(?:^|\|\s*)Peso:\s*(\d+(?:,\d+)?)\s*kg(?:\s*\([^)]*\))?"
                   r"(?:\s*\|\s*Altura:\s*(\d+(?:,\d+)?)\s*cm)?")
-PESO_SIMPLES = re.compile(r"^Peso:\s*(\d+(?:,\d+)?)\s*kg(?:\s*\|\s*Altura:\s*(\d+(?:,\d+)?)\s*cm)?\s*$")
 
 
 def _numero(txt):
@@ -55,6 +68,13 @@ def _titulo(linha):
     return "outra"
 
 
+def _nome(cabecalho, inicio):
+    """O nome escrito no cabeçalho do leito, em qualquer ponto depois do número; "" se não houver."""
+    resto = cabecalho[ANTES_DO_NOME.match(cabecalho, inicio).end():]
+    nome = FIM_DO_NOME.split(resto, maxsplit=1)[0].strip()
+    return nome if any(c.isalpha() for c in nome) else ""
+
+
 def linhas_do_arquivo(caminho):
     caminho = Path(caminho)
     if caminho.suffix.lower() == ".docx":
@@ -68,29 +88,24 @@ def linhas_do_arquivo(caminho):
 
 
 def ler(linhas):
-    """{leito: {exame_fisico, plano_anterior, laboratorio_anterior, peso (se houver)}}, avisos."""
+    """{leito: {nome ("" se não houver), exame_fisico, plano_anterior, laboratorio_anterior, peso_kg e altura_cm
+    (se houver)}}, avisos."""
     leitos, avisos = {}, []
     atual, secao = None, None
     for linha in linhas:
         m = LEITO.match(linha)
         if m:
             atual = (m.group(1) or m.group(2)).zfill(2)
-            leitos[atual] = {k: [] for k in SECOES}
+            leitos[atual] = {"nome": _nome(linha, m.end(m.lastindex)), **{k: [] for k in SECOES}}
             secao = None
             continue
         if atual is None:
             continue
-        mp = PESO.search(linha.strip())
+        mp = None if secao else PESO.search(linha.strip())
         if mp:
-            leitos[atual]["peso"] = {"kg": _numero(mp.group(1)), "fonte": mp.group(2).strip(), "data": mp.group(3)}
-            if mp.group(4):
-                leitos[atual]["peso"]["altura_cm"] = _numero(mp.group(4))
-            continue
-        ms = PESO_SIMPLES.match(linha.strip())
-        if ms:
-            leitos[atual]["peso"] = {"kg": _numero(ms.group(1))}
-            if ms.group(2):
-                leitos[atual]["peso"]["altura_cm"] = _numero(ms.group(2))
+            leitos[atual]["peso_kg"] = _numero(mp.group(1))
+            if mp.group(2):
+                leitos[atual]["altura_cm"] = _numero(mp.group(2))
             continue
         t = _titulo(linha)
         if t:

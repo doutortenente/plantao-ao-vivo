@@ -10,6 +10,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "gerador"))
 import evolucao_anterior as EA  # noqa: E402
 import gerar_docx  # noqa: E402
+import motor  # noqa: E402
 
 EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
 
@@ -21,25 +22,84 @@ class LerEvolucao(unittest.TestCase):
             gerar_docx.gerar_evolucoes(EXEMPLO, evo)
             leitos, avisos = EA.ler(EA.linhas_do_arquivo(evo))
         l = EXEMPLO["leitos"][0]
-        motor = gerar_docx.motor  # o Word sai com o texto limpo pelo motor (05/12/2026); o leitor devolve esse texto
+        # o Word sai com o texto limpo pelo motor (05/12/2026); o leitor devolve esse texto
+        secoes = dict(motor.compute_leito(l, EXEMPLO["meta"])["secoes"])
         self.assertEqual(avisos, [])
-        self.assertEqual(leitos["99"]["exame_fisico"], [motor.exame_limpo(x) for x in l["exame_fisico"]])
-        self.assertEqual(leitos["99"]["plano_anterior"], motor.conduta_limpa(l["conduta"]))
+        self.assertEqual(leitos["99"]["exame_fisico"], secoes["Exame físico:"])
+        self.assertEqual(leitos["99"]["plano_anterior"], secoes["Plano terapêutico e Condutas:"])
         self.assertEqual(leitos["99"]["laboratorio_anterior"],  # sem a linha CLCR do motor
-                         [motor.lab_limpo(x) for x in l["laboratorio"]])
-        self.assertEqual(leitos["99"]["peso"], l["peso"])  # o peso passa de um dia para o outro
+                         [x for x in secoes["Laboratório:"] if not x.startswith("CLCR")])
+        for campo in ("peso_kg", "altura_cm"):  # o peso e a altura passam de um dia para o outro
+            self.assertEqual(leitos["99"].get(campo), l.get(campo), campo)
+        self.assertEqual(leitos["99"]["nome"], "PACIENTE FICTÍCIO DE EXEMPLO")
+
+    def test_o_nome_sai_do_cabecalho_do_leito(self):
+        for cabecalho, nome in (("LEITO 03 — BELTRANO FICTÍCIO — D2 UTI", "BELTRANO FICTÍCIO"),
+                                ("LEITO 03 — BELTRANO FICTÍCIO (B.F.) — D2 UTI — 01/01/2026 diurno",
+                                 "BELTRANO FICTÍCIO"),
+                                ("03 - FULANO FICTÍCIO", "FULANO FICTÍCIO"),
+                                ("LEITO 03 – ANA SOUZA-LIMA, 60 anos", "ANA SOUZA-LIMA"),
+                                ("LEITO 03: ANA SOUZA 60F", "ANA SOUZA"),
+                                ("LEITO 03", ""), ("LEITO 03 — ? — D2 UTI", ""),
+                                ("LEITO 03 — D2 UTI", ""), ("LEITO 03 — D? UTI", "")):  # o dia de UTI não é nome
+            with self.subTest(cabecalho):
+                leitos, _ = EA.ler([cabecalho, "Exame físico:", "BEG"])
+                self.assertEqual(leitos["03"]["nome"], nome)
+
+    def test_o_nome_sai_de_qualquer_ponto_do_cabecalho(self):
+        for cabecalho, nome in (("LEITO 03 | JOSE PEREIRA", "JOSE PEREIRA"),
+                                ("LEITO 03 (JOSE PEREIRA)", "JOSE PEREIRA"),
+                                ("LEITO 03, JOSE PEREIRA", "JOSE PEREIRA"),
+                                ("LEITO 03 / JOSE PEREIRA", "JOSE PEREIRA"),
+                                ("LEITO 03 — 60 anos JOSE PEREIRA", "JOSE PEREIRA"),
+                                ("LEITO 03 — 60a 3m, M, JOSE PEREIRA", "JOSE PEREIRA"),
+                                ("LEITO 03 — UTI 2 JOSE PEREIRA", "JOSE PEREIRA"),
+                                ("LEITO 03 — D2 UTI — JOSE PEREIRA — 01/01/2026", "JOSE PEREIRA"),
+                                ("LEITO 03 — UTI 2 — M. SILVA", "M. SILVA"),  # inicial não é sexo
+                                ("LEITO 03 — Nome: MARIA SILVA", "MARIA SILVA"),
+                                ("LEITO 03 — Paciente: MARIA SILVA, 60 anos", "MARIA SILVA"),
+                                ("LEITO 03 — 60F — Nome do paciente: MARIA SILVA", "MARIA SILVA"),
+                                ("03 - Paciente: MARIA SILVA", "MARIA SILVA"),
+                                ("LEITO 03 — PACIENTE FICTÍCIO", "PACIENTE FICTÍCIO"),  # sem ":" não é rótulo
+                                ("LEITO 03 — Nome: ", ""), ("LEITO 03 — UTI 2 — 60 anos", ""),
+                                ("LEITO 03 — D2 UTI — 01/01/2026 diurno", ""),
+                                ("LEITO 03 — ? — D2 UTI — 01/01/2026 noturno", "")):
+            with self.subTest(cabecalho):
+                leitos, _ = EA.ler([cabecalho, "Exame físico:", "BEG"])
+                self.assertEqual(leitos["03"]["nome"], nome)
 
     def test_peso_da_linha_do_bloco(self):
         texto = """LEITO 11 — FULANA
 Sinais vitais + balanço 24 h:
-Peso: 66,5 kg (balança, leito, 30/10/2026) | Altura: 153 cm | Peso predito: 46 kg (VC 6 - 8 ml/kg: 276 - 368 ml)
+Peso: 66,5 kg | Altura: 153 cm | Peso predito: 46 kg (VC 6 - 8 ml/kg: 276 - 368 ml)
 LEITO 12 — BELTRANA
 Peso: 70 kg
+LEITO 13 — SICRANA
+Peso: 81 kg (balança, leito, 30/10/2026) | Altura: 160 cm
 """
         leitos, _ = EA.ler(texto.splitlines())
-        self.assertEqual(leitos["11"]["peso"], {"kg": 66.5, "altura_cm": 153, "fonte": "balança, leito",
-                                                "data": "30/10/2026"})
-        self.assertEqual(leitos["12"]["peso"], {"kg": 70})  # 29/11/2026: só o kg já passa adiante
+        self.assertEqual((leitos["11"]["peso_kg"], leitos["11"]["altura_cm"]), (66.5, 153))
+        self.assertEqual(leitos["12"]["peso_kg"], 70)  # 29/11/2026: só o kg já passa adiante
+        self.assertNotIn("altura_cm", leitos["12"])
+        # evolução de antes de 23/12/2026: a fonte e a data entre parênteses são lidas e largadas
+        self.assertEqual((leitos["13"]["peso_kg"], leitos["13"]["altura_cm"]), (81, 160))
+        for l in leitos.values():
+            self.assertNotIn("peso", l)
+
+    def test_linha_que_comeca_com_peso_no_exame_e_no_plano_nao_some(self):  # revisão de 23/12/2026
+        texto = """LEITO 11 — FULANA
+Sinais vitais + balanço 24 h:
+Peso: 82 kg | Altura: 160 cm
+Exame físico:
+Peso: 82 kg, edema 3+/4+ em MMII
+Plano terapêutico e Condutas:
+Peso: 82 kg (ganho de 6 kg): furosemida 40 mg EV; suspendo Tramal
+"""
+        leitos, _ = EA.ler(texto.splitlines())
+        self.assertEqual(leitos["11"]["exame_fisico"], ["Peso: 82 kg, edema 3+/4+ em MMII"])
+        self.assertEqual(leitos["11"]["plano_anterior"],
+                         ["Peso: 82 kg (ganho de 6 kg): furosemida 40 mg EV; suspendo Tramal"])
+        self.assertEqual((leitos["11"]["peso_kg"], leitos["11"]["altura_cm"]), (82, 160))
 
     def test_formato_da_admissao_e_varios_leitos(self):
         texto = """02 - FULANO FICTÍCIO

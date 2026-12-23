@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Testes do peso.py: peso com fonte e data, peso predito, VC, Cockcroft-Gault, débito urinário e KDIGO.
+"""Testes do peso.py: peso e altura do leito, peso predito, VC, Cockcroft-Gault, débito urinário e KDIGO.
 Rodar: python3 -m unittest discover -s tests. Valores esperados feitos à mão (ou do autoteste do app calculadoras-uti)."""
-import datetime as dt
 import sys
 import unittest
 from pathlib import Path
@@ -10,25 +9,20 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
 import peso as P  # noqa: E402
 
-NAIR = {"kg": 66, "altura_cm": 153, "fonte": "EcoTT", "data": "06/12/2025"}
-
-
-class LerPeso(unittest.TestCase):
-    def test_peso_com_fonte_e_data(self):
-        self.assertEqual(P.ler({"peso": NAIR}),
-                         {"kg": 66.0, "altura_cm": 153.0, "fonte": "EcoTT", "data": "06/12/2025"})
+class Medidas(unittest.TestCase):
+    def test_dois_numeros_do_leito(self):  # 23/12/2026: sem fonte e sem data
+        self.assertEqual(P.medidas({"peso_kg": 66, "altura_cm": 153}), (66.0, 153.0))
 
     def test_virgula_decimal(self):
-        self.assertEqual(P.ler({"peso": {"kg": "66,5", "fonte": "balança", "data": "31/10/2026"}})["kg"], 66.5)
+        self.assertEqual(P.medidas({"peso_kg": "66,5"}), (66.5, None))
 
-    def test_data_sai_com_dois_digitos(self):
-        self.assertEqual(P.ler({"peso": {"kg": 66, "fonte": "EcoTT", "data": "6/12/2025"}})["data"], "06/12/2025")
+    def test_cada_um_por_si(self):  # 29/11/2026: só o kg já basta; a altura vale sem o kg
+        self.assertEqual(P.medidas({"altura_cm": 165}), (None, 165.0))
+        self.assertEqual(P.medidas({"peso_kg": "?", "altura_cm": 0}), (None, None))
+        self.assertEqual(P.medidas({}), (None, None))
 
-    def test_so_o_kg_e_preciso(self):  # 29/11/2026
-        self.assertEqual(P.ler({"peso": {"kg": 66}}), {"kg": 66.0, "altura_cm": None, "fonte": None, "data": None})
-        self.assertEqual(P.ler({"peso": {"kg": 66, "fonte": "EcoTT"}})["fonte"], "EcoTT")
-        self.assertIsNone(P.ler({"peso": {"kg": "?", "fonte": "EcoTT", "data": "06/12/2025"}}))
-        self.assertIsNone(P.ler({}))
+    def test_bloco_antigo_nao_e_lido(self):
+        self.assertEqual(P.medidas({"peso": {"kg": 66, "altura_cm": 153}}), (None, None))
 
     def test_idade_e_sexo(self):
         self.assertEqual(P.idade_sexo("90F"), (90, "F"))
@@ -70,11 +64,6 @@ class DebitoUrinario(unittest.TestCase):
         self.assertIsNone(P.kdigo_debito(0.6, 24))
         self.assertIsNone(P.kdigo_debito(0.45, 5))       # menos de 6 h não estadia
         self.assertEqual(P.kdigo_debito(0.5, 12), None)  # desigualdade estrita: < 0,5
-
-
-class Idade(unittest.TestCase):
-    def test_dias_do_peso(self):
-        self.assertEqual(P.dias(NAIR, dt.date(2026, 10, 31)), 329)
 
 
 if __name__ == "__main__":

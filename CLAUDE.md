@@ -110,3 +110,18 @@ Admissão: `python3 gerador/gerar_admissao.py nota.txt saida/`. Sai em A4, marge
 Mudança de código entra por branch + PR com CI; o merge na `main` só com o "prosseguir" dele (decisão de
 19/10/2026). Mensagem `tipo(escopo): o que mudou`. Nunca versionar JSON de plantão real nem os Word gerados
 (`.gitignore`). O que ficou em aberto entre sessões está em `docs/PENDENTE.md`: ler antes de continuar.
+
+## Agent skills
+
+### Issue tracker
+
+As issues ficam no GitHub deste repositório, pela CLI `gh`. Ver `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Os cinco rótulos padrão: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human` e `wontfix`. Ver
+`docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: um `CONTEXT.md` e `docs/adr/` na raiz. Ver `docs/agents/domain.md`.
