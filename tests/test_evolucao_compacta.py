@@ -18,6 +18,51 @@ import gerar_docx  # noqa: E402
 EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
 
 
+class WordDaEvolucao(unittest.TestCase):
+    """Pedido de 19/12/2026, cobrado de novo em 23/12/2026: a evolução sai sem traço, sem quebra de página e sem recuo."""
+
+    @classmethod
+    def setUpClass(cls):
+        from docx import Document
+        cls.plantao = json.loads(json.dumps(EXEMPLO))  # dois leitos: com um só não há o que separar
+        cls.plantao["leitos"].append(dict(cls.plantao["leitos"][0], leito="98"))
+        with tempfile.TemporaryDirectory() as tmp:
+            caminho = Path(tmp) / "evo.docx"
+            gerar_docx.gerar_evolucoes(cls.plantao, caminho)
+            cls.paragrafos = Document(caminho).paragraphs
+
+    def test_sem_traco(self):
+        from docx.oxml.ns import qn
+        com_traco = [p.text for p in self.paragrafos
+                     if p._p.pPr is not None and p._p.pPr.find(qn("w:pBdr")) is not None]
+        self.assertEqual(com_traco, [])
+
+
+    def test_sem_quebra_de_pagina_e_um_paragrafo_vazio_entre_os_leitos(self):
+        from docx.oxml.ns import qn
+        quebras = [p.text for p in self.paragrafos if p.paragraph_format.page_break_before
+                   or any(br.get(qn("w:type")) == "page" for br in p._p.iter(qn("w:br")))]
+        self.assertEqual(quebras, [])
+        textos = [p.text for p in self.paragrafos]
+        cabecalhos = [i for i, t in enumerate(textos) if t.startswith("LEITO ")]
+        self.assertEqual((len(cabecalhos), cabecalhos[0]), (2, 0))
+        for i in cabecalhos[1:]:  # o que separa um leito do outro é um parágrafo vazio, como no Word de 19/12/2026
+            self.assertEqual((textos[i - 1], bool(textos[i - 2])), ("", True), textos[i])
+
+
+    def test_sem_recuo(self):
+        com_recuo = [p.text for p in self.paragrafos
+                     if p.paragraph_format.left_indent or p.paragraph_format.first_line_indent]
+        self.assertEqual(com_recuo, [])
+
+
+    def test_cabecalho_do_leito_nao_fica_sozinho_no_pe_da_pagina(self):
+        for i, p in enumerate(self.paragrafos):
+            if p.text.startswith("LEITO "):  # nome, linha de idade e 1º título andam juntos com a 1ª linha do leito
+                presos = [q.paragraph_format.keep_with_next for q in self.paragrafos[i:i + 3]]
+                self.assertEqual(presos, [True, True, True], p.text)
+
+
 class BlocoCompacto(unittest.TestCase):
     def setUp(self):
         self.leito, self.meta = EXEMPLO["leitos"][0], EXEMPLO["meta"]
