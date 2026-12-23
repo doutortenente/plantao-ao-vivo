@@ -189,7 +189,8 @@ def anteriores(linhas):
             if not m:
                 continue
             sigla = _chave(m.group(1)) or (m.group(1) if m.group(1) in UNIDADE.values() else None)
-            nums = NUMERO.findall(m.group(2).split("(")[0])
+            serie = m.group(2).split("(")[0].replace("=>", "->")  # a seta "=>" não é sinal de maior
+            nums = NUMERO.findall(serie)
             if sigla and nums:
                 ult = nums[-1]
                 ant[sigla] = ((ult[0] or "").replace(" ", "") + " " if ult[0] else "") + _br(ult[1])

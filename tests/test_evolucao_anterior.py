@@ -31,6 +31,42 @@ class LerEvolucao(unittest.TestCase):
                          [x for x in secoes["Laboratório:"] if not x.startswith("CLCR")])
         for campo in ("peso_kg", "altura_cm"):  # o peso e a altura passam de um dia para o outro
             self.assertEqual(leitos["99"].get(campo), l.get(campo), campo)
+        self.assertEqual(leitos["99"]["nome"], "PACIENTE FICTÍCIO DE EXEMPLO")
+
+    def test_o_nome_sai_do_cabecalho_do_leito(self):
+        for cabecalho, nome in (("LEITO 03 — BELTRANO FICTÍCIO — D2 UTI", "BELTRANO FICTÍCIO"),
+                                ("LEITO 03 — BELTRANO FICTÍCIO (B.F.) — D2 UTI — 01/01/2026 diurno",
+                                 "BELTRANO FICTÍCIO"),
+                                ("03 - FULANO FICTÍCIO", "FULANO FICTÍCIO"),
+                                ("LEITO 03 – ANA SOUZA-LIMA, 60 anos", "ANA SOUZA-LIMA"),
+                                ("LEITO 03: ANA SOUZA 60F", "ANA SOUZA"),
+                                ("LEITO 03", ""), ("LEITO 03 — ? — D2 UTI", ""),
+                                ("LEITO 03 — D2 UTI", ""), ("LEITO 03 — D? UTI", "")):  # o dia de UTI não é nome
+            with self.subTest(cabecalho):
+                leitos, _ = EA.ler([cabecalho, "Exame físico:", "BEG"])
+                self.assertEqual(leitos["03"]["nome"], nome)
+
+    def test_o_nome_sai_de_qualquer_ponto_do_cabecalho(self):
+        for cabecalho, nome in (("LEITO 03 | JOSE PEREIRA", "JOSE PEREIRA"),
+                                ("LEITO 03 (JOSE PEREIRA)", "JOSE PEREIRA"),
+                                ("LEITO 03, JOSE PEREIRA", "JOSE PEREIRA"),
+                                ("LEITO 03 / JOSE PEREIRA", "JOSE PEREIRA"),
+                                ("LEITO 03 — 60 anos JOSE PEREIRA", "JOSE PEREIRA"),
+                                ("LEITO 03 — 60a 3m, M, JOSE PEREIRA", "JOSE PEREIRA"),
+                                ("LEITO 03 — UTI 2 JOSE PEREIRA", "JOSE PEREIRA"),
+                                ("LEITO 03 — D2 UTI — JOSE PEREIRA — 01/01/2026", "JOSE PEREIRA"),
+                                ("LEITO 03 — UTI 2 — M. SILVA", "M. SILVA"),  # inicial não é sexo
+                                ("LEITO 03 — Nome: MARIA SILVA", "MARIA SILVA"),
+                                ("LEITO 03 — Paciente: MARIA SILVA, 60 anos", "MARIA SILVA"),
+                                ("LEITO 03 — 60F — Nome do paciente: MARIA SILVA", "MARIA SILVA"),
+                                ("03 - Paciente: MARIA SILVA", "MARIA SILVA"),
+                                ("LEITO 03 — PACIENTE FICTÍCIO", "PACIENTE FICTÍCIO"),  # sem ":" não é rótulo
+                                ("LEITO 03 — Nome: ", ""), ("LEITO 03 — UTI 2 — 60 anos", ""),
+                                ("LEITO 03 — D2 UTI — 01/01/2026 diurno", ""),
+                                ("LEITO 03 — ? — D2 UTI — 01/01/2026 noturno", "")):
+            with self.subTest(cabecalho):
+                leitos, _ = EA.ler([cabecalho, "Exame físico:", "BEG"])
+                self.assertEqual(leitos["03"]["nome"], nome)
 
     def test_peso_da_linha_do_bloco(self):
         texto = """LEITO 11 — FULANA
@@ -88,6 +124,53 @@ Impressão / Problemas ativos:
             arq.write_bytes("LEITO 05\nExame físico:\nBEG\n".encode("utf-8-sig"))
             linhas = EA.linhas_do_arquivo(arq)
         self.assertEqual(linhas[0], "LEITO 05")
+
+
+class MesmoPaciente(unittest.TestCase):
+    """O leito troca de dono: só se copia da evolução anterior com o paciente conferido pelo nome."""
+
+    def confere(self, situacao, anterior, hoje, confirmado=None):
+        registro = {"nome": anterior, "exame_fisico": ["Neurológico: RASS 0."]}
+        dados, achada = EA.do_paciente(registro, hoje, confirmado)
+        self.assertEqual(achada, situacao)
+        self.assertEqual(dados.get("exame_fisico"), ["Neurológico: RASS 0."] if situacao == "mesmo" else None)
+        if situacao != "mesmo":
+            self.assertEqual(dados, {})
+
+    def test_mesmo_paciente(self):
+        for a, b in (("MARIA SILVA", "MARIA SILVA"), ("MARIA", "Maria"),
+                     ("JOÃO S. PEREIRA", "Joao Silva Pereira"), ("ANTONIO DOS SANTOS LIMA", "ANTONIO SANTOS LIMA"),
+                     ("MARIA J. SILVA", "MARIA SILVA"), ("JOSE SOUZA E LIMA", "JOSE SOUZA LIMA"),
+                     ("MARIA SILVA", "MARIA JOSE SILVA")):  # limite: só pelo nome não há como distinguir
+            with self.subTest(f"{a} x {b}"):
+                self.confere("mesmo", a, b)
+                self.confere("mesmo", b, a)
+
+    def test_nome_que_coincide_so_em_parte_fica_em_duvida(self):
+        for a, b in (("MARIA APARECIDA DA SILVA", "MARIA JOSE DA SILVA"), ("JOSE SILVA", "PEDRO SILVA"),
+                     ("MARIA J. SILVA", "MARIA APARECIDA SILVA"), ("MARIA", "MARIA SILVA"),
+                     ("MARIA S. SILVA", "MARIA APARECIDA SILVA"),  # o S. não é o Silva que já casou
+                     ("MARIA E. SILVA", "MARIA APARECIDA SILVA"), ("MARIA J. SILVA", "MARIA A. SILVA"),
+                     ("JOSE SA", "JOSE LI"), ("MARIA SA SILVA", "MARIA LI SILVA"),
+                     ("MARIA JOSE SILVA", "JOSE MARIA SILVA")):
+            with self.subTest(f"{a} x {b}"):
+                self.confere("duvida", a, b)
+                self.confere("duvida", b, a)
+
+    def test_outro_paciente_e_sem_nome(self):
+        self.confere("outro", "JOSE PEREIRA", "MARIA INVENTADA")
+        self.confere("outro", "ANTONIO DOS SANTOS", "MARIA DOS ANJOS")  # conectivo não casa
+        for a, b in (("", "MARIA SILVA"), ("MARIA SILVA", ""), ("MARIA SILVA", None), ("X", "MARIA SILVA")):
+            with self.subTest(f"{a} x {b}"):
+                self.confere("sem_nome", a, b)
+
+    def test_confirmacao_explicita(self):
+        self.confere("mesmo", "JOSE SILVA", "PEDRO SILVA", True)
+        self.confere("mesmo", "", "MARIA SILVA", True)
+        self.confere("outro", "JOSE PEREIRA", "MARIA INVENTADA", True)
+        for a, b in (("MARIA SILVA", "MARIA SILVA"), ("JOSE SILVA", "PEDRO SILVA"), ("", "MARIA SILVA")):
+            with self.subTest(f"{a} x {b}"):
+                self.confere("outro", a, b, False)  # homônimo
 
 
 if __name__ == "__main__":

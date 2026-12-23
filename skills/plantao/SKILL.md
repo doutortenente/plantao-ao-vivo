@@ -51,7 +51,9 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    passos 1 a 5 abaixo são o que os agentes fazem. O laboratório do site (passo 2) o orquestrador puxa ANTES de
    disparar e grava em `$W/labs-site.json` e `$W/labs72.json`: agente não tem navegador.
 1. **Evolução anterior.** `python3 gerador/evolucao_anterior.py anterior.docx` devolve, por leito, `exame_fisico`
-   (cópia literal), `plano_anterior`, `laboratorio_anterior`, `peso_kg` e `altura_cm` para o JSON. Leito não reconhecido = ler na mão.
+   (cópia literal), `plano_anterior`, `laboratorio_anterior`, `peso_kg` e `altura_cm` para o JSON, e o `nome` de quem
+   é a evolução: só copiar se for o do paciente de hoje; nome que coincide só em parte, ou ausente, não se copia até
+   alguém confirmar. Leito não reconhecido = ler na mão.
    **Inventário.** Listar leitos pelas evoluções. Conferir que cada leito tem folha de controle, prescrição e lab.
    Leito sem lab do dia → dizer no chat. Número de leito divergente entre folha e prescrição → dizer no chat.
 2. **Laboratório** (29/11/2026: do Banco de Resultados). No Claude in Chrome, `skills/exames-navegador`; no Tijolão,

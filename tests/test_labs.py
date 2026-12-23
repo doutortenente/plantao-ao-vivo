@@ -52,6 +52,12 @@ class RevisaoDe21Out(unittest.TestCase):
         self.assertEqual(labs.anteriores(["HB: 11,2 -> 10,8 g/dl | PLAQ: 210.000 -> 180.000 /mm3", "PCR: < 5 mg/l"]),
                          {"HB": "10,8", "PLAQ": "180.000", "PCR": "< 5"})
 
+    def test_seta_atual_da_evolucao_anterior_nao_vira_maior_que(self):  # "=>", a seta que o bloco escreve hoje
+        self.assertEqual(labs.anteriores(["HB: 9,1 => 8,8 g/dl | PLAQ: 210.000 => 180.000 /mm3", "PCR: < 5 mg/l"]),
+                         {"HB": "8,8", "PLAQ": "180.000", "PCR": "< 5"})
+        linhas, _ = labs.ler_laudo("Hemoglobina: 12,0 g/dL\n", ["HB: 9,1 => 8,8 g/dl"])
+        self.assertEqual(linhas, ["HB: 8,8 => 12,0 g/dl"])
+
     # docs/PENDENTE.md §2, conferido em 11/11/2026
     def test_resultado_em_texto_nao_vira_o_numero_da_referencia(self):
         valores, avisos = labs.extrair("Potássio      HEMOLISADO      3,5 a 5,1 mEq/L\n"
