@@ -113,7 +113,7 @@ class JanelaReal(unittest.TestCase):
     def test_balanco_parcial_tem_janela_e_horas_proprias(self):
         l = leito(SLOTS[:8], ganhos=[{"nome": "dieta SNE", "serie": {f"{h:02d}": 40 for h in range(7, 19)}}],
                   perdas=[{"nome": "diurese (SVD)", "serie": {"09": 300, "15": 300}}],
-                  peso={"kg": 50, "fonte": "balança", "data": "28/11/2026"})
+                  peso_kg=50)
         r = m.compute_leito(l, {"data": "28/11/2026", "janela": "24 h"})
         self.assertEqual(r["janela"], "07 - 21 h")
         self.assertEqual(r["janela_balanco"], "07 - 19 h")

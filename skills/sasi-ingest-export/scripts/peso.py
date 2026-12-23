@@ -3,8 +3,8 @@
 peso.py — o que depende do peso e da altura do leito: peso predito e volume corrente, clearance de creatinina
 (Cockcroft-Gault) e débito urinário em ml/kg/h com o estágio KDIGO pelo débito.
 
-Zero alucinação: o peso entra em conta com o `kg` legível (`"peso": {"kg": 66, "altura_cm": 153}`). Sem peso,
-nada que depende dele é calculado.
+Zero alucinação: o peso entra em conta com o `peso_kg` legível (`"peso_kg": 66, "altura_cm": 153`, dois números
+do leito). Sem peso, nada que depende dele é calculado.
 
 Fórmulas
   - Peso predito (ARDSNet): homem 50 + 0,91 x (altura - 152,4); mulher 45,5 + 0,91 x (altura - 152,4). É a
@@ -13,12 +13,10 @@ Fórmulas
   - KDIGO pelo débito (média da janela): < 0,5 ml/kg/h em 6 h = 1; em 12 h = 2; < 0,3 ml/kg/h em 24 h = 3.
     Diurese zero não é estadiada (anúria e diurese não quantificada em fralda dão o mesmo zero na folha).
 """
-import datetime as dt
 import re
 
 IDADE_SEXO = re.compile(r"^\s*(\d{1,3})\s*([MF])\b", re.I)
 CR = re.compile(r"^\s*CR\s*:\s*(.+?)\s*mg/dl", re.I)
-DATA = re.compile(r"^\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*$")
 
 
 def _num(v):
@@ -32,40 +30,11 @@ def _num(v):
         return None
 
 
-def data(txt):
-    """'06/12/2025' -> date; outro formato -> None."""
-    m = DATA.match(str(txt or ""))
-    if not m:
-        return None
-    try:
-        return dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
-    except ValueError:
-        return None
-
-
 def medidas(leito):
-    """(kg, altura_cm) do bloco `peso`, cada um lido por si; o que falta ou não é número maior que zero -> None."""
-    p = leito.get("peso")
-    lidas = [_num(p.get(c)) if isinstance(p, dict) else None for c in ("kg", "altura_cm")]
+    """(kg, altura_cm) do leito (`peso_kg` e `altura_cm`), cada um lido por si; o que falta ou não é número maior
+    que zero -> None."""
+    lidas = [_num(leito.get(c)) for c in ("peso_kg", "altura_cm")]
     return tuple(n if n is not None and 0 < n < float("inf") else None for n in lidas)
-
-
-def ler(leito):
-    """{'kg', 'altura_cm', 'fonte', 'data'} do leito (fonte, data e altura podem faltar), ou None sem peso."""
-    kg, altura = medidas(leito)
-    if kg is None:
-        return None
-    p = leito["peso"]
-    fonte = p.get("fonte")
-    d = data(p.get("data"))
-    fonte = fonte.strip() if isinstance(fonte, str) and fonte.strip() not in ("", "?") else None
-    return {"kg": kg, "altura_cm": altura, "fonte": fonte, "data": f"{d:%d/%m/%Y}" if d else None}
-
-
-def dias(p, hoje):
-    """Idade do peso em dias na data do plantão."""
-    d = data(p.get("data"))
-    return (hoje - d).days if d and hoje else None
 
 
 def idade_sexo(txt):

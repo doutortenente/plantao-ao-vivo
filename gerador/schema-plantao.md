@@ -31,7 +31,7 @@ Campo sem fonte → omitido. Ilegível → `"?"` dentro da série.
     "hd": "Problema 1  ·  Problema 2",            // hipóteses diagnósticas (rótulo HD: na ficha; não é vitais.Dx)
     "alergia": "Nega",                      // fonte única; != "nega" sai em CAIXA ALTA e negrito; sem saber: "?"
     "dieta": "geral VO",                    // vai na linha de balanço
-    "peso": {"kg": 66, "altura_cm": 153, "fonte": "EcoTT", "data": "06/12/2025"},  // opcional; ver "Peso" abaixo
+    "peso_kg": 66, "altura_cm": 153,        // opcionais: dois números, sem fonte e sem data; ver "Peso" abaixo
     "janela": "desde a admissão (19 h - 05 h)",  // opcional
     "horas_balanco": 10,                    // opcional: sobrescreve o da meta neste leito
 
@@ -87,12 +87,13 @@ escritos: ficam como estão e vão para o "Conferir".
 
 ## Peso
 
-`peso` entra em conta com o `kg`; altura, fonte e data são opcionais. Peso ilegível: `"kg": "?"` (aviso, nada por kg). Faixas
-do app de calculadoras: 30 a 250 kg, 120 a 230 cm. Peso com mais de 30 dias vira aviso. Sem `peso`, nada por kg é
-calculado e o bloco sai como antes. O `evolucao_anterior.py` devolve o peso da linha "Peso:" da véspera:
-não redigitar. Com ele, o motor (`peso.py`) escreve:
+`peso_kg` e `altura_cm` são dois números do leito, os dois opcionais, sem fonte e sem data (23/12/2026). Peso
+ilegível: `"peso_kg": "?"` (aviso, nada por kg). Faixas do app de calculadoras: 30 a 250 kg, 120 a 230 cm. O bloco
+antigo `peso` não passa no validador. Sem `peso_kg`, nada por kg é calculado e o bloco sai como antes. O
+`evolucao_anterior.py` devolve os dois da linha "Peso:" da véspera: não redigitar. Com eles, o motor (`peso.py`)
+escreve:
 
-- `Peso: 66 kg (EcoTT, 06/12/2025) | Altura: 153 cm` e, em VM, `| Peso predito: 46 kg (VC 6 - 8 ml/kg: 276 - 368 ml)`
+- `Peso: 66 kg | Altura: 153 cm` e, em VM, `| Peso predito: 46 kg (VC 6 - 8 ml/kg: 276 - 368 ml)`
   (ARDSNet: 50 ou 45,5 + 0,91 x (altura - 152,4)). Em VM sem altura: aviso.
 - `Débito urinário: 0,38 ml/kg/h em 12 h [KDIGO 2 pelo débito]`, logo abaixo da Diurese: a média da janela; KDIGO
   pelo débito (< 0,5 em 6 h = 1, em 12 h = 2; < 0,3 em 24 h = 3), nunca pela creatinina. Horas: `horas_balanco` (leito
@@ -137,7 +138,7 @@ viram célula da grade; com " | " no texto, o validar avisa o campo.
 
 Um por leito, obrigatório. Sem ele o gerador para com erro (a ficha-cola antiga foi aposentada em 19/10/2026).
 Cabeçalho impresso (não vem no bloco `ficha`): dia de UTI, Idade/Sexo, Peso e Altura na linha sob o nome
-(valores de `idade_sexo` e do bloco `peso`; peso/altura independentes; sem fonte/data no papel), rótulo **HD:**
+(valores de `idade_sexo`, `peso_kg` e `altura_cm`; peso e altura independentes), rótulo **HD:**
 (a partir de `leito.hd` ou `ficha.hd`) e `Disp.`. Grade de balanço na ficha: sem linha Ganhos (11/11/2026).
 Texto curto, sem frase explicativa. `**negrito**` só para alerta (dose divergente, item suspenso, valor crítico).
 O valor atual de cada série de `lab` tem de estar em `laboratorio`, pelo número (10,10 = 10,1; 141.000 = 141 mil;

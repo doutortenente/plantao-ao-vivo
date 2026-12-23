@@ -47,15 +47,17 @@ class CabecalhoDocx(unittest.TestCase):
     def test_peso_sem_altura_mostra_interrogacao(self):
         dados = json.loads(EXEMPLO.read_text(encoding="utf-8"))
         l = copy.deepcopy(dados["leitos"][0])
-        l["peso"] = {"kg": 70, "fonte": "leito", "data": "01/01/2026"}
+        l["peso_kg"] = 70
+        l.pop("altura_cm", None)
         txt = texto_ficha({"meta": dados["meta"], "leitos": [l]})
         self.assertIn("Peso:  70 kg", txt)
         self.assertIn("Altura:  ?", txt)
 
-    def test_sem_bloco_peso_mostra_interrogacao_nas_duas_linhas(self):
+    def test_sem_peso_e_sem_altura_mostra_interrogacao_nas_duas_linhas(self):
         dados = json.loads(EXEMPLO.read_text(encoding="utf-8"))
         l = copy.deepcopy(dados["leitos"][0])
-        l.pop("peso", None)
+        l.pop("peso_kg", None)
+        l.pop("altura_cm", None)
         txt = texto_ficha({"meta": dados["meta"], "leitos": [l]})
         self.assertIn("Peso:  ?", txt)
         self.assertIn("Altura:  ?", txt)
@@ -63,7 +65,8 @@ class CabecalhoDocx(unittest.TestCase):
     def test_somente_altura_no_json_sem_peso_valido_para_motor(self):
         dados = json.loads(EXEMPLO.read_text(encoding="utf-8"))
         l = copy.deepcopy(dados["leitos"][0])
-        l["peso"] = {"altura_cm": 165}
+        l.pop("peso_kg", None)
+        l["altura_cm"] = 165
         txt = texto_ficha({"meta": dados["meta"], "leitos": [l]})
         self.assertIn("Peso:  ?", txt)
         self.assertIn("Altura:  165 cm", txt)

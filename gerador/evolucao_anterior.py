@@ -6,7 +6,7 @@ evolucao_anterior.py — lê a evolução anterior (.docx ou .txt) e devolve, po
   exame_fisico          → cópia literal (o Dr. altera ao "canetar"; só sai o que ficou falso)
   plano_anterior        → o motor alerta droga que o plano mandou suspender e continua prescrita
   laboratorio_anterior  → o anterior da série "anterior -> atual" (labs.py)
-  peso                  → o peso (linha "Peso:"), para o JSON do dia
+  peso_kg, altura_cm    → o peso e a altura (linha "Peso:"), para o JSON do dia
 
 Leitos: linha "LEITO 99 …" ou "02 - NOME" (formato da admissão). Seções pelos títulos do BRIEFING (e "Exame Físico
 Geral" da admissão). Leito sem exame físico reconhecido vira aviso: aí o Claude lê na mão.
@@ -27,10 +27,9 @@ SECOES = {
 }
 # linha que o motor acrescenta ao Laboratório: é conta, não resultado de exame
 CONTA_DO_MOTOR = re.compile(r"^CLCR \(Cockcroft-Gault\):")
-# linha "Peso:" que o motor põe no bloco, com ou sem "(fonte, data)"
-PESO = re.compile(r"(?:^|\|\s*)Peso:\s*(\d+(?:,\d+)?)\s*kg\s*\((.+),\s*(\d{2}/\d{2}/\d{4})\)"
+# linha "Peso:" que o motor põe no bloco; a de antes de 23/12/2026 traz "(fonte, data)" depois do kg, que se larga
+PESO = re.compile(r"(?:^|\|\s*)Peso:\s*(\d+(?:,\d+)?)\s*kg(?:\s*\([^)]*\))?"
                   r"(?:\s*\|\s*Altura:\s*(\d+(?:,\d+)?)\s*cm)?")
-PESO_SIMPLES = re.compile(r"^Peso:\s*(\d+(?:,\d+)?)\s*kg(?:\s*\|\s*Altura:\s*(\d+(?:,\d+)?)\s*cm)?\s*$")
 
 
 def _numero(txt):
@@ -68,7 +67,7 @@ def linhas_do_arquivo(caminho):
 
 
 def ler(linhas):
-    """{leito: {exame_fisico, plano_anterior, laboratorio_anterior, peso (se houver)}}, avisos."""
+    """{leito: {exame_fisico, plano_anterior, laboratorio_anterior, peso_kg e altura_cm (se houver)}}, avisos."""
     leitos, avisos = {}, []
     atual, secao = None, None
     for linha in linhas:
@@ -82,15 +81,9 @@ def ler(linhas):
             continue
         mp = PESO.search(linha.strip())
         if mp:
-            leitos[atual]["peso"] = {"kg": _numero(mp.group(1)), "fonte": mp.group(2).strip(), "data": mp.group(3)}
-            if mp.group(4):
-                leitos[atual]["peso"]["altura_cm"] = _numero(mp.group(4))
-            continue
-        ms = PESO_SIMPLES.match(linha.strip())
-        if ms:
-            leitos[atual]["peso"] = {"kg": _numero(ms.group(1))}
-            if ms.group(2):
-                leitos[atual]["peso"]["altura_cm"] = _numero(ms.group(2))
+            leitos[atual]["peso_kg"] = _numero(mp.group(1))
+            if mp.group(2):
+                leitos[atual]["altura_cm"] = _numero(mp.group(2))
             continue
         t = _titulo(linha)
         if t:

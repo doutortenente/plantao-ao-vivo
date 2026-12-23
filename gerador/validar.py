@@ -28,7 +28,6 @@ from pathlib import Path
 
 import motor
 from motor import bic
-from motor import peso as PESO
 
 META_OBRIGATORIO = ("unidade", "data", "turno", "data_prescricao")
 LEITO_OBRIGATORIO = ("leito", "nome", "idade_sexo", "dia_uti")
@@ -182,29 +181,19 @@ def _horas_balanco(valor, onde):
     return []
 
 
-def _peso(leito, meta, L):
-    """`peso` = {"kg", "altura_cm", "fonte", "data" dd/mm/aaaa}; só o kg é preciso."""
-    p = leito.get("peso")
-    if p is None:
-        return [], []
-    if not isinstance(p, dict):
-        return [f"{L}: `peso` tem de ser {{\"kg\": 66, \"altura_cm\": 153}}"], []
+def _peso(leito, L):
+    """`peso_kg` e `altura_cm`: dois números do leito, os dois opcionais. O bloco antigo `peso` não passa."""
+    if "peso" in leito:
+        return [f"{L}: `peso` saiu do formato: use os dois números `peso_kg` e `altura_cm`"], []
     erros, avisos = [], []
-    kg = p.get("kg")
+    kg = leito.get("peso_kg")
     if isinstance(kg, str) and kg.strip() == "?":
-        avisos.append(f"{L}: `peso` ilegível (\"?\"): nada por kg foi calculado")
-    elif not _na_faixa(_numero(kg), "kg"):
-        erros.append(f"{L}: `peso`: kg tem de ser número de 30 a 250 (veio {kg!r})")
-    alt = p.get("altura_cm")
+        avisos.append(f"{L}: `peso_kg` ilegível (\"?\"): nada por kg foi calculado")
+    elif kg is not None and not _na_faixa(_numero(kg), "kg"):
+        erros.append(f"{L}: `peso_kg` tem de ser número de 30 a 250 (veio {kg!r})")
+    alt = leito.get("altura_cm")
     if alt is not None and not _na_faixa(_numero(alt), "altura_cm"):
-        erros.append(f"{L}: `peso`: altura_cm tem de ser número de 120 a 230 (veio {alt!r})")
-    d = PESO.data(p.get("data")) if p.get("data") not in (None, "") else None
-    if p.get("data") not in (None, "") and d is None:
-        erros.append(f"{L}: `peso`: data tem de ser dd/mm/aaaa (veio {p.get('data')!r})")
-    elif d:
-        hoje = motor.ler_data(meta.get("data"))
-        if hoje and d > hoje:
-            erros.append(f"{L}: `peso`: data {p['data'].strip()} depois do plantão ({meta['data']})")
+        erros.append(f"{L}: `altura_cm` tem de ser número de 120 a 230 (veio {alt!r})")
     return erros, avisos
 
 
@@ -306,7 +295,7 @@ def validar_leito(leito, meta):
         return erros + tipo, avisos  # o resto das checagens supõe os tipos certos
     e, a = _coerencia(leito, ficha, L)
     erros += e; avisos += a
-    for checa in (_peso(leito, meta, L), _infusoes(leito, ficha, L)):
+    for checa in (_peso(leito, L), _infusoes(leito, ficha, L)):
         erros += checa[0]; avisos += checa[1]
     if "horas_balanco" in leito:
         erros += _horas_balanco(leito["horas_balanco"], L)

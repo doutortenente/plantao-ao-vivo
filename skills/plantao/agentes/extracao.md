@@ -34,7 +34,7 @@ Um arquivo por leito, `$W/agentes/extracao-LXX.json`: um objeto `leito` do contr
 | `leito`, `nome`, `idade_sexo` | Do cabeçalho da prescrição ou da folha. |
 | `admissao_uti` | dd/mm/aaaa só se a data estiver escrita; senão, `dia_uti` como escrito. |
 | `alergia` | Tarja e campo "Alergias e Restrições" da prescrição e evolução; sem saber, `"?"`. |
-| `peso` | Caçar: evolução, nutrição, EcoTT, folha. `kg` e `altura_cm`. |
+| `peso_kg`, `altura_cm` | Caçar: evolução, nutrição, EcoTT, folha. Dois números, sem fonte e sem data. |
 | `dispositivos`, `sup_o2`, `dieta`, `evacuacao` | Como escrito; data só se escrita. |
 | `vitais` | Série por hora da folha (`{"07": 146, …}`); duas leituras = lista; ilegível = `"?"`. |
 | `ganhos`, `perdas` | Células por hora, nomes do `CANON` do motor; `conferencia_enfermagem` = rodapé. |

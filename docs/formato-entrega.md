@@ -44,7 +44,7 @@ Modelo aprovado em 12/10/2026 (plantão UTI 2 de 11/10). Gerador: `gerador/ficha
 `ficha` de cada leito (`gerador/schema-plantao.md`). 6 leitos = 6 folhas.
 
 - Cabeçalho: caixa `LEITO XX` | nome em destaque; na linha seguinte (mesmo parágrafo, 9 pt) `D3 UTI`, `Idade:`,
-  `Sexo:`, `Peso:` e `Altura:` **sempre** (bloco `peso` do JSON, sem fonte/data no cabeçalho; ausente = `?`;
+  `Sexo:`, `Peso:` e `Altura:` **sempre** (`peso_kg` e `altura_cm` do JSON; ausente = `?`;
   peso e altura independentes); depois `HD:` e `Disp.:`
   (dispositivo com data) | `ALERGIA:` em caixa preta, caixa alta e negrito, se houver (sem alergia: `Alergia: nega`,
   sem caixa) e turno/data.

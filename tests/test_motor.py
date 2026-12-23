@@ -115,15 +115,15 @@ class PesoAltura(unittest.TestCase):
     """Peso e altura do cabeçalho da ficha-cola saem prontos do motor; o que falta ou não se lê sai "?"."""
 
     def test_o_que_a_ficha_mostra(self):
-        casos = [({"kg": 72.5, "altura_cm": 172}, ("72,5 kg", "172 cm")),
-                 ({"kg": "66,5"}, ("66,5 kg", "?")),
+        casos = [({"peso_kg": 72.5, "altura_cm": 172}, ("72,5 kg", "172 cm")),
+                 ({"peso_kg": "66,5"}, ("66,5 kg", "?")),
                  ({"altura_cm": 165}, ("?", "165 cm")),  # a altura vale mesmo sem o kg
-                 ({"kg": "?", "altura_cm": 0}, ("?", "?")),
-                 ({"kg": "nan", "altura_cm": "inf"}, ("?", "?")),  # o float() lê os dois; medida não são
-                 (None, ("?", "?"))]
-        for peso, esperado in casos:
-            with self.subTest(peso=peso):
-                self.assertEqual(m.compute_leito({"leito": "1", "nome": "X", "peso": peso})["peso_altura"], esperado)
+                 ({"peso_kg": "?", "altura_cm": 0}, ("?", "?")),
+                 ({"peso_kg": "nan", "altura_cm": "inf"}, ("?", "?")),  # o float() lê os dois; medida não são
+                 ({}, ("?", "?"))]
+        for medidas, esperado in casos:
+            with self.subTest(medidas=medidas):
+                self.assertEqual(m.compute_leito({"leito": "1", "nome": "X", **medidas})["peso_altura"], esperado)
 
 
 class CelulasDaGrade(unittest.TestCase):

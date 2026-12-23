@@ -51,7 +51,7 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    passos 1 a 5 abaixo são o que os agentes fazem. O laboratório do site (passo 2) o orquestrador puxa ANTES de
    disparar e grava em `$W/labs-site.json` e `$W/labs72.json`: agente não tem navegador.
 1. **Evolução anterior.** `python3 gerador/evolucao_anterior.py anterior.docx` devolve, por leito, `exame_fisico`
-   (cópia literal), `plano_anterior`, `laboratorio_anterior` e o `peso` para o JSON. Leito não reconhecido = ler na mão.
+   (cópia literal), `plano_anterior`, `laboratorio_anterior`, `peso_kg` e `altura_cm` para o JSON. Leito não reconhecido = ler na mão.
    **Inventário.** Listar leitos pelas evoluções. Conferir que cada leito tem folha de controle, prescrição e lab.
    Leito sem lab do dia → dizer no chat. Número de leito divergente entre folha e prescrição → dizer no chat.
 2. **Laboratório** (29/11/2026: do Banco de Resultados). No Claude in Chrome, `skills/exames-navegador`; no Tijolão,
@@ -82,7 +82,7 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    infusões/terapias + por sistemas, 3 a 7 pendências tiradas do plano das evoluções anteriores dele e das condutas
    que ele ditar, exames e lab de 72 h).
    Cabeçalho da ficha-cola (gerador): `Idade`/`Sexo` legíveis a partir de `idade_sexo`; `Peso`/`Altura` sempre
-   (bloco `peso`, sem fonte/data no cabeçalho; ver `docs/formato-entrega.md`). Balanço da ficha sem Ganhos.
+   (`peso_kg` e `altura_cm`; ver `docs/formato-entrega.md`). Balanço da ficha sem Ganhos.
    Em TNE, a linha DIETA leva a água pela sonda (volume e frequência, sem os horários).
    ATB com `(I: dd/mm)`: o motor escreve o D (início = D0). Dia de UTI pela `admissao_uti` (admissão = D1).
    Peso, débito em ml/kg/h, KDIGO pelo débito, ClCr, dose das bombas e VC alvo: o motor escreve (contrato, seções

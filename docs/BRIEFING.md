@@ -119,7 +119,7 @@ seções acima.
   (como a nota de admissão: "1º dia de UTI"). Os dois são calculados pelo motor a partir de `I: dd/mm` e de
   `admissao_uti`; não contar de cabeça.
 - Peso e doses (01/11/2026): tudo o que é por kg sai do motor, nunca de cabeça. O JSON leva o peso
-  (`peso`) e cada bomba com a diluição DA PRESCRIÇÃO (`infusoes_continuas`: droga, ampolas, diluente); o motor
+  (`peso_kg`) e cada bomba com a diluição DA PRESCRIÇÃO (`infusoes_continuas`: droga, ampolas, diluente); o motor
   escreve a dose (mcg/kg/min e afins, contas do app calculadoras-uti), o débito urinário em ml/kg/h com o KDIGO
   pelo débito, o ClCr de Cockcroft-Gault e, em VM, o peso predito com o VC de 6 a 8 ml/kg. Sem peso, nada
   por kg: a linha sai só com a vazão. No campo `terapias` do JSON (não impresso na evolução desde 21/11/2026) a

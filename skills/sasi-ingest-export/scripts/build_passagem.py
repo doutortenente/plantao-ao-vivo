@@ -447,16 +447,16 @@ def conduta_limpa(linhas):
 
 
 # ── peso: o que depende dele (peso.py e bic.py fazem a conta; aqui só o texto) ───────────────────────────────────
-def _calc_peso(leito, meta, vm):
+def _calc_peso(leito, vm):
     """Linha 'Peso: …' do bloco e os dados para a ficha. Sem peso -> (None, {}, [])."""
-    p = PESO.ler(leito)
-    if not p:
+    kg, altura = PESO.medidas(leito)
+    if kg is None:
         return None, {}, []
     avisos = []
     idade, sexo = PESO.idade_sexo(leito.get("idade_sexo"))
+    p = {"kg": kg, "altura_cm": altura}
     dados = {"peso": p, "idade": idade, "sexo": sexo, "pp": None, "vc": None}
-    origem = ", ".join(x for x in (p["fonte"], p["data"]) if x)
-    partes = [f"Peso: {_fmt(p['kg'])} kg" + (f" ({origem})" if origem else "")]
+    partes = [f"Peso: {_fmt(kg)} kg"]
     if not sexo:
         avisos.append("`idade_sexo` fora do formato \"90F\": peso predito e ClCr não calculados")
     if p["altura_cm"]:
@@ -468,10 +468,7 @@ def _calc_peso(leito, meta, vm):
                 partes.append(f"Peso predito: {_fmt(round(dados['pp']))} kg "
                               f"(VC 6 - 8 ml/kg: {dados['vc'][0]} - {dados['vc'][1]} ml)")
     elif vm:
-        avisos.append("em VM sem `altura_cm` no `peso`: peso predito e VC alvo (6 - 8 ml/kg) não calculados")
-    n = PESO.dias(p, ler_data(meta.get("data")))
-    if n is not None and n > 30:
-        avisos.append(f"peso de {p['data']} (há {n} dias): confirmar se ainda vale")
+        avisos.append("em VM sem `altura_cm`: peso predito e VC alvo (6 - 8 ml/kg) não calculados")
     return " | ".join(partes), dados, avisos
 
 
@@ -633,7 +630,7 @@ def compute_leito(leito, meta=None):
             linhas.append(f"Sup O2: {sup}")
     if sup and propria and "Dx" not in vitais:
         linhas.append(f"Sup O2: {sup}")
-    l_peso, dados, av = _calc_peso(leito, meta, vm)
+    l_peso, dados, av = _calc_peso(leito, vm)
     avisos += av
     if l_peso:
         linhas.append(l_peso)
