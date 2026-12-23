@@ -15,6 +15,10 @@ Roda quando o Claude chama, no Tijolão: no começo do plantão e depois de pôr
 4. Sobe: `<plantão>/outputs/` do PC → a mesma pasta no OneDrive, esteja ela no vigente ou já no histórico (pasta que
    não existe em nenhum dos dois não é criada). `paginas-jpg/` não sobe.
 
+Falha numa etapa não para o que não depende dela. Na tela, com ou sem -v: `FALHA <etapa>: <alvo>: <motivo>` (etapas
+listar, arquivar, descer, páginas, subir e rodada), `AVISO <etapa>: …` e, na última linha, `sync: …` com o estado da
+rodada do sync. Código 1 = pelo menos uma falha; 0 = completa, ou não rodou porque já havia outra em andamento.
+
 Uso: python3 plantao_sync.py [--dry-run] [-v]
 Configuração por ambiente: RCLONE, PLANTAO_REMOTO, PLANTAO_HISTORICO, PLANTAO_LOCAL, PLANTAO_LOG.
 """
@@ -25,6 +29,7 @@ import os
 import re
 import subprocess
 import sys
+import traceback
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -37,7 +42,10 @@ LOG = Path(os.environ.get("PLANTAO_LOG", str(CASA / ".local" / "state" / "planta
 QUIETO_H = 12          # pasta antiga só vai para o histórico depois de 12 h sem mexida
 SOBE_DIAS = 3          # só sobem os outputs de pastas locais mexidas nos últimos 3 dias
 DATA = re.compile(r"^\s*(\d{2})-(\d{2})-(\d{2})(?!\d)")
+NAO_EXISTE = 3         # código do rclone para pasta que não existe
+LIMITE_S = 600         # cada chamada ao rclone ou ao poppler
 SAIDAS, PAGINAS = "outputs", "paginas-jpg"
+FEITO = {"descer": "desceu", "subir": "subiu"}  # etapa de cópia -> como ela aparece no log
 ERRO = object()        # rclone falhou: na dúvida, a pasta não é arquivada
 
 
@@ -93,31 +101,69 @@ def destino_da_saida(nome, vigentes, historico):
 class Sync:
     def __init__(self, seco=False, falante=False):
         self.seco, self.falante = seco, falante
+        self.falhas, self.avisos, self.sem_log = [], [], False
 
     def log(self, msg):
         linha = f"{datetime.now():%d/%m %H:%M:%S} {'[seco] ' if self.seco else ''}{msg}"
         if self.falante:
             print(linha)
-        LOG.parent.mkdir(parents=True, exist_ok=True)
-        if LOG.exists() and LOG.stat().st_size > 1_000_000:
-            LOG.write_text(LOG.read_text(encoding="utf-8")[-200_000:], encoding="utf-8")
-        with LOG.open("a", encoding="utf-8") as f:
-            f.write(linha + "\n")
+        try:
+            LOG.parent.mkdir(parents=True, exist_ok=True)
+            if LOG.exists() and LOG.stat().st_size > 1_000_000:
+                LOG.write_text(LOG.read_text(encoding="utf-8")[-200_000:], encoding="utf-8")
+            with LOG.open("a", encoding="utf-8") as f:
+                f.write(linha + "\n")
+        except (OSError, ValueError) as e:  # o log não segura a rodada do sync
+            if not self.sem_log:
+                self.sem_log = True
+                self.aviso("log", f"não gravou: {e}", registrar=False)
+
+    def falha(self, etapa, alvo, motivo):
+        """Guarda a falha para o fim da rodada do sync; de `motivo` (às vezes o stderr inteiro) vale a última linha."""
+        linhas = [x.strip() for x in motivo.splitlines() if x.strip()]
+        self.falhas.append(f"{etapa}: {alvo}: {linhas[-1][-300:] if linhas else 'sem mensagem'}")
+        self.log(f"ERRO {self.falhas[-1]}")
+
+    def aviso(self, etapa, texto, registrar=True):
+        """O que não é falha, mas quem chamou o sync precisa saber."""
+        self.avisos.append(f"{etapa}: {texto}")
+        if registrar:
+            self.log(f"AVISO {self.avisos[-1]}")
+
+    def executar(self, *cmd):
+        """Chama o rclone ou o poppler; programa ausente e tempo estourado voltam como código diferente de 0."""
+        try:
+            return subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=LIMITE_S)
+        except subprocess.TimeoutExpired:
+            return subprocess.CompletedProcess(cmd, 127, "", f"passou de {LIMITE_S} s")
+        except OSError as e:
+            return subprocess.CompletedProcess(cmd, 127, "", str(e))
 
     def rclone(self, *args, ler=False):
-        cmd = [RCLONE, *args] + (["--dry-run"] if self.seco and not ler else [])
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
-        if r.returncode != 0:
-            self.log(f"ERRO rclone {' '.join(args[:2])}: {r.stderr.strip()[-300:]}")
-        return r
+        return self.executar(RCLONE, *args, *(["--dry-run"] if self.seco and not ler else []))
 
-    def pastas(self, remoto):
+    def copiar(self, etapa, alvo, origem, destino, *opcoes):
+        """Copia sem sobrescrever o mais novo; diz no log quantos arquivos foram e guarda a falha da etapa."""
+        r = self.rclone("copy", origem, destino, "--update", *opcoes, "-v")
+        copiados = sum("Copied" in linha for linha in r.stderr.splitlines())
+        if copiados:
+            self.log(f"{FEITO[etapa]}: {alvo}: {copiados} arquivo(s)")
+        if r.returncode != 0:
+            self.falha(etapa, alvo, r.stderr)
+
+    def pastas(self, remoto, pode_faltar=False):
         r = self.rclone("lsf", "--dirs-only", remoto, ler=True)
-        return [x.rstrip("/") for x in r.stdout.splitlines() if x.strip()] if r.returncode == 0 else None
+        if r.returncode == NAO_EXISTE and pode_faltar:
+            return []
+        if r.returncode != 0:
+            self.falha("listar", remoto, r.stderr)
+            return None
+        return [x.rstrip("/") for x in r.stdout.splitlines() if x.strip()]
 
     def ultima_mexida(self, remoto_pasta):
         r = self.rclone("lsjson", "-R", "--files-only", "--no-mimetype", remoto_pasta, ler=True)
         if r.returncode != 0:
+            self.falha("listar", remoto_pasta.rsplit("/", 1)[-1], r.stderr)
             return ERRO
         datas = [_quando(x.get("ModTime")) for x in json.loads(r.stdout or "[]")]
         datas = [d for d in datas if d]
@@ -130,7 +176,7 @@ class Sync:
             destino = pasta / PAGINAS
             if any(destino.glob(f"{pdf.stem}-*.jpg")):
                 continue
-            texto = subprocess.run(["pdftotext", "-l", "1", str(pdf), "-"], capture_output=True, text=True).stdout
+            texto = self.executar("pdftotext", "-l", "1", str(pdf), "-").stdout
             if len(texto.strip()) > 20:  # laudo com texto: o labs.py lê direto
                 continue
             if self.seco:
@@ -138,15 +184,48 @@ class Sync:
                 continue
             destino.mkdir(exist_ok=True)
             cor = ["-r", "200"] if "control" in pdf.name.lower() else ["-r", "180", "-gray"]
-            r = subprocess.run(["pdftoppm", *cor, "-jpeg", "-jpegopt", "quality=72", str(pdf),
-                                str(destino / pdf.stem)], capture_output=True, text=True)
-            self.log(f"páginas: {pdf.name} {'ok' if r.returncode == 0 else 'ERRO ' + r.stderr.strip()[-200:]}")
+            r = self.executar("pdftoppm", *cor, "-jpeg", "-jpegopt", "quality=72", str(pdf), str(destino / pdf.stem))
+            if r.returncode != 0:
+                self.falha("páginas", str(pdf.relative_to(LOCAL)), r.stderr)
+            else:
+                self.log(f"páginas: {pdf.name} ok")
 
     def rodar(self):
-        vigentes = self.pastas(REMOTO)
-        if vigentes is None:
+        try:
+            trava = open(Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "plantao-sync.lock", "w")
+            try:
+                fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                print("sync: NÃO rodou, outra rodada em andamento")
+                return 0
+            self.fazer_etapas()
+        except Exception as e:
+            self.falha("rodada", "erro não previsto", f"{type(e).__name__}: {' '.join(str(e).split())}")
+            self.log(traceback.format_exc().rstrip())
+        return self.fechar()
+
+    def fechar(self):
+        """Diz na tela os avisos, as falhas e, no fim, o estado da rodada do sync; devolve o código de saída."""
+        for a in self.avisos:
+            print(f"AVISO {a}", file=sys.stderr)
+        for f in self.falhas:
+            print(f"FALHA {f}", file=sys.stderr)
+        nome = "simulação" if self.seco else "rodada"
+        if self.falhas:
+            print(f"sync: {nome} INCOMPLETA, {len(self.falhas)} falha(s)")
             return 1
-        historico = self.pastas(HISTORICO) or []
+        if self.seco:
+            print("sync: simulação completa, nada foi copiado")
+        else:
+            print("sync: rodada completa" + (f", {len(self.avisos)} aviso(s)" if self.avisos else ""))
+        return 0
+
+    def fazer_etapas(self):
+        """Arquivar, descer, gerar páginas e subir, nesta ordem."""
+        vigentes = self.pastas(REMOTO)
+        if vigentes is None:  # sem a lista não se sabe o que descer nem para onde subir
+            return
+        historico = self.pastas(HISTORICO, pode_faltar=True) or []
         agora = datetime.now(timezone.utc)
 
         # 1. arquivar
@@ -159,23 +238,25 @@ class Sync:
                 (falhou.add(p) if m is ERRO else mexida.__setitem__(p, m))
         for p in a_arquivar([v for v in vigentes if v not in falhou], mexida, agora):
             if p in historico:
-                self.log(f"arquivar: {p} já existe no histórico; fica no vigente")
+                self.aviso("arquivar", f"{p}: já existe no histórico do OneDrive; fica no vigente")
                 continue
             r = self.rclone("moveto", f"{REMOTO}/{p}", f"{HISTORICO}/{p}")
-            if r.returncode == 0:
+            if r.returncode != 0:
+                self.falha("arquivar", p, r.stderr)
+            else:
                 self.log(f"arquivado: {p} -> {HISTORICO}")
                 if not self.seco:
                     vigentes.remove(p); historico.append(p)
 
         # 2. descer, 3. páginas
+        if not candidatas:
+            self.aviso("descer", "nenhuma pasta com data no vigente; nada desceu")
         for p in vigentes:
             if not data_da_pasta(p):
+                self.aviso("descer", f"{p}: pasta do vigente sem data no começo do nome; não desceu")
                 continue
             local = LOCAL / p
-            r = self.rclone("copy", f"{REMOTO}/{p}", str(local), "--update", "--exclude", f"{PAGINAS}/**", "-v")
-            novos = [l for l in r.stderr.splitlines() if "Copied" in l]
-            if novos:
-                self.log(f"desceu: {p}: {len(novos)} arquivo(s)")
+            self.copiar("descer", p, f"{REMOTO}/{p}", str(local), "--exclude", f"{PAGINAS}/**")
             if local.exists():
                 self.paginas(local)
 
@@ -188,12 +269,9 @@ class Sync:
                 continue
             destino = destino_da_saida(p, vigentes, historico)
             if destino is None:
+                self.aviso("subir", f"{p}/{SAIDAS}: não achei a pasta no OneDrive; não subiu")
                 continue
-            r = self.rclone("copy", str(saida), destino, "--update", "-v")
-            subiu = [l for l in r.stderr.splitlines() if "Copied" in l]
-            if subiu:
-                self.log(f"subiu: {p}/{SAIDAS}: {len(subiu)} arquivo(s)")
-        return 0
+            self.copiar("subir", f"{p}/{SAIDAS}", str(saida), destino)
 
 
 def main():
@@ -201,11 +279,6 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="mostra o que faria, sem mover nem copiar nada")
     ap.add_argument("-v", action="store_true", help="escreve o log também na tela")
     a = ap.parse_args()
-    trava = open(Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "plantao-sync.lock", "w")
-    try:
-        fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        return 0  # a rodada anterior ainda não terminou
     return Sync(seco=a.dry_run, falante=a.v).rodar()
 
 

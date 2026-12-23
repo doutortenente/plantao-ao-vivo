@@ -23,7 +23,13 @@ description: >
 - O material chega pelo OneDrive (`000_PLANTÂO_AO_VIVO/<plantão>/`). Antes de ler, rodar no Tijolão
   `python3 ~/.local/bin/plantao_sync.py -v`: desce para `~/Downloads/DOCS-E-RASCUNHOS-PLANTOES/<plantão>/`, com as
   páginas dos PDFs escaneados em `paginas-jpg/`. Ler as páginas pelo Desktop Commander (`read_multiple_files`, 4 por
-  vez); PDF de 20 MB não passa pela ponte de arquivos.
+  vez); PDF de 20 MB não passa pela ponte de arquivos. Ler o fim da saída do sync (tabela em
+  `sync/README.md`, "Como ler o resultado"). Com `FALHA descer`, `FALHA listar` ou `FALHA rodada`, o material pode não
+  estar inteiro: rodar de novo; persistindo, dizer no chat o que faltou. `AVISO descer` na pasta do plantão: ela não
+  desceu, pedir no chat o nome `DD-MM-AA-…`. `FALHA páginas`: dizer qual PDF não foi lido. `FALHA arquivar` e
+  `FALHA subir` não impedem a leitura.
+  `sync: NÃO rodou`: esperar e repetir. Sem linha final `sync: …`, o script instalado é o antigo: procurar `ERRO` na
+  saída do `-v`.
 - Evoluções anteriores (docx ou txt, um leito após o outro; ou o PDF escaneado das evoluções dele: ler as páginas).
 - Folhas de controle: 2 páginas por leito (sinais vitais + balanço), modelo Beneficência Portuguesa.
 - Prescrições do dia (eletrônica impressa + anotação à mão).
@@ -104,4 +110,8 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
 - Supabase: fora do fluxo padrão. Só se o operador pedir.
 - OneDrive: entrada e saída pelo `plantao_sync.py`, que o Claude roda no começo e de novo depois da entrega (sem
   timer; `sync/README.md`). A entrega vai também para `<plantão>/outputs/` no Tijolão; arquivo refeito com sufixo
-  `-v2`, `-v3`.
+  `-v2`, `-v3`. Depois da entrega, ler de novo o fim da saída do sync: `sync: rodada completa`, sem `AVISO subir` na
+  pasta do plantão = subiu. `FALHA subir`, `FALHA listar`, `FALHA rodada` ou esse `AVISO subir`: a entrega pode não ter
+  chegado ao OneDrive, rodar de novo e, persistindo, avisar no chat. `sync: NÃO rodou`: esperar e repetir.
+  `FALHA páginas`, `FALHA arquivar` ou a falta da linha final (script antigo: rodar com `-v` e procurar `ERRO`) não
+  seguram a entrega.
