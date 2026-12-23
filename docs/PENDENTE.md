@@ -51,7 +51,8 @@ exemplo e passa.
 
 - ~~Mandar 1 PDF real de laboratório, para calibrar o `labs.py`~~: o laboratório do plantão sai do site pelo leitor
   calibrado (exames-lab e exames-navegador). O `labs.py` só fica para PDF solto; calibrar se voltar a ser usado.
-- ~~Ligar a esteira (Airtable)~~: desativada em 27/11/2026 (`docs/DECISOES.md`).
+- ~~Ligar a esteira (Airtable)~~: desativada em 27/11/2026 e retirada do repositório em 23/12/2026
+  (`docs/DECISOES.md`).
 - Apagar ou atualizar as skills da conta claude.ai com o mesmo nome das do repositório (`sasi-ingest-export`,
   `admissao-uti`), que competem com elas.
 - O `api/tokens.md` do design system se regenera ao abrir a página do artefato.
@@ -62,9 +63,8 @@ exemplo e passa.
   com o "manda bala" dele e o CI verde.
 - [x] Visual da ficha com peso: prévia real (leito 11, 31/10) enviada; ele mandou seguir em 01/11/2026, sem
   ajuste.
-- [ ] A esteira (Airtable) leva o peso da evolução anterior, mas não monta `infusoes_continuas` (a prescrição
-  lida não separa ampolas e diluente); a página `extracao-web` não lê nenhum dos dois. O Claude completa no chat;
-  sem eles, tudo sai como antes (sem nada por kg).
+- [ ] A página `extracao-web` não lê o peso nem monta `infusoes_continuas`. O Claude completa no chat; sem eles,
+  tudo sai como antes (sem nada por kg).
 - [ ] A nota de admissão (`gerar_admissao.py`) não escreve a linha "Peso:": o peso do 1º dia entra no JSON à mão.
 
 ## 6. Ficha-cola opção A (branch `claude/bold-thompson-sqdlc1`, 07/11/2026)
@@ -132,7 +132,7 @@ Feito: prescrição inteira na ficha, ACM na coluna 3, LAMG em PROFILAXIA, varia
   `CLAUDE.md`, `docs/BRIEFING.md` e `docs/instrucoes-projeto.md`. Perguntar a ele o que fica antes de atualizar.
 - [ ] `labs_72h.py` é BETA como o `labs.py`: conferir contra o PDF nos próximos plantões. Leitura de cálcio total e
   albumina entrou no `labs.py` (siglas CA e ALB) só para a série da ficha.
-- [ ] A página `extracao-web` e a esteira não conhecem o ACM na coluna 3 nem a série de 72 h.
+- [ ] A página `extracao-web` não conhece o ACM na coluna 3 nem a série de 72 h.
 - [ ] Ver no papel: o "denso" (menos ar entre as linhas) ainda é legível para ele?
 
 ## 10. Exames no navegador (29/11/2026, branch `feat/exames-navegador`)

@@ -33,6 +33,7 @@
 | 27/11/2026 | No GitHub não roda processamento: sai a esteira (`plantao.yml`); o CI (`testes.yml`) roda só os testes do repositório (com LibreOffice, para os testes de PDF), sem gerar o exemplo de ponta a ponta. |
 | 29/11/2026 | Evolução: sinais vitais + balanço com um item por linha (ele desfez à mão a linha única nos leitos 02 e 03 de 28/11); o débito urinário fica na linha da diurese. |
 | 29/11/2026 | Laboratório do plantão direto do Banco de Resultados, sem ele baixar PDF: skill `exames-navegador` (Claude in Chrome, na sessão dele, com o leitor do fluxo n8n) ou `exames-lab` (n8n). Série de 72 h da ficha pelo `labs_72h.py --valores`. |
+| 23/12/2026 | A esteira (`esteira/`, desativada desde 27/11/2026) sai do repositório, com os testes e o SDK `anthropic` que só ela usava. |
 
 ## Correções feitas ao montar este repositório (11/10/2026)
 
@@ -95,9 +96,8 @@ Origem: `doutortenente/claude-workspace`. O que estava desatualizado ou errado e
 8. `gerador/entrega.py`: versão anterior em `historico/`, diff por leito e rascunho do chat em `mensagem.md`.
 9. Admissão em arquivo testado (`gerador/gerar_admissao.py`, A4).
 10. CI (`.github/workflows/testes.yml`): testes e o exemplo gerado e conferido a cada push e PR.
-11. Esteira etapa 3 (`esteira/`): lê os scans com a API do Claude, monta o JSON do leito e devolve no Airtable a
-    ficha-cola, o rascunho e o "Conferir". Fica dormente sem o segredo `ANTHROPIC_API_KEY` (passo a passo em
-    `esteira/README.md`).
+11. Esteira etapa 3 (retirada do repositório em 23/12/2026): lia os scans com a API do Claude, montava o JSON do
+    leito e devolvia no Airtable a ficha-cola, o rascunho e o "Conferir".
     - As PENDÊNCIAS que a esteira imprime são só as ordens escritas na prescrição: texto que o modelo escrevesse não
       vai para o papel sem revisão.
     - O balanço sai pela coluna impressa da folha.

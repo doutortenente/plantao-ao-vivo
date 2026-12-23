@@ -7,15 +7,12 @@ Generated: 2026-11-29 | 117 files | ~256.9K tokens if all read
 | skills/sasi-ingest-export/scripts/build_passagem.py | 916 | 10.7K | source |
 | gerador/ficha_cola.py | 807 | 8.9K | source |
 | skills/hemodinamica-calculada/scripts/calc_hemo.py | 588 | 6.0K | source |
-| tests/test_esteira.py | 566 | 7.4K | source |
 | gerador/validar.py | 481 | 6.1K | source |
-| esteira/montar.py | 417 | 5.5K | source |
 | skills/sasi-ingest-export/scripts/checagens.py | 368 | 4.5K | source |
 | n8n/exames/navegador.js | 347 | 4.7K | source |
 | n8n/exames/ler_laudo.js | 343 | 4.0K | source |
 | tests/test_peso_integracao.py | 313 | 4.0K | source |
 | tests/test_checagens.py | 312 | 4.2K | source |
-| esteira/processar.py | 306 | 3.6K | source |
 | gerador/labs_72h.py | 257 | 2.9K | source |
 | gerador/gerar_docx.py | 249 | 2.9K | source |
 | skills/sasi-ingest-export/scripts/bic.py | 249 | 3.3K | source |
@@ -27,7 +24,6 @@ Generated: 2026-11-29 | 117 files | ~256.9K tokens if all read
 | skills/sasi-ingest-export/scripts/labs.py | 179 | 2.3K | source |
 | tests/test_validar.py | 179 | 2.4K | source |
 | n8n/exames/montar_resposta.js | 175 | 2.4K | source |
-| esteira/leitura.py | 161 | 2.1K | source |
 | gerador/conferir.py | 152 | 1.6K | source |
 | tests/test_dias.py | 150 | 2.0K | source |
 | tests/test_janela.py | 141 | 1.8K | source |
@@ -59,7 +55,6 @@ Generated: 2026-11-29 | 117 files | ~256.9K tokens if all read
 | tests/test_exames_n8n.py | 19 | 168 | source |
 | tests/test_exames_navegador.py | 19 | 172 | source |
 | n8n/exames/fluxo-exames-banco-de-resultados.json | 784 | 12.1K | config |
-| tests/fixtures/leitura-ficticia.json | 512 | 1.9K | config |
 | gerador/exemplo/plantao-exemplo.json | 315 | 2.0K | config |
 | skills/sasi-ingest-export/assets/payload-example.json | 254 | 1.5K | config |
 | .github/workflows/testes.yml | 35 | 257 | config |
@@ -97,10 +92,8 @@ Generated: 2026-11-29 | 117 files | ~256.9K tokens if all read
 | docs/formato-entrega.md | 94 | 1.9K | docs |
 | skills/sasi-ingest-export/references/04-export-evolucao-template.md | 93 | 1.1K | docs |
 | skills/exames-navegador/SKILL.md | 89 | 1.2K | docs |
-| esteira/doutrina-leitura.md | 84 | 1.5K | docs |
 | skills/sasi-ingest-export/references/07-export-prescricao-ordenada.md | 82 | 961 | docs |
 | docs/PLANO-N8N.md | 79 | 1.1K | docs |
-| esteira/README.md | 77 | 1.1K | docs |
 | skills/plantao/agentes/extracao.md | 77 | 1.2K | docs |
 | skills/plantao/agentes/clinico.md | 74 | 1.1K | docs |
 | skills/hemodinamica-calculada/references/03-perfis-choque-conduta.md | 72 | 1.0K | docs |
@@ -114,7 +107,6 @@ Generated: 2026-11-29 | 117 files | ~256.9K tokens if all read
 | docs/instrucoes-projeto.md | 48 | 985 | docs |
 | skills/exames-lab/SKILL.md | 32 | 326 | docs |
 | gerador/requirements.txt | 6 | 78 | docs |
-| esteira/requirements.txt | 3 | 39 | docs |
 | extracao-web/extracao-controles-labs-prescricao.html | 1088 | 15.5K | other |
 | tests/fixtures/laudo-n8n-ficticio.txt | 147 | 835 | other |
 | tests/fixtures/admissao-ficticia.txt | 43 | 287 | other |
@@ -131,5 +123,4 @@ Generated: 2026-11-29 | 117 files | ~256.9K tokens if all read
 2. n8n/exames/fluxo-exames-banco-de-resultados.json — 784 lines (~12.1K tokens)
 3. skills/sasi-ingest-export/scripts/build_passagem.py — 916 lines (~10.7K tokens)
 4. gerador/ficha_cola.py — 807 lines (~8.9K tokens)
-5. tests/test_esteira.py — 566 lines (~7.4K tokens)
 6. skills/controles-vitais-janela/references/amostras/prescricao-uti2-2026-06-21.md — 1421 lines (~6.7K tokens)

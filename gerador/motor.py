@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""motor.py — a interface do motor para o gerador e a esteira: `import motor`.
+"""motor.py — a interface do motor para o gerador: `import motor`.
 
 Só este arquivo sabe em que pasta o motor mora e em quantos arquivos ele se divide. O que não está aqui é
 implementação dele; falta um nome, ele entra aqui sem "_" (tests/test_interface_motor.py cobra isso).

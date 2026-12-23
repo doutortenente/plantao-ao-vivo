@@ -229,7 +229,8 @@ Nota da montagem para o orquestrador. Não vai para o Conferir nem para document
 _Avoid_: Aviso, alerta
 
 **Esteira**:
-O caminho automático antigo, da tabela de leitos à ficha-cola sem orquestrador, desativado em 27/11/2026.
+O caminho automático antigo, da tabela de leitos à ficha-cola sem orquestrador, desativado em 27/11/2026 e
+retirado do repositório em 23/12/2026.
 _Avoid_: Montagem, pipeline
 
 ### Entrega

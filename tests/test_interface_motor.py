@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""A interface do motor é gerador/motor.py: em gerador/ e esteira/, só ele sabe onde o motor mora e em quantos arquivos
-se divide. Rodar: python3 -m unittest discover -s tests"""
+"""A interface do motor é gerador/motor.py: em gerador/, só ele sabe onde o motor mora e em quantos arquivos se
+divide. Rodar: python3 -m unittest discover -s tests"""
 import ast
 import json
 import shutil
@@ -76,8 +76,8 @@ def faltas(codigo):
 
 
 class SoAInterfaceConheceOMotor(unittest.TestCase):
-    def test_gerador_e_esteira_so_usam_a_interface(self):
-        arquivos = [p for pasta in ("gerador", "esteira") for p in sorted((RAIZ / pasta).rglob("*.py"))]
+    def test_gerador_so_usa_a_interface(self):
+        arquivos = sorted((RAIZ / "gerador").rglob("*.py"))
         self.assertIn(INTERFACE, arquivos)
         achados = {str(p.relative_to(RAIZ)): faltas(p.read_text(encoding="utf-8")) for p in arquivos if p != INTERFACE}
         self.assertEqual({p: f for p, f in achados.items() if f}, {}, "use o motor por gerador/motor.py")
