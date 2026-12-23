@@ -2,6 +2,8 @@
 
 O que ficou em aberto entre sessões. Quem continuar o trabalho lê isto primeiro e risca o que fechar.
 
+Estado em 23/12/2026: o #32 e o #64 entraram na `main`; o que eles deixaram em aberto está na seção 11.
+
 Estado em 29/11/2026:
 - PR [#21](https://github.com/doutortenente/plantao-ao-vivo/pull/21) (janela real da folha, agentes de extração e
   clínico) aberto, à espera do "prosseguir".
@@ -142,3 +144,21 @@ corrigidos (vitais um item por linha, esteira desativada, PROJECT_ANATOMY, camin
 - [ ] Merge: depois do #21, com o "prosseguir" dele. Até lá a skill carrega o código pelo commit de reserva.
 - [ ] Salvar a skill na conta do claude.ai (cartão desta sessão), para o Claude in Chrome achar fora do projeto.
 - [ ] A página `extracao-web` não usa os exames do site.
+
+## 11. Sessão de 23/12/2026 (#32 e #64)
+
+- [ ] **Sync novo ainda não instalado no Tijolão.** A `main` tem a versão que mostra a falha de cópia e não arquiva
+  por cima; o `~/.local/bin/plantao_sync.py` de lá só muda quando alguém instalar (`sync/README.md`, "Instalar").
+- [ ] **Alergia a Plasil (metoclopramida), a Zofran (ondansetrona) ou a droga de bomba, com a droga prescrita, não
+  gera alerta**: a lista de drogas de `checagens.py` não as conhece. A lista única tentada em 23/12/2026 saiu antes
+  do merge, porque escondia alerta quando duas drogas vinham no mesmo item.
+- [ ] **Ficha-cola rodada sozinha** (`python3 gerador/ficha_cola.py`) não passa pela validação nem pela conferência;
+  só o `gerar_docx.py` passa. Com o bloco antigo `peso` no JSON, ela imprime "Peso: ?".
+- [ ] **Pedidos dele ainda fora do código** (rascunho de requisitos do uti-ops de 20/12/2026, "palavra dele"):
+  ficha-cola sem exame físico e só em PDF; uma versão só de cada documento no OneDrive, salva por cima (a regra
+  escrita ainda manda `-v2`). O #26 (evolução noturna com vitais e balanço de 07 - 19 h) foi fechado sem merge.
+  Confirmar com ele antes de fazer.
+- [ ] **Sem paciente fictício nas demonstrações** (palavra dele, 23/12/2026): conferir com o material real dele. O
+  exemplo do repositório continua fictício, porque o repositório é público.
+- [ ] Evolução sem quebra de página: um subtítulo do plano pode ficar no pé da página, com os itens na seguinte
+  (2 de 16 tamanhos testados no LibreOffice).
