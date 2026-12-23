@@ -26,11 +26,9 @@ import re
 import sys
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import bic  # noqa: E402
-import build_passagem as motor  # noqa: E402
-import peso as PESO  # noqa: E402
+import motor
+from motor import bic
+from motor import peso as PESO
 
 META_OBRIGATORIO = ("unidade", "data", "turno", "data_prescricao")
 LEITO_OBRIGATORIO = ("leito", "nome", "idade_sexo", "dia_uti")
@@ -204,7 +202,7 @@ def _peso(leito, meta, L):
     if p.get("data") not in (None, "") and d is None:
         erros.append(f"{L}: `peso`: data tem de ser dd/mm/aaaa (veio {p.get('data')!r})")
     elif d:
-        hoje = motor._data(meta.get("data"))
+        hoje = motor.ler_data(meta.get("data"))
         if hoje and d > hoje:
             erros.append(f"{L}: `peso`: data {p['data'].strip()} depois do plantão ({meta['data']})")
     return erros, avisos
@@ -248,8 +246,8 @@ def _infusoes(leito, ficha, L):
             if not _na_faixa(n, "ml"):
                 erros.append(f"{onde}: `{chave}` tem de ser número de 0 a 1.000 ml (veio {v!r})")
             elif chave == "volume_final_ml" and n > 0 and amp and n < amp * ml_amp:
-                erros.append(f"{onde}: `volume_final_ml` ({motor._fmt(n)} ml) menor que o das ampolas "
-                             f"({motor._fmt(amp * ml_amp)} ml)")
+                erros.append(f"{onde}: `volume_final_ml` ({bic.fmt(n)} ml) menor que o das ampolas "
+                             f"({bic.fmt(amp * ml_amp)} ml)")
         for k in ("mg_por_ampola", "ml_por_ampola"):
             if it.get(k) is not None and not (_numero(it[k]) or 0) > 0:
                 erros.append(f"{onde}: `{k}` tem de ser número > 0 (veio {it[k]!r})")

@@ -36,11 +36,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as motor  # noqa: E402
 import estilo as E  # noqa: E402
+import motor  # noqa: E402
 
 from docx import Document  # noqa: E402
 from docx.oxml import OxmlElement  # noqa: E402

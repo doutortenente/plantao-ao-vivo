@@ -25,9 +25,9 @@ SECOES = {
     "plano_anterior": re.compile(r"^plano terapeutico( e condutas)?$"),
     "laboratorio_anterior": re.compile(r"^laboratorio$"),
 }
-# linha que o motor acrescenta ao Laboratório (build_passagem._calc_clcr): é conta, não resultado de exame
+# linha que o motor acrescenta ao Laboratório: é conta, não resultado de exame
 CONTA_DO_MOTOR = re.compile(r"^CLCR \(Cockcroft-Gault\):")
-# linha "Peso:" do bloco (build_passagem._calc_peso), com ou sem "(fonte, data)"
+# linha "Peso:" que o motor põe no bloco, com ou sem "(fonte, data)"
 PESO = re.compile(r"(?:^|\|\s*)Peso:\s*(\d+(?:,\d+)?)\s*kg\s*\((.+),\s*(\d{2}/\d{2}/\d{4})\)"
                   r"(?:\s*\|\s*Altura:\s*(\d+(?:,\d+)?)\s*cm)?")
 PESO_SIMPLES = re.compile(r"^Peso:\s*(\d+(?:,\d+)?)\s*kg(?:\s*\|\s*Altura:\s*(\d+(?:,\d+)?)\s*cm)?\s*$")

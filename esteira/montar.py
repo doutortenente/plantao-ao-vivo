@@ -26,10 +26,9 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "gerador"))
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as motor  # noqa: E402
 import evolucao_anterior  # noqa: E402
-import labs  # noqa: E402
+import motor  # noqa: E402
+from motor import labs  # noqa: E402
 
 INFUSOES = ("DVA", "SEDAÇÃO", "ATB", "VM", "O2", "DIETA", "NPT", "TRS")
 # 22/11/2026: a ficha leva a prescrição inteira (OUTRO vira OUTROS) e o ACM em bloco próprio (a princípio suspenso)
@@ -132,16 +131,12 @@ def identidade(leituras):
     return erros
 
 
-def _data(txt, hoje):
-    return motor._data(txt, hoje) if txt else None
-
-
 def data_do_plantao(informada, leituras, hoje, avisos):
     """Data do plantão: a informada no disparo > a da prescrição > a da folha + 1 dia (a folha começa às 07 h da
     véspera). Devolve date ou None."""
-    d_inf = _data(informada, hoje)
-    d_rx = _data(((leituras.get("prescricao") or {}).get("identificacao") or {}).get("data"), hoje)
-    d_folha = _data(((leituras.get("controles") or {}).get("identificacao") or {}).get("data"), hoje)
+    d_inf = motor.ler_data(informada, hoje)
+    d_rx = motor.ler_data(((leituras.get("prescricao") or {}).get("identificacao") or {}).get("data"), hoje)
+    d_folha = motor.ler_data(((leituras.get("controles") or {}).get("identificacao") or {}).get("data"), hoje)
     data = d_inf or d_rx or (d_folha + dt.timedelta(days=1) if d_folha else None)
     if d_inf and d_rx and d_inf != d_rx:
         avisos.append(f"data informada {d_inf:%d/%m} diferente da prescrição ({d_rx:%d/%m}): valeu a informada")
@@ -167,10 +162,10 @@ def vitais(afericoes, avisos):
         out[nome][hora] = v if atual is None else (atual if isinstance(atual, list) else [atual]) + [v]
 
     def ordem(a):  # a folha vai das 07 h às 06 h: hora par entra no lugar dela, não no fim
-        h = motor._hora(a.get("hora"))
+        h = motor.ler_hora(a.get("hora"))
         return (int(h) - 7) % 24 if h else 99
     for a in sorted(afericoes or [], key=ordem):
-        hora = motor._hora(a.get("hora"))
+        hora = motor.ler_hora(a.get("hora"))
         if not hora:
             avisos.append(f"controles: hora \"{a.get('hora')}\" não reconhecida: linha fora da conta")
             continue
@@ -209,7 +204,7 @@ def balanco(colunas, avisos, erros=None):
         serie = {}
         for cel in c.get("celulas") or []:
             cru = str(cel.get("ml") or "").strip()
-            hora = motor._hora(cel.get("hora"))
+            hora = motor.ler_hora(cel.get("hora"))
             v = LEGENDA[cru] if c["coluna"] in ("Dil.", "Infus. Rápida") and cru in LEGENDA else volume(cel.get("ml"))
             if v is None:
                 continue
@@ -347,7 +342,7 @@ def montar(leituras, contexto):
     n_leito = next((_leito(i) for i in idents if _leito(i)), None)
     if not n_leito:
         erros.append("leito não identificado em nenhum documento")
-    if contexto.get("data") and not _data(contexto["data"], hoje):
+    if contexto.get("data") and not motor.ler_data(contexto["data"], hoje):
         erros.append(f"data informada no disparo inválida ({contexto['data']})")
     data = data_do_plantao(contexto.get("data"), docs, hoje, avisos)
     if not data:
@@ -390,7 +385,7 @@ def montar(leituras, contexto):
             avisos.append(f"evolução anterior sem o leito {n_leito}: exame físico e plano anterior não copiados")
     laboratorio_, data_lab = laboratorio(leituras.get("labs_texto"), docs.get("labs"), n_leito,
                                          anterior.get("laboratorio_anterior"), avisos, paciente)
-    d_lab = _data(data_lab, hoje) if data_lab else None
+    d_lab = motor.ler_data(data_lab, hoje)
     if d_lab and data and (data - d_lab).days > 1:
         avisos.append(f"labs: laudo de {d_lab:%d/%m}, {(data - d_lab).days} dias antes do plantão")
     avisos.append("dia de UTI: sem a data de admissão na UTI (preencher admissao_uti)")
@@ -410,7 +405,7 @@ def montar(leituras, contexto):
                   "lab_titulo": f"LABORATÓRIO {(d_lab or data):%d/%m}" if (d_lab or data) else "LABORATÓRIO"},
     }
     leito = {k: v for k, v in leito.items() if v not in (None, {}, [])} | {"avisos": avisos, "ficha": leito["ficha"]}
-    d_rx = _data((rx.get("identificacao") or {}).get("data"), hoje) or data
+    d_rx = motor.ler_data((rx.get("identificacao") or {}).get("data"), hoje) or data
     meta = {"unidade": f"UTI {m.group(1)}" if m else "UTI ?", "data": f"{data:%d/%m/%Y}" if data else "",
             "turno": contexto.get("turno") or "diurno", "janela": "24 h",
             "data_prescricao": f"{d_rx:%d/%m}" if d_rx else ""}

@@ -9,10 +9,9 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "gerador"))
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
 
-import build_passagem as motor  # noqa: E402
 import ficha_cola  # noqa: E402
+import motor  # noqa: E402
 
 EXEMPLO = RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json"
 

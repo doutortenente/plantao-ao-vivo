@@ -45,7 +45,7 @@ class RevisaoDe21Out(unittest.TestCase):
     """Achados da revisão adversarial final (21/10/2026)."""
 
     def test_hora_com_minutos_e_24(self):
-        self.assertEqual([m._hora(x) for x in ("7h30", "07:30", "7 h", "24", "25")], ["07", "07", "07", "00", None])
+        self.assertEqual([m.ler_hora(x) for x in ("7h30", "07:30", "7 h", "24", "25")], ["07", "07", "07", "00", None])
 
     def test_milhar_em_ml(self):
         self.assertEqual(m._num("1.450", ml=True), (1450.0, None))
@@ -109,6 +109,21 @@ class Exemplo(unittest.TestCase):
         txt, avisos = m.build(dados)
         self.assertIn("LEITO 99", txt)
         self.assertIn("BH: + 400 ml", txt)
+
+
+class PesoAltura(unittest.TestCase):
+    """Peso e altura do cabeçalho da ficha-cola saem prontos do motor; o que falta ou não se lê sai "?"."""
+
+    def test_o_que_a_ficha_mostra(self):
+        casos = [({"kg": 72.5, "altura_cm": 172}, ("72,5 kg", "172 cm")),
+                 ({"kg": "66,5"}, ("66,5 kg", "?")),
+                 ({"altura_cm": 165}, ("?", "165 cm")),  # a altura vale mesmo sem o kg
+                 ({"kg": "?", "altura_cm": 0}, ("?", "?")),
+                 ({"kg": "nan", "altura_cm": "inf"}, ("?", "?")),  # o float() lê os dois; medida não são
+                 (None, ("?", "?"))]
+        for peso, esperado in casos:
+            with self.subTest(peso=peso):
+                self.assertEqual(m.compute_leito({"leito": "1", "nome": "X", "peso": peso})["peso_altura"], esperado)
 
 
 class CelulasDaGrade(unittest.TestCase):

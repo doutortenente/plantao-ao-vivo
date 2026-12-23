@@ -8,19 +8,17 @@ não em cinza, alerta em caixinha e fios cinza entre as linhas da prescrição."
 import json, re, subprocess, sys, tempfile
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as motor  # noqa: E402
-import estilo as E  # noqa: E402
-import office  # noqa: E402
+import estilo as E
+import motor
+import office
 
-from docx import Document  # noqa: E402
-from docx.enum.section import WD_ORIENT  # noqa: E402
-from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_ROW_HEIGHT_RULE, WD_TABLE_ALIGNMENT  # noqa: E402
-from docx.enum.text import WD_BREAK, WD_TAB_ALIGNMENT  # noqa: E402
-from docx.oxml import OxmlElement  # noqa: E402
-from docx.oxml.ns import qn  # noqa: E402
-from docx.shared import Cm, Pt  # noqa: E402
+from docx import Document
+from docx.enum.section import WD_ORIENT
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_ROW_HEIGHT_RULE, WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_BREAK, WD_TAB_ALIGNMENT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Cm, Pt
 
 FONTE = E.FONTE
 S = {"tam": E.CORPO, "ls": E.ENTRELINHA_FICHA}
@@ -241,7 +239,7 @@ CABECALHO = {"alergia": "alergia", "hd": "hd", "disp": "dispositivos"}
 
 def idade_sexo_ficha(txt):
     """Linhas do cabeçalho: idade legível e sexo por extenso (o JSON continua 90F)."""
-    idade, sexo = motor.PESO.idade_sexo(txt)
+    idade, sexo = motor.peso.idade_sexo(txt)
     if idade is None:
         bruto = str(txt or "?").strip() or "?"
         return bruto, "?"
@@ -258,24 +256,6 @@ def rotulo_cabecalho(celula, rotulo, after=0):
     return q
 
 
-def peso_altura_ficha(leito):
-    """Peso e altura só para o cabeçalho: leem o bloco `peso` do JSON, sem fonte/data; não dependem do motor."""
-    p = leito.get("peso")
-    if not isinstance(p, dict):
-        return "?", "?"
-
-    def _campo(chave, unidade):
-        bruto = p.get(chave)
-        if bruto in (None, "", "?"):
-            return "?"
-        n = motor.PESO._num(bruto)
-        if n is None or n <= 0:
-            return "?"
-        return f"{motor._fmt(n)} {unidade}"
-
-    return _campo("kg", "kg"), _campo("altura_cm", "cm")
-
-
 def dado(leito, chave):
     v = leito["ficha"].get(chave)
     return v if v not in (None, "") else (leito.get(CABECALHO[chave]) or "")
@@ -290,7 +270,7 @@ def janelas(leito, meta, jan=None, jan_bal=None):
     pedida = leito.get("janela") or meta.get("janela") or "24 h"
     jan = jan or pedida
     rebaixou = jan != "24 h" and re.fullmatch(r"24\s*h(oras)?", str(pedida).strip(), re.I)
-    d = motor._data(meta.get("data"))
+    d = motor.ler_data(meta.get("data"))
     padrao_c = f"{d:%d/%m}  ·  07 - 05 h" if jan == "24 h" and d else (jan if jan != "24 h" else "07 - 05 h")
     sem_vitais = not any(k in (leito.get("vitais") or {}) for k in motor.ORDEM_VITAIS)
     if sem_vitais:
@@ -629,7 +609,7 @@ def pagina(doc, meta, leito, n_anot, n_inter, primeiro, compacto=False, variante
     q = P(a, after=0); q.alignment = 1; t(q, leito["leito"], b=True, tam=E.LEITO)
     nome = leito["nome"].title().replace(" Da ", " da ").replace(" De ", " de ")
     idade, sexo = idade_sexo_ficha(leito["idade_sexo"])
-    peso, altura = peso_altura_ficha(leito)
+    peso, altura = r["peso_altura"]
     demo = S["tam"] - 1  # 9 pt nas linhas do nome: mesmo truque do modelo antigo (tudo no 1º parágrafo)
     q = P(b, True, 0)
     t(q, nome, b=True, tam=E.NOME)

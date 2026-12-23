@@ -29,9 +29,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-AQUI = Path(__file__).resolve().parent
-sys.path.insert(0, str(AQUI.parent / "skills" / "sasi-ingest-export" / "scripts"))
-import labs  # noqa: E402
+from motor import labs
 
 # (sigla do labs.py, rótulo na ficha)
 ORDEM = [("HB", "Hb"), ("PLAQ", "Plaq"), ("LEUCO", "Leuco"), ("UR", "Ur"), ("CR", "Cr"), ("NA", "Na"), ("K", "K"),

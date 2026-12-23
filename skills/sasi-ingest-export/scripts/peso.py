@@ -43,20 +43,23 @@ def data(txt):
         return None
 
 
+def medidas(leito):
+    """(kg, altura_cm) do bloco `peso`, cada um lido por si; o que falta ou não é número maior que zero -> None."""
+    p = leito.get("peso")
+    lidas = [_num(p.get(c)) if isinstance(p, dict) else None for c in ("kg", "altura_cm")]
+    return tuple(n if n is not None and 0 < n < float("inf") else None for n in lidas)
+
+
 def ler(leito):
     """{'kg', 'altura_cm', 'fonte', 'data'} do leito (fonte, data e altura podem faltar), ou None sem peso."""
-    p = leito.get("peso")
-    if not isinstance(p, dict):
+    kg, altura = medidas(leito)
+    if kg is None:
         return None
-    kg = _num(p.get("kg"))
+    p = leito["peso"]
     fonte = p.get("fonte")
     d = data(p.get("data"))
-    if not kg or kg <= 0:
-        return None
-    alt = _num(p.get("altura_cm"))
     fonte = fonte.strip() if isinstance(fonte, str) and fonte.strip() not in ("", "?") else None
-    return {"kg": kg, "altura_cm": alt if alt and alt > 0 else None, "fonte": fonte,
-            "data": f"{d:%d/%m/%Y}" if d else None}
+    return {"kg": kg, "altura_cm": altura, "fonte": fonte, "data": f"{d:%d/%m/%Y}" if d else None}
 
 
 def dias(p, hoje):

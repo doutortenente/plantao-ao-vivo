@@ -39,7 +39,6 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "esteira"))
 sys.path.insert(0, str(RAIZ / "gerador"))
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
 
 BASE = "apppxhq0Qx7nqm14E"
 TABELA = "tblgiiRmOyXmSLWu1"
@@ -182,15 +181,15 @@ def ler_documentos(cli, arquivos, pasta):
 
 def gerar_ficha(plantao, pasta):
     """Ficha-cola do leito. Devolve ([docx, pdf] ou [], erros, avisos do Conferir)."""
-    import build_passagem as motor
     import conferir
     import ficha_cola
     import gerar_docx
+    import motor
     import office
     import validar
     prep, _ = motor.preparar(plantao)
     erros, avisos_v = validar.validar(prep)
-    _, avisos_m = motor.build(plantao)
+    _, avisos_m = motor.build(prep)
     avisos = sorted(avisos_v + avisos_m, key=lambda w: "ALERTA:" not in w)
     if erros:
         return [], erros, avisos

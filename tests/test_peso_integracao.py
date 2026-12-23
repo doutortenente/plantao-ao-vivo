@@ -264,6 +264,13 @@ class Validar(unittest.TestCase):
                 e = self.erros(mudar)
                 self.assertTrue(any("infusoes_continuas" in x and trecho in x for x in e), e)
 
+    def test_volume_menor_que_o_das_ampolas_sai_com_as_duas_casas(self):
+        def mudar(l, m):
+            l["infusoes_continuas"][0].pop("diluente_ml")
+            l["infusoes_continuas"][0]["volume_final_ml"] = 12.25  # menor que as 4 ampolas de 4 ml
+        self.assertIn("L11: `infusoes_continuas` (Hyponor): `volume_final_ml` (12,25 ml) menor que o das ampolas "
+                      "(16 ml)", self.erros(mudar))
+
     def test_linha_manual_de_dva_com_infusoes_continuas_e_erro(self):
         def mudar(l, m):
             l["ficha"]["infusoes"].insert(0, ["DVA", ["Noradrenalina 16 mg/250 ml 3 ml/h"]])

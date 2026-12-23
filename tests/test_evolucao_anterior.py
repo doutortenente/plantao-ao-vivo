@@ -10,6 +10,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "gerador"))
 import evolucao_anterior as EA  # noqa: E402
 import gerar_docx  # noqa: E402
+import motor  # noqa: E402
 
 EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
 
@@ -21,12 +22,13 @@ class LerEvolucao(unittest.TestCase):
             gerar_docx.gerar_evolucoes(EXEMPLO, evo)
             leitos, avisos = EA.ler(EA.linhas_do_arquivo(evo))
         l = EXEMPLO["leitos"][0]
-        motor = gerar_docx.motor  # o Word sai com o texto limpo pelo motor (05/12/2026); o leitor devolve esse texto
+        # o Word sai com o texto limpo pelo motor (05/12/2026); o leitor devolve esse texto
+        secoes = dict(motor.compute_leito(l, EXEMPLO["meta"])["secoes"])
         self.assertEqual(avisos, [])
-        self.assertEqual(leitos["99"]["exame_fisico"], [motor.exame_limpo(x) for x in l["exame_fisico"]])
-        self.assertEqual(leitos["99"]["plano_anterior"], motor.conduta_limpa(l["conduta"]))
+        self.assertEqual(leitos["99"]["exame_fisico"], secoes["Exame físico:"])
+        self.assertEqual(leitos["99"]["plano_anterior"], secoes["Plano terapêutico e Condutas:"])
         self.assertEqual(leitos["99"]["laboratorio_anterior"],  # sem a linha CLCR do motor
-                         [motor.lab_limpo(x) for x in l["laboratorio"]])
+                         [x for x in secoes["Laboratório:"] if not x.startswith("CLCR")])
         self.assertEqual(leitos["99"]["peso"], l["peso"])  # o peso passa de um dia para o outro
 
     def test_peso_da_linha_do_bloco(self):

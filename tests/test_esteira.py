@@ -16,11 +16,11 @@ from types import SimpleNamespace
 from unittest import mock
 
 RAIZ = Path(__file__).resolve().parents[1]
-for p in ("esteira", "gerador", "skills/sasi-ingest-export/scripts"):
+for p in ("esteira", "gerador"):
     sys.path.insert(0, str(RAIZ / p))
-import build_passagem as motor  # noqa: E402
 import leitura  # noqa: E402
 import montar  # noqa: E402
+import motor  # noqa: E402
 import validar  # noqa: E402
 
 LEITURAS = json.loads((RAIZ / "tests" / "fixtures" / "leitura-ficticia.json").read_text(encoding="utf-8"))
