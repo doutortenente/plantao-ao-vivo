@@ -22,7 +22,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
-LEITO = re.compile(r"^\s*(?:LEITO\s+(\d{1,3})\b|(\d{2,3})\s+[-–—]\s+[A-ZÀ-Ú])")
+LEITO = re.compile(r"^\s*(?:LEITO\s+(\d{1,3}[A-Z]?)\b|(\d{2,3}[A-Z]?)\s+[-–—]\s+(?=[A-ZÀ-Ú]))")
 # onde o nome acaba no cabeçalho: travessão, vírgula, iniciais entre parênteses, idade, "D2 UTI" ou data
 FIM_DO_NOME = re.compile(r"\s*[–—]|\s+-|\s*[,;:|·/()]|\s*\b(?:\w*\d|D\?|UTI\b)")
 # o que pode vir entre o número do leito e o nome: pontuação, rótulo, idade, sexo, unidade, dia de UTI, data e turno.
@@ -41,14 +41,18 @@ SECOES = {
     "laboratorio_anterior": re.compile(r"^laboratorio$"),
 }
 # a parte que passa de um dia para o outro (evolução completa, 23/12/2026)
-ABERTURA = re.compile(r"^\s*paciente\s+d[eo]\b.*\bdia\b.*:\s*$", re.I)
+CABECALHO = re.compile(r"^\s*(?:EVOLU[CÇ][AÃ]O|ADMISS[AÃ]O)\b[^:]*$|\s·\s+Evolução\b")  # linha sob o nome do leito
+ABERTURA = re.compile(r"^\s*paciente\b.*(?:\bdias?\b|\bD\d|quadro de|:\s*$)", re.I)
 PRONTUARIO = {
-    "dispositivos": re.compile(r"^dispositivos$"),
-    "uso": re.compile(r"^uso$"),
-    "exames": re.compile(r"^exames (complementares|externos)$"),
+    "dispositivos": re.compile(r"^dispositivos( invasivos)?$"),
+    "uso": re.compile(r"^(em )?uso( atual)?$"),
+    "exames": re.compile(r"^exames( complementares| externos| de imagem)?$"),
 }
-DIAGNOSTICO = re.compile(r"^\s*(?:\d+\s*[.)]|=>)")
-SECAO_DO_DIA = re.compile(r"^(sinais vitais|balanco|laboratorio|exame fisico|evolucao|impressao|plano|conduta)\b")
+TITULO_COM_TEXTO = re.compile(r"^\s*(dispositivos|uso|exames complementares)\s*:\s*(\S.*)$", re.I)
+ROTULO = re.compile(r"^\s*[^\W\d][^:]{0,40}:")  # "HPMA: …", "Alergias: …"
+# os títulos das seções do dia; "Evolução na UTI:" ou "Laboratório (09/01):" dentro da história e dos exames é texto
+SECAO_DO_DIA = re.compile(r"^(sinais vitais(?! na\b).*|balanco.*|laboratorio|exame fisico( \w+)?|"
+                          r"evolucao( clinica)?( ?/.*| \d+ ?h.*)?|impressao.*|plano.*|conduta.*)$")
 # linha que o motor acrescenta ao Laboratório: é conta, não resultado de exame
 CONTA_DO_MOTOR = re.compile(r"^CLCR \(Cockcroft-Gault\):")
 # linha "Peso:" que o motor põe no bloco de sinais vitais; a de antes de 23/12/2026 traz "(fonte, data)" depois do kg,
@@ -79,20 +83,30 @@ def _titulo(linha):
     return "outra"
 
 
-def _parte_do_prontuario(linha, parte):
-    """(em que parte do prontuário a linha está, se ela é só o título da parte)."""
-    if ABERTURA.match(linha):
-        return "abertura", False
-    base = _norm(linha)
+def _parte_do_prontuario(linha, parte, anterior_vazia):
+    """(em que parte do prontuário a linha está, o texto dela; "" se for só título, cabeçalho ou linha vazia).
+    `parte` é a da linha de cima: "inicio" logo depois do nome do leito, None nas seções do dia."""
+    texto = linha.rstrip()
+    if not texto.strip(" -_—–") or parte == "inicio" and CABECALHO.search(texto):
+        return parte, ""
+    base = _norm(texto)
     if base.endswith(":"):
+        base = base[:-1].strip()
         if SECAO_DO_DIA.match(base):
-            return None, True
+            return None, ""
         for chave, rx in PRONTUARIO.items():
-            if rx.match(base[:-1].strip()):
-                return chave, parte != chave  # "Exames Externos:" dentro dos exames é texto, não título
-    if parte in ("abertura", "diagnosticos") and base:
-        return ("diagnosticos" if DIAGNOSTICO.match(linha) else "antecedentes"), False
-    return parte, False
+            if rx.match(base):  # "Exames Externos:" e um segundo título dentro da mesma parte são texto
+                return chave, texto if parte == chave or base == "exames externos" else ""
+    m = TITULO_COM_TEXTO.match(texto) if parte else None
+    if m:
+        return _norm(m.group(1)).split()[0], m.group(2)
+    if parte == "inicio":
+        return ("abertura" if ABERTURA.match(texto) else "antecedentes"), texto
+    if parte in ("abertura", "diagnosticos"):
+        numerado = re.match(r"^\s*(?:\d+\s*[-.)]|=>)", texto)
+        historia = ROTULO.match(texto) or parte == "diagnosticos" and anterior_vazia
+        return ("diagnosticos" if numerado or not historia else "antecedentes"), texto
+    return parte, texto
 
 
 def _nome(cabecalho, inicio):
@@ -118,24 +132,28 @@ def ler(linhas):
     """{leito: {nome ("" se não houver), exame_fisico, plano_anterior, laboratorio_anterior, peso_kg, altura_cm e
     prontuario (se houver)}}, avisos."""
     leitos, avisos = {}, []
-    atual, secao, parte = None, None, None
+    atual, secao, parte, vazia = None, None, None, False
     for linha in linhas:
         m = LEITO.match(linha)
+        if m and m.group(2) and parte in ("abertura", "diagnosticos") and re.match(r"\w[a-zà-ú]", linha[m.end():]):
+            m = None  # "10 - Infecção" na lista de diagnósticos
         if m:
-            atual = (m.group(1) or m.group(2)).zfill(2)
+            numero = m.group(1) or m.group(2)
+            atual = numero if numero[-1].isalpha() else numero.zfill(2)
             leitos[atual] = {"nome": _nome(linha, m.end(m.lastindex)), **{k: [] for k in SECOES}}
-            secao = parte = None
+            secao, parte = None, "inicio"
             continue
         if atual is None:
             continue
-        parte, so_titulo = _parte_do_prontuario(linha, parte)
-        if parte and not so_titulo and linha.strip():
+        parte, texto = _parte_do_prontuario(linha, parte, vazia)
+        vazia = not linha.strip()
+        if texto and parte:
             prontuario = leitos[atual].setdefault("prontuario", {
                 "abertura": "", "diagnosticos": [], "antecedentes": [], **{k: [] for k in PRONTUARIO}})
             if parte == "abertura":
-                prontuario["abertura"] = linha.strip()
+                prontuario["abertura"] = texto.strip()
             else:
-                prontuario[parte].append(linha.rstrip())
+                prontuario[parte].append(texto)
         mp = None if secao else PESO.search(linha.strip())
         if mp:
             leitos[atual]["peso_kg"] = _numero(mp.group(1))

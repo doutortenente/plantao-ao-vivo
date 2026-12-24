@@ -150,6 +150,37 @@ class EvolucaoCompleta(unittest.TestCase):
         self.assertNotIn("Exames Complementares:", textos)
         self.assertNotIn(("", ""), list(zip(textos, textos[1:])))
 
+    def _textos(self, dia_uti=None, **prontuario):
+        plantao = json.loads(json.dumps(EXEMPLO))
+        plantao["leitos"][0].pop("admissao_uti", None)
+        plantao["leitos"][0].update(dia_uti=dia_uti, prontuario=dict(PRONTUARIO, **prontuario))
+        return [p.text for p in paragrafos_da_evolucao(plantao)]
+
+    def test_abertura_sai_mesmo_sem_diagnosticos(self):
+        self.assertIn(PRONTUARIO["abertura"], self._textos(diagnosticos=[]))
+
+    def test_so_troca_o_dia_da_uti(self):
+        for antes, depois in (("1 dia de febre, em 5º dia de UTI:", "1 dia de febre, em 9º dia de UTI:"),
+                              ("em 15º dia de internação hospitalar e 5º dia de UTI:",
+                               "em 15º dia de internação hospitalar e 9º dia de UTI:"),
+                              ("em 5º DIA de internação por:", "em 9º DIA de internação por:"),
+                              ("em 5o dia de UTI por:", "em 9º dia de UTI por:"), ("em D5 de UTI por:", "em D9 de UTI por:"),
+                              ("com 1 dia de febre:", "com 1 dia de febre:")):
+            with self.subTest(antes):
+                self.assertIn("Paciente " + depois, self._textos("UTI 2 D9", abertura="Paciente " + antes))
+
+    def test_quebra_de_linha_no_texto_vira_outra_linha(self):
+        textos = self._textos(uso=["DVA: Não\nATB: Sim"], antecedentes="AP: HAS")
+        self.assertEqual([t for t in textos if t in ("DVA: Não", "ATB: Sim", "AP: HAS")], ["AP: HAS", "DVA: Não", "ATB: Sim"])
+
+    def test_titulo_que_o_leitor_reconhece_amanha(self):
+        import evolucao_anterior
+        for leito, nome in (("5", "José Silva"), ("05A", "NOME")):
+            plantao = json.loads(json.dumps(EXEMPLO))
+            plantao["leitos"][0].update(leito=leito, nome=nome)
+            lidos = evolucao_anterior.ler([p.text for p in paragrafos_da_evolucao(plantao)])[0]
+            self.assertEqual({k: v["nome"] for k, v in lidos.items()}, {{"5": "05"}.get(leito, leito): nome.upper()})
+
     def test_o_leitor_devolve_o_prontuario_que_o_gerador_escreveu(self):
         import evolucao_anterior
         lido = evolucao_anterior.ler(self.textos)[0]["99"]["prontuario"]

@@ -309,8 +309,7 @@ Valem a ordem e os títulos do BRIEFING:
 6. Impressão / Problemas ativos (sem setas)
 7. Plano terapêutico e Condutas (ação 1:1 com cada problema + meta numérica + profilaxias)
 
-Na evolução do dia vai SÓ isso. Identificação, HPMA, antecedentes, dispositivos e exames antigos já estão no
-prontuário e não são repetidos.
+Antes dessas seções, a evolução traz o `prontuario` da evolução anterior, atualizado (`docs/BRIEFING.md`, 23/12/2026).
 
 Regras:
 

@@ -43,7 +43,7 @@ import motor  # noqa: E402
 from docxtpl import DocxTemplate, RichText  # noqa: E402
 
 MODELO = Path(__file__).resolve().parent / "modelos" / "evolucao.docx"
-DIA_DA_ABERTURA = re.compile(r"\b\d{1,3}\s*[°ºª]?(?=\s+dia\b)")  # "02° dia de internação"
+DIA_DA_ABERTURA = re.compile(r"\b\d{1,3}\s*[°ºªo]?(?=\s+dia\b)|(?<=\bD)\d{1,3}\b", re.I)  # "02° dia de internação", "D2"
 FLAG = re.compile(r"(\[[^\]]*x [<>][^\]]*\]|\[KDIGO [^\]]*\])")  # "[2x < 65]" e "[KDIGO 2 pelo débito]"
 
 
@@ -73,17 +73,44 @@ def rotulo_valor(rt, linha):
 
 
 # ── EVOLUÇÕES ────────────────────────────────────────────────────────────────
+def abertura_de_hoje(abertura, dia_uti):
+    """A abertura com o dia de hoje no dia da UTI (ou da internação, se ela não fala da UTI): "1 dia de febre" fica."""
+    hoje = re.search(r"\bD\s*(\d+)", dia_uti) or re.search(r"(\d+)", dia_uti)
+    dias = list(DIA_DA_ABERTURA.finditer(abertura))
+    trechos = [abertura[m.end():n] for m, n in zip(dias, [m.start() for m in dias[1:]] + [len(abertura)])]
+    for alvo in (r"\bUTI\b|intensiva", r"interna"):
+        for m, trecho in zip(dias, trechos):
+            if hoje and re.search(alvo, trecho, re.I):
+                novo = hoje.group(1) + ("" if abertura[m.start() - 1] in "Dd" else "º")
+                return abertura[:m.start()] + novo + abertura[m.end():]
+    return abertura
+
+
+def linhas_do_texto(valor):
+    """Uma linha por parágrafo; tabulação e recuo da evolução anterior viram um espaço só."""
+    texto = valor if isinstance(valor, str) else "\n".join(valor or [])
+    return [" ".join(linha.split()) for linha in texto.splitlines() if linha.strip()]
+
+
 def secoes_do_prontuario(leito):
     """[(título, linhas)] do que passa de um dia para o outro (`leito.prontuario`, lido da evolução anterior), com o
-    dia de internação de hoje na abertura. Tabulação e recuo da anterior viram um espaço só. Parte vazia não sai."""
+    dia de internação de hoje na abertura. Parte vazia não sai."""
     p = leito.get("prontuario") or {}
-    dia = re.search(r"\d+", leito.get("dia_uti") or "")
-    abertura = p.get("abertura") or ""
-    if dia:
-        abertura = DIA_DA_ABERTURA.sub(f"{dia.group()}º", abertura, count=1)
-    partes = [(abertura, p.get("diagnosticos")), ("", p.get("antecedentes")), ("Dispositivos:", p.get("dispositivos")),
-              ("Uso:", p.get("uso")), ("Exames Complementares:", p.get("exames"))]
-    return [(titulo, [" ".join(linha.split()) for linha in linhas]) for titulo, linhas in partes if linhas]
+    abertura = abertura_de_hoje(" ".join((p.get("abertura") or "").split()), leito.get("dia_uti") or "")
+    partes = [(abertura, "diagnosticos"), ("", "antecedentes"), ("Dispositivos:", "dispositivos"), ("Uso:", "uso"),
+              ("Exames Complementares:", "exames")]
+    secoes = [(titulo, linhas_do_texto(p.get(chave))) for titulo, chave in partes]
+    return [(titulo, linhas) for titulo, linhas in secoes if linhas or titulo and titulo == abertura]
+
+
+def com_prontuario(texto, plantao):
+    """O texto do motor com o prontuário de cada leito embaixo do cabeçalho dele, como no Word."""
+    for leito in plantao["leitos"]:
+        partes = ["\n".join([titulo, *linhas]).strip() for titulo, linhas in secoes_do_prontuario(leito)]
+        if partes:
+            texto = re.sub(rf"(?m)^LEITO {re.escape(str(leito['leito']))} —.*$",
+                           lambda m: "\n\n".join([m.group(), *partes]), texto, count=1)
+    return texto
 
 
 def linha_da_evolucao(titulo, linha, vitais):
@@ -126,7 +153,7 @@ def gerar_evolucoes(plantao, caminho):
         (t_vitais, vitais), *resto = motor.compute_leito(leito, meta)["secoes"]
         do_dia = [(t_vitais, motor.compactar(vitais)), *resto]  # vitais + balanço: um item por linha (29/11/2026)
         leitos.append({
-            "titulo": " - ".join(x for x in (str(leito["leito"]), leito.get("nome")) if x),
+            "titulo": " - ".join(x for x in (str(leito["leito"]).zfill(2), (leito.get("nome") or "").upper()) if x),
             "cabecalho": cabecalho(leito, meta),
             "secoes": [{"titulo": titulo, "linhas": [linha_da_evolucao(titulo, l, titulo == t_vitais)
                                                      for l in linhas if l.strip()]}

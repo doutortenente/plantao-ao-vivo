@@ -186,6 +186,7 @@ def entregar_plantao(plantao, saida, ajuste=True):
         tela_de_erro.append("AVISO: sem LibreOffice, o PDF da ficha-cola não foi gerado.")
     tela = [str(evo), str(cola)]
     texto, avisos_do_motor = motor.build(plantao)
+    texto = gerar_docx.com_prontuario(texto, plantao)
     avisos = sorted(avisos_da_validacao + avisos_do_motor, key=lambda w: "ALERTA:" not in w)  # segurança no topo
     (pasta / "evolucoes.txt").write_text(texto, encoding="utf-8")
     if avisos:

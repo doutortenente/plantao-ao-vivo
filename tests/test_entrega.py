@@ -148,6 +148,17 @@ class RodadaDoPlantao(unittest.TestCase):
         self.assertIn("\n    +1. Choque séptico de foco pulmonar, em melhora.\n", rodada.relatorio)
 
     @unittest.skipUnless(TEM_PDF, "sem LibreOffice/poppler")
+    def test_mudanca_no_prontuario_entra_no_que_mudou(self):
+        leito = self.plantao["leitos"][0]
+        leito["prontuario"] = {"abertura": "Paciente de 60 anos por quadro de:", "dispositivos": ["CVC - Não"]}
+        entrega.entregar_plantao(self.plantao, self.saida, ajuste=False)
+        leito["prontuario"]["dispositivos"] = ["CVC - Sim"]
+        rodada = entrega.entregar_plantao(self.plantao, self.saida, ajuste=False)
+        self.assertIn("\n    +CVC - Sim\n", rodada.relatorio)
+        texto = (self.saida / "evolucoes.txt").read_text(encoding="utf-8")
+        self.assertIn("\n\nPaciente de 60 anos por quadro de:\n\nDispositivos:\nCVC - Sim\n\nSinais vitais", texto)
+
+    @unittest.skipUnless(TEM_PDF, "sem LibreOffice/poppler")
     def test_erro_na_conferencia_reprova(self):
         self.plantao["leitos"][0]["impressao"][0] = "Pele ilegível."
         rodada = entrega.entregar_plantao(self.plantao, self.saida, ajuste=False)

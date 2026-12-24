@@ -205,8 +205,53 @@ Plano terapêutico e Condutas:
         l = EA.ler(texto)[0]["03"]
         self.assertEqual((l["exame_fisico"], l["prontuario"]["exames"]), (["- Geral: bom."], ["- ECG (10/01/26): sinusal."]))
 
+    @staticmethod
+    def prontuario(*linhas, leito="02 - NOME COMPLETO"):
+        return EA.ler([leito, *linhas, "Exame físico:", "- SNC: ECG 15."])[0]["02"].get("prontuario")
+
+    def test_abertura_escrita_de_outro_jeito_nao_perde_o_que_vem_depois(self):
+        for abertura in ("Paciente de 60 anos, em 2º dia de UTI por quadro de", "Paciente de 60 anos, em D2 de UTI por:",
+                         "Paciente masculino, 60 anos, em 2º dia de UTI por quadro de:",
+                         "Paciente de 60 anos, internado por quadro de: Pneumonia"):
+            with self.subTest(abertura):
+                p = self.prontuario("EVOLUÇÃO NOTURNA UTI 2 09/01/26", abertura, "1. Sepse", "Alergias: dipirona",
+                                    "Dispositivos:", "CVC - Não")
+                self.assertEqual((p["abertura"], p["diagnosticos"], p["antecedentes"], p["dispositivos"]),
+                                 (abertura, ["1. Sepse"], ["Alergias: dipirona"], ["CVC - Não"]))
+
+    def test_sem_abertura_o_texto_fica_nos_antecedentes(self):
+        p = self.prontuario("HPMA: tosse.", "Alergias: dipirona", "Uso:", "NPT: Não.")
+        self.assertEqual((p["abertura"], p["antecedentes"]), ("", ["HPMA: tosse.", "Alergias: dipirona"]))
+
+    def test_diagnostico_sem_numero(self):
+        p = self.prontuario("Paciente de 60 anos, em 2º dia de UTI por quadro de:", "- Pneumonia", "Sepse", "", "AP: HAS")
+        self.assertEqual((p["diagnosticos"], p["antecedentes"]), (["- Pneumonia", "Sepse"], ["AP: HAS"]))
+
+    def test_subtitulo_dentro_da_historia_e_dos_exames_e_texto(self):
+        p = self.prontuario("Paciente de 60 anos, em 2º dia de UTI por quadro de:", "1. Sepse", "HPMA: tosse.",
+                            "Evolução na UTI:", "- intubado", "Sinais vitais na admissão:", "PA 120 x 80",
+                            "Paciente de alta da enfermaria, no dia seguinte:", "Alergias: dipirona",
+                            "Exames Complementares:", "Laboratório (09/01/26):", "- Hb 9", "- TC normal", "---")
+        self.assertEqual(p["abertura"], "Paciente de 60 anos, em 2º dia de UTI por quadro de:")
+        self.assertEqual(p["antecedentes"], [
+            "HPMA: tosse.", "Evolução na UTI:", "- intubado", "Sinais vitais na admissão:", "PA 120 x 80",
+            "Paciente de alta da enfermaria, no dia seguinte:", "Alergias: dipirona"])
+        self.assertEqual(p["exames"], ["Laboratório (09/01/26):", "- Hb 9", "- TC normal"])
+
+    def test_titulo_com_o_texto_na_mesma_linha_e_exames_externos_primeiro(self):
+        p = self.prontuario("Dispositivos: CVC - Não", "SVD - Não", "Uso: NPT: Não", "Exames Externos:", "- TC normal")
+        self.assertEqual((p["dispositivos"], p["uso"], p["exames"]),
+                         (["CVC - Não", "SVD - Não"], ["NPT: Não"], ["Exames Externos:", "- TC normal"]))
+
+    def test_leito_com_letra_e_diagnostico_com_traco(self):
+        leitos, _ = EA.ler(["05A - NOME", "Paciente de 60 anos, em 2º dia de UTI por quadro de:", "10 - Infecção",
+                            "Exame físico:", "- SNC: ECG 15."])
+        self.assertEqual(list(leitos), ["05A"])
+        self.assertEqual(leitos["05A"]["prontuario"]["diagnosticos"], ["10 - Infecção"])
+
     def test_evolucao_so_com_as_secoes_do_dia_nao_tem_prontuario(self):
-        self.assertNotIn("prontuario", EA.ler(["LEITO 02  NOME", "Exame físico:", "- SNC: ECG 15."])[0]["02"])
+        self.assertIsNone(self.prontuario("60M  ·  D3 UTI  ·  Evolução diurna UTI 2  ·  10/01/2026", "",
+                                          "Sinais vitais + balanço 24 h:", "PAS: 130 - 100 mmHg", leito="LEITO 02  NOME"))
 
 
 if __name__ == "__main__":
