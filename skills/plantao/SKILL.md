@@ -5,7 +5,7 @@ description: >
   Dr. Nicolas envia evoluções anteriores (docx/txt), folhas de controle (scan PDF),
   prescrições (scan PDF) e laudos de laboratório (PDF). A skill transcreve, passa
   as séries cruas ao motor determinístico, e devolve DOIS Word: a evolução do dia
-  (só os blocos que mudam) e a ficha-cola (1 folha paisagem por leito). USE SEMPRE
+  (completa, para copiar e colar) e a ficha-cola (1 folha paisagem por leito). USE SEMPRE
   que ele mandar esse material no início de um plantão, mesmo sem citar "skill".
   ZERO ALUCINAÇÃO: ilegível = `?` e vai para o rodapé; divergência entre fontes é
   listada, nunca resolvida por palpite.
@@ -45,7 +45,7 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    classifica os arquivos, conta páginas, gera os PNG das folhas de controle (150 dpi e metades a 300 dpi), o texto
    dos laudos e `manifest.json` com o inventário leito × documentos e os avisos (leito sem lab, nº de folhas).
 1. **Evolução anterior.** `python3 gerador/evolucao_anterior.py anterior.docx` devolve, por leito, `exame_fisico`
-   (cópia literal), `plano_anterior`, `laboratorio_anterior`, `peso_kg` e `altura_cm` para o JSON, e o `nome` de quem
+   (cópia literal), `plano_anterior`, `laboratorio_anterior`, `prontuario`, `peso_kg` e `altura_cm` para o JSON, e o `nome` de quem
    é a evolução: só copiar se for o do paciente de hoje; nome que coincide só em parte, ou ausente, não se copia até
    alguém confirmar. Leito não reconhecido = ler na mão.
    **Inventário.** Listar leitos pelas evoluções. Conferir que cada leito tem folha de controle, prescrição e lab.
@@ -73,7 +73,9 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    e continua prescrito, além de alergia × prescrição, TEV e duplicidade (`ALERTA:` no topo do Conferir). Alerta de
    alergia vai para o chat na hora, antes de terminar os arquivos.
 5. **JSON do plantão.** Montar um arquivo no contrato `gerador/schema-plantao.md`, com:
-   vitais (séries), células de balanço, laboratório, terapias, exame físico (copiado da evolução anterior), eventos
+   vitais (séries), células de balanço, laboratório, terapias, `prontuario` (da evolução anterior, com dispositivos,
+   DVA, sedação, ATB, NPT, TNE e exames novos atualizados pelas folhas, prescrição e laudos do dia; sem fonte, fica como
+   estava e vai para o Conferir), exame físico (copiado da evolução anterior), eventos
    24 h, impressão, plano, até 3 alertas para o chat e o bloco `ficha` de cada leito (obrigatório: hipóteses
    diagnósticas (campo JSON `hd` no leito — na ficha imprime **HD:**), dispositivos, alergia, prescrição em
    infusões/terapias + por sistemas, 3 a 7 pendências tiradas do plano das evoluções anteriores dele e das condutas

@@ -8,6 +8,8 @@ evolucao_anterior.py — lê a evolução anterior (.docx ou .txt) e devolve, po
   laboratorio_anterior  → o anterior da série "anterior -> atual" (labs.py)
   peso_kg, altura_cm    → o peso e a altura (linha "Peso:"), para o JSON do dia
   nome                  → de quem é a evolução ("" se o cabeçalho não diz)
+  prontuario            → a parte que passa de um dia para o outro, com o texto igual (abertura, diagnósticos,
+                          antecedentes, dispositivos, uso e exames); não vem se a evolução só tem as seções do dia
 
 Leitos: linha "LEITO 99 …" ou "02 - NOME" (formato da admissão). Seções pelos títulos do BRIEFING (e "Exame Físico
 Geral" da admissão). Leito sem exame físico reconhecido vira aviso: aí o Claude lê na mão.
@@ -38,6 +40,15 @@ SECOES = {
     "plano_anterior": re.compile(r"^plano terapeutico( e condutas)?$"),
     "laboratorio_anterior": re.compile(r"^laboratorio$"),
 }
+# a parte que passa de um dia para o outro (evolução completa, 23/12/2026)
+ABERTURA = re.compile(r"^\s*paciente\s+d[eo]\b.*\bdia\b.*:\s*$", re.I)
+PRONTUARIO = {
+    "dispositivos": re.compile(r"^dispositivos$"),
+    "uso": re.compile(r"^uso$"),
+    "exames": re.compile(r"^exames (complementares|externos)$"),
+}
+DIAGNOSTICO = re.compile(r"^\s*(?:\d+\s*[.)]|=>)")
+SECAO_DO_DIA = re.compile(r"^(sinais vitais|balanco|laboratorio|exame fisico|evolucao|impressao|plano|conduta)\b")
 # linha que o motor acrescenta ao Laboratório: é conta, não resultado de exame
 CONTA_DO_MOTOR = re.compile(r"^CLCR \(Cockcroft-Gault\):")
 # linha "Peso:" que o motor põe no bloco de sinais vitais; a de antes de 23/12/2026 traz "(fonte, data)" depois do kg,
@@ -68,6 +79,22 @@ def _titulo(linha):
     return "outra"
 
 
+def _parte_do_prontuario(linha, parte):
+    """(em que parte do prontuário a linha está, se ela é só o título da parte)."""
+    if ABERTURA.match(linha):
+        return "abertura", False
+    base = _norm(linha)
+    if base.endswith(":"):
+        if SECAO_DO_DIA.match(base):
+            return None, True
+        for chave, rx in PRONTUARIO.items():
+            if rx.match(base[:-1].strip()):
+                return chave, parte != chave  # "Exames Externos:" dentro dos exames é texto, não título
+    if parte in ("abertura", "diagnosticos") and base:
+        return ("diagnosticos" if DIAGNOSTICO.match(linha) else "antecedentes"), False
+    return parte, False
+
+
 def _nome(cabecalho, inicio):
     """O nome escrito no cabeçalho do leito, em qualquer ponto depois do número; "" se não houver."""
     resto = cabecalho[ANTES_DO_NOME.match(cabecalho, inicio).end():]
@@ -88,19 +115,27 @@ def linhas_do_arquivo(caminho):
 
 
 def ler(linhas):
-    """{leito: {nome ("" se não houver), exame_fisico, plano_anterior, laboratorio_anterior, peso_kg e altura_cm
-    (se houver)}}, avisos."""
+    """{leito: {nome ("" se não houver), exame_fisico, plano_anterior, laboratorio_anterior, peso_kg, altura_cm e
+    prontuario (se houver)}}, avisos."""
     leitos, avisos = {}, []
-    atual, secao = None, None
+    atual, secao, parte = None, None, None
     for linha in linhas:
         m = LEITO.match(linha)
         if m:
             atual = (m.group(1) or m.group(2)).zfill(2)
             leitos[atual] = {"nome": _nome(linha, m.end(m.lastindex)), **{k: [] for k in SECOES}}
-            secao = None
+            secao = parte = None
             continue
         if atual is None:
             continue
+        parte, so_titulo = _parte_do_prontuario(linha, parte)
+        if parte and not so_titulo and linha.strip():
+            prontuario = leitos[atual].setdefault("prontuario", {
+                "abertura": "", "diagnosticos": [], "antecedentes": [], **{k: [] for k in PRONTUARIO}})
+            if parte == "abertura":
+                prontuario["abertura"] = linha.strip()
+            else:
+                prontuario[parte].append(linha.rstrip())
         mp = None if secao else PESO.search(linha.strip())
         if mp:
             leitos[atual]["peso_kg"] = _numero(mp.group(1))

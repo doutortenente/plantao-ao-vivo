@@ -64,6 +64,11 @@ Campo sem fonte → omitido. Ilegível → `"?"` dentro da série.
     "plano_anterior": ["linhas do plano da evolução anterior"],  // opcional: o motor alerta se algo que ele
                                             // mandou suspender continua na prescrição da ficha
 
+    "prontuario": {                         // evolucao_anterior.py devolve; atualizar com o material do dia
+      "abertura": "Paciente de 36 anos, em 3º dia de internação em UTI por quadro de:",  // o dia é do gerador
+      "diagnosticos": ["1. ..."], "antecedentes": ["HPMA: ...", "AP: ...", "MUC: ...", "Alergias: ..."],
+      "dispositivos": ["CVC - Sim (VJID - 09/10/26)"], "uso": ["Drogas Vasoativas: Não.", "Antibióticos: ..."],
+      "exames": ["- EcoTT (09/10/26): ..."]},
     "dispositivos": "TQT 06/10  ·  PICC MSD 15/09  ·  SVD 22/09",  // Disp. do cabeçalho da ficha (fonte única)
     "alertas": ["até 3 frases curtas"],     // para o chat; não vão para a ficha nem para o bloco
     "prescricao_lida": {"Infeccioso e Respiratório": ["…"]},  // opcional: o que a página de extração leu da

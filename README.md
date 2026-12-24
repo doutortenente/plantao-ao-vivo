@@ -11,7 +11,7 @@ correções listadas em `docs/DECISOES.md`.
 
 | Entra | Sai |
 |---|---|
-| Evoluções anteriores (docx/txt) | `DD-MM-AA-utiN-evolucoes-<turno>.docx` (ex.: `11-10-26-uti2-evolucoes-diurno.docx`) — por leito, só os 7 blocos que mudam |
+| Evoluções anteriores (docx/txt) | `DD-MM-AA-utiN-evolucoes-<turno>.docx` (ex.: `11-10-26-uti2-evolucoes-diurno.docx`) — por leito, a evolução completa, para copiar e colar |
 | Folhas de controle (scan PDF) | `DD-MM-AA-utiN-ficha-cola-<turno>.docx` — 1 folha paisagem por leito |
 | Prescrições do dia (scan PDF) | Rodapé "Conferir" (ilegíveis e divergências) — no chat, fora do bloco |
 | Laboratório: direto do Banco de Resultados (skills `exames-navegador` e `exames-lab`) ou laudo em PDF | Alertas e bloco final de conduta — no chat |
@@ -77,8 +77,9 @@ gerador/
   entrega.py                    histórico, diff por leito e rascunho do chat (mensagem.md)
   preparar.py                   pasta de entrada: inventário, recortes, labs em texto
   labs_72h.py                   laboratório seriado de 72 h para a ficha-cola (BETA)
-  evolucao_anterior.py          exame físico, plano e labs da evolução de ontem
+  evolucao_anterior.py          exame físico, plano, labs e prontuário da evolução de ontem
   gerar_admissao.py             nota de admissão em A4
+  modelos/evolucao.docx         o desenho da página da evolução, preenchido pelo docxtpl
   office.py                     LibreOffice com perfil próprio por processo
   schema-plantao.md             contrato do JSON
   exemplo/plantao-exemplo.json  caso fictício para teste
@@ -92,7 +93,7 @@ tests/                          motor, checagens, dias, janela, validar, conferi
 
 ## Requisitos
 
-- Python 3.10+ e `pip install -r gerador/requirements.txt` (python-docx).
+- Python 3.10+ e `pip install -r gerador/requirements.txt` (python-docx e docxtpl).
 - LibreOffice (`soffice`) e poppler-utils (`pdfinfo`, `pdftoppm`, `pdftotext`) para o ajuste da ficha-cola, a
   conferência e o preparo. Sem LibreOffice, `--sem-ajuste` gera os Word, mas a conferência dá erro: sem PDF não se
   contam as folhas.

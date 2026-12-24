@@ -10,6 +10,7 @@ nota*.txt
 *.docx
 *.pdf
 !gerador/exemplo/*.json
+!gerador/modelos/*.docx
 __pycache__/
 *.pyc
 .env

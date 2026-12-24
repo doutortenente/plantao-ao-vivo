@@ -2,7 +2,7 @@
 
 > Leia ISTO antes de tocar em QUALQUER folha/lab/prescrição do Dr. Nicolas.
 > Revisado em 11/10/2026 (e em 21/11/2026: sem "Terapias vigentes"; em 29/11/2026: vitais um item por linha e
-> laboratório do Banco de Resultados): janela padrão 24 h, evolução só com os blocos que mudam, entrega em Word
+> laboratório do Banco de Resultados): janela padrão 24 h, evolução completa (23/12/2026), entrega em Word
 > (`docs/formato-entrega.md`), motor em `skills/sasi-ingest-export/scripts/build_passagem.py`.
 > Output = instrumento clínico-legal que ele cola no prontuário. Sem explicação,
 > sem preâmbulo, sem elogio. Só dado clínico limpo.
@@ -86,11 +86,12 @@ de vitais e de laboratório; a interpretação vai na Impressão (21/11/2026).}
 2. {Sistema}: {ação + meta}.
 ```
 
-### O que NÃO entra na evolução do dia
+### O que vem da evolução anterior (evolução completa, 23/12/2026)
 
-Identificação, HPMA/admissão, antecedentes, medicações de uso domiciliar, dispositivos, exames complementares
-antigos e "Terapias vigentes" (a ficha-cola traz a prescrição: 21/11/2026). Já estão no prontuário. Entram só as 6
-seções acima.
+Antes das 6 seções acima, com o texto dele: a abertura com os diagnósticos, HPMA, antecedentes, medicações de uso
+domiciliar e alergias, Dispositivos, Uso e Exames Complementares (`leito.prontuario`). O Claude atualiza com o material
+do dia: dispositivos, DVA, sedação, ATB, NPT, TNE e exames novos. O dia de internação é do gerador. "Terapias
+vigentes" continua fora (a ficha-cola traz a prescrição: 21/11/2026).
 
 ## 2. Formatação inegociável
 

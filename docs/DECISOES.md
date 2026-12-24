@@ -35,6 +35,7 @@
 | 19/12/2026 | Evolução sem traço, sem quebra de página e sem recuo: os leitos saem um depois do outro, separados por uma linha em branco (no gerador só em 23/12/2026). |
 | 23/12/2026 | Peso e altura são dois números do leito (`peso_kg` e `altura_cm`), sem fonte e sem data, como na evolução real dele. Sai o bloco `peso` com fonte e data (01/11/2026) e o aviso de peso antigo; o validador recusa o bloco antigo. |
 | 23/12/2026 | A esteira (`esteira/`, desativada desde 27/11/2026) sai do repositório, com os testes e o SDK `anthropic` que só ela usava. |
+| 23/12/2026 | Evolução completa, para copiar e colar, com dispositivos, DVA, ATB, sedação, dieta e exames atualizados (substitui os 7 blocos de 11/10/2026); leito e nome em Título 1, com faixa cinza entre os pacientes. A página é um modelo Word preenchido pelo docxtpl. |
 
 ## Correções feitas ao montar este repositório (11/10/2026)
 

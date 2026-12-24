@@ -141,5 +141,73 @@ Impressão / Problemas ativos:
         self.assertEqual(linhas[0], "LEITO 05")
 
 
+class Prontuario(unittest.TestCase):
+    """A parte da evolução que passa de um dia para o outro (a evolução completa de 23/12/2026), no formato do Word
+    dele de 20/12/2026: "02 - NOME", "Paciente de … por quadro de:", antecedentes, dispositivos, uso e exames."""
+
+    TEXTO = """02 - NOME COMPLETO
+EVOLUÇÃO NOTURNA UTI 2 09/01/26
+
+Paciente de 60 anos, em 02° dia de internação em UTI por quadro de:
+
+1. Pneumonia comunitária
+2. Sepse
+   => CURB-65 2
+
+HAP: Paciente proveniente de outro hospital.
+AP: HAS; DLP.
+Peso: 70 kg | Altura: 170 cm
+Alergias: Nega
+
+Dispositivos:
+IOT - Não.
+CVC - Sim (VJID - 08/01/26)
+
+Uso:
+Drogas Vasoativas: Não.
+Antibióticos: Sim - Tazocin (DI: 09/01/26 - Atual)
+
+Exames Complementares:
+- EcoTT (09/01/26): FEVE 55%.
+Exames Externos:
+- TC de tórax (08/01/26): Sem derrame.
+
+Sinais vitais + balanço 24 h:
+PAS: 130 - 100 mmHg
+
+Exame físico:
+- SNC: ECG 15.
+
+Plano terapêutico e Condutas:
+1. Pneumonia: mantido Tazocin.
+""".splitlines()
+
+    def test_cada_parte_com_o_texto_dele(self):
+        leitos, _ = EA.ler(self.TEXTO)
+        self.assertEqual(leitos["02"]["prontuario"], {
+            "abertura": "Paciente de 60 anos, em 02° dia de internação em UTI por quadro de:",
+            "diagnosticos": ["1. Pneumonia comunitária", "2. Sepse", "   => CURB-65 2"],
+            "antecedentes": ["HAP: Paciente proveniente de outro hospital.", "AP: HAS; DLP.",
+                             "Peso: 70 kg | Altura: 170 cm", "Alergias: Nega"],
+            "dispositivos": ["IOT - Não.", "CVC - Sim (VJID - 08/01/26)"],
+            "uso": ["Drogas Vasoativas: Não.", "Antibióticos: Sim - Tazocin (DI: 09/01/26 - Atual)"],
+            "exames": ["- EcoTT (09/01/26): FEVE 55%.", "Exames Externos:", "- TC de tórax (08/01/26): Sem derrame."],
+        })
+
+    def test_o_que_ja_se_lia_continua_igual(self):
+        l = EA.ler(self.TEXTO)[0]["02"]
+        self.assertEqual((l["nome"], l["exame_fisico"], l["plano_anterior"], l["peso_kg"], l["altura_cm"]),
+                         ("NOME COMPLETO", ["- SNC: ECG 15."], ["1. Pneumonia: mantido Tazocin."], 70, 170))
+
+    def test_exames_escritos_depois_do_exame_fisico(self):  # nota de admissão: os exames vêm no fim
+        texto = ["03 - NOME", "Paciente de 40 anos, em 1º dia de internação por quadro de:", "1. Pneumonia", "Exame Físico Geral:",
+                 "- Geral: bom.", "Exames Complementares:", "- ECG (10/01/26): sinusal.", "Impressão Clínica:", "1. Pneumonia."]
+        l = EA.ler(texto)[0]["03"]
+        self.assertEqual((l["exame_fisico"], l["prontuario"]["exames"]), (["- Geral: bom."], ["- ECG (10/01/26): sinusal."]))
+
+    def test_evolucao_so_com_as_secoes_do_dia_nao_tem_prontuario(self):
+        self.assertNotIn("prontuario", EA.ler(["LEITO 02  NOME", "Exame físico:", "- SNC: ECG 15."])[0]["02"])
+
+
 if __name__ == "__main__":
     unittest.main()

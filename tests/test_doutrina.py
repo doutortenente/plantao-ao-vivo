@@ -75,10 +75,17 @@ class Doutrina(unittest.TestCase):
                                       check=True).stdout.split()
         except (OSError, subprocess.CalledProcessError):
             self.skipTest("sem git")
-        # n8n/: definição de fluxo exportada (sem dado de paciente), não é plantão
-        permitidos = ("gerador/exemplo/", "skills/sasi-ingest-export/assets/", "tests/fixtures/", "n8n/")
+        # n8n/: definição de fluxo exportada (sem dado de paciente), não é plantão; o modelo da evolução só tem campos
+        permitidos = ("gerador/exemplo/", "gerador/modelos/evolucao.docx",
+                      "skills/sasi-ingest-export/assets/", "tests/fixtures/", "n8n/")
         dados = [a for a in arquivos if re.search(r"\.(json|docx|pdf)$", a) and not a.startswith(permitidos)]
         self.assertEqual(dados, [], "JSON/Word/PDF de plantão versionado (só exemplos fictícios)")
+
+    def test_modelo_da_evolucao_so_tem_campos(self):
+        import docx
+        modelo = docx.Document(str(RAIZ / "gerador" / "modelos" / "evolucao.docx"))
+        soltos = [p.text for p in modelo.paragraphs if re.sub(r"\{\{.*?\}\}|\{%.*?%\}", "", p.text).strip()]
+        self.assertEqual(soltos, [], "texto fixo no modelo: pode ser dado de plantão")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,8 @@
 gerar_docx.py — gera os dois Word do plantão a partir de UM arquivo JSON.
 
   1. DD-MM-AA-utiN-evolucoes-<turno>.docx   (retrato, um leito depois do outro)
-     Só os blocos que mudam no dia, na ordem do docs/BRIEFING.md.
+     O que passa de um dia para o outro (`leito.prontuario`, da evolução anterior) e os blocos do dia, na ordem do
+     docs/BRIEFING.md. O desenho está em gerador/modelos/evolucao.docx; aqui ele só é preenchido (docxtpl).
   2. DD-MM-AA-utiN-ficha-cola-<turno>.docx  (paisagem, 1 FOLHA por leito) + .pdf
      Modelo aprovado em 12/10/2026: gerador/ficha_cola.py, a partir do bloco `ficha` de cada leito.
 
@@ -37,109 +38,101 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import entrega  # noqa: E402
-import estilo as E  # noqa: E402
 import motor  # noqa: E402
 
-from docx import Document  # noqa: E402
-from docx.oxml.ns import qn  # noqa: E402
-from docx.shared import Cm, Pt  # noqa: E402
+from docxtpl import DocxTemplate, RichText  # noqa: E402
 
-FONTE = E.FONTE
-TAM = E.CORPO
+MODELO = Path(__file__).resolve().parent / "modelos" / "evolucao.docx"
+DIA_DA_ABERTURA = re.compile(r"\b\d{1,3}\s*[°ºª]?(?=\s+dia\b)")  # "02° dia de internação"
 FLAG = re.compile(r"(\[[^\]]*x [<>][^\]]*\]|\[KDIGO [^\]]*\])")  # "[2x < 65]" e "[KDIGO 2 pelo débito]"
 
 
-# ── utilidades de formatação ─────────────────────────────────────────────────
-def base(doc, entrelinha=E.ENTRELINHA_EVOLUCAO):
-    st = doc.styles["Normal"]
-    st.font.name = FONTE
-    st.font.size = Pt(TAM)
-    st.element.rPr.rFonts.set(qn("w:eastAsia"), FONTE)
-    pf = st.paragraph_format
-    pf.space_before = Pt(0); pf.space_after = Pt(0); pf.line_spacing = entrelinha
-
-
-def T(p, texto, negrito=False, tam=None):
-    r = p.add_run(texto)
-    r.bold = negrito
-    r.font.size = Pt(tam or TAM)
-    return r
-
-
-def com_flags(p, texto, tam=None):
+# ── negrito por regra dentro da linha ────────────────────────────────────────
+def com_flags(rt, texto):
     for parte in FLAG.split(texto):
         if parte:
-            if FLAG.fullmatch(parte):
-                T(p, parte, True, tam)
-            else:
-                T(p, parte, False, tam)
+            rt.add(parte, bold=bool(FLAG.fullmatch(parte)))
 
 
-def rotulos_compactos(p, linha, tam=None):
+def rotulos_compactos(rt, linha):
     """Linha compacta de sinais vitais + balanço: cada "Rótulo: valor" com o rótulo em negrito, separados por " | "."""
     for i, seg in enumerate(linha.split(" | ")):
         if i:
-            T(p, " | ", False, tam)
-        rotulo_valor(p, seg, tam)
+            rt.add(" | ")
+        rotulo_valor(rt, seg)
 
 
-def rotulo_valor(p, linha, tam=None):
+def rotulo_valor(rt, linha):
     # O rótulo pode ter hora entre parênteses: "Gaso (05/12 00:34):" (05/12/2026: o negrito parava no "00:").
-    m = re.match(r"^(-\s)?((?:[^:(]|\([^)]*\)){1,40}):(.*)$", linha)
+    m = re.match(r"^((?:-\s)?(?:[^:(]|\([^)]*\)){1,40}:)(.*)$", linha)
     if m:
-        T(p, (m.group(1) or "") + m.group(2) + ":", True, tam)
-        com_flags(p, m.group(3), tam)
+        rt.add(m.group(1), bold=True)
+        com_flags(rt, m.group(2))
     else:
-        com_flags(p, linha, tam)
+        com_flags(rt, linha)
 
 
 # ── EVOLUÇÕES ────────────────────────────────────────────────────────────────
+def secoes_do_prontuario(leito):
+    """[(título, linhas)] do que passa de um dia para o outro (`leito.prontuario`, lido da evolução anterior), com o
+    dia de internação de hoje na abertura. Tabulação e recuo da anterior viram um espaço só. Parte vazia não sai."""
+    p = leito.get("prontuario") or {}
+    dia = re.search(r"\d+", leito.get("dia_uti") or "")
+    abertura = p.get("abertura") or ""
+    if dia:
+        abertura = DIA_DA_ABERTURA.sub(f"{dia.group()}º", abertura, count=1)
+    partes = [(abertura, p.get("diagnosticos")), ("", p.get("antecedentes")), ("Dispositivos:", p.get("dispositivos")),
+              ("Uso:", p.get("uso")), ("Exames Complementares:", p.get("exames"))]
+    return [(titulo, [" ".join(linha.split()) for linha in linhas]) for titulo, linhas in partes if linhas]
+
+
+def linha_da_evolucao(titulo, linha, vitais):
+    """A linha com o negrito da seção dela."""
+    rt = RichText()
+    plano, impressao = titulo.startswith("Plano"), titulo.startswith("Impressão")
+    m_num = re.match(r"^(\d+\.\s[^:]{1,40}:)(.*)$" if plano else r"^(\d+\.\s)(.*)$", linha)
+    if titulo.startswith("Evolução"):
+        com_flags(rt, linha)
+    elif m_num and (plano or impressao):
+        rt.add(m_num.group(1), bold=True); rt.add(m_num.group(2))
+    elif plano or impressao:
+        rt.add(linha)
+    elif vitais:
+        rotulos_compactos(rt, linha)
+    else:
+        rotulo_valor(rt, linha)
+    return rt
+
+
+def cabecalho(leito, meta):
+    """A linha sob o nome: a dele ("EVOLUÇÃO DIURNA UTI 2 10/01/26") na evolução completa; idade, dia de UTI, turno e
+    data quando só há as seções do dia."""
+    turno = {"noturno": "noturna", "diurno": "diurna"}.get(meta.get("turno", ""), meta.get("turno", ""))
+    evolucao = " ".join(x for x in ("Evolução", turno, meta.get("unidade")) if x)
+    data, rt = meta.get("data", ""), RichText()
+    if leito.get("prontuario"):
+        rt.add(f"{evolucao.upper()} {re.sub(r'/20(?=[0-9]{2}$)', '/', data)}".strip(), bold=True)
+    else:
+        rt.add("  ·  ".join(x for x in (leito.get("idade_sexo"), leito.get("dia_uti"), evolucao, data) if x))
+    return rt
+
+
 def gerar_evolucoes(plantao, caminho):
+    """Preenche gerador/modelos/evolucao.docx: página, fonte, títulos e divisão entre pacientes são do modelo."""
     plantao, _ = motor.preparar(plantao)  # cru ou preparado, os dias saem certos
     meta = plantao.get("meta", {})
-    doc = Document(); base(doc)
-    s = doc.sections[0]
-    s.page_height, s.page_width = Cm(E.A4_LONGO), Cm(E.A4_CURTO)
-    s.left_margin = s.right_margin = Cm(E.MARGEM_EVOLUCAO_LATERAL)
-    s.top_margin = s.bottom_margin = Cm(E.MARGEM_EVOLUCAO_VERTICAL)
-    for i, leito in enumerate(plantao["leitos"]):
-        r = motor.compute_leito(leito, meta)
-        if i:
-            doc.add_paragraph()  # o que separa um leito do outro é um parágrafo vazio (19/12/2026: sem quebra de página)
-        p = doc.add_paragraph()
-        T(p, f"LEITO {leito['leito']}  ", True, tam=TAM)
-        T(p, leito.get("nome", ""), True, tam=TAM)
-        p2 = doc.add_paragraph()
-        info = [leito.get("idade_sexo"), leito.get("dia_uti"),
-                f"Evolução {({'noturno': 'noturna', 'diurno': 'diurna'}).get(meta.get('turno', ''), meta.get('turno', ''))} {meta.get('unidade', '')}".strip(), meta.get("data")]
-        T(p2, "  ·  ".join(x for x in info if x))
-        p2.paragraph_format.space_after = Pt(6)
-        p.paragraph_format.keep_with_next = p2.paragraph_format.keep_with_next = True  # não fica sozinho no pé da página
-        for n_sec, (titulo, linhas) in enumerate(r["secoes"]):
-            if n_sec == 0:  # sinais vitais + balanço: um item por linha (29/11/2026)
-                linhas = motor.compactar(linhas)
-            h = doc.add_paragraph()
-            h.paragraph_format.space_before = Pt(7); h.paragraph_format.space_after = Pt(2)
-            h.paragraph_format.keep_with_next = True
-            T(h, titulo, True, tam=TAM)
-            if not any(l.strip() for l in linhas):  # seção sem fonte (Eventos): só o título, para ele escrever
-                continue
-            plano = titulo.startswith("Plano")
-            for l in linhas:
-                if not l.strip():
-                    continue
-                q = doc.add_paragraph(); q.paragraph_format.space_after = Pt(0.5)
-                m_num = re.match(r"^(\d+\.\s[^:]{1,40}:)(.*)$", l) if plano else re.match(r"^(\d+\.\s)(.*)$", l)
-                if titulo.startswith(("Evolução",)):
-                    com_flags(q, l)
-                elif m_num and (plano or titulo.startswith("Impressão")):
-                    T(q, m_num.group(1), True); T(q, m_num.group(2))
-                elif plano or titulo.startswith("Impressão"):
-                    T(q, l)
-                elif n_sec == 0:
-                    rotulos_compactos(q, l)
-                else:
-                    rotulo_valor(q, l)
+    leitos = []
+    for leito in plantao["leitos"]:
+        (t_vitais, vitais), *resto = motor.compute_leito(leito, meta)["secoes"]
+        do_dia = [(t_vitais, motor.compactar(vitais)), *resto]  # vitais + balanço: um item por linha (29/11/2026)
+        leitos.append({
+            "titulo": " - ".join(x for x in (str(leito["leito"]), leito.get("nome")) if x),
+            "cabecalho": cabecalho(leito, meta),
+            "secoes": [{"titulo": titulo, "linhas": [linha_da_evolucao(titulo, l, titulo == t_vitais)
+                                                     for l in linhas if l.strip()]}
+                       for titulo, linhas in secoes_do_prontuario(leito) + do_dia]})
+    doc = DocxTemplate(MODELO)
+    doc.render({"leitos": leitos}, autoescape=True)
     doc.save(caminho)
 
 

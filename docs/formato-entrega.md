@@ -6,9 +6,10 @@ Gerador: `gerador/gerar_docx.py`. Texto clínico: `docs/BRIEFING.md`.
 
 ## Comum aos dois
 
-- Times New Roman 10 em TUDO (inclusive cabeçalho e títulos). Rótulos, títulos, flags `[Nx < 50]` e alertas em
+- Times New Roman 10 em TUDO (inclusive cabeçalho e títulos; o título do leito na evolução é 13). Rótulos, títulos, flags `[Nx < 50]` e alertas em
   negrito. Sem cor nenhuma — nada de vermelho (pedido de 11/10/2026).
-- Sem cor e sem ícone. Evolução: preto no branco, sem traço. Ficha-cola (opção A, 07/11/2026): faixa
+- Sem cor e sem ícone. Evolução: preto no branco, sem traço, com faixa cinza no
+  título de cada leito. Ficha-cola (opção A, 07/11/2026): faixa
   cinza nos títulos, linha sim, linha não em cinza, alerta e alergia em caixa. O cinza é só de fundo; o texto é
   sempre preto.
 - Impressora do plantão não faz frente e verso: cada página é uma folha.
@@ -17,9 +18,13 @@ Gerador: `gerador/gerar_docx.py`. Texto clínico: `docs/BRIEFING.md`.
 
 ## Evolução (retrato, um leito depois do outro)
 
-Cabeçalho: `LEITO XX  NOME COMPLETO` e, embaixo, `idade/sexo · dia de UTI · Evolução <turno> <UTI> · data`.
+O desenho da página é o modelo `gerador/modelos/evolucao.docx`, preenchido pelo docxtpl.
 
-Seções, nesta ordem e só estas:
+Título do leito: `XX - NOME COMPLETO`, no estilo Título 1 do Word (Painel de Navegação), em faixa cinza. Embaixo,
+`EVOLUÇÃO <TURNO> <UTI> <data>`; sem o `prontuario` do leito, `idade/sexo · dia de UTI · Evolução <turno> <UTI> · data`.
+
+Evolução completa (23/12/2026), para ele copiar e colar. Primeiro o `prontuario`, da evolução anterior e atualizado com
+o material do dia: abertura e diagnósticos, antecedentes, Dispositivos, Uso, Exames Complementares. Depois, nesta ordem:
 
 1. Sinais vitais + balanço (janela real; o padrão é 24 h) — um item por linha, com o Débito urinário na linha da
    Diurese, sem "Ingesta hídrica" (29/11/2026; de 02/11 a 28/11 foi uma linha só)

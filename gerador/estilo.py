@@ -2,7 +2,8 @@
 """Tokens do papel (evolução, ficha-cola, admissão) — um lugar só para os dois geradores.
 
 Os nomes seguem o design system "Plantão ao Vivo" (família Papel): papel-cinza -> PAPEL_CINZA, etc.
-Mudou aqui, muda na evolução e na ficha-cola juntas. Valores aprovados em 11-12/10/2026 (docs/formato-entrega.md);
+O desenho da evolução (página, fonte, títulos) mora no modelo gerador/modelos/evolucao.docx, com estes mesmos valores.
+Valores aprovados em 11-12/10/2026 (docs/formato-entrega.md);
 as exceções de tamanho (8, 9, 13, 20 pt) foram aprovadas como exceção ao "TNR 10 em tudo" em 19/10/2026.
 """
 
@@ -19,7 +20,6 @@ ESPACADOR = 2         # parágrafo que só carrega um fio
 # rótulos de 9 pt (papel-sub) são sempre CORPO_ATUAL - 1, por isso não têm constante
 
 # ── entrelinha (múltiplo do Word) ────────────────────────────────────────────
-ENTRELINHA_EVOLUCAO = 1.08
 ENTRELINHA_FICHA = 1.05
 ENTRELINHA_ADMISSAO = 1.0
 
@@ -41,7 +41,6 @@ FIO_CAIXA = 12    # 1,5 pt
 
 # ── página (cm) ─────────────────────────────────────────────────────────────
 A4_CURTO, A4_LONGO = 21.0, 29.7
-MARGEM_EVOLUCAO_LATERAL, MARGEM_EVOLUCAO_VERTICAL = 2.0, 1.8
 MARGEM_FICHA_LATERAL, MARGEM_FICHA_TOPO, MARGEM_FICHA_PE = 1.0, 0.8, 0.7
 DISTANCIA_CABECALHO = 0.3
 FOLGA_MEDICAO = 1.5   # somada ao pé só na medição: o Word renderiza mais alto que o LibreOffice

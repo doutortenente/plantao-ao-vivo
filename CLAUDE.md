@@ -21,13 +21,14 @@ Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest
 - **Janela real** (28/11/2026): o motor rotula pelo que a folha cobre. Folha até 19 h sai "07 - 19 h"; vitais e balanço
   com coberturas diferentes saem separados ("Sinais vitais 07 - 21 h + balanço 07 - 19 h"); as horas do débito saem
   das células. Nunca completar horário em branco nem escrever 24 h sem ter.
-- **Evolução = só o que muda**: vitais + balanço, laboratório, exame físico (copiado da anterior), eventos 24 h,
-  impressão, plano. Sem identificação, HPMA, antecedentes, dispositivos, exames antigos nem "Terapias vigentes" (a
-  ficha-cola já traz a prescrição; 21/11/2026). Concisão de oficial: Eventos = só fatos que não estão nos vitais e no
+- **Evolução completa, para copiar e colar** (23/12/2026): diagnósticos, antecedentes, Dispositivos, Uso e Exames
+  Complementares vêm da evolução anterior (`leito.prontuario`), com dispositivos, DVA, sedação, ATB, NPT, TNE e exames
+  novos atualizados pelo material do dia; depois, vitais + balanço, laboratório, exame físico (copiado da anterior),
+  eventos 24 h, impressão, plano. Sem "Terapias vigentes" (a ficha-cola já traz a prescrição; 21/11/2026). Concisão de oficial: Eventos = só fatos que não estão nos vitais e no
   laboratório; a leitura do caso vai na Impressão; Plano = ordens curtas, sem justificativa e sem "Mantenho cuidados
   intensivos".
 - **Evolução sem traço, sem quebra de página e sem recuo** (19/12/2026): os leitos saem um depois do outro,
-  separados por uma linha em branco. Em 23/12/2026 o gerador ainda punha os três, e ele cobrou de novo.
+  cada um com o leito e o nome em Título 1 numa faixa cinza (23/12/2026). Em 23/12/2026 o gerador ainda punha os três, e ele cobrou de novo.
 - **Balanço = soma das células.** Rodapé da folha só confere; divergência no rodapé "Conferir".
 - **Ficha-cola**: modelo aprovado em 12/10/2026, `gerador/ficha_cola.py` (bloco `ficha` no JSON). 1 folha
   paisagem por leito — conferir TODAS as páginas do PDF; mandar .docx + .pdf. Cabeçalho **HD:** (hipóteses no JSON

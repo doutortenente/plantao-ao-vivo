@@ -12,6 +12,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "gerador"))
 sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
 import build_passagem as motor  # noqa: E402
+import estilo as E  # noqa: E402
 import ficha_cola  # noqa: E402
 import gerar_docx  # noqa: E402
 
@@ -27,42 +28,134 @@ def paragrafos_da_evolucao(plantao):
         return Document(caminho).paragraphs
 
 
+def formato(p, campo):
+    """O que vale para o parágrafo: o que está nele ou, se não estiver, o do estilo dele no modelo."""
+    estilo = p.style
+    valor = getattr(p.paragraph_format, campo)
+    while valor is None and estilo is not None:
+        valor, estilo = getattr(estilo.paragraph_format, campo), estilo.base_style
+    return valor
+
+
+def no_xml(p, etiqueta):
+    """O elemento do parágrafo ou do estilo dele (e dos estilos de base), ou None."""
+    from docx.oxml.ns import qn
+    achado, estilo = p._p.find(".//" + qn(etiqueta)), p.style
+    while achado is None and estilo is not None:
+        achado, estilo = estilo.element.find(".//" + qn(etiqueta)), estilo.base_style
+    return achado
+
+
+PRONTUARIO = {
+    "abertura": "Paciente de 60 anos, em 02° dia de internação em UTI por quadro de:",
+    "diagnosticos": ["1. \tPneumonia comunitária", "   => CURB-65 2"],
+    "antecedentes": ["AP: HAS & DLP.", "Alergias: Nega"],
+    "dispositivos": ["CVC - Sim (VJID - 08/01/26)"],
+    "uso": ["Drogas Vasoativas: Noradrenalina", "Antibióticos: Sim - Tazocin (DI: 09/01/26 - Atual)"],
+    "exames": ["- EcoTT (09/01/26): FEVE < 40%."],
+}
+
+
 class WordDaEvolucao(unittest.TestCase):
-    """Pedido de 19/12/2026, cobrado de novo em 23/12/2026: a evolução sai sem traço, sem quebra de página e sem recuo."""
+    """Pedido de 19/12/2026, cobrado de novo em 23/12/2026: a evolução sai sem traço, sem quebra de página e sem
+    recuo. Em 23/12/2026: divisão entre os pacientes, leito e nome como título, para navegar entre eles."""
 
     @classmethod
     def setUpClass(cls):
         dois = json.loads(json.dumps(EXEMPLO))  # dois leitos: com um só não há o que separar
-        dois["leitos"].append(dict(dois["leitos"][0], leito="98"))
+        dois["leitos"].append(dict(dois["leitos"][0], leito="98", prontuario=PRONTUARIO))
         cls.paragrafos = paragrafos_da_evolucao(dois)
+        cls.textos = [p.text for p in cls.paragrafos]
+        cls.titulos = [i for i, p in enumerate(cls.paragrafos) if p.style.name == "Heading 1"]
+
+    def test_leito_e_nome_sao_titulo_do_word_um_por_paciente(self):
+        self.assertEqual([self.textos[i] for i in self.titulos],
+                         ["99 - PACIENTE FICTÍCIO DE EXEMPLO", "98 - PACIENTE FICTÍCIO DE EXEMPLO"])
+
+    def test_a_divisao_entre_pacientes_e_faixa_cinza_no_titulo(self):
+        from docx.oxml.ns import qn
+        for p in self.paragrafos:
+            faixa = no_xml(p, "w:shd")
+            cinza = faixa.get(qn("w:fill")) if faixa is not None else None
+            self.assertEqual(cinza, E.PAPEL_CINZA_FAIXA if p.style.name == "Heading 1" else None, p.text)
 
     def test_sem_traco(self):
-        from docx.oxml.ns import qn
-        com_traco = [p.text for p in self.paragrafos
-                     if p._p.pPr is not None and p._p.pPr.find(qn("w:pBdr")) is not None]
-        self.assertEqual(com_traco, [])
+        self.assertEqual([p.text for p in self.paragrafos if no_xml(p, "w:pBdr") is not None], [])
 
     def test_sem_quebra_de_pagina_e_um_paragrafo_vazio_entre_os_leitos(self):
         from docx.oxml.ns import qn
-        quebras = [p.text for p in self.paragrafos if p.paragraph_format.page_break_before
+        quebras = [p.text for p in self.paragrafos if formato(p, "page_break_before")
                    or any(br.get(qn("w:type")) == "page" for br in p._p.iter(qn("w:br")))]
         self.assertEqual(quebras, [])
-        textos = [p.text for p in self.paragrafos]
-        cabecalhos = [i for i, t in enumerate(textos) if t.startswith("LEITO ")]
-        self.assertEqual((len(cabecalhos), cabecalhos[0]), (2, 0))
-        for i in cabecalhos[1:]:  # o que separa um leito do outro é um parágrafo vazio, como no Word de 19/12/2026
-            self.assertEqual((textos[i - 1], bool(textos[i - 2])), ("", True), textos[i])
+        self.assertEqual(self.titulos[0], 0)
+        self.assertEqual((self.textos[self.titulos[1] - 1], bool(self.textos[self.titulos[1] - 2])), ("", True))
+        self.assertTrue(self.textos[-1])  # nada sobra no fim do documento
 
     def test_sem_recuo(self):
-        com_recuo = [p.text for p in self.paragrafos
-                     if p.paragraph_format.left_indent or p.paragraph_format.first_line_indent]
+        com_recuo = [p.text for p in self.paragrafos if formato(p, "left_indent") or formato(p, "first_line_indent")]
         self.assertEqual(com_recuo, [])
 
-    def test_cabecalho_do_leito_nao_fica_sozinho_no_pe_da_pagina(self):
-        for i, p in enumerate(self.paragrafos):
-            if p.text.startswith("LEITO "):  # nome, linha de idade e 1º título andam juntos com a 1ª linha do leito
-                presos = [q.paragraph_format.keep_with_next for q in self.paragrafos[i:i + 3]]
-                self.assertEqual(presos, [True, True, True], p.text)
+    def test_titulo_do_leito_nao_fica_sozinho_no_pe_da_pagina(self):
+        for i in self.titulos:  # do título até a 1ª seção, tudo anda junto
+            fim = next(n for n in range(i, len(self.paragrafos)) if self.textos[n].endswith(":"))
+            self.assertTrue(all(formato(p, "keep_with_next") for p in self.paragrafos[i:fim + 1]), self.textos[i])
+
+    def test_so_times_new_roman_preta(self):
+        from docx.oxml.ns import qn
+        for p in self.paragrafos:
+            fonte = no_xml(p, "w:rFonts")
+            self.assertEqual((fonte.get(qn("w:ascii")), fonte.get(qn("w:asciiTheme"))), (E.FONTE, None), p.text)
+            self.assertIsNone(no_xml(p, "w:color"), p.text)
+
+
+class EvolucaoCompleta(unittest.TestCase):
+    """23/12/2026: "no gerar evolução vai vir a evolução completa para copiar e colar"."""
+
+    @classmethod
+    def setUpClass(cls):
+        plantao = json.loads(json.dumps(EXEMPLO))
+        plantao["meta"].update(data="10/01/2026", turno="diurno", unidade="UTI 2")
+        plantao["leitos"][0].update(admissao_uti="08/01/2026", prontuario=PRONTUARIO)
+        plantao["leitos"][0].pop("dia_uti", None)
+        cls.paragrafos = paragrafos_da_evolucao(plantao)
+        cls.textos = [p.text for p in cls.paragrafos]
+
+    def test_o_prontuario_vem_antes_das_secoes_do_dia_na_ordem_dele(self):
+        fim = next(i for i, t in enumerate(self.textos) if t.startswith("Sinais vitais"))
+        self.assertEqual(self.textos[:fim], [
+            "99 - PACIENTE FICTÍCIO DE EXEMPLO",
+            "EVOLUÇÃO DIURNA UTI 2 10/01/26",
+            "",
+            "Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:",  # admissão 08/01 = 1º dia
+            "1. Pneumonia comunitária", "=> CURB-65 2",  # recuo e tabulação da anterior não passam
+            "",
+            "AP: HAS & DLP.", "Alergias: Nega",
+            "",
+            "Dispositivos:", "CVC - Sim (VJID - 08/01/26)",
+            "",
+            "Uso:", "Drogas Vasoativas: Noradrenalina", "Antibióticos: Sim - Tazocin (DI: 09/01/26 - Atual)",
+            "",
+            "Exames Complementares:", "- EcoTT (09/01/26): FEVE < 40%.",
+            ""])
+
+    def test_rotulo_em_negrito_e_valor_normal(self):
+        p = next(p for p in self.paragrafos if p.text.startswith("- EcoTT"))
+        self.assertEqual([(r.text, bool(r.bold)) for r in p.runs if r.text],
+                         [("- EcoTT (09/01/26):", True), (" FEVE < 40%.", False)])
+
+    def test_parte_vazia_do_prontuario_nao_deixa_titulo_solto(self):
+        plantao = json.loads(json.dumps(EXEMPLO))
+        plantao["leitos"][0]["prontuario"] = dict(PRONTUARIO, exames=[], antecedentes=[])
+        textos = [p.text for p in paragrafos_da_evolucao(plantao)]
+        self.assertNotIn("Exames Complementares:", textos)
+        self.assertNotIn(("", ""), list(zip(textos, textos[1:])))
+
+    def test_o_leitor_devolve_o_prontuario_que_o_gerador_escreveu(self):
+        import evolucao_anterior
+        lido = evolucao_anterior.ler(self.textos)[0]["99"]["prontuario"]
+        self.assertEqual(lido, dict(
+            PRONTUARIO, abertura="Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:",
+            diagnosticos=["1. Pneumonia comunitária", "=> CURB-65 2"]))
 
 
 class BlocoCompacto(unittest.TestCase):
