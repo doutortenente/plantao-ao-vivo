@@ -94,8 +94,6 @@ Generated: 2026-11-29 | 117 files | ~256.9K tokens if all read
 | skills/exames-navegador/SKILL.md | 89 | 1.2K | docs |
 | skills/sasi-ingest-export/references/07-export-prescricao-ordenada.md | 82 | 961 | docs |
 | docs/PLANO-N8N.md | 79 | 1.1K | docs |
-| skills/plantao/agentes/extracao.md | 77 | 1.2K | docs |
-| skills/plantao/agentes/clinico.md | 74 | 1.1K | docs |
 | skills/hemodinamica-calculada/references/03-perfis-choque-conduta.md | 72 | 1.0K | docs |
 | skills/analise-ecott/references/04-protocolos-focados.md | 69 | 760 | docs |
 | skills/controles-vitais-janela/references/mapa-folha.md | 66 | 703 | docs |
