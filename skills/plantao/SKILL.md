@@ -44,12 +44,6 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
 0. **Preparar.** Pôr o material em `entrada/` e rodar `python3 gerador/preparar.py entrada/ --saida saida/preparo`:
    classifica os arquivos, conta páginas, gera os PNG das folhas de controle (150 dpi e metades a 300 dpi), o texto
    dos laudos e `manifest.json` com o inventário leito × documentos e os avisos (leito sem lab, nº de folhas).
-0.5. **Agentes** (28/11/2026). Depois do preparo, em paralelo: agentes de extração (até 4 leitos cada,
-   `agentes/extracao.md`) e a fase 1 do agente clínico (`agentes/clinico.md`). Quando a extração de um grupo
-   termina, o clínico faz a fase 2 desses leitos. O orquestrador junta `extracao-LXX.json` + `clinico-LXX.json` no
-   JSON do plantão, aplica o que o Dr. ditou no chat (vale por cima), revisa o texto e segue para o passo 6. Os
-   passos 1 a 5 abaixo são o que os agentes fazem. O laboratório do site (passo 2) o orquestrador puxa ANTES de
-   disparar e grava em `$W/labs-site.json` e `$W/labs72.json`: agente não tem navegador.
 1. **Evolução anterior.** `python3 gerador/evolucao_anterior.py anterior.docx` devolve, por leito, `exame_fisico`
    (cópia literal), `plano_anterior`, `laboratorio_anterior`, `peso_kg` e `altura_cm` para o JSON, e o `nome` de quem
    é a evolução: só copiar se for o do paciente de hoje; nome que coincide só em parte, ou ausente, não se copia até
@@ -60,8 +54,9 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    `skills/exames-lab` (n8n). Os dois usam o leitor calibrado em laudos reais e devolvem, por leito, as linhas do
    Laboratório do BRIEFING presas à data da coleta (série `anterior => atual`; UR e CR na linha dos eletrólitos, que
    vão sem série; amostra da máquina de diálise fora). `leito.laboratorio` = essas linhas, como estão. Ficha-cola:
-   gravar o JSON do painel em `$W/labs-site.json` e rodar `python3 gerador/labs_72h.py --valores $W/labs-site.json
-   --json` (`ficha.lab_titulo` e `ficha.lab`, série de 72 h com eletrólitos). Sem o site, laudo em PDF:
+   gravar o JSON do painel em `$W/labs-site.json` (`$W` = `<plantão>/trabalho`) e rodar
+   `python3 gerador/labs_72h.py --valores $W/labs-site.json --json` (`ficha.lab_titulo` e `ficha.lab`, série de 72 h
+   com eletrólitos). Sem o site, laudo em PDF:
    `python3 skills/sasi-ingest-export/scripts/labs.py laudo.pdf --anterior "<linhas de Laboratório da evolução
    anterior>"` (BETA: conferir contra o PDF; divergência vale o PDF e vai para o Conferir) e
    `python3 gerador/labs_72h.py <pasta dos labs> --json` (`--por-coleta` para cálcio 8/8 h e afins).
@@ -102,8 +97,7 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
 
 ## Regras
 
-- Agentes (28/11/2026): extração e análise clínica em agentes separados (`agentes/extracao.md`,
-  `agentes/clinico.md`). O orquestrador (esta sessão) prepara, dispara, junta, revisa, gera e entrega.
+- Rodar em sequência na própria sessão; sem subagentes (economia de cota).
 - O médico não roda comando: o Claude executa tudo.
 - Nada de `(revisar)` dentro do bloco colável. Dúvida → rodapé.
 - Exame físico: copiar o da evolução anterior (o `evolucao_anterior.py` copia literal); só tirar o que ficou falso

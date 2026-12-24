@@ -66,7 +66,6 @@ skills/
   analise-ecott/                leitura de ecocardiograma
   exames-lab/                   Hermes chama o fluxo n8n de exames (labs da internação, presos à data da coleta)
   exames-navegador/             o mesmo fluxo na aba do Chrome dele (Claude in Chrome), sem n8n e sem PDF baixado
-  plantao/agentes/              contrato dos agentes de extração e clínico (28/11/2026)
 n8n/
   exames/                       fluxo "Exames - Banco de Resultados": leitor do laudo, resposta, fluxo exportado e
                                 navegador.js (o fluxo rodando na página do site)
@@ -87,7 +86,6 @@ gerador/
 extracao-web/                   página-artefato que lê os scans no navegador e exporta o JSON (ver README dela)
 sync/                           OneDrive ↔ Tijolão pelo rclone, rodado pelo Claude sob demanda (ver README dela)
 .github/workflows/              testes.yml (a cada push e PR)
-.claude/agents/                 agentes do Claude Code para o plantão (extração e clínico)
 docs/superpowers/               desenhos e planos de implementação
 tests/                          motor, checagens, dias, janela, validar, conferir, gerador, página, doutrina…
 ```

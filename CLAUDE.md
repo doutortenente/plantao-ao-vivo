@@ -63,9 +63,7 @@ Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest
 - **Zero alucinação**: ilegível vira `?` e vai para o rodapé; dose só com fonte legível; separar medido de inferido.
 - **Nada de `(revisar)` dentro do bloco colável.**
 - **Conta é do motor** (`skills/sasi-ingest-export/scripts/build_passagem.py`), nunca do LLM.
-- **Agentes** (28/11/2026): quem extrai não analisa. Extração (controles, balanço, labs, prescrição) num agente por
-  grupo de até 4 leitos; análise clínica (HD, pendências, plano, alertas) em outro agente. Contrato e regras em
-  `skills/plantao/agentes/`. O médico não roda comando: o Claude executa.
+- Rodar em sequência na sessão, sem subagentes. O médico não roda comando: o Claude executa.
 - **Conferir curto** (28/11/2026): só o que depende dele, no máximo 5 itens por leito. Nota de processo e aviso que o
   motor já dá não entram (em 28/11 saíram 207 itens).
 - Antes de mexer em algo irreversível (apagar, sobrescrever, publicar em nome dele), mostrar o plano e esperar
