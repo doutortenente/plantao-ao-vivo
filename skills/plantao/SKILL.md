@@ -97,7 +97,6 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
 
 ## Regras
 
-- Rodar em sequência na própria sessão; sem subagentes (economia de cota).
 - O médico não roda comando: o Claude executa tudo.
 - Nada de `(revisar)` dentro do bloco colável. Dúvida → rodapé.
 - Exame físico: copiar o da evolução anterior (o `evolucao_anterior.py` copia literal); só tirar o que ficou falso

@@ -152,8 +152,8 @@ python3 scripts/build_passagem.py --demo              # validação (com o bug e
   LLM/texto, não são calculadas.
 - **Warnings** (reclassificações, item sem `ml`, nome desconhecido) saem no stderr — sempre revisar.
 
-**Pipeline de velocidade:** cada leito extraído cospe o JSON cru → `build_passagem.py` consolida o `.md`. O gargalo
-nunca foi o banco; foi preparo sequencial + LLM calculando.
+**Pipeline de velocidade:** extrair os leitos em **paralelo** (um subagente por leito) → cada um cospe o JSON cru →
+`build_passagem.py` consolida o `.md`. O gargalo nunca foi o banco; foi preparo sequencial + LLM calculando.
 
 ---
 
