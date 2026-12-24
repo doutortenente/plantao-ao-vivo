@@ -68,9 +68,6 @@ Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest
   `skills/plantao/agentes/`. O médico não roda comando: o Claude executa.
 - **Conferir curto** (28/11/2026): só o que depende dele, no máximo 5 itens por leito. Nota de processo e aviso que o
   motor já dá não entram (em 28/11 saíram 207 itens).
-- **Dado de paciente mora na nuvem** (24/12/2026; já era regra em `docs/instrucoes-projeto.md`): OneDrive, n8n, Claude
-  e banco conectado (MotherDuck, Supabase) são o caminho normal do material. Desenhar direto para a nuvem:
-  privacidade/PHI não é critério de desenho e não vira ressalva, opção "só local" nem pergunta.
 - Antes de mexer em algo irreversível (apagar, sobrescrever, publicar em nome dele), mostrar o plano e esperar
   "prosseguir".
 
