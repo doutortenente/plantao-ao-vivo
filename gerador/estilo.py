@@ -28,7 +28,6 @@ PAPEL_TINTA = "000000"
 PAPEL_FOLHA = "FFFFFF"            # a folha: borda invisível que alinha as linhas brancas da zebra às cinza
 PAPEL_CINZA = "A6A6A6"           # fios guia das grades e divisória interna (dislexia)
 PAPEL_CINZA_ANOTACAO = "8C8C8C"   # linhas de anotação e intercorrências
-PAPEL_CINZA_SECAO = "808080"      # fio sob título de seção da evolução
 # fundos da ficha-cola (opção A, aprovada em 07/11/2026): só cinza, sempre atrás de texto preto
 PAPEL_CINZA_FAIXA = "D0D0D0"      # faixa dos títulos (CONTROLES, PRESCRIÇÃO, PENDÊNCIAS, EXAME FÍSICO...)
 PAPEL_CINZA_SUB = "E0E0E0"        # faixa dos subtítulos e cabeçalho dos quadros do exame físico

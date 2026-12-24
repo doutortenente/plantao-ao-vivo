@@ -8,14 +8,14 @@ Gerador: `gerador/gerar_docx.py`. Texto clínico: `docs/BRIEFING.md`.
 
 - Times New Roman 10 em TUDO (inclusive cabeçalho e títulos). Rótulos, títulos, flags `[Nx < 50]` e alertas em
   negrito. Sem cor nenhuma — nada de vermelho (pedido de 11/10/2026).
-- Sem cor e sem ícone. Evolução: preto no branco, filete fino sob títulos. Ficha-cola (opção A, 07/11/2026): faixa
+- Sem cor e sem ícone. Evolução: preto no branco, sem traço. Ficha-cola (opção A, 07/11/2026): faixa
   cinza nos títulos, linha sim, linha não em cinza, alerta e alergia em caixa. O cinza é só de fundo; o texto é
   sempre preto.
 - Impressora do plantão não faz frente e verso: cada página é uma folha.
 - Nome do arquivo: `DD-MM-AA-utiN-<classe-do-documento>.<tipo>` — ex.: `11-10-26-uti2-evolucoes-diurno.docx` e
   `11-10-26-uti2-ficha-cola-diurno.docx` (o turno vem de `meta.turno`) (mesmo padrão dos arquivos de entrada, como `11-10-26-uti2-controles.pdf`).
 
-## Evolução (retrato, 1 leito por página)
+## Evolução (retrato, um leito depois do outro)
 
 Cabeçalho: `LEITO XX  NOME COMPLETO` e, embaixo, `idade/sexo · dia de UTI · Evolução <turno> <UTI> · data`.
 
@@ -33,10 +33,11 @@ Seções, nesta ordem e só estas:
 Sem "Terapias vigentes" desde 21/11/2026: a ficha-cola já traz a prescrição (o campo `terapias` continua no JSON, para
 os dias de ATB e as checagens, mas não é impresso).
 
-Uma página por leito não é obrigatória na evolução (a regra de 1 folha é da ficha-cola). Mas 2 ou 3 linhas soltas
-na folha seguinte são papel perdido (05/12/2026, leitos 02 e 04): o espaçamento é enxuto (título com 7 pt antes e
-2 pt depois, linha com 0,5 pt depois) e o rótulo em negrito vai até os dois-pontos, mesmo com hora entre parênteses
-("Gaso (05/12 00:34):").
+Sem traço, sem quebra de página e sem recuo (19/12/2026): os leitos saem um depois do outro, separados por uma
+linha em branco, e os itens numerados e os de "- " começam na margem. O cabeçalho do leito anda junto com o começo
+do leito: não fica sozinho no pé da página. O espaçamento é enxuto (título com 7 pt antes e 2 pt depois, linha com
+0,5 pt depois), porque 2 ou 3 linhas soltas na folha seguinte são papel perdido (05/12/2026), e o rótulo em negrito
+vai até os dois-pontos, mesmo com hora entre parênteses ("Gaso (05/12 00:34):").
 
 ## Ficha-cola (paisagem, 1 folha por leito — obrigatório)
 

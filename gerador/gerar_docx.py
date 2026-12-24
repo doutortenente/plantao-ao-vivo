@@ -3,7 +3,7 @@
 """
 gerar_docx.py — gera os dois Word do plantão a partir de UM arquivo JSON.
 
-  1. DD-MM-AA-utiN-evolucoes-<turno>.docx   (retrato, 1 leito por página)
+  1. DD-MM-AA-utiN-evolucoes-<turno>.docx   (retrato, um leito depois do outro)
      Só os blocos que mudam no dia, na ordem do docs/BRIEFING.md.
   2. DD-MM-AA-utiN-ficha-cola-<turno>.docx  (paisagem, 1 FOLHA por leito) + .pdf
      Modelo aprovado em 12/10/2026: gerador/ficha_cola.py, a partir do bloco `ficha` de cada leito.
@@ -41,7 +41,6 @@ import estilo as E  # noqa: E402
 import motor  # noqa: E402
 
 from docx import Document  # noqa: E402
-from docx.oxml import OxmlElement  # noqa: E402
 from docx.oxml.ns import qn  # noqa: E402
 from docx.shared import Cm, Pt  # noqa: E402
 
@@ -76,14 +75,6 @@ def com_flags(p, texto, tam=None):
                 T(p, parte, False, tam)
 
 
-def filete(p, sz=6, cor=E.PAPEL_TINTA):
-    pPr = p._p.get_or_add_pPr()
-    b = OxmlElement("w:pBdr"); e = OxmlElement("w:bottom")
-    for k, v in (("val", "single"), ("sz", str(sz)), ("space", "1"), ("color", cor)):
-        e.set(qn("w:" + k), v)
-    b.append(e); pPr.append(b)
-
-
 def rotulos_compactos(p, linha, tam=None):
     """Linha compacta de sinais vitais + balanço: cada "Rótulo: valor" com o rótulo em negrito, separados por " | "."""
     for i, seg in enumerate(linha.split(" | ")):
@@ -113,37 +104,31 @@ def gerar_evolucoes(plantao, caminho):
     s.top_margin = s.bottom_margin = Cm(E.MARGEM_EVOLUCAO_VERTICAL)
     for i, leito in enumerate(plantao["leitos"]):
         r = motor.compute_leito(leito, meta)
-        p = doc.add_paragraph()
         if i:
-            p.paragraph_format.page_break_before = True
+            doc.add_paragraph()  # o que separa um leito do outro é um parágrafo vazio (19/12/2026: sem quebra de página)
+        p = doc.add_paragraph()
         T(p, f"LEITO {leito['leito']}  ", True, tam=TAM)
         T(p, leito.get("nome", ""), True, tam=TAM)
         p2 = doc.add_paragraph()
         info = [leito.get("idade_sexo"), leito.get("dia_uti"),
                 f"Evolução {({'noturno': 'noturna', 'diurno': 'diurna'}).get(meta.get('turno', ''), meta.get('turno', ''))} {meta.get('unidade', '')}".strip(), meta.get("data")]
         T(p2, "  ·  ".join(x for x in info if x))
-        filete(p2, E.FIO_TITULO); p2.paragraph_format.space_after = Pt(6)
+        p2.paragraph_format.space_after = Pt(6)
+        p.paragraph_format.keep_with_next = p2.paragraph_format.keep_with_next = True  # não fica sozinho no pé da página
         for n_sec, (titulo, linhas) in enumerate(r["secoes"]):
             if n_sec == 0:  # sinais vitais + balanço: um item por linha (29/11/2026)
                 linhas = motor.compactar(linhas)
             h = doc.add_paragraph()
             h.paragraph_format.space_before = Pt(7); h.paragraph_format.space_after = Pt(2)
             h.paragraph_format.keep_with_next = True
-            T(h, titulo, True, tam=TAM); filete(h, E.FIO_SECAO, E.PAPEL_CINZA_SECAO)
-            if not any(l.strip() for l in linhas):  # seção sem fonte (Eventos): só o título, para ele escrever.
-                # O parágrafo vazio de 4 pt separa o fio deste título do fio do próximo (o Word junta os dois).
-                vazio = doc.add_paragraph().paragraph_format
-                vazio.line_spacing = Pt(4); vazio.space_before = vazio.space_after = Pt(0)
+            T(h, titulo, True, tam=TAM)
+            if not any(l.strip() for l in linhas):  # seção sem fonte (Eventos): só o título, para ele escrever
                 continue
             plano = titulo.startswith("Plano")
             for l in linhas:
                 if not l.strip():
                     continue
                 q = doc.add_paragraph(); q.paragraph_format.space_after = Pt(0.5)
-                if re.match(r"^(\d+\.\s|-\s)", l):
-                    q.paragraph_format.left_indent = Cm(0.5); q.paragraph_format.first_line_indent = Cm(-0.5)
-                if plano and l.startswith("- "):
-                    q.paragraph_format.left_indent = Cm(0.9); q.paragraph_format.first_line_indent = Cm(-0.4)
                 m_num = re.match(r"^(\d+\.\s[^:]{1,40}:)(.*)$", l) if plano else re.match(r"^(\d+\.\s)(.*)$", l)
                 if titulo.startswith(("Evolução",)):
                     com_flags(q, l)

@@ -26,6 +26,8 @@ Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest
   ficha-cola já traz a prescrição; 21/11/2026). Concisão de oficial: Eventos = só fatos que não estão nos vitais e no
   laboratório; a leitura do caso vai na Impressão; Plano = ordens curtas, sem justificativa e sem "Mantenho cuidados
   intensivos".
+- **Evolução sem traço, sem quebra de página e sem recuo** (19/12/2026): os leitos saem um depois do outro,
+  separados por uma linha em branco. Em 23/12/2026 o gerador ainda punha os três, e ele cobrou de novo.
 - **Balanço = soma das células.** Rodapé da folha só confere; divergência no rodapé "Conferir".
 - **Ficha-cola**: modelo aprovado em 12/10/2026, `gerador/ficha_cola.py` (bloco `ficha` no JSON). 1 folha
   paisagem por leito — conferir TODAS as páginas do PDF; mandar .docx + .pdf. Cabeçalho **HD:** (hipóteses no JSON
