@@ -22,6 +22,7 @@ EXTENSOES = r"\.(?:md|py|js|ts|tsx|html|sh|ya?ml|json|txt|docx|pdf)$"
 CODIGO_OU_DOC = r"[^.].*\.(?:md|py|js|ts|html|sh|ya?ml)$"  # nome solto: json, txt, docx e pdf são dado do plantão
 DA_SKILL = ("references", "scripts", "assets")
 DA_RODADA = ("saida", "entrada")  # pastas que o gerador cria
+GERADOS = ("mensagem.md",)  # nome solto que a rodada cria (gerador/entrega.py); manifest.json já sai pela extensão
 
 
 def linha_de(texto, pos):
@@ -143,6 +144,8 @@ def verificar_caminhos(texto, caminho, raiz):
             if primeira not in do_repositorio and primeira not in DA_SKILL and not re.search(EXTENSOES, citado):
                 continue  # "mg/dl", "8/8", "N/A"
             existe = any((base / citado).exists() for base in (raiz, skill, caminho.parent))
+        elif citado in GERADOS:
+            continue
         elif re.fullmatch(CODIGO_OU_DOC, citado) and any(a < m.start() < b for a, b in codigo):
             nomes = nomes_do_repositorio(raiz) if nomes is None else nomes
             existe = citado in nomes
@@ -191,6 +194,7 @@ description: >
 3. Formato em [o guia](../../docs/GUIA.md#partes) e em `docs/GUIA.md:12`; site em https://exemplo.com/docs/nada.md.
 4. `references/mapa.md`: o desenho da folha; abrir quando a coluna for duvidosa. Amostras: `references/amostras/`.
 5. O material desce para `~/Downloads/<plantão>/lista.md`, com 1/2 ampola de 8/8 h em mg/dl; o pdf.js lê o laudo.
+6. No chat, partir do `mensagem.md`; o inventário da pasta é o `manifest.json`.
 """
 
 
@@ -269,17 +273,18 @@ class Verificadores(unittest.TestCase):
         self.acusa(verificar_corpo(no_limite + "linha\n", self.skill), "151", "150", "references/")
 
     def test_link_quebrado(self):
-        self.acusa(verificar_links(CERTA + "\n[mapa](references/outro.md)\n", self.skill, self.raiz), "SKILL.md:16",
+        self.acusa(verificar_links(CERTA + "\n[mapa](references/outro.md)\n", self.skill, self.raiz), "SKILL.md:17",
                    "references/outro.md")
 
     def test_caminho_que_nao_existe(self):
         for citado, alvo in (("docs/NADA.md", "docs/NADA.md"), ("references/outro.md", "references/outro.md"),
                              ("skills/outra", "skills/outra"), ("src/lib/conta.ts", "src/lib/conta.ts"),
                              ("${CLAUDE_SKILL_DIR}/scripts/nada.py", "scripts/nada.py"), ("nada.py", "nada.py"),
+                             ("mensagens.md", "mensagens.md"),
                              ("python3 gerador/nada.py x --saida y", "gerador/nada.py")):
             with self.subTest(citado):
                 texto = f"{CERTA}\nVer `{citado}`.\n"
-                self.acusa(verificar_caminhos(texto, self.skill, self.raiz), "SKILL.md:16", f" {alvo} não existe")
+                self.acusa(verificar_caminhos(texto, self.skill, self.raiz), "SKILL.md:17", f" {alvo} não existe")
 
     def test_caminho_em_bloco_de_codigo_e_em_referencia(self):
         mapa = self.skill.parent / "references" / "mapa.md"

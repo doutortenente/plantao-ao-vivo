@@ -50,22 +50,28 @@ def verificar_limiares(texto, caminho):
     """Limiar de sinal vital, como "PAS < 90" ou como flag "[Nx < 90]": só o BRIEFING escreve."""
     diz = "limiar do motor ({}): tire o número e aponte docs/BRIEFING.md"
     fim = r"(?!\d|[,.]\d)"
-    com_nome = "|".join(rf"{v}[\s`|]*{op}\s*{n}{fim}" for v, op, n, _ in _limiares())
+    com_nome = "|".join(rf"{v}[\s`|:*]*{op}\s*{n}{fim}" for v, op, n, _ in _limiares())
     flags = "|".join(sorted({rf"{op}\s*{n}{fim}" for _, op, n, _ in _limiares()}))
     return achados([(rf"(?i:\b(?:{com_nome}))", diz), (rf"\[\s*(?:N|<N>|\d+)x\s*(?:{flags})\]?", diz)], texto, caminho)
 
 
+# `carregar() -> dict`: anotação de tipo, com o nome colado no parêntese e o tipo começando por letra
+ANOTACAO = re.compile(r"`[A-Za-z_][\w.]*\([^()`\n]*\) -> [A-Za-z_][\w.\[\], |]*`")
+
+
 def verificar_formato_antigo(texto, caminho):
     """Formas que saíram da evolução."""
-    terapias = r"^[ \t>]*(?:#+|[-*]|\d+\.)\s+[*`]*Terapias vigentes|" \
-               r"Terapias vigentes[*`]*(?::|[\s(—–-]+por sistema)"
+    terapias = r"(?i:^[ \t>]*(?:[-*]|\d+\.)\s+[*`]*Terapias vigentes|" \
+               r"^[ \t>]*#[^\n]*(?<![\"“])\bTerapias vigentes|" \
+               r"^[ \t>]*[*`]*Terapias vigentes[*`]*[ \t]*$|" \
+               r"Terapias vigentes[*`]*(?::|[\s(—–-]+por sistema))"
     faltas = achados([
         (terapias, 'a evolução não tem a seção Terapias vigentes: tire; para dizer que fica de fora, o nome vai entre '
                    'aspas, "Terapias vigentes"'),
-        (r"(?<!-)(?<!\) )->", "série com {}: a série usa =>"),
+        (r"(?<!-)->", "série com {}: a série usa =>"),
         (r"\b(?:6|[Ss]eis)\s+seções\b", "{}: a evolução tem as doze partes do docs/BRIEFING.md"),
         (r"LEITO\s+(?:XX|\d\d)\s*—", "cabeçalho antigo ({}): a linha do paciente é <LL> - <NOME>"),
-    ], texto, caminho)
+    ], ANOTACAO.sub(lambda m: " " * len(m.group()), texto), caminho)
     if "prescricao" not in caminho.name:  # os 7 blocos por sistema são da prescrição ordenada
         linhas = [""] + texto.splitlines()
         for m in re.finditer(r"\b(?:7|[Ss]ete)\s+blocos\b", texto):
@@ -146,7 +152,10 @@ Série de creatinina: 1,3 => 1,7. Prescrição em 7 blocos por sistema.
 Meta: PAM >= 65 mmHg; bolus se FC > 130.
 A folha traz sinais vitais + balanço; dispositivos: um por linha.
 Caixa `LEITO XX` da ficha. Flag em negrito: `[<N>x < <limite>]`. <!-- nota -->
-`carregar() -> dict` lê o esquema; PAM < 650 e VCI > 20 mm não são limiar.
+`carregar() -> dict` lê o esquema e `cabecalho(leito, meta) -> tuple[str, str]` escreve o título.
+PAM < 650 e VCI > 20 mm não são limiar.
+
+## O que fica fora: "Terapias vigentes"
 """
 DOC = Path("docs/ficticio.md")
 
@@ -178,14 +187,19 @@ class Verificadores(unittest.TestCase):
 
     def test_limiar_repetido(self):
         for limiar in ("PAS<90", "| PAM | `[Nx < 65]` |", "FC > 100", "SpO2 < 92%", "TAX > 37,8", "TAX < 35.5", "DX<70",
-                       "SpO2: 98 - 91 % [1x < 92]", "[<N>x > 20]"):
+                       "SpO2: 98 - 91 % [1x < 92]", "[<N>x > 20]",
+                       "PAS: < 90", "**PAS** < 90", "**FC:** > 100"):
             with self.subTest(limiar):
                 self.acusa(verificar_limiares, limiar, "docs/BRIEFING.md")
 
     def test_formato_antigo(self):
         for trecho, diz in (("3. Terapias vigentes", "Terapias vigentes"), ("`Terapias vigentes:`", "aspas"),
                             ("LEITO 02: Terapias vigentes por sistema", "Terapias vigentes"),
-                            ("UR: 44 -> 50 mg/dl", "=>"), ("séries separadas por ` -> `", "=>"),
+                            ("TERAPIAS VIGENTES:", "Terapias vigentes"), ("Terapias vigentes", "aspas"),
+                            ("## MÓDULO B — TERAPIAS VIGENTES POR SISTEMA", "Terapias vigentes"),
+                            ("CR 1,3 (10/12) -> 1,7 (11/12)", "=>"), ("`CR(10/12) -> 1,7`", "=>"),
+                            ("`Uso (dose) -> nome`", "=>"), ("UR: 44 -> 50 mg/dl", "=>"),
+                            ("séries separadas por ` -> `", "=>"),
                             ("Evolução em 7 blocos", "7 blocos"), ("só os **sete blocos** do dia", "sete blocos"),
                             ("Entram as 6 seções", "6 seções"), ("LEITO XX — NOME", "<LL> - <NOME>"),
                             ("LEITO 04 — FULANO, 80M", "<LL> - <NOME>")):
