@@ -68,9 +68,14 @@ escaneado: ler as páginas e preencher os mesmos campos.
 1. Buscar no Banco de Resultados, com o nome completo e a admissão de cada paciente: no Claude in Chrome,
    `skills/exames-navegador/SKILL.md`; no Tijolão, `skills/exames-lab/SKILL.md`.
 2. `laboratorio` do leito = as linhas que o leitor devolve, como vêm.
-3. Ficha-cola: gravar o JSON do painel em `<plantão>/trabalho/labs-site.json` e rodar
+3. Ficha-cola, pelo `exames-navegador`: gravar o JSON do painel em `<plantão>/trabalho/labs-site.json` e rodar
    `python3 gerador/labs_72h.py --valores <labs-site.json> --json`: saem `ficha.lab_titulo` e `ficha.lab` de cada leito.
-4. Só com o laudo em PDF: `python3 gerador/motor/labs.py <laudo.pdf> --anterior "<linha 1>" "<linha 2>"` dá as linhas de
+4. Ficha-cola, pelo `exames-lab`: montar o `labs-site.json` com o campo `exames` da resposta e rodar o mesmo comando com
+   `--valores`. Cada ponto de `serie`, `valor (dd/mm hh:mm)`, de exame com `sigla` vira um item de `valores`:
+   `{"pacientes": [{"leito": "08", "valores": [["2026-12-25T05:40-03:00", "CR", "1,7", "CREATININA"]]}]}`
+   (coleta com o ano e `-03:00`, sigla, valor, grupo do laudo). O grupo é o que vem entre parênteses no fim do `nome`
+   (`pH (GASOMETRIA ARTERIAL)`); sem parênteses, o próprio `nome`.
+5. Só com o laudo em PDF: `python3 gerador/motor/labs.py <laudo.pdf> --anterior "<linha 1>" "<linha 2>"` dá as linhas de
    `laboratorio`, e `python3 gerador/labs_72h.py <pasta dos laudos> --json` dá a série da ficha (nome de cada laudo
    começando por `LL-`; `--por-coleta` separa as coletas do mesmo dia). Conferir contra o PDF; na divergência, vale o PDF.
 
@@ -88,8 +93,8 @@ Ler as imagens pela skill `skills/controles-vitais-janela/SKILL.md` e transcreve
 3. Droga vasoativa, sedação e bloqueador em bomba: só em `infusoes_continuas`, com a diluição da prescrição; a vazão vem
    da folha e o motor escreve a linha da ficha.
 4. Pôr `uso` de acordo com a prescrição de hoje: nomes e datas.
-5. Peso e altura: procurar na folha, na prescrição, na evolução anterior, na admissão e no laudo de eco. Sem fonte, o
-   leito sai sem as contas por peso, com um item no Conferir.
+5. Peso e altura vêm só das fontes, sem perguntar a ele: folha, prescrição, evolução anterior, admissão e laudo de eco.
+   Sem fonte, o leito sai sem as contas por peso, com um item no Conferir.
 6. Alergia que cruza com droga prescrita: avisar no chat na hora, antes de gerar.
 
 ## 6. JSON do plantão
