@@ -222,6 +222,11 @@ class ContratoVersao2(unittest.TestCase):
                  ("historia", "Alergia medicamentosa: Dipirona", "`alergia`"),
                  ("antecedentes", "AP: HAS | Alergias (medicamentosas): Nega", "`alergia`"),
                  ("antecedentes", "Alergia a dipirona: urticária", "`alergia`"),
+                 # com ponto de abreviatura no rótulo
+                 ("antecedentes", "Alergias (med.): Nega", "`alergia`"),
+                 ("muc", "Alergia med.: Dipirona", "`alergia`"),
+                 ("historia", "Alergias med. conhecidas: Nega", "`alergia`"),
+                 ("antecedentes", "AP: HAS | Alergias (med. e alim.) ref.: Nega", "`alergia`"),
                  ("historia", "Peso estimado: 70 kg", "`peso_kg` e `altura_cm`"),
                  ("antecedentes", "Peso atual: 70 kg", "`peso_kg` e `altura_cm`"),
                  ("muc", "Peso (aprox.): 70kg", "`peso_kg` e `altura_cm`"),
@@ -235,6 +240,8 @@ class ContratoVersao2(unittest.TestCase):
         for linha in ("HMA: perda de peso há 3 meses; nega alergias.", "Peso habitual: 80 kg há 3 meses",
                       "Peso (habitual): 80 kg", "Altura da queda: 2 m.",
                       "Alergia respiratória na infância. Internação em 2019: pneumonia.",
+                      "Alergia na infância (rinite). Internação em 2019: pneumonia.",
+                      "Alergia na infância. Internação (2019): pneumonia.",
                       "Alergia respiratória na infância // Internação em 2019: pneumonia."):
             with self.subTest(linha):
                 self.assertEqual(com(lambda l, d: l["historia"].append(linha)), ([], []))

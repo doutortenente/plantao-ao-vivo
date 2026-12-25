@@ -65,10 +65,12 @@ DOSE = re.compile(r"\d\s*(?:mg|mcg|µg|ug|g|gr|gramas?|ml|ui|u|meq|gts?)\b|\b\d{
                   r"|\b(?:EV|IV|VO|SC|IM)\b", re.I)
 # linha do peso ou da alergia, no começo ou depois de "|" ou "//" (texto sem acento e minúsculo). O peso aceita o
 # qualificador do leitor ("estimado", "(aprox.)"): "Peso habitual: …" é história. Na alergia, o que vier antes dos
-# dois-pontos, na mesma frase, é do rótulo ("medicamentosas", "a dipirona")
+# dois-pontos, na mesma frase, é do rótulo ("medicamentosas", "a dipirona"); o ponto só passa como abreviatura: depois
+# de "med", logo antes dos dois-pontos ou dentro de parênteses
 ROTULO_DO_PESO = re.compile(r"(?:^|\||//)\s*(?:[-–•]\s*)?(?:composicao corporal|peso|altura)"
                             rf"{evolucao_anterior.QUALIFICADOR}\s*:")
-ROTULO_DA_ALERGIA = re.compile(r"(?:^|\||//)\s*(?:[-–•]\s*)?alergias?\b(?:(?!//)[^:|.;]){0,60}:")
+ROTULO_DA_ALERGIA = re.compile(r"(?:^|\||//)\s*(?:[-–•]\s*)?alergias?\b"
+                               r"(?:(?!//)(?:[^:|.;]|(?<=\bmed)\.|\.(?=\s*:|[^():|;]*\)))){0,60}:")
 # Siglas com a grafia conferida. Só as de 5 letras ou mais: nas curtas, uma letra de diferença é outra sigla (TEV, TEP)
 SIGLAS = ("KDIGO", "APACHE", "NIHSS", "RIFLE")
 PALAVRAS_PARECIDAS = {"digo", "apaches", "rifles"}  # português a uma letra de uma sigla
