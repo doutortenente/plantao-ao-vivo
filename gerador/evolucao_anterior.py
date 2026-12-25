@@ -8,7 +8,7 @@ plantão copia dela, nas formas do contrato (gerador/schema-plantao.md).
   admissao_uti              → só da nota de admissão ("dd/mm/aaaa"): o motor conta o dia de UTI a partir dela
   internacao, problemas     → a frase da abertura, quando não é "internação em UTI", e os problemas sem o número
   historia, antecedentes,   → as linhas com o rótulo que têm; da admissão saem o retrato da chegada
-  muc, alergia                ("Admissão (<data>): ...") e os sinais vitais da chegada
+  muc, alergia                ("Admissão (<data>): ...") e os sinais vitais da chegada. Alergias em lista: "A; B"
   peso_kg, altura_cm        → o peso e a altura, em qualquer das formas da linha "Peso:"
   dispositivos, uso         → objetos do contrato. Dispositivo em outra forma fica texto; linha do Uso em outra forma
                               vai para uso_nao_lido e o item fica fora de `uso` (nunca vira "Não."). Os dois avisam
@@ -26,6 +26,7 @@ import json
 import re
 import sys
 import unicodedata
+from collections import deque
 from datetime import date
 from pathlib import Path
 
@@ -78,8 +79,13 @@ CONTA_DO_MOTOR = re.compile(r"^CLCR \(Cockcroft-Gault\):")
 # depois do kg, o peso predito e o IMC se largam. No exame, no plano e no laboratório, "Peso:" é texto dele e é copiado
 LINHA_DO_PESO = re.compile(r"(?:^|(?:\||//)\s*)((?:composicao corporal\b|(?:peso|altura)(?:\s+[\w.]+)?\s*:"
                            r"|(?:peso|altura)\s+\d).*)$")
-PESO_CALCULADO = re.compile(r"(?:Peso (?:predito|ideal)|IMC)\b[^|]*", re.I)
+PESO_CALCULADO = re.compile(r"\b(?:Peso (?:predito|ideal)|IMC)\b\s*:?\s*"
+                            r"(?:(?:\d+(?:[.,]\d+)?|\?)\s*(?:kg(?:/m[2²])?)?(?:\s*\([^)]*\))?)?", re.I)
 PESO = re.compile(r"\bpeso\b[^\d|:?]*:?\s*(\d+(?:[.,]\d+)?)\s*kg\b(?:\s*\([^)]*\))?", re.I)
+# o que sobra da linha do peso e só fala da medida ("(estimada)", "? kg"): vira aviso, sem ir para bloco nenhum
+SO_DA_MEDIDA = re.compile(r"\([^)]*\)|\b(?:kg|cm|m|aprox\w*|estimad[oa]|aferid[oa]|referid[oa])\b|[\W\d_]", re.I)
+SEPARADOR = re.compile(r"(?:[|.,;]|//)\s*(?=[a-z])")
+MARCADOR = re.compile(r"^(?:[-–—•*]|\d{1,2}\s*[.)–-])\s*")
 ALTURA = re.compile(r"\baltura\b[^\d|:?]*:?\s*(\d+(?:[.,]\d+)?)\s*(?:cm|m)?\b", re.I)
 
 DATA = r"(?:\d{2}/\d{2}/\d{2}(?:\d{2})?|\?)"
@@ -169,6 +175,18 @@ def _ler_peso(txt):
             resto = resto[:m.start()] + resto[m.end():]
     resto = re.sub(r"^\s*composi[cç][aã]o corporal\s*:?", "", resto, flags=re.I)
     return lido, resto.strip(" |/.,;:-")
+
+
+def _tem_rotulo(base):
+    """O texto (sem acento, minúsculo) começa com o rótulo de um bloco ("alergias:", "muc:")?"""
+    return any(m and m.group().endswith(":") for m in (rx.match(base) for rx in ROTULOS.values()))
+
+
+def _separar_rotulos(txt):
+    """["Peso: 70 kg", "MUC: AAS.", "Alergias: Dipirona"] de "Peso: 70 kg | MUC: AAS. | Alergias: Dipirona"."""
+    base = _norm(txt)
+    cortes = [0] + [m.end() for m in SEPARADOR.finditer(base) if _tem_rotulo(base[m.end():])] + [len(txt)]
+    return [txt[a:b].strip(" |/,;") for a, b in zip(cortes, cortes[1:])]
 
 
 def _ler_dispositivo(linha):
@@ -302,9 +320,15 @@ def _secao_da_linha(linha, secao, documento):
 
 def _ler_leito(linhas, dados, avisar):
     """Preenche `dados` com as linhas de um leito (sem o cabeçalho)."""
-    secao, branco, soltas = "cabecalho", False, []
-    for linha in linhas:
+    secao, branco, soltas, com_o_retrato = "cabecalho", False, [], []
+    lista_de_alergias = False  # "Alergias:" sozinho na linha: as linhas de baixo são os itens
+    fila = deque((x, False) for x in linhas)
+    while fila:
+        linha, resto_do_peso = fila.popleft()
         linha = linha.strip()
+        if resto_do_peso:  # texto livre depois do peso: fica no bloco de texto corrente; nos outros, nos antecedentes
+            dados[secao if secao in ("historia", "muc") else "antecedentes"].append(linha)
+            continue
         if not linha:
             branco = True
             continue
@@ -325,19 +349,31 @@ def _ler_leito(linhas, dados, avisar):
         if secao in BLOCOS_FIXOS + ("fora",):
             m = LINHA_DO_PESO.search(_norm(linha))
             if m:
-                lido, resto = _ler_peso(linha[m.start(1):])
-                if resto:
+                medidas, *rotuladas = _separar_rotulos(linha[m.start(1):])
+                lido, resto = _ler_peso(medidas)
+                if _tem_rotulo(_norm(resto)):  # sem separador: "Peso: 70 kg Alergias: Dipirona"
+                    rotuladas.insert(0, resto)
+                    resto = ""
+                livre = SO_DA_MEDIDA.sub("", resto) and not LINHA_DO_PESO.search(_norm(resto)) and secao != "fora"
+                if resto and not livre:
                     avisar(f"linha do peso com texto que não foi lido: '{resto}'")
+                foram = ([resto] if livre else []) + rotuladas
+                if foram:
+                    avisar("linha do peso com mais texto, conferir o bloco em que ficou: "
+                           + "; ".join(f"'{x}'" for x in foram))
+                fila.extendleft((x, bool(livre) and i == 0) for i, x in reversed(list(enumerate(foram))))
                 for campo, v in lido.items():
                     if dados.get(campo, v) != v:
                         avisar(f"{campo} aparece como {dados[campo]} e como {v}; ficou o segundo")
                     dados[campo] = v
+                branco = depois_do_branco or secao != "fora"  # o peso fecha o texto e a lista que vêm antes dele
                 linha = linha[:m.start()].strip()
                 if not linha:
                     continue
         nova, linha = _secao_da_linha(linha, secao, dados["documento"])
         if nova:
             secao, depois_do_branco = nova, False
+            lista_de_alergias = nova == "alergia" and not linha and "alergia" not in dados
             if not linha:
                 continue
         if secao == "problemas":
@@ -348,11 +384,20 @@ def _ler_leito(linhas, dados, avisar):
                 linha = NUMERO_DA_LISTA.sub("", linha)
         elif secao == "chegada":
             if not depois_do_branco:
+                if not nova:
+                    com_o_retrato.append(linha)
                 continue
             avisar(f"texto sem rótulo depois do retrato da chegada; ficou na história: '{linha}'")
             secao = "historia"
         elif secao == "alergia":
-            if "alergia" not in dados:
+            if _titulo(linha) or ("alergia" in dados and depois_do_branco):
+                lista_de_alergias = False
+            if lista_de_alergias:
+                # "; ", e não " | ": é como a checagem de alergia separa "Nega outras" do que o paciente tem
+                dados["alergia"] = "; ".join(
+                    x for x in (dados.get("alergia"), MARCADOR.sub("", linha).rstrip(" ;,")) if x)
+                continue
+            if nova and "alergia" not in dados:
                 dados["alergia"] = linha
                 continue
             avisar(f"texto depois das alergias; ficou nos antecedentes: '{linha}'")
@@ -380,6 +425,9 @@ def _ler_leito(linhas, dados, avisar):
         for linha in dados["historia"] + dados["antecedentes"] + dados["muc"]:
             if re.search(r"\balergi", _norm(linha)):
                 avisar(f"alergia no meio de outra linha, passar para `alergia` na mão: '{linha}'")
+    if com_o_retrato:
+        avisar("saiu junto com o retrato da chegada, conferir se é história: "
+               + "; ".join(f"'{x}'" for x in com_o_retrato))
     if soltas:
         avisar("fora dos blocos, não foi lido: " + "; ".join(f"'{x}'" for x in soltas))
 

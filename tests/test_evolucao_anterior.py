@@ -9,9 +9,12 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "gerador"))
 import evolucao_anterior as EA  # noqa: E402
+import gerar_docx  # noqa: E402
+import motor  # noqa: E402
 
 from docx import Document  # noqa: E402
 
+EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
 FIXTURES = RAIZ / "tests" / "fixtures"
 ANTERIOR = FIXTURES / "evolucao-anterior-ficticia.txt"
 ADMISSAO = FIXTURES / "admissao-ficticia.txt"
@@ -86,6 +89,24 @@ class IdaEVolta(unittest.TestCase):
             doc.save(arq)
             do_word = EA.ler(EA.linhas_do_arquivo(arq))
         self.assertEqual(do_word, EA.ler(EA.linhas_do_arquivo(ANTERIOR)))
+
+    def test_le_o_word_que_o_proprio_gerador_faz(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            evo = Path(tmp) / "evo.docx"
+            gerar_docx.gerar_evolucoes(EXEMPLO, evo)
+            leitos, avisos = EA.ler(EA.linhas_do_arquivo(evo))
+        l = EXEMPLO["leitos"][0]
+        # o Word sai com o texto limpo pelo motor (05/12/2026); o leitor devolve esse texto.
+        # A seção é (título, linhas) ou (id, título, linhas): o título e as linhas são sempre os dois últimos
+        secoes = {s[-2]: [x.strip() for x in s[-1]] for s in motor.compute_leito(l, EXEMPLO["meta"])["secoes"]}
+        self.assertEqual(avisos, [])
+        self.assertEqual(leitos["99"]["exame_fisico"], secoes["Exame físico:"])
+        self.assertEqual(leitos["99"]["plano_anterior"], secoes["Plano terapêutico e Condutas:"])
+        self.assertEqual(leitos["99"]["impressao_anterior"], secoes["Impressão / Problemas ativos:"])
+        self.assertEqual(leitos["99"]["laboratorio_anterior"],  # sem a linha CLCR do motor
+                         [x for x in secoes["Laboratório:"] if not x.startswith("CLCR")])
+        for campo in ("nome", "peso_kg", "altura_cm"):  # o peso e a altura passam de um dia para o outro
+            self.assertEqual(leitos["99"].get(campo), l.get(campo), campo)
 
     def test_quebra_de_linha_dentro_do_paragrafo_do_word_separa_as_linhas(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -202,6 +223,27 @@ class BlocosFixos(unittest.TestCase):
                 self.assertEqual(ler(linha)[0]["alergia"], valor)
         self.assertNotIn("alergia", ler("MUC: AAS.")[0])
 
+    def test_alergias_em_lista_embaixo_do_rotulo(self):
+        for itens, valor in ((("- Dipirona", "- AAS;"), "Dipirona; AAS"), (("• Dipirona", "2. AAS"), "Dipirona; AAS"),
+                             (("Dipirona", "AAS"), "Dipirona; AAS"), (("", "- Dipirona"), "Dipirona")):
+            for fim in ("MUC: Losartana.", "Peso: 70 kg", "Dispositivos:"):
+                with self.subTest((itens, fim)):
+                    l, avisos = ler("Alergias:", *itens, fim)
+                    self.assertEqual((l["alergia"], l["antecedentes"], avisos), (valor, [], []))
+
+    def test_a_lista_de_alergias_acaba_na_linha_em_branco_no_peso_ou_no_titulo(self):
+        for corte in ("", "Peso: 70 kg", "Hábitos:"):
+            with self.subTest(corte):
+                l, avisos = ler("Alergias:", "- Dipirona", "- AAS", corte, "Tabagista.")
+                self.assertEqual(l["alergia"], "Dipirona; AAS")
+                self.assertEqual(l["antecedentes"][-1], "Tabagista.")
+                self.assertTrue(any("Tabagista" in a for a in avisos), avisos)
+
+    def test_a_lista_de_alergias_chega_inteira_na_checagem(self):  # com " | ", o "Nega outras" esconde a dipirona
+        l, _ = ler("Alergias:", "- Nega outras", "- Dipirona")
+        _, avisos = motor.build({"leito": "05", "alergia": l["alergia"], "terapias": ["Dipirona 1 g EV 6/6 h"]})
+        self.assertTrue(any("ALERTA: alergia" in a and "dipirona prescrito" in a for a in avisos), avisos)
+
     def test_linha_solta_depois_das_alergias_fica_nos_antecedentes_e_avisa(self):
         l, avisos = ler("Alergias: Nega", "Tabagista.")
         self.assertEqual((l["alergia"], l["antecedentes"]), ("Nega", ["Tabagista."]))
@@ -222,12 +264,44 @@ class BlocosFixos(unittest.TestCase):
         l, _ = ler("AP: HAS. | Peso: 70 kg | Altura: 1,70 m")
         self.assertEqual((l["antecedentes"], l["peso_kg"], l["altura_cm"]), (["AP: HAS."], 70, 170))
 
-    def test_peso_ilegivel_e_texto_a_mais_na_linha_do_peso_viram_aviso(self):
-        for linha, trecho in (("Peso: ? kg", "? kg"), ("Peso: 70 kg, perdeu 10 kg em um mês", "perdeu 10 kg")):
+    def test_peso_ilegivel_vira_aviso(self):
+        for linha, trecho in (("Peso: ? kg", "? kg"), ("Peso: 70 kg | Altura: ilegível", "Altura: ilegível"),
+                              ("Peso: 70 kg | Altura: 1,70 m (estimada)", "estimada")):
             with self.subTest(linha):
                 l, avisos = ler("AP: HAS.", linha)
                 self.assertEqual(l["antecedentes"], ["AP: HAS."])
                 self.assertTrue(any(trecho in a for a in avisos), avisos)
+
+    def test_rotulo_na_linha_do_peso_abre_o_bloco_dele(self):
+        for linha, campos in (
+                ("Peso: 70 kg | Altura: 1,70 m | Alergias: Dipirona", {"alergia": "Dipirona"}),
+                ("Peso: 70 kg | Alergias: Dipirona | AAS | Altura: 1,70 m", {"alergia": "Dipirona | AAS"}),
+                ("Peso: 70 kg // Altura: 170 cm // MUC: AAS. // Alergias: Dipirona",
+                 {"muc": ["MUC: AAS."], "alergia": "Dipirona"}),
+                ("Peso: 70 kg. Altura: 1,70 m. Alergias: Dipirona", {"alergia": "Dipirona"}),
+                ("Peso: 70 kg | Altura: 1,70 m Alergias: Dipirona", {"alergia": "Dipirona"}),
+                ("Altura: 170 cm | Peso: 70 kg | IMC 24 // Alergias: Dipirona", {"alergia": "Dipirona"}),
+                ("Peso: 70 kg | Altura: 170 cm | HMA: febre.", {"historia": ["HMA: febre."]}),
+                ("Peso: 70 kg | Altura: 170 cm | AP: DM2.", {"antecedentes": ["AP: HAS.", "AP: DM2."]})):
+            with self.subTest(linha):
+                l, avisos = ler("AP: HAS.", linha, "Dispositivos:")
+                esperado = {"historia": [], "antecedentes": ["AP: HAS."], "muc": [], "alergia": None,
+                            "peso_kg": 70, "altura_cm": 170, **campos}
+                self.assertEqual({c: l.get(c) for c in esperado}, esperado)
+                self.assertTrue(any("linha do peso" in a for a in avisos), avisos)
+
+    def test_texto_a_mais_na_linha_do_peso_fica_no_bloco_e_avisa(self):
+        for antes, campo in (("AP: HAS.", "antecedentes"), ("HMA: febre.", "historia"), ("MUC: AAS.", "muc")):
+            with self.subTest(antes):
+                l, avisos = ler(antes, "Peso: 70 kg, perdeu 10 kg em um mês")
+                self.assertEqual((l[campo], l["peso_kg"]), ([antes, "perdeu 10 kg em um mês"], 70))
+                self.assertTrue(any("perdeu 10 kg" in a for a in avisos), avisos)
+
+    def test_texto_a_mais_na_linha_do_peso_nao_vira_problema_nem_alergia(self):
+        l, _ = ler("Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:", "1. Sepse",
+                   "Peso: 70 kg, acamado", "Alergias:", "- Dipirona", "Altura: 170 cm, cadeirante")
+        self.assertEqual((l["problemas"], l["alergia"], l["antecedentes"]),
+                         (["Sepse"], "Dipirona", ["acamado", "cadeirante"]))
 
     def test_dois_pesos_diferentes_viram_aviso(self):
         l, avisos = ler("Peso: 70 kg", "Sinais vitais + balanço 24 h:", "Peso: 72 kg")
@@ -338,7 +412,26 @@ class LerAdmissao(unittest.TestCase):
                         "Exame Físico Geral:", "- Pele e mucosas: corado.", titulo="ADMISSÃO UTI 2 - 31/12/25 NOTURNO")
         self.assertEqual((l["documento"], l["data"], l["admissao_uti"]), ("admissão", "31/12/25", "31/12/2025"))
         self.assertEqual((l["historia"], l["exame_fisico"]), (["HPMA: febre."], ["- Pele e mucosas: corado."]))
-        self.assertEqual(avisos, [])
+        self.assertEqual(len(avisos), 1, avisos)
+        self.assertIn("Chegou em ar ambiente.", avisos[0])
+
+    def test_o_que_sai_junto_do_retrato_da_chegada_vira_aviso(self):
+        l, avisos = ler("Admissão (31/12/25): chegou do PS.", "Sonolento, PAM 66 mmHg.", "Febre há 3 dias em casa.",
+                        "HPMA: tosse.", titulo="ADMISSÃO UTI 2 - 31/12/25 NOTURNO")
+        self.assertEqual(l["historia"], ["HPMA: tosse."])
+        self.assertEqual(len(avisos), 1, avisos)
+        self.assertIn("Sonolento, PAM 66 mmHg.", avisos[0])
+        self.assertIn("Febre há 3 dias em casa.", avisos[0])
+        self.assertNotIn("chegou do PS", avisos[0])
+
+    def test_o_admitido_na_vespera_passa_do_primeiro_para_o_segundo_dia(self):
+        leitos, _ = EA.ler(EA.linhas_do_arquivo(ADMISSAO))
+        for data, dia in (("01/01/2026", "D1 UTI"), ("02/01/2026", "D2 UTI")):
+            with self.subTest(data):
+                plantao, avisos = motor.preparar({
+                    "meta": {"data": data, "turno": "diurno"},
+                    "leitos": [{"leito": "98", "admissao_uti": leitos["98"]["admissao_uti"]}]})
+                self.assertEqual((plantao["leitos"][0]["dia_uti"], avisos), (dia, []))
 
     def test_o_dia_de_uti_so_vem_da_admissao(self):
         self.assertNotIn("admissao_uti", ler("HMA: febre.")[0])
