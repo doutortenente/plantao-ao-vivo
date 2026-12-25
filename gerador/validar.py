@@ -24,6 +24,7 @@ Avisos (vão para o "Conferir"):
   - exame complementar sem data; PROFILAXIA com item que não é TEV/LAMG; item ACM fora do bloco ACM;
   - hipóteses ou dispositivos diferentes entre leito e ficha; número do lab da ficha que não está em `laboratorio`;
   - " | " na dieta, no suporte de O2 ou em `outros_balanco`: esse texto fica só na evolução;
+  - suporte de O2 com história (data, saída ou volta do tubo): o campo leva só o suporte atual com os parâmetros;
   - setas na Impressão; plano que não termina em Profilaxias; menos itens de plano que problemas na Impressão;
   - pendências fora de 3 a 7; mais de 3 alertas.
 
@@ -79,6 +80,15 @@ SIGLAS = ("KDIGO", "APACHE", "NIHSS", "RIFLE")
 PALAVRAS_PARECIDAS = {"digo", "apaches", "rifles"}  # português a uma letra de uma sigla
 EXAME_COM_DATA = re.compile(r"\([^)]*\b\d{1,2}/\d{1,2}\b[^)]*\)|\(\s*\?\s*\)")
 
+# história no `sup_o2`: data, saída, volta ou tempo de um suporte. Lido sem acento e em minúsculas; a página de extração
+# usa o mesmo texto de expressão (tests/test_pagina.py compara). "BiPAP 12/08" é pressão, não data
+HISTORIA_DO_SUPORTE = re.compile(
+    r"(?<!bipap )\b(?:0[1-9]|[12]\d|3[01])/(?:0[1-9]|1[0-2])\b|\b(?:hoje|ontem|anteontem|agora)\b|\b\d+ dias?\b"
+    r"|\b(?:auto-?)?extub\w+|\bdecanul\w+|\bre[ -]?(?:[it]ot|[ie]ntub\w+)\b|\b[ie]ntub(?:ar|ou|aram|ei|acao)\b"
+    r"|\bnov[oa] (?:[it]ot|tubo)\b|\b(?:saiu|retirad[oa]|desmamad[oa]|desconectad[oa]) d[aeo]\b"
+    r"|\b(?:voltou|retornou|evoluiu|passou|precisou|necessitou|piorou|falhou|falha|suspens[oa])\b"
+    r"|\b(?:novamente|de novo|desde|previ[oa]|apos)\b", re.A)
+
 FORA_DO_BLOCO = ("avisos", "alertas")  # rodapé e chat: aqui "(revisar)" não faz mal
 # faixas do app calculadoras-uti (FX e VF em docs/index.html): fora delas o app também recusa a conta
 FAIXA = {"kg": (30, 250), "altura_cm": (120, 230), "ampolas": (0.1, 50), "ml": (0, 1000), "ml_h": (0, 999)}
@@ -99,6 +109,14 @@ def _textos(valor):
 def _sem_acento(txt):
     s = unicodedata.normalize("NFD", str(txt).lower())
     return "".join(c for c in s if unicodedata.category(c) != "Mn")
+
+
+def _suporte(leito, L):
+    """Aviso de história no suporte de O2, com o primeiro trecho que a mostra."""
+    sup = unicodedata.normalize("NFC", leito.get("sup_o2") or "")  # uma letra por sinal: a posição serve nos dois textos
+    m = HISTORIA_DO_SUPORTE.search(_sem_acento(sup))
+    return [f"{L}: `sup_o2` com história (\"{sup[m.start():m.end()]}\"): o campo leva só o suporte atual com os "
+            f"parâmetros; a história vai em Evolução / Eventos: {sup[:70]}"] if m else []
 
 
 def _horas_da_folha(leito, L):
@@ -408,6 +426,8 @@ def validar_leito(leito):
         if com_barra:
             avisos.append(f"{L}: `{campo}` com \" | \": o texto sai só na evolução, não na grade da ficha "
                           f"(para sair na ficha, `ficha.infusoes`): {com_barra[0][:70]}")
+
+    avisos += _suporte(leito, L)
 
     dieta = [it for rot, its in (ficha.get("infusoes") or []) if rot.strip().upper() == "DIETA" for it in its]
     if any(TNE.search(it) for it in dieta) and not any(AGUA.search(it) for it in dieta):

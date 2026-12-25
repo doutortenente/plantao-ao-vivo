@@ -77,7 +77,7 @@
             "Dx": {"$ref": "#/$defs/serie", "description": "Glicemia capilar, mg/dl."}
           }
         },
-        "sup_o2": {"type": "string", "description": "Suporte atual com os parâmetros."},
+        "sup_o2": {"type": "string", "description": "Só o suporte atual com os parâmetros, sem história (`docs/BRIEFING.md`, parte 7)."},
         "dieta": {"type": "string", "description": "Tipo, via e vazão."},
         "evacuacao": {"type": "string", "description": "Texto da folha."},
         "ganhos": {"$ref": "#/$defs/itensDoBalanco", "description": "Entradas do balanço."},

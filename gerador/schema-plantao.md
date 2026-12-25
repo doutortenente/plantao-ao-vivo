@@ -112,7 +112,7 @@ Um arquivo por plantão. É o que a leitura das fontes entrega e o que o motor (
 | `vitais.SpO2` | série por hora |  | Saturação, %. |
 | `vitais.TAX` | série por hora |  | Temperatura axilar, ºC. |
 | `vitais.Dx` | série por hora |  | Glicemia capilar, mg/dl. |
-| `sup_o2` | texto |  | Suporte atual com os parâmetros. |
+| `sup_o2` | texto |  | Só o suporte atual com os parâmetros, sem história (`docs/BRIEFING.md`, parte 7). |
 | `dieta` | texto |  | Tipo, via e vazão. |
 | `evacuacao` | texto |  | Texto da folha. |
 | `ganhos` | lista de itens do balanço |  | Entradas do balanço. |

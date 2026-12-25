@@ -136,6 +136,32 @@ class Validar(unittest.TestCase):
             self.assertEqual(len(avisos), 1, avisos)  # um por campo, mesmo com duas linhas
             self.assertIn(f"L99: `{campo}` com \" | \"", avisos[0])
 
+    def test_suporte_com_historia_avisa_e_pede_so_o_atual(self):
+        for sup, trecho in (("extubado 27/12 em VNI, re-IOT 28/12", "extubado"), ("VNI, reintubado", "reintubado"),
+                            ("VM por TOT, re-IOT", "re-IOT"), ("macro 5 L/min, decanulado", "decanulado"),
+                            ("IOT, quase autoextubação", "autoextubação"), ("VNI, optou-se por intubar", "intubar"),
+                            ("cateter 2 L/min, saiu da VM", "saiu da"), ("VM desde 5/1", "desde"),
+                            ("CNAF, voltou para VNI", "voltou"), ("VNI ontem, cateter 2 L/min", "ontem"),
+                            ("cateter 2 L/min, IOT prévia", "prévia"), ("cateter 2 L/min, IOT por 5 dias", "5 dias")):
+            with self.subTest(sup):
+                erros, avisos = com(lambda l, d: l.__setitem__("sup_o2", sup))
+                self.assertEqual(erros, [])
+                self.assertEqual(avisos, [
+                    f"L99: `sup_o2` com história (\"{trecho}\"): o campo leva só o suporte atual com os parâmetros; a "
+                    f"história vai em Evolução / Eventos: {sup}"])
+
+    def test_suporte_atual_com_parametros_passa_sem_aviso(self):
+        casos = json.loads((RAIZ / "tests" / "fixtures" / "suporte-casos.json").read_text(encoding="utf-8"))
+        for caso in casos:
+            with self.subTest(caso["texto"]):
+                self.assertEqual(com(lambda l, d: l.__setitem__("sup_o2", caso["texto"])), ([], []))
+
+    def test_o_contrato_diz_o_que_vai_no_suporte(self):
+        texto = V.contrato.carregar()["$defs"]["leito"]["properties"]["sup_o2"]["description"]
+        self.assertEqual(texto, "Só o suporte atual com os parâmetros, sem história (`docs/BRIEFING.md`, parte 7).")
+        self.assertIn(f"| `sup_o2` | texto |  | {texto} |",
+                      (RAIZ / "gerador" / "schema-plantao.md").read_text(encoding="utf-8"))
+
     def test_item_acm_fora_do_bloco_acm_avisa(self):
         _, avisos = com(lambda l, d: l["ficha"]["sistemas"].append(["CV", ["Tridil 50 mg/250 ml EV em BIC ACM"]]))
         self.assertTrue(any("é ACM (a princípio suspenso): vai no bloco ACM" in a for a in avisos), avisos)
