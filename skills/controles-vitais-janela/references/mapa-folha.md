@@ -1,66 +1,79 @@
-# 🗺️ Mapa da Folha — Beneficência Portuguesa / UTI Adulto
+# Mapa da folha: Beneficência Portuguesa, UTI Adulto
 
-Modelo: `Mod. 0120-01 - G.I.Press`. Cada leito = **2 páginas**.
+Duas páginas por leito. O campo do JSON de cada coluna está no `SKILL.md`, seção Mapa de extração.
 
-## Cabeçalho (identificação)
+## Cabeçalho
 
-- `Pac:` código + NOME. `Idade / Sexo / Bloco:UTI ADULTO 2 / Quarto / Leito`.
-- Tarjas: ALERGIA / DIABÉTICO / CONTATO → puxar p/ contexto (não pro bloco).
-- Data Int. = data de internação. `Data` (manuscrita no topo) = data da folha.
+- `Pac:` código e nome; `Idade`, `Sexo`, `Bloco: UTI ADULTO 2`, `Quarto`, `Leito`.
+- `Data Int.`: data da internação. `Data`, manuscrita no topo: data da folha.
+- Tarjas ALERGIA, DIABÉTICO e CONTATO: a alergia se confere com o campo `alergia` do leito.
 
-## PÁGINA 1 — "PLANEJAMENTO ASSISTENCIAL TERAPIA INTENSIVA ADULTO"
+## Página 1: sinais vitais
 
-Grade horária: linhas pares vazias, ímpares preenchidas (q2h): 7,9,11,13,15,17 // 19,21,23,1,3,5.
+Grade por hora, com aferição a cada 2 h: 07, 09, 11, 13, 15 e 17 h no diurno; 19, 21, 23, 01, 03 e 05 h no noturno.
+Folha preenchida nas horas pares usa as horas pares na chave.
 
-Colunas (esquerda → direita):
+Colunas, da esquerda para a direita:
 
-1. **Hora**
-2. **T** (temperatura, °C)
-3. **FR** (rpm)
-4. **FC** (bpm)
-5. **Pressão Arterial** — `:00h` e `:30h`, formato `Sist/Diast (Méd)`
-6. **Glicemia mg/dl** (células às vezes destacadas em amarelo = pico)
-7. **Saturação Arterial** (SpO2 %)
-8. **Dor (escala)** · **PVC** · **RASS** (quase sempre em branco)
-9. **Suporte Ventilatório**: Cateter O2 (lit/min) · Nebulização · Modalidade · Peep · FiO2
-    - "AA" = ar ambiente. "1L"/"2L" = cateter nasal. Transcrever literal o resto.
+1. Hora
+2. T (ºC)
+3. FR (rpm)
+4. FC (bpm)
+5. Pressão arterial em `:00h` e `:30h`, na forma `Sist/Diast (Méd)`
+6. Glicemia (mg/dl); o amarelo destaca o pico
+7. Saturação arterial (%)
+8. Dor, PVC e RASS, quase sempre em branco
+9. Suporte ventilatório: Cateter O2 (L/min), Nebulização, Modalidade, Peep, FiO2. "AA" é ar ambiente; "1L" e "2L",
+   cateter nasal
 
-⚠ ARMADILHAS:
+O carimbo e a assinatura da enfermagem cruzam as linhas: leia o número da célula, por baixo deles.
 
-- **FR×FC invertem** na caligrafia. Desambiguar: 60–140 → FC; 8–35 → FR.
-- **PAM (Méd)** entre parênteses é o valor confiável. Em conflito, ancorar nela.
-- Sist/Diast às vezes ilegível → `?`, mas manter PAM se legível.
-- Carimbos de enfermagem cortam linhas → não confundir assinatura com dado.
+## Página 2: ganhos e perdas
 
-## PÁGINA 2 — "Controle de dor / Ganhos / Perdas"
+O "Controle de dor", no topo, costuma vir vazio.
 
-Topo (Controle de dor) geralmente vazio → ignorar salvo registro.
+**Ganhos** (as colunas mudam por leito: leia o cabeçalho manuscrito)
 
-Bloco **GANHOS** (colunas variam por leito, ler o cabeçalho manuscrito):
+- Nutrição: VO, Dieta, SNE, Água, Med
+- Endovenoso (bomba de infusão): rótulos à mão (NORA, HC, nome da droga)
+- Infus. Rápida
+- Dil.: volume de diluição, pela legenda impressa: + 10 ml, O 20 ml, * 50 ml, △ 100 ml, ▲ 250 ml
 
-- Nutrição: VO / Dieta / SNE / Água / Med
-- Endovenoso (bomba de infusão): rótulos manuscritos (ex.: NORA, droga, HC) → BIC
-- Infus. Rápida · Dil. (legenda: +10 / O20 / *50 / △100 / ▲250)
+**Perdas**
 
-Bloco **PERDAS**:
+- Diurese, SNG/SNE, Evacuação, Resíduo Gástrico, Dreno/SVD
+- A última célula da Diurese é uma célula como as outras; o total fica no rodapé
 
-- Diurese · SNG/SNE · Evacuação · Resíduo Gástrico · Dreno/SVD
+**Rodapés** (`conferencia_enfermagem`)
 
-**RODAPÉS (só conferência — a conta é a soma das células, docs/BRIEFING.md §4):**
+| Rodapé | Campo |
+|---|---|
+| `Ganhos 6h-18h` e `Ganhos 19h-6h`; `Ganhos hídrico 24h` | `ganhos` |
+| `Perdas 6h-18h` e `Perdas 19h-6h` | `perdas` |
+| `D:` | `diurese` |
+| `Balanço 6h-18h` e `Balanço 19h-6h`; `BH:` | `bh` |
 
-- `Ganhos 6h-18h` / `Perdas 6h-18h` / `Balanço 6h-18h`
-- `Ganhos 19h-6h` / `Perdas 19h-6h` / `Balanço 19h-6h`
-- `Ganhos hídrico 24h:` → `D:` (diurese 24h) e `BH:` (balanço 24h)
+Janela de 24 h: o rodapé de 24 h. Recorte ou folha parcial: o do turno transcrito. Total que a folha não traz fica fora
+do campo.
 
-DERIVAÇÕES:
+**Evacuação** (legenda impressa): P pastosa, L líquida, E endurecida, ME melena, SC sangue e coágulos; + pequena,
+++ média, +++ grande.
 
-- **Ingesta (janela)** = soma das CÉLULAS de ganho da(s) janela(s). Célula ilegível → `?` e aviso no Conferir.
-- **Diurese** = soma das CÉLULAS da coluna Diurese (a última célula não é o total). `D:` do rodapé só confere.
-- **BH** = Σ ganhos − Σ perdas pelas células (motor `gerador/motor/evolucao.py`). `BH:` do rodapé só confere; divergência
-  vai para o Conferir, nunca para o bloco.
-- **Evacuação** = nº de episódios + qualidade (P/L/E/ME/SC) + quantidade (+/++/+++).
-- **Resíduo gástrico / Dreno** → linha extra se houver valor.
+## Faixa de releitura
 
-## Legenda de evacuação (rodapé impresso)
+Valor fora da faixa pede nova leitura na imagem ampliada. Se a célula diz isso mesmo, o valor fica e a dúvida vai para
+`avisos`.
 
-P=Pastosa · L=Líquidas · E=Endurecidas · ME=Melena · SC=Sangue/coágulos. Quantidade: + Pequena · ++ Média · +++ Grande.
+| Sinal | Faixa |
+|---|---|
+| PAS | 50 a 260 mmHg |
+| PAM | 30 a 200 mmHg, entre a diastólica e a sistólica da mesma célula |
+| FC | 20 a 250 bpm |
+| FR | 4 a 80 rpm |
+| SpO2 | 50 a 100 % |
+| TAX | 30 a 43 ºC |
+| Dx | 20 a 800 mg/dl |
+| Diurese da janela | 0 a 5.000 ml |
+| BH da janela | -5.000 a +5.000 ml |
+
+Letra no meio do número ("12O"): releia; sem certeza, `"?"`.
