@@ -283,6 +283,15 @@ class Bloco(unittest.TestCase):
             with self.subTest(sup):
                 self.assertEqual((M.suporte.eh_vm(sup), M.suporte.linha_propria(sup)), (caso["vm"], caso["linha_propria"]))
 
+    def test_duvida_ou_verbo_negado_nao_muda_a_situacao(self):  # o outro lado das formas novas da lista
+        for sup in ("IOT 28/12? extubado 30/12, cateter 2 L/min", "IOT 28/12 (?) extubado 30/12, cateter 2 L/min",
+                    "extubado 27/12 em cateter, não tendo que reintubar",
+                    "extubado 27/12 em VNI, optou-se, então, por não reintubar",
+                    "extubado 27/12 em VNI, optou-se, se piora, por reintubar",
+                    "extubado 27/12 em cateter, necessidade de reintubar se piora"):
+            with self.subTest(sup):
+                self.assertFalse(M.suporte.eh_vm(sup))
+
     def test_so_ar_ambiente_sai_aa(self):
         for sup in ("Ar ambiente", "ar ambiente.", "em ar ambiente", "AA", "ventilação espontânea em ar ambiente",
                     "ventilando espontaneamente em ar ambiente (AA)", "respirando em AA"):

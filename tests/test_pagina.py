@@ -170,11 +170,15 @@ class Pagina(unittest.TestCase):
                 self.assertEqual("SpO2: 96 - 96 %" in bloco, caso["linha_propria"])
                 sem_spo2 = self.bloco(f"suporte_{i}_sem_spo2")  # sem o parêntese do SpO2, o suporte vai na linha dele
                 self.assertEqual([linha[:8] for linha in sem_spo2].count("Sup O2: "), 1)
-                self.assertNotIn("com história", self.pendencias(f"suporte_{i}"))
+                avisos = validar._suporte({"sup_o2": sup}, "L07")
+                self.assertEqual(len(avisos), int("historia" in caso or "plano" in caso))
+                self.assertEqual([p for p in self.pendencias(f"suporte_{i}").split("\n") if "`sup_o2`" in p],
+                                 [a.replace("L07: ", "") for a in avisos])
 
     def test_suporte_com_historia_mostra_o_aviso_do_validador(self):
         self.assertEqual(self.saida["historia"].replace("\\/", "/"), validar.HISTORIA_DO_SUPORTE.pattern)
         self.assertEqual(self.saida["pressao"].replace("\\/", "/"), validar.PRESSAO_DO_SUPORTE.pattern)
+        self.assertEqual(self.saida["plano"].replace("\\/", "/"), validar.PLANO_DO_SUPORTE.pattern)
         for i in range(4):
             leito = json.loads(self.saida[f"suporte_historia_{i}"]["json"])["leitos"][0]
             with self.subTest(leito["sup_o2"]):

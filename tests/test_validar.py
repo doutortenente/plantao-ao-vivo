@@ -19,6 +19,17 @@ def com(mudar):
     return V.validar(dados)
 
 
+def aviso_da_lista(caso):
+    """O aviso que o caso de tests/fixtures/suporte-casos.json pede: `historia` ou `plano` trazem o trecho citado."""
+    if "historia" in caso:
+        return [f"L99: `sup_o2` com história (\"{caso['historia']}\"): o campo leva só o suporte atual com os parâmetros; a "
+                f"história vai em Evolução / Eventos: {caso['texto']}"]
+    if "plano" in caso:
+        return [f"L99: `sup_o2` com plano ou negação de tubo (\"{caso['plano']}\"): o campo leva só o suporte atual com os "
+                f"parâmetros; o plano vai no Plano: {caso['texto']}"]
+    return []
+
+
 class Validar(unittest.TestCase):
     def test_exemplo_passa_limpo(self):
         self.assertEqual(V.validar(EXEMPLO), ([], []))
@@ -140,7 +151,7 @@ class Validar(unittest.TestCase):
         for sup, trecho in (("extubado 27/12 em VNI, re-IOT 28/12", "extubado"), ("VNI, reintubado", "reintubado"),
                             ("VM por TOT, re-IOT", "re-IOT"), ("macro 5 L/min, decanulado", "decanulado"),
                             ("IOT, quase autoextubação", "autoextubação"), ("VNI, optou-se por intubar", "intubar"),
-                            ("cateter 2 L/min, saiu da VM", "saiu da"), ("VM desde 5/1", "desde"),
+                            ("cateter 2 L/min, saiu da VM", "saiu da"), ("VNI, intubamos", "intubamos"), ("VM desde 5/1", "desde"),
                             ("CNAF, voltou para VNI", "voltou"), ("VNI ontem, cateter 2 L/min", "ontem"),
                             ("cateter 2 L/min, IOT prévia", "prévia"), ("VNI desde 14/08", "desde"), ("VNI em 14/08", "14/08"),
                             ("VNI 14/08 a 16/08", "16/08"), ("PSV 10, 14/08", "14/08"), ("cateter 2 L/min, IOT por 5 dias", "5 dias")):
@@ -151,11 +162,20 @@ class Validar(unittest.TestCase):
                     f"L99: `sup_o2` com história (\"{trecho}\"): o campo leva só o suporte atual com os parâmetros; a "
                     f"história vai em Evolução / Eventos: {sup}"])
 
-    def test_suporte_atual_com_parametros_passa_sem_aviso(self):
+    def test_lista_do_suporte_so_avisa_a_historia_e_o_plano(self):
         casos = json.loads((RAIZ / "tests" / "fixtures" / "suporte-casos.json").read_text(encoding="utf-8"))
         for caso in casos:
             with self.subTest(caso["texto"]):
-                self.assertEqual(com(lambda l, d: l.__setitem__("sup_o2", caso["texto"])), ([], []))
+                erros, avisos = com(lambda l, d: l.__setitem__("sup_o2", caso["texto"]))
+                ilegivel = [f"L99: \"?\" em `sup_o2`: {caso['texto']}"] if "?" in caso["texto"] else []
+                self.assertEqual((erros, avisos), ([], ilegivel + aviso_da_lista(caso)))
+
+    def test_tubo_em_uso_nao_e_plano(self):
+        for sup in ("não colaborativo em IOT", "sem sedação em IOT", "se adapta bem à VM", "paciente se mantém em VM",
+                    "segue se adaptando à VM", "VM se adaptando bem", "VNI se necessário durante o dia, VM à noite",
+                    "ventilação mecânica não invasiva se necessário"):
+            with self.subTest(sup):
+                self.assertEqual(com(lambda l, d: l.__setitem__("sup_o2", sup)), ([], []))
 
     def test_o_contrato_diz_o_que_vai_no_suporte(self):
         texto = V.contrato.carregar()["$defs"]["leito"]["properties"]["sup_o2"]["description"]

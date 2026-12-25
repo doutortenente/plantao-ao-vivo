@@ -178,6 +178,7 @@ const SEM_CHROMIUM = 77;  // código de saída só para o navegador que não abr
   const out = await page.evaluate(([cenarios, textos]) => {
     const X = window.__extracao;
     const saida = { limiares: X.LIMIARES, canon: X.CANON, historia: X.SUP_HISTORIA.source, pressao: X.SUP_PRESSAO.source,
+      plano: X.SUP_PLANO && X.SUP_PLANO.source,
       suporte: textos.map((t) => [X.supEhVM(t), X.supLinhaPropria(t)]) };
     for (const [nome, [paginas, janela]] of Object.entries(cenarios)) {
       X.S.pages = paginas.map((p, i) => Object.assign({ id: i + 1 }, p));

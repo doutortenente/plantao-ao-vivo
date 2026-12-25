@@ -35,8 +35,8 @@ Cada página lida gasta o limite de uso do Claude de quem usa.
 3. A página monta o JSON do leito e escreve o bloco a partir dele, com as contas do motor
    (`gerador/motor/evolucao.py`):
    - janela do título, balanço, suporte de O2 e tipo da gasometria: `docs/BRIEFING.md`, partes 7 e 8 e "Leitura";
-   - vão para as pendências o suporte que mudou na janela, o que traz história (o aviso do `gerador/validar.py`), o que só
-     tem a modalidade ou a PEEP e a gasometria sem tipo na folha que sai venosa ou sem pO2;
+   - vão para as pendências o suporte que mudou na janela, o que traz história, plano ou negação de tubo (os avisos do
+     `gerador/validar.py`), o que só tem a modalidade ou a PEEP e a gasometria sem tipo na folha que sai venosa ou sem pO2;
    - volume em linha sem hora legível entra no total das 24 h; sinal vital sem hora vai para as
      pendências e, nas 24 h, conta nos flags críticos com a marca "hora ilegível";
    - o rótulo da coluna Endovenoso vai para as pendências, para conferir a droga da bomba;
@@ -70,9 +70,15 @@ Quem monta o plantão completa:
 
 `tests/test_pagina.py` abre a página no Chromium com leituras simuladas (`tests/pagina/teste_pagina.js`) e compara o
 bloco com o do motor, linha a linha, e os limiares e o dicionário do balanço com os do código. O suporte de O2 segue a
-lista `tests/fixtures/suporte-casos.json`, que o motor também cumpre: forma nova de suporte entra nela. Fora da lista, a
-página reconhece menos negações que o motor; texto com história sai inteiro em `Sup O2:`, com o aviso, e o motor pode
-pô-lo no parêntese do SpO2. Precisa de node, playwright e Chromium; sem eles, é pulado. Página com erro reprova.
+lista `tests/fixtures/suporte-casos.json`, que o motor também cumpre: forma nova de suporte entra nela. Fora da lista,
+três formas ainda dão resultado diferente:
+
+- texto com história: a página julga a VM pelo tubo citado e escreve tudo em `Sup O2:`, com o aviso; o motor segue a
+  ordem dos fatos e pode pôr o texto no parêntese do SpO2;
+- "desmame de VM" ao lado do cateter, sem mais nada: VM na página, cateter no motor;
+- "ventilação não invasiva sem IOT", sem vírgula: VNI na página, VM no motor, com o aviso.
+
+O teste precisa de node, playwright e Chromium; sem eles, é pulado. Página com erro reprova.
 
 ```
 python3 -m unittest discover -s tests -p test_pagina.py

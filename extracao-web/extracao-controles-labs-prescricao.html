@@ -687,23 +687,49 @@ function numeros(serie){ return valores(serie).filter(function(v){ return typeof
 /* Suporte de O2 atual, como gerador/motor/suporte.py: os casos de tests/fixtures/suporte-casos.json dão o mesmo nos dois.
    As expressões leem o texto sem acento e em minúsculas. */
 var SUP_ESPONTANEA = /\b(?:ventila|respira)\w*\s+espontane\w*/g;
-var SUP_AUSENTE = /\b(?:sem\s+(?:(?:indicacao|criterios?|necessidade)\s+(?:de|para)\s+)?|risco\s+de\s+)(?:nova\s+)?(?:vmi?|vni|vmni|bipap|cpap|cnaf|[it]ot|ventilacao\s+mecanica)\b/g;
-var SUP_TUBO = /\bvmi?\b|\b[it]ot\b|\b[ie]ntubad[oa]\b|\btubo\s+orotraqueal\b/;
+var SUP_SEM_VNI = /\bsem\s+(?:(?:indicacao|criterios?|necessidade)\s+(?:de|para)\s+)?(?:nova\s+)?(?:vni|vmni|bipap|cpap|cnaf)\b/g;
+var SUP_TUBO = /\bvmi?\b|\b[it]ot\b|\b(?:re[\s-]?)?[ie]ntub(?:ad[oa]|ou|amos|aram|ei)\b|\btubo\s+orotraqueal\b/;
+/* "tendo que reintubar", "optou-se, então, por reintubar": o infinitivo é tubo com a ação feita antes */
+var SUP_FEZ_INTUBAR = /(?<!\bnao )(?<!\bnao se )(?<!\bse )(?<!\bse for )(?<!\bcaso )(?<!\bquando )(?<!\bnao foi )(?<!\bnao e )\b(?:precis(?:ou|ando|aram)|necessit(?:ou|ando|aram)|opt(?:ou|ad[oa]|amos|ei)|decid(?:iu|id[oa]|imos|i)|necessari[oa]|(?:houve|com)\s+necessidade|(?<=[,;.] )necessidade|foi\s+preciso|t(?:eve|ive|ivemos|endo)\s+(?:de|que))\b(?:-se)?(?:,(?:\s+(?!(?:nao|sem|se|caso|quando)\b)\w+){1,3},)?(?:\s+(?!(?:nao|sem|antes|evitar|adiar|aguardar|pensar|considerar|discutir|avaliar)\b)\w+){0,2}\s+(?:re[\s-]?)?[ie]ntubar\b/;
 var SUP_NAO_INVASIVA = /\b(?:vni|vmni|bipap|cpap)\b|nao[\s-]+invasiva/;
 var SUP_MODALIDADE = /\b(?:pcv|vcv|psv|simv|aprv|prvc)\b/;
+/* o ventilador que veio no lugar da VNI: na TQT, com o verbo e o destino ou, menos na PSV, que a VNI também usa, com o
+   advérbio ou a data */
+var SUP_TROCA_DA_VNI = /(?:[,;.]\s|\be\s)[^,;.]*\btqt,?\s+(?:em\s+|com\s+)?$|\b(?:passou|passad[oa]|evolu\w+|convert\w+|trocad[oa]|piorou)\b[^,;.]*\b(?:para|pra|p\/|por|necessidade\s+de)\s*(?:o\s+|modo\s+)?$|\b(?:convert\w+\s+em|passou\s+a)\s+$/;
+var SUP_NO_LUGAR_DA_VNI = /(?:[,;.]\s|\be\s)[^,;.]*\b(?:agora|atualmente|no\s+momento|hoje|ontem|\d\d\/\d\d)|\b(?:agora|atualmente|no\s+momento|hoje)\s+(?:em\s+|com\s+)?$/;
+var SUP_DESDE = /^[^,;.]*\bdesde\s+(?:\d\d\/\d\d|hoje|ontem|anteontem)/;
 var SUP_ALTO_FLUXO = /\b(?:cnaf|caf|hfnc)\b|alto[\s-]*fluxo/;
 var SUP_AA = /\b(?:ar\s+ambiente|aa)\b/;
-/* texto com história: as expressões são as do validador (gerador/validar.py, HISTORIA_DO_SUPORTE e PRESSAO_DO_SUPORTE) */
-var SUP_PRESSAO = /\b((?:vni|vmni|bipap|cpap|ipap|epap|psv?)\b(?:[ :=\/+-]|\b(?:com|de|ipap|epap|psv?|pressao|pressoes|fio2)\b|\b\d+ ?%)*)\b\d\d\/\d\d\b/g;
-var SUP_HISTORIA = /\b(?:0[1-9]|[12]\d|3[01])\/(?:0[1-9]|1[0-2])\b|\b(?:hoje|ontem|anteontem|agora)\b|\b\d+ dias?\b|\b(?:auto-?)?extub\w+|\bdecanul\w+|\bre[ -]?(?:[it]ot|[ie]ntub\w+)\b|\b[ie]ntub(?:ar|ou|aram|ei|acao)\b|\bnov[oa] (?:[it]ot|tubo)\b|\b(?:saiu|retirad[oa]|desmamad[oa]|desconectad[oa]) d[aeo]\b|\b(?:voltou|retornou|evoluiu|passou|precisou|necessitou|piorou|falhou|falha|suspens[oa])\b|\b(?:novamente|de novo|desde|previ[oa]|apos)\b/;
+var SUP_SEM_TUBO = /\b(?:ar\s+ambiente|aa|cateter|cn|oculos|o2\s+nasal|tenda|mascara|venturi|macro\w*|vni|vmni|bipap|cpap|cnaf|caf|hfnc)\b|alto[\s-]*fluxo|nao[\s-]+invasiva/;
+/* texto com história, plano ou negação de tubo: as expressões são as do validador (gerador/validar.py,
+   HISTORIA_DO_SUPORTE, PRESSAO_DO_SUPORTE e PLANO_DO_SUPORTE) */
+var SUP_PRESSAO = /\b((?:vni|vmni|bipap|cpap|ipap|epap|psv?|pc)\b(?:[ :=\/+(-]|\b(?:com|de|ipap|epap|peep|psv?|pc|pressao|pressoes|fio2)\b|\b\d+ ?%)*)\b\d\d\/\d\d\b/g;
+var SUP_HISTORIA = /\b(?:0[1-9]|[12]\d|3[01])\/(?:0[1-9]|1[0-2])\b|\b(?:hoje|ontem|anteontem|agora)\b|\b\d+ dias?\b|\b(?:auto-?)?extub\w+|\bdecanul\w+|\bre[ -]?(?:[it]ot|[ie]ntub\w+)\b|\b[ie]ntub(?:ar|ou|amos|aram|ei|acao)\b|\bnov[oa] (?:[it]ot|tubo)\b|\b(?:saiu|retirad[oa]|desmamad[oa]|desconectad[oa]) d[aeo]\b|\b(?:voltou|retornou|evoluiu|passou|precisou|necessitou|piorou|falhou|falha|suspens[oa])\b|\b(?:novamente|de novo|desde|previ[oa]|apos)\b/;
+var SUP_PLANO = /(?:\b(?:nao (?:(?:necessit|precis|requer|tem|ha|foi|sera|esta mais|mais)\w* )?(?:(?:indicacao|necessidade) )?|sem (?:(?:indicacao|criterios?|necessidade) )?|quase |(?:risco|iminencia|possibilidade|previsao|criterios?|possivel|provavel|eventual) |limiar (?:(?:muito )?baixo )?|(?:avaliar|considerar|discutir|evitar|programar) (?:a )?(?:necessidade )?)|(?<!-)(?<!paciente )(?<!pcte )(?<!pct )\b(?:se|caso)(?! (?:\w+ndo|fez|mant(?:em|eve|iveram)|sent(?:e|em|iu|iram)|(?:adapt|apresent|acopl|sincroniz|encontr|mostr|agit|comport)(?:am?|ou|aram)|benefici(?:am?|ou|aram)(?! de\b))\b(?: (?!\w*[aei]r\b)\w+)* (?:re[ -]?)?(?:[it]ot|[ie]ntub(?:ad[oa]|acao|ou|amos|aram|ei)|vmi?|ventilador|ventilacao mecanica(?! nao)|tubo orotraqueal)\b) \w+(?:(?: \w+){0,2},?|(?: \w+){3}) (?:(?:ao?|n[ao]) )?)(?:de |em |com |para )?(?:nova )?(?:re[ -]?)?(?:[it]ot|[ie]ntub(?:ad[oa]|acao|ou|amos|aram|ei)|vmi?|ventilador|ventilacao mecanica(?! nao)|tubo orotraqueal)\b|\b(?:re[ -]?)?(?:[it]ot|[ie]ntub(?:ad[oa]|acao|ou|amos|aram|ei)|vmi?|ventilador|ventilacao mecanica(?! nao)|tubo orotraqueal)\b (?<!-)(?<!paciente )(?<!pcte )(?<!pct )\b(?:se|caso) (?!(?:\w+ndo|fez|mant(?:em|eve|iveram)|sent(?:e|em|iu|iram)|(?:adapt|apresent|acopl|sincroniz|encontr|mostr|agit|comport)(?:am?|ou|aram)|benefici(?:am?|ou|aram)(?! de\b))\b|tre\b|[^,;.]*extub)\w+/;
 
 function semAcento(t){ return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
-function supEmUso(sup){ return semAcento(sup).replace(SUP_ESPONTANEA, " ").replace(SUP_AUSENTE, " "); }
+/* sem o tubo que não foi posto; "IOT se piora" só é plano depois do suporte sem tubo, como no motor */
+function supEmUso(sup){
+  return semAcento(sup).replace(SUP_ESPONTANEA, " ").replace(SUP_SEM_VNI, " ").replace(new RegExp(SUP_PLANO.source, "g"), function(m){
+    var antes = arguments[arguments.length - 1].slice(0, arguments[arguments.length - 2]);
+    return /^(?:re[ -]?)?(?:[it]ot|[ie]ntub|vmi?|ventila|tubo)/.test(m) && !SUP_SEM_TUBO.test(antes) ? m : " ";
+  });
+}
+/* ventilador ou modalidade que substituiu a VNI citada antes */
+function supVniTrocada(t){
+  return Array.from(t.matchAll(new RegExp(SUP_MODALIDADE.source + "|\\bventilador\\b", "g"))).some(function(m){
+    var vni = Array.from(t.slice(0, m.index).matchAll(new RegExp(SUP_NAO_INVASIVA.source, "g"))).pop();
+    if (!vni) return false;
+    var entre = t.slice(vni.index + vni[0].length, m.index);
+    if (SUP_TROCA_DA_VNI.test(entre)) return true;
+    return m[0] !== "psv" && (SUP_NO_LUGAR_DA_VNI.test(entre) || (/[,;.]\s|\be\s/.test(entre) && SUP_DESDE.test(t.slice(m.index + m[0].length))));
+  });
+}
 /* ventilação mecânica invasiva: pelo nome, pela via (IOT, TOT) ou pela modalidade, que a VNI também usa */
 function supEhVM(sup){
   var t = supEmUso(sup);
-  if (SUP_TUBO.test(t)) return true;
-  if (SUP_NAO_INVASIVA.test(t)) return false;
+  if (SUP_TUBO.test(t) || SUP_FEZ_INTUBAR.test(t)) return true;
+  if (SUP_NAO_INVASIVA.test(t)) return supVniTrocada(t);
   return SUP_MODALIDADE.test(t) || (/ventila/.test(t) && !SUP_AA.test(t));
 }
 /* linha própria depois do Dx; ar ambiente, cateter e máscara ficam entre parênteses no SpO2 */
@@ -716,10 +742,13 @@ function supEscrito(sup){
   var t = semAcento(sup), resto = t.replace(SUP_ESPONTANEA, "").replace(/\b(?:ar\s+ambiente|aa)\b|\b(?:ventila|respira)\w*|\bem\b|[\s.,;()]/g, "");
   return !resto && SUP_AA.test(t) ? "AA" : sup;
 }
-/* o aviso do validador para o texto com história; null para o suporte atual */
-function supHistoria(sup){
-  var nfc = String(sup || "").normalize("NFC"), m = SUP_HISTORIA.exec(semAcento(nfc).replace(SUP_PRESSAO, "$1     "));
-  return m && "`sup_o2` com história (\"" + nfc.substr(m.index, m[0].length) + "\"): o campo leva só o suporte atual com os parâmetros; a história vai em Evolução / Eventos: " + nfc.slice(0, 70);
+function supHistoria(sup){ return SUP_HISTORIA.exec(supLido(sup)); }
+/* uma letra por sinal, com o par de pressão em branco: a posição do trecho serve no texto escrito */
+function supLido(sup){ return semAcento(String(sup || "").normalize("NFC")).replace(SUP_PRESSAO, "$1     "); }
+/* o aviso do validador para o texto com história ou, sem ela, com plano ou negação de tubo; null para o suporte atual */
+function supAviso(sup){
+  var nfc = String(sup || "").normalize("NFC"), historia = supHistoria(sup), m = historia || SUP_PLANO.exec(supLido(sup));
+  return m && "`sup_o2` com " + (historia ? "história" : "plano ou negação de tubo") + " (\"" + nfc.substr(m.index, m[0].length) + "\"): o campo leva só o suporte atual com os parâmetros; " + (historia ? "a história vai em Evolução / Eventos: " : "o plano vai no Plano: ") + nfc.slice(0, 70);
 }
 
 function linhasVitais(vitais, sup){
@@ -1024,9 +1053,10 @@ function buildBed(P, jan, janTxt, ref){
     .filter(function(t, i, lidos){ return !i || lidos[i - 1].toLowerCase() !== t.toLowerCase(); }), sup = supLidos[supLidos.length - 1];
   if (sups.indexOf("?") !== -1) pend.push("Suporte de O2 com leitura ilegível: conferir o atual na folha.");
   if (supLidos.length > 1) pend.push("Suporte de O2 mudou na janela (" + supLidos.join(" => ") + "): no bloco vai o último.");
-  var historia = supHistoria(sup), supTxt = supEmUso(sup);
-  if (historia) pend.push(historia);
-  else if (supEhVM(sup) && !SUP_TUBO.test(supTxt) && !/ventila|\btqt\b/.test(supTxt)){
+  var aviso = supAviso(sup), supTxt = supEmUso(sup);
+  if (aviso) pend.push(aviso);
+  if (supHistoria(sup)) supTxt = "";  /* com história, só o aviso */
+  if (supTxt && supEhVM(sup) && !SUP_TUBO.test(supTxt) && !/ventila|\btqt\b/.test(supTxt)){
     pend.push("Suporte \"" + sup + "\" saiu como VM pela modalidade: conferir se é VM ou VNI.");
   } else if (sup && !supLinhaPropria(sup) && /\bpeep\b/.test(supTxt)){  /* só a pressão: o motor precisa do nome */
     pend.push("Suporte \"" + sup + "\" saiu como VM pela PEEP: conferir se é VM ou VNI.");
@@ -1206,7 +1236,7 @@ function plantaoJSON(R){
   if (avisos.length && leitos.length) leitos[0].avisos = avisos.concat(leitos[0].avisos);
   return {meta: meta, leitos: leitos};
 }
-window.__extracao = {S: S, SUP_HISTORIA: SUP_HISTORIA, SUP_PRESSAO: SUP_PRESSAO, supEhVM: supEhVM, supLinhaPropria: supLinhaPropria, LIMIARES: LIMIARES, CANON: CANON, assemble: assemble, plantaoJSON: plantaoJSON, jsonOrdenado: jsonOrdenado};  /* para o teste da página */
+window.__extracao = {S: S, SUP_HISTORIA: SUP_HISTORIA, SUP_PRESSAO: SUP_PRESSAO, SUP_PLANO: SUP_PLANO, supEhVM: supEhVM, supLinhaPropria: supLinhaPropria, LIMIARES: LIMIARES, CANON: CANON, assemble: assemble, plantaoJSON: plantaoJSON, jsonOrdenado: jsonOrdenado};  /* para o teste da página */
 
 /* --------------------------------------------------------------- saída */
 function assembleAndRender(){

@@ -25,6 +25,7 @@ Avisos (vão para o "Conferir"):
   - hipóteses ou dispositivos diferentes entre leito e ficha; número do lab da ficha que não está em `laboratorio`;
   - " | " na dieta, no suporte de O2 ou em `outros_balanco`: esse texto fica só na evolução;
   - suporte de O2 com história (data, saída ou volta do tubo): o campo leva só o suporte atual com os parâmetros;
+  - suporte de O2 com plano ou negação de tubo ("se piora, IOT", "não necessita de IOT"): o plano vai no Plano;
   - setas na Impressão; plano que não termina em Profilaxias; menos itens de plano que problemas na Impressão;
   - pendências fora de 3 a 7; mais de 3 alertas.
 
@@ -81,18 +82,34 @@ PALAVRAS_PARECIDAS = {"digo", "apaches", "rifles"}  # português a uma letra de 
 EXAME_COM_DATA = re.compile(r"\([^)]*\b\d{1,2}/\d{1,2}\b[^)]*\)|\(\s*\?\s*\)")
 
 # história no `sup_o2`: data, saída, volta ou tempo de um suporte. Lido sem acento e em minúsculas; a página de extração
-# usa o mesmo texto das duas expressões (tests/test_pagina.py compara)
+# usa o mesmo texto das três expressões (tests/test_pagina.py compara)
 HISTORIA_DO_SUPORTE = re.compile(
     r"\b(?:0[1-9]|[12]\d|3[01])/(?:0[1-9]|1[0-2])\b|\b(?:hoje|ontem|anteontem|agora)\b|\b\d+ dias?\b"
-    r"|\b(?:auto-?)?extub\w+|\bdecanul\w+|\bre[ -]?(?:[it]ot|[ie]ntub\w+)\b|\b[ie]ntub(?:ar|ou|aram|ei|acao)\b"
+    r"|\b(?:auto-?)?extub\w+|\bdecanul\w+|\bre[ -]?(?:[it]ot|[ie]ntub\w+)\b|\b[ie]ntub(?:ar|ou|amos|aram|ei|acao)\b"
     r"|\bnov[oa] (?:[it]ot|tubo)\b|\b(?:saiu|retirad[oa]|desmamad[oa]|desconectad[oa]) d[aeo]\b"
     r"|\b(?:voltou|retornou|evoluiu|passou|precisou|necessitou|piorou|falhou|falha|suspens[oa])\b"
     r"|\b(?:novamente|de novo|desde|previ[oa]|apos)\b", re.A)
-# o par depois do nome da ventilação ou da pressão é IPAP/EPAP, não data: "BiPAP 14/08", "CPAP 10, PS 12/10". Entre os dois
-# cabem só outros parâmetros: em "VNI em 14/08" é data
+# o par depois do nome da ventilação ou da pressão é IPAP/EPAP, não data: "BiPAP 14/08", "PS/PEEP 10/08", "BiPAP (14/08)". Entre
+# os dois cabem só outros parâmetros: em "VNI em 14/08" é data
 PRESSAO_DO_SUPORTE = re.compile(
-    r"\b((?:vni|vmni|bipap|cpap|ipap|epap|psv?)\b(?:[ :=/+-]|\b(?:com|de|ipap|epap|psv?|pressao|pressoes|fio2)\b|\b\d+ ?%)*)"
+    r"\b((?:vni|vmni|bipap|cpap|ipap|epap|psv?|pc)\b(?:[ :=/+(-]|\b(?:com|de|ipap|epap|peep|psv?|pc|pressao|pressoes|fio2)\b|\b\d+ ?%)*)"
     r"\b\d\d/\d\d\b", re.A)
+# plano ou negação de tubo: "se piora, IOT", "IOT se piora", "não necessita de IOT", "possível IOT". O "se" reflexivo é o do
+# motor (motor/suporte.py): "se adapta bem à VM" é o suporte em uso
+_TUBO = (r"(?:re[ -]?)?(?:[it]ot|[ie]ntub(?:ad[oa]|acao|ou|amos|aram|ei)|vmi?|ventilador|ventilacao mecanica(?! nao)"
+         r"|tubo orotraqueal)\b")
+_REFLEXIVO = (r"(?:\w+ndo|fez|mant(?:em|eve|iveram)|sent(?:e|em|iu|iram)"
+              r"|(?:adapt|apresent|acopl|sincroniz|encontr|mostr|agit|comport)(?:am?|ou|aram)"
+              r"|benefici(?:am?|ou|aram)(?! de\b))\b")
+_SE = r"(?<!-)(?<!paciente )(?<!pcte )(?<!pct )\b(?:se|caso)"
+PLANO_DO_SUPORTE = re.compile(
+    r"(?:\b(?:nao (?:(?:necessit|precis|requer|tem|ha|foi|sera|esta mais|mais)\w* )?(?:(?:indicacao|necessidade) )?"
+    r"|sem (?:(?:indicacao|criterios?|necessidade) )?|quase "
+    r"|(?:risco|iminencia|possibilidade|previsao|criterios?|possivel|provavel|eventual) |limiar (?:(?:muito )?baixo )?"
+    r"|(?:avaliar|considerar|discutir|evitar|programar) (?:a )?(?:necessidade )?)"
+    rf"|{_SE}(?! {_REFLEXIVO}(?: (?!\w*[aei]r\b)\w+)* {_TUBO}) \w+(?:(?: \w+){{0,2}},?|(?: \w+){{3}}) (?:(?:ao?|n[ao]) )?)"
+    rf"(?:de |em |com |para )?(?:nova )?{_TUBO}"
+    rf"|\b{_TUBO} {_SE} (?!{_REFLEXIVO}|tre\b|[^,;.]*extub)\w+", re.A)
 
 FORA_DO_BLOCO = ("avisos", "alertas")  # rodapé e chat: aqui "(revisar)" não faz mal
 # faixas do app calculadoras-uti (FX e VF em docs/index.html): fora delas o app também recusa a conta
@@ -117,12 +134,17 @@ def _sem_acento(txt):
 
 
 def _suporte(leito, L):
-    """Aviso de história no suporte de O2, com o primeiro trecho que a mostra."""
+    """Aviso de história no suporte de O2 ou, sem ela, de plano ou negação de tubo, com o primeiro trecho que a mostra."""
     sup = unicodedata.normalize("NFC", leito.get("sup_o2") or "")  # uma letra por sinal: a posição serve nos dois textos
     lido = PRESSAO_DO_SUPORTE.sub(lambda p: p[1] + " " * 5, _sem_acento(sup))
-    m = HISTORIA_DO_SUPORTE.search(lido)
-    return [f"{L}: `sup_o2` com história (\"{sup[m.start():m.end()]}\"): o campo leva só o suporte atual com os "
-            f"parâmetros; a história vai em Evolução / Eventos: {sup[:70]}"] if m else []
+    for expressao, nome, destino in (
+            (HISTORIA_DO_SUPORTE, "história", "a história vai em Evolução / Eventos"),
+            (PLANO_DO_SUPORTE, "plano ou negação de tubo", "o plano vai no Plano")):
+        m = expressao.search(lido)
+        if m:
+            return [f"{L}: `sup_o2` com {nome} (\"{sup[m.start():m.end()]}\"): o campo leva só o suporte atual com os "
+                    f"parâmetros; {destino}: {sup[:70]}"]
+    return []
 
 
 def _horas_da_folha(leito, L):

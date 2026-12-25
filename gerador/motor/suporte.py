@@ -9,7 +9,7 @@ A história do tubo vem em ordem ("extubado 27/12 em VNI, re-IOT 28/12"). Vale a
     "aguarda extubação") e a condicional ("se extubado") não contam. O substantivo "extubação" só conta com prova:
     "após extubação", "extubação realizada", "autoextubação", ou data com o suporte novo e sem plano na oração. A que
     falhou ("sem sucesso"), a duvidosa ("extubado?") e a tentativa não contam, nem a que explica o tubo de agora
-    ("re-IOT após extubação 27/12"). Na dúvida, VM;
+    ("re-IOT após extubação 27/12"). A dúvida também vem antes ("provável autoextubação", "? extubado"). Na dúvida, VM;
   - depois da saída, o tubo citado de novo é volta ("re-IOT", "reintubado", "necessitou de IOT", "IOT desde 28/12"), a
     não ser que seja o tubo antigo: com a duração ("IOT por 5 dias"), com data anterior à da saída ou seguido do suporte
     novo ("extubado, IOT 28/12, cateter"). Tubo com data posterior à da saída é volta, com qualquer resto. O suporte que
@@ -28,7 +28,7 @@ NAO_INVASIVA = re.compile(r"\b(VNI|VMNI|BiPAP|CPAP)\b|n[ãa]o[\s-]+invasiva", re
 ALTO_FLUXO = re.compile(r"\b(CNAF|CAF|HFNC)\b|alto[\s-]*fluxo", re.I)
 
 _DATA = r"\d\d/\d\d(?:/\d+)?"
-_TUBO = (r"(?:\bre[\s-]?)?(?:\b|(?<=re))(?:[IT]OT\b|[ie]ntub(?:ad[oa]|a[çc][ãa]o|ar|ou|aram|ei)\b"
+_TUBO = (r"(?:\bre[\s-]?)?(?:\b|(?<=re))(?:[IT]OT\b|[ie]ntub(?:ad[oa]|a[çc][ãa]o|ar|ou|amos|aram|ei)\b"
          r"|tubo\s+orotraqueal|novo\s+tubo)")
 _VENTILADOR = r"\b(?:VMI?\b|ventila[çc][ãa]o(?!\s+(?:espont|n[ãa]o))(?:\s+mec[âa]nica)?|ventilador)"
 _MODALIDADE = r"\b(?:PCV|VCV|PSV|SIMV|APRV|PRVC)\b"
@@ -92,23 +92,26 @@ _INFINITIVO = re.compile(r"ntubar$", re.I)
 _FEZ_INTUBAR = re.compile(
     r"(?<!\bn[ãa]o )(?<!\bn[ãa]o se )(?<!\bse )(?<!\bse for )(?<!\bcaso )(?<!\bquando )(?<!\bn[ãa]o foi )(?<!\bn[ãa]o é )"
     r"\b(?:precis(?:ou|ando|aram)|necessit(?:ou|ando|aram)|opt(?:ou|ad[oa]|amos|ei)|decid(?:iu|id[oa]|imos|i)|necess[áa]ri[oa]"
-    r"|(?:houve|com)\s+necessidade|foi\s+preciso|t(?:eve|ive|ivemos)\s+(?:de|que))\b"
-    r"(?:-se)?(?:\s+(?!(?:n[ãa]o|sem|antes|evitar|adiar|aguardar|pensar|considerar|discutir|avaliar)\b)\w+){0,2}\s+$", re.I)
+    r"|(?:houve|com)\s+necessidade|(?<=[,;.] )necessidade|foi\s+preciso|t(?:eve|ive|ivemos|endo)\s+(?:de|que))\b"
+    r"(?:-se)?(?:,(?:\s+(?!(?:n[ãa]o|sem|se|caso|quando)\b)\w+){1,3},)?"  # "optou-se, então, por"
+    r"(?:\s+(?!(?:n[ãa]o|sem|antes|evitar|adiar|aguardar|pensar|considerar|discutir|avaliar)\b)\w+){0,2}\s+$", re.I)
 # o tubo condicional, em quem usa outro suporte: "CNAF, IOT se piora", "VNI, IOT 28/12 se falha"
 _TUBO_SE = re.compile(rf"\s*(?:{_DATA}|hoje)?\s+{_SE}\s+(?!TRE\b|[^,;.]*extub)", re.I)
 
 _SAIDA = re.compile(rf"\b(?:auto-?)?extubad[oa]\b(?:\s+d[aeo]\s+{_INVASIVO})?"
                     rf"|\b(?:saiu|retirad[oa]|desmamad[oa]|desconectad[oa])\s+d[aeo]\s+{_INVASIVO}"
                     r"|\b(?:auto-?)?extuba[çc][ãa]o\b", re.I)
-# o que vem antes da saída que não aconteceu: "ainda não foi", "será", "sem condições de ser", "previsto"
+# o que vem antes da saída que não aconteceu: "ainda não foi", "será", "sem condições de ser", "previsto"; ou da duvidosa:
+# "provável autoextubação", "tentou autoextubação" e o "?" solto (em "28/12? extubado", a dúvida é da data)
 _NAO_SAIU = re.compile(
-    r"\b(?:n[ãa]o\s+(?:\w+\s+){0,2}|ser[áa]\s+|previst[oa]\s+(?:para\s+)?(?:ser\s+)?"
+    r"(?:^|(?<!\d/\d\d)[\s,;])\(?\?\)?\s*$"
+    r"|\b(?:n[ãa]o\s+(?:\w+\s+){0,2}|ser[áa]\s+|previst[oa]\s+(?:para\s+)?(?:ser\s+)?"
     r"|(?:a|para|vai|pode|poder[áa]|deve|dever[áa]|aguarda\w*|(?<!depois )(?<!acaba )(?<!acabou )de)\s+ser\s+"
     r"|(?<!-)(?:se|quando|caso)\s+(?:for\s+)?"
     r"|quase\s+"
     # antes de "extubação"
     r"|(?:aguarda\w*|program\w+|planej\w+|previs[ãa]o|avaliar|falha|falhou|tentativa|crit[ée]rios?|condi[çc][õo]es"
-    r"|para|p/|risco|evitar|prevenir|sem)"
+    r"|para|p/|risco|evitar|prevenir|sem|prov[áa]vel|poss[íi]vel|suspeita|amea[çc]a|tentou|tentando)"
     r"\s+(?:de\s+|da\s+|na\s+|a\s+|para\s+)?)$", re.I)
 _SAIDA_FUTURA = re.compile(r"[^,;.]*\b(?:amanh[ãa]|programad|previst|planejad)", re.I)
 
