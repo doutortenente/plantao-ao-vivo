@@ -18,7 +18,8 @@ plantão copia dela, nas formas do contrato (gerador/schema-plantao.md).
   laboratorio_anterior      → o anterior da série "anterior => atual" (labs.py)
   impressao_anterior        → a leitura de ontem, para atualizar com os números do dia
 
-Leitos: linha "LEITO 99 …", "02 - NOME" ou "7 - NOME". Linha que não entra em bloco nenhum vira aviso.
+Leitos: linha "LEITO 99 …", "02 - NOME" ou "7 - NOME". Linha que não entra em bloco nenhum vira aviso,
+e também o bloco do dia que abre antes de Dispositivos/Uso ("Condutas:" no meio da HMA) ou que traz "AP:", "Alergias:".
 
 Uso: python3 gerador/evolucao_anterior.py anterior.docx   → JSON {"leitos": {...}, "avisos": [...]}
 """
@@ -74,6 +75,7 @@ ROTULOS = {
 }
 TEXTO_LIVRE = ("cabecalho", "problemas", "historia", "antecedentes", "muc", "alergia", "chegada")
 BLOCOS_FIXOS = TEXTO_LIVRE + ("dispositivos", "uso", "exames_complementares")
+BLOCOS_DO_DIA = ("laboratorio_anterior", "exame_fisico", "impressao_anterior", "plano_anterior")
 LISTAS = ("problemas", "historia", "antecedentes", "muc", "dispositivos", "uso_nao_lido", "exames_complementares",
           "exame_fisico", "plano_anterior", "laboratorio_anterior", "impressao_anterior")
 ABERTURA = re.compile(r"^Paciente\b(?P<antes>.*?)\bem\s+(?:\d+|\?)\s*[ºo°ª]?\s*dias?\s+(?:de\s+)?"
@@ -200,6 +202,12 @@ def _separar_rotulos(txt):
     base = _norm(txt)
     cortes = [0] + [m.end() for m in SEPARADOR.finditer(base) if _tem_rotulo(base[m.end():])] + [len(txt)]
     return [txt[a:b].strip(" |/,;") for a, b in zip(cortes, cortes[1:])]
+
+
+def _rotulo_no_bloco_do_dia(linha, bloco):
+    """A linha de um bloco do dia traz rótulo de bloco fixo ("Alergias:")? No exame, "AP:" é o aparelho pulmonar."""
+    partes = [_norm(x) for x in _separar_rotulos(linha)]
+    return any(_tem_rotulo(x) and not (bloco == "exame_fisico" and re.match(r"ap\s*:", x)) for x in partes)
 
 
 def _ler_dispositivo(linha):
@@ -339,6 +347,7 @@ def _ler_leito(linhas, dados, avisar):
     """Preenche `dados` com as linhas de um leito (sem o cabeçalho)."""
     secao, branco, soltas, com_o_retrato = "cabecalho", False, [], []
     lista_numerada = False  # já apareceu problema com o número escrito
+    passou_dos_fixos = False  # já abriu Dispositivos ou Uso, que vêm antes de todo bloco do dia
     lista_de_alergias = False  # "Alergias:" sozinho na linha: as linhas de baixo são os itens
     fila = deque((x, False) for x in linhas)
     while fila:
@@ -399,7 +408,14 @@ def _ler_leito(linhas, dados, avisar):
                     dados["antecedentes"].append(linha)
                     branco = True  # fecha a lista, como a linha do peso
                     continue
+        titulo = linha
         nova, linha = _secao_da_linha(linha, secao, dados["documento"])
+        if nova in ("dispositivos", "uso") and not passou_dos_fixos:
+            passou_dos_fixos = True
+            for bloco in BLOCOS_DO_DIA:
+                if dados[bloco]:  # "Condutas:" no meio da HMA: o resto da história foi para o plano
+                    avisar(f"{bloco} abriu antes de '{titulo}', conferir se é história, peso ou alergia: "
+                           f"de '{dados[bloco][0]}' até '{dados[bloco][-1]}'")
         if nova:
             secao, depois_do_branco = nova, False
             lista_de_alergias = nova == "alergia" and not linha and "alergia" not in dados
@@ -465,6 +481,11 @@ def _ler_leito(linhas, dados, avisar):
     for linha in dados["exames_complementares"]:
         if _titulo(linha) == "laboratorio_anterior":
             avisar(f"laboratório dentro dos Exames Complementares, ficou nesse bloco: '{linha}'{vazio}")
+    for bloco in BLOCOS_DO_DIA:
+        rotuladas = [x for x in dados[bloco] if _rotulo_no_bloco_do_dia(x, bloco)]
+        if rotuladas:
+            avisar(f"rótulo de bloco fixo dentro de {bloco}, passar para o bloco dele na mão: "
+                   + "; ".join(f"'{x}'" for x in rotuladas))
     if "alergia" not in dados:
         for linha in dados["historia"] + dados["antecedentes"] + dados["muc"]:
             if re.search(r"\balergi", _norm(linha)):

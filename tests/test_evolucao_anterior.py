@@ -510,6 +510,37 @@ class BlocosFixos(unittest.TestCase):
         self.assertEqual(l["antecedentes"], ["AP: HAS. Alergias: Dipirona"])
         self.assertTrue(any("alergia" in a and "Dipirona" in a for a in avisos), avisos)
 
+    def test_titulo_do_dia_dentro_da_historia_avisa(self):  # daí em diante, AP, peso e alergia vão para o bloco dele
+        for titulo, bloco in (("Condutas:", "plano_anterior"), ("Impressão diagnóstica:", "impressao_anterior"),
+                              ("Laboratório:", "laboratorio_anterior"), ("Exame físico:", "exame_fisico")):
+            for seguinte in (["Dispositivos:", "IOT - Não."], ["Uso:", "NPT: Não."]):
+                with self.subTest(titulo, seguinte=seguinte[0]):
+                    l, avisos = ler("HMA: tosse há 5 dias.", titulo, "Texto da história.", "Peso: 70 kg", *seguinte)
+                    self.assertEqual(l[bloco], ["Texto da história.", "Peso: 70 kg"])
+                    self.assertEqual(len(avisos), 1, avisos)
+                    for trecho in (bloco, seguinte[0], "Texto da história.", "Peso: 70 kg"):
+                        self.assertIn(trecho, avisos[0])
+
+    def test_rotulo_de_bloco_fixo_dentro_do_bloco_do_dia_avisa(self):  # mesmo sem Dispositivos nem Uso no documento
+        for titulo, bloco in (("Condutas:", "plano_anterior"), ("Impressão:", "impressao_anterior"),
+                              ("Laboratório:", "laboratorio_anterior"), ("Exame físico:", "exame_fisico")):
+            for linha in ("Alergias: Dipirona", "MUC: Losartana.", "Peso: 70 kg | Alergias: Dipirona"):
+                with self.subTest(titulo, linha=linha):
+                    l, avisos = ler("HMA: tosse há 5 dias.", titulo, "Texto da história.", linha)
+                    self.assertEqual(l[bloco], ["Texto da história.", linha])
+                    self.assertEqual(len(avisos), 1, avisos)
+                    self.assertIn(bloco, avisos[0])
+                    self.assertIn(f"'{linha}'", avisos[0])
+                    self.assertNotIn("Texto da história.", avisos[0])
+        _, avisos = ler("Condutas:", "AP: HAS.")
+        self.assertTrue(any("'AP: HAS.'" in a for a in avisos), avisos)
+
+    def test_blocos_do_dia_na_ordem_de_sempre_nao_avisam(self):
+        _, avisos = ler("HMA: tosse.", "Dispositivos:", "IOT - Não.", "Exame físico:", "AP: MV+ bilateral.",
+                        "ACV: RCR 2T. AP: MV+", "Uso:", "NPT: Não.", "Impressão:", "1. Pneumonia.", "Condutas:",
+                        "- MUC: manter losartana.")
+        self.assertEqual(avisos, [])
+
     def test_linha_solta_antes_de_qualquer_bloco_avisa(self):
         _, avisos = ler("Convênio fictício")
         self.assertTrue(any("Convênio fictício" in a for a in avisos), avisos)
