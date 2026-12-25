@@ -185,6 +185,45 @@ class Antecedentes(unittest.TestCase):
                          ["HMA: queda.", "   => TC sem fratura"])
 
 
+class LinhasDaFonte(unittest.TestCase):
+    """`linhas_da_fonte`: a linha da evolução anterior sai como está enquanto disser o mesmo que os campos."""
+    PESO = {"linha": "Peso aprox.: 70kg // Altura: 1,72 m", "campos": {"peso_kg": 70, "altura_cm": 172}}
+    ALERGIA = {"linha": "ALERGIAS: Nega.", "campos": {"alergia": "Nega."}}
+    USO = {"linha": "Sedação: Não || NPT: Não || TNE: Sim", "campos": {"sedacao": [], "npt": False, "tne": True}}
+
+    def test_o_valor_e_o_mesmo(self):
+        self.assertEqual(F.antecedentes({"peso_kg": 70, "altura_cm": 172, "alergia": "Nega.", "muc": ["MUC: AAS."],
+                                         "linhas_da_fonte": [self.ALERGIA, self.PESO]}),
+                         ["Peso aprox.: 70kg // Altura: 1,72 m", "MUC: AAS.", "ALERGIAS: Nega."])
+        self.assertEqual(F.uso({"uso": {"dva": [], "sedacao": [], "antibioticos": [], "npt": False, "tne": True},
+                                "linhas_da_fonte": [self.USO]}, DATA),
+                         ["Drogas Vasoativas: Não.", "Sedação: Não || NPT: Não || TNE: Sim", "Antibióticos: Não."])
+
+    def test_o_valor_mudou(self):
+        self.assertEqual(F.antecedentes({"peso_kg": 71, "altura_cm": 172, "alergia": "Dipirona",
+                                         "linhas_da_fonte": [self.ALERGIA, self.PESO]}),
+                         ["Peso: 71 kg | Altura: 172 cm", "Alergias: Dipirona"])
+        self.assertEqual(F.uso({"uso": {"sedacao": ["Fentanil"], "npt": False, "tne": True},
+                                "linhas_da_fonte": [self.USO]}, DATA),
+                         ["Sedação: Fentanil", "NPT: Não.", "TNE: Sim."])
+
+    def test_a_altura_que_a_linha_nao_tinha_volta_para_a_forma_do_motor(self):
+        so_peso = {"linha": "Peso aprox.: 65kg.", "campos": {"peso_kg": 65}}
+        self.assertEqual(F.antecedentes({"peso_kg": 65, "linhas_da_fonte": [so_peso]}), ["Peso aprox.: 65kg."])
+        self.assertEqual(F.antecedentes({"peso_kg": 65, "altura_cm": 170, "linhas_da_fonte": [so_peso]}),
+                         ["Peso: 65 kg | Altura: 170 cm"])
+
+    def test_frase_da_abertura_com_o_conector_da_fonte(self):
+        self.assertEqual(F.abertura(com(internacao="internação UTI devido quadro de"))[0],
+                         "Paciente de 60 anos, em 3º dia de internação UTI devido quadro de:")
+
+    def test_sem_tipografia(self):  # o que a comparação de linhas não conta como diferença
+        for a, b in (("IOT - Não", "IOT - Não ."), ("1. \tHAS ", "1. HAS"), ("SNE -  Não.", "SNE - Não.")):
+            with self.subTest(a):
+                self.assertEqual(F.sem_tipografia(a), F.sem_tipografia(b))
+        self.assertNotEqual(F.sem_tipografia("ALERGIAS: Nega"), F.sem_tipografia("Alergias: Nega"))
+
+
 class Dispositivos(unittest.TestCase):
     FORMAS = [({"nome": "IOT"}, "IOT - Não."),
               ({"nome": "SVD", "inicio": "30/12/25"}, "SVD - Sim (30/12/25)"),

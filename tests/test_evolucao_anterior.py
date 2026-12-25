@@ -211,6 +211,87 @@ class IdaEVolta(unittest.TestCase):
         self.assertEqual([a.split(":")[0] for a in avisos], ["L07", "L07"])  # o SVD em forma antiga e a TNE com vazão
 
 
+def escrever(lido):
+    """As linhas de antecedentes, dispositivos e uso que o motor escreve com o que o leitor leu."""
+    return motor.fixos.antecedentes(lido) + motor.fixos.dispositivos(lido) + motor.fixos.uso(lido, "01/01/2026")
+
+
+class FormasDele(unittest.TestCase):
+    """Formas de linha da evolução de 20/12/2026: cada uma é lida sem aviso e sai igual do motor."""
+
+    def confere(self, titulo, linhas, **campos):
+        l, avisos = ler(titulo, *linhas) if titulo else ler(*linhas)
+        self.assertEqual(avisos, [])
+        self.assertEqual({c: l.get(c) for c in campos}, campos)
+        self.assertEqual([motor.fixos.sem_tipografia(x) for x in escrever(l)],
+                         [motor.fixos.sem_tipografia(x) for x in linhas])
+        return l
+
+    def test_dispositivo_ausente_com_espaco_antes_do_ponto(self):
+        self.confere("Dispositivos:", ["SVD - Não ."], dispositivos=[{"nome": "SVD"}])
+
+    def test_dispositivo_retirado_em_outra_forma_sai_igual_e_sem_aviso(self):
+        for linha in ("PICC - Não (MSD - 02/02/25-03/03/25)", "SVD - Não (04/04/25 - ?)", "SVD - Não (04/04 - 05/05/25)",
+                      "IOT - Não (02/02 a 03/03/25) => nova IOT (03/03 a 04/04/25)",
+                      "CVC - Não (VJID - 06/06/25 a 07/07/25)."):
+            with self.subTest(linha):
+                self.confere("Dispositivos:", [linha], dispositivos=[linha])
+
+    def test_dispositivo_retirado_nas_formas_do_contrato_continua_objeto(self):
+        self.confere("Dispositivos:", ["Cateter arterial - Não (08/08/25 a ?)", "SNG - Não (05/05 a 06/06/25) => Nova SNE "
+                                       "(07/06/25)."],
+                     dispositivos=[{"nome": "Cateter arterial", "inicio": "08/08/25", "fim": "?"},
+                                   {"nome": "SNG", "inicio": "05/05", "fim": "06/06/25",
+                                    "troca": {"nome": "Nova SNE", "data": "07/06/25"}}])
+
+    def test_retirado_que_volta_ainda_presente_avisa(self):  # "- Atual" depois do "=>": não é linha de retirado
+        linha = "IOT - Não (02/02 a 03/03/25) => nova IOT (03/03/25 - Atual)"
+        l, avisos = ler("Dispositivos:", linha)
+        self.assertEqual(l["dispositivos"], [linha])
+        self.assertTrue(any(linha in a for a in avisos), avisos)
+
+    def test_antibioticos_so_com_cursos_previos(self):
+        self.confere("Uso:", ["Antibióticos: Meropenem (02/02/25 a 03/03/25) // Amicacina (04/04 a 05/05/25) // "
+                              "Teicoplanina (28/12 a 01/01/26)."],
+                     uso={"antibioticos": [], "antibioticos_previos": [
+                         {"nome": "Meropenem", "inicio": "02/02/25", "fim": "03/03/25"},
+                         {"nome": "Amicacina", "inicio": "04/04/25", "fim": "05/05/25"},
+                         {"nome": "Teicoplanina", "inicio": "28/12/25", "fim": "01/01/26"}]})
+
+    def test_itens_do_uso_na_mesma_linha(self):
+        self.confere("Uso:", ["Drogas Vasoativas: Não || Sedação: Não || NPT: Não || TNE: Sim", "Antibióticos: Não.",
+                              "=> Prévios: Ceftriaxona + Claritromicina (30/12/25 Apenas).",
+                              "Hemocomponentes: 02CH (31/12/25)"])
+        self.confere("Uso:", ["Drogas vasoativas: Não", "Sedação: Não", "Antibióticos: Não .", "NPT: Não || TNE: Não"])
+
+    def test_peso_e_alergia_com_o_rotulo_dele(self):
+        for linhas, campos in ((["Composição corporal: Altura 180 cm | Peso 80 kg", "MUC: AAS."],
+                                {"peso_kg": 80, "altura_cm": 180}),
+                               (["Peso: 60 kg | Altura: 1,60 m.", "ALERGIAS: Nega."],
+                                {"peso_kg": 60, "altura_cm": 160, "alergia": "Nega."}),
+                               (["AP: HAS.", "Peso aprox.: 65kg."], {"peso_kg": 65})):
+            with self.subTest(linhas):
+                self.confere(None, linhas, **campos)
+
+    def test_linha_na_forma_do_motor_nao_vai_para_linhas_da_fonte(self):
+        l = self.confere(None, ["AP: HAS.", "Peso: 70 kg | Altura: 170 cm", "Alergias: Nega"])
+        self.assertNotIn("linhas_da_fonte", l)
+
+    def test_antibiotico_em_uso_fica_fora_de_linhas_da_fonte(self):  # o D muda a cada plantão: a linha é do motor
+        l, _ = ler("Uso:", "Drogas Vasoativas: Não || Antibióticos: Sim - Tazocin (DI: 30/12/25 - Atual)")
+        self.assertNotIn("linhas_da_fonte", l)
+
+    def test_linha_lida_em_parte_fica_fora_de_linhas_da_fonte(self):
+        for titulo, linha in (("Uso:", "Sedação: Não || TNE: 40 ml/h"), ("AP: HAS.", "Peso aprox.: 65kg (alérgico a X)"),
+                              ("AP: HAS.", "Peso atual (balança): 70 kg | IMC 24")):
+            with self.subTest(linha):
+                self.assertNotIn("linhas_da_fonte", ler(titulo, linha)[0])
+
+    def test_risco_entre_os_leitos_nao_entra_no_plano(self):
+        l, avisos = ler("Plano terapêutico e Condutas:", "1. Renal: UR e CR amanhã.", "---")
+        self.assertEqual((l["plano_anterior"], avisos), (["1. Renal: UR e CR amanhã."], []))
+
+
 class BlocosFixos(unittest.TestCase):
     def test_titulo_nas_ordens_que_ele_escreve(self):
         for titulo in ("EVOLUÇÃO DIURNA UTI 2 01/01/26", "EVOLUÇÃO DIURNA - 01/01/26 - UTI 2",
@@ -229,7 +310,8 @@ class BlocosFixos(unittest.TestCase):
     def test_abertura(self):
         for frase, internacao in (
                 ("Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:", None),
-                ("Paciente de 60 anos, em 3º dia de internação UTI devido quadro de:", None),
+                ("Paciente de 60 anos, em 3º dia de internação UTI devido quadro de:",
+                 "internação UTI devido quadro de"),
                 ("Paciente de 60 anos, em 3º dia de reinternação em UTI por quadro de:", "reinternação em UTI"),
                 ("Paciente de 60 anos, em 3º dia de internação em unidade semi-intensiva por quadro de:",
                  "internação em unidade semi-intensiva")):
@@ -967,7 +1049,7 @@ class LerAdmissao(unittest.TestCase):
     def test_ordem_dos_antecedentes_da_fonte(self):
         l, _ = ler("Alergias: nega", "AP: HAS.", "MUC: Losartana.", "Peso: 70 kg", "HMA: febre.")
         self.assertEqual(l["ordem_antecedentes"], ["alergia", "antecedentes", "muc", "peso_kg", "historia"])
-        self.assertEqual(motor.fixos.antecedentes(l), ["Alergias: Nega", "AP: HAS.", "MUC: Losartana.", "Peso: 70 kg",
+        self.assertEqual(motor.fixos.antecedentes(l), ["Alergias: nega", "AP: HAS.", "MUC: Losartana.", "Peso: 70 kg",
                                                        "HMA: febre."])
         for linhas in (("HMA: febre.", "AP: HAS.", "Peso: 70 kg", "MUC: AAS.", "Alergias: nega"),
                        ("HMA: febre.", "MUC: AAS."), ("HMA: febre.", "AP: HAS | Altura: 172 cm", "MUC: AAS."),

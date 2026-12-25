@@ -25,9 +25,6 @@ EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").rea
 GUIA = RAIZ / "gerador" / "schema-plantao.md"
 GOLDEN = RAIZ / "tests" / "golden" / "evolucao-exemplo.txt"
 ANTERIOR = RAIZ / "tests" / "fixtures" / "evolucao-anterior-ficticia.txt"
-# os blocos que o plantão copia da evolução anterior
-FIXOS = ("internacao", "problemas", "historia", "antecedentes", "muc", "alergia", "peso_kg", "altura_cm",
-         "dispositivos", "uso", "exames_complementares", "ordem_antecedentes")
 
 # todas as formas da seção "Contrato" do plano: cada campo novo, com as variações
 BLOCOS = {
@@ -117,6 +114,12 @@ class Estrutura(unittest.TestCase):
         [erro] = C.validar_estrutura(com(poe("ordem_antecedentes", valor=["AP"])))
         self.assertIn("L99: `ordem_antecedentes[0]` tem de ser \"historia\" ou ", erro)
 
+    def test_linhas_da_fonte(self):
+        certa = [{"linha": "ALERGIAS: Nega.", "campos": {"alergia": "Nega."}}]
+        self.assertEqual(C.validar_estrutura(com(poe("linhas_da_fonte", valor=certa))), [])
+        [erro] = C.validar_estrutura(com(poe("linhas_da_fonte", valor=[{"linha": "ALERGIAS: Nega."}])))
+        self.assertIn("L99: falta `linhas_da_fonte[0].campos`", erro)
+
     def test_problema_vazio_ou_subitem_sem_problema_e_erro(self):
         for problemas, item, forma in (([""], 0, "texto preenchido"), (["HAS", " "], 1, "texto preenchido"),
                                        (["=> só subitem"], 0, "sem \"=>\""), (["  => foco", "HAS"], 0, "sem \"=>\"")):
@@ -173,12 +176,14 @@ class Estrutura(unittest.TestCase):
 
 
 def com_os_blocos_de(lido):
-    """O exemplo com os blocos fixos lidos no lugar dos dele: o que o leitor não trouxe fica de fora."""
+    """O exemplo com os blocos lidos no lugar dos dele: o que o leitor não trouxe fica de fora."""
     def mudar(leito, _):
-        for campo in FIXOS:
+        for campo in EA.NO_CONTRATO:
             leito.pop(campo, None)
-        leito.update({campo: copy.deepcopy(lido[campo]) for campo in FIXOS if campo in lido})
-        leito["fontes"]["blocos_fixos"] = {"documento": lido["documento"], "data": lido["data"]}
+        leito["fontes"].pop("blocos_fixos")
+        novos = EA.para_o_contrato(lido)
+        leito["fontes"].update(novos.pop("fontes"))
+        leito.update(novos)
     return com(mudar)
 
 
@@ -201,6 +206,16 @@ class LeitorNoContrato(unittest.TestCase):
         self.assertEqual(avisos, ["L99: sem a data do documento anterior"])
         self.assertEqual(V.validar(com_os_blocos_de(leitos["99"])),
                          ([], ["L99: \"?\" em `fontes`: evolução (data)"]))
+
+    def test_para_o_contrato_leva_so_o_que_o_plantao_copia(self):
+        lido = EA.ler(EA.linhas_do_arquivo(ANTERIOR))[0]["07"]
+        leito = EA.para_o_contrato(lido)
+        self.assertEqual(leito.pop("fontes"), {"blocos_fixos": {"documento": "evolução", "data": "01/01/26"}})
+        self.assertEqual(leito, {c: v for c, v in lido.items() if c not in (
+            "documento", "data", "uso_nao_lido", "laboratorio_anterior", "impressao_anterior")})
+        self.assertLessEqual(set(leito), set(C.carregar()["$defs"]["leito"]["properties"]))
+        leito["uso"]["dva"].append("Noradrenalina")  # é cópia: o que o plantão muda não volta para a leitura
+        self.assertEqual(lido["uso"]["dva"], [])
 
     def test_item_do_uso_que_o_leitor_nao_leu_e_o_unico_que_o_validador_cobra(self):
         """O leito 07 traz "TNE: 40 ml/h": o leitor avisa e não decide; o plantão só gera com o item escrito."""

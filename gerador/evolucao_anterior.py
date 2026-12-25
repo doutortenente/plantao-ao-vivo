@@ -8,13 +8,19 @@ plantão copia dela, nas formas do contrato (gerador/schema-plantao.md).
                               ou "?" se o documento não diz)
   admissao_uti              → "dd/mm/aaaa": a data da nota de admissão ou, na evolução, a do documento menos os dias da
                               abertura ("em 5º dia" = 4 dias antes). O motor conta o dia de UTI a partir dela
-  internacao, problemas     → a frase da abertura, quando não é "internação em UTI", e os problemas sem o número
+  internacao, problemas     → a frase da abertura, quando não é "internação em UTI" (com o conector, quando não é "por
+                              quadro de"), e os problemas sem o número
   historia, antecedentes,   → as linhas com o rótulo que têm; da admissão saem o retrato da chegada
   muc, alergia                ("Admissão (<data>): ...") e os sinais vitais da chegada. Alergias em lista: "A; B"
   peso_kg, altura_cm        → o peso e a altura, em qualquer das formas da linha "Peso:"
   ordem_antecedentes        → a ordem desses blocos no documento, só quando não é a do docs/BRIEFING.md
-  dispositivos, uso         → objetos do contrato. Dispositivo em outra forma fica texto; linha do Uso em outra forma
-                              vai para uso_nao_lido e o item fica fora de `uso` (nunca vira "Não."). Os dois avisam
+  dispositivos, uso         → objetos do contrato. Dispositivo retirado que o motor escreveria de outro jeito
+                              ("(02/02/25-03/03/25)") fica texto, e sai igual. Dispositivo em outra forma fica texto e
+                              avisa; linha do Uso em outra forma vai para uso_nao_lido, avisa, e o item fica fora de
+                              `uso` (nunca vira "Não.")
+  linhas_da_fonte           → linhas de peso, alergias e uso escritas em outra forma que a do motor ("ALERGIAS: Nega.",
+                              itens com "||"), com o valor que cada uma diz: o motor repete a linha enquanto o valor
+                              for o mesmo. Fica de fora a do antibiótico em uso, que muda de D a cada plantão
   exames_complementares     → uma linha por exame, com os títulos de grupo
   exame_fisico              → cópia literal (o Dr. altera ao "canetar"; só sai o que ficou falso)
   plano_anterior            → o motor alerta droga que o plano mandou suspender e continua prescrita
@@ -24,12 +30,13 @@ plantão copia dela, nas formas do contrato (gerador/schema-plantao.md).
 Leitos: linha "LEITO 99 …", "02 - NOME" ou "7 - NOME". Toda linha tem destino: um bloco; um aviso que a cita; ou, sem
 aviso, o que muda a cada plantão: sinais vitais + balanço, eventos e terapias vigentes, só depois de os blocos fixos
 acabarem (sem Dispositivos nem Uso no documento, o que vem logo depois da história vira aviso), o retrato e os sinais
-vitais da chegada na admissão, e a linha CLCR, que o motor calcula. Linha sem destino vira aviso no fim da leitura. Vira
-aviso também o bloco do dia que abre antes de Dispositivos/Uso ("Condutas:" no meio da HMA) ou que traz "AP:",
-"Alergias:".
+vitais da chegada na admissão, a linha CLCR, que o motor calcula, e o risco entre os leitos ("---"). Linha sem destino
+vira aviso no fim da leitura. Vira aviso também o bloco do dia que abre antes de Dispositivos/Uso ("Condutas:" no meio
+da HMA) ou que traz "AP:", "Alergias:".
 
 Uso: python3 gerador/evolucao_anterior.py anterior.docx   → JSON {"leitos": {...}, "avisos": [...]}
 """
+import copy
 import json
 import re
 import sys
@@ -108,8 +115,13 @@ BLOCOS_FIXOS = TEXTO_LIVRE + ("dispositivos", "uso", "exames_complementares")
 BLOCOS_DO_DIA = ("laboratorio_anterior", "exame_fisico", "impressao_anterior", "plano_anterior")
 LISTAS = ("problemas", "historia", "antecedentes", "muc", "dispositivos", "uso_nao_lido", "exames_complementares",
           "exame_fisico", "plano_anterior", "laboratorio_anterior", "impressao_anterior")
+# do que `ler` devolve, o que entra no JSON do plantão com a mesma chave
+NO_CONTRATO = ("nome", "admissao_uti", "internacao", "problemas", "historia", "antecedentes", "muc", "alergia", "peso_kg",
+               "altura_cm", "ordem_antecedentes", "linhas_da_fonte", "dispositivos", "uso", "exames_complementares",
+               "exame_fisico", "plano_anterior")
 ABERTURA = re.compile(r"^Paciente\b(?P<antes>.*?)\bem\s+(?P<dia>\d+|\?)\s*[ºo°ª]?\s*dias?\s+(?:de\s+)?"
-                      r"(?P<internacao>.+?),?\s+(?:por|devido)(?:\s+ao?)?\s+quadros?\s+de\s*:?\s*(?P<resto>.*)$", re.I)
+                      r"(?P<internacao>.+?),?\s+(?P<conector>(?:por|devido)(?:\s+ao?)?\s+quadros?\s+de)"
+                      r"\s*:?\s*(?P<resto>.*)$", re.I)
 NUMERO_DA_LISTA = re.compile(r"^\d{1,2}\s*[.)–-](?!\d)\s*")  # "10-12 dias de febre" não é item
 # linha que o motor acrescenta ao Laboratório: é conta, não resultado de exame
 CONTA_DO_MOTOR = re.compile(r"^CLCR \(Cockcroft-Gault\):")
@@ -143,6 +155,14 @@ DISPOSITIVO = re.compile(rf"""^(?P<nome>.+?)\s+[-–—]\s+(?:
     (?:\s*=>\s*(?P<troca>[^()]+?)\s*\((?P<data_troca>{DATA})\))?
 )\.?$""", re.I | re.X)
 
+# o retirado nas outras formas que ele escreve: hífen no período, e o que entrou no lugar também retirado. Nada nesta
+# linha está no paciente
+DIA = r"(?:\d{2}/\d{2}(?:/\d{2}(?:\d{2})?)?|\?)"
+PERIODO = rf"\((?:[^()]+?\s+[-–—]\s+)?{DIA}(?:\s+a\s+|\s*[-–—]\s*){DIA}\)"
+RETIRADO = re.compile(rf"^(?:(?!\s[-–—]\s|=>)[^|()])+\s+[-–—]\s+N[ãa]o\.?\s*{PERIODO}"
+                      rf"(?:\s*=>\s*[^()|]+?\s*{PERIODO})?\.?$", re.I)
+RISCO = re.compile(r"[-–—_=*]{3,}")  # a linha que separa um leito do outro
+
 ITENS_DO_USO = {
     "dva": r"drogas? vasoativas?|dva", "sedacao": r"sedacao", "antibioticos": r"antibioticos?|atb",
     "antibioticos_previos": r"(?:=>\s*)?previos(?: nesta internacao)?", "npt": r"npt", "tne": r"tne",
@@ -152,7 +172,9 @@ ROTULO_DO_USO = re.compile("^(?:" + "|".join(f"(?P<{k}>{rx})" for k, rx in ITENS
 SEPARA_ITENS = re.compile(r"\s*\|\|?\s*(?=(?:" + "|".join(ITENS_DO_USO.values()) + r")\s*:)")
 CURSO = re.compile(r"\s*([^()]+?)\s*\(([^()]*)\)\s*(?:(?:\+|//?|[,;]|e\b)(?=\s*\S)|\.?$)")
 EM_USO = re.compile(rf"^(?:D\s?(?:\d+|\?)\s*,\s*)?(?:D?I\s*:\s*)?({DATA})(?:\s*[-–—]\s*Atual)?$", re.I)
-ENCERRADO = re.compile(rf"^({DATA})(?:\s+(?:a|[-–—])\s+({DATA})|\s+Apenas)$", re.I)
+# "04/04 a 05/05/26": o ano do início é o do fim
+ENCERRADO = re.compile(rf"^(?:({DATA}|\d{{2}}/\d{{2}}(?=.*/\d{{2}}/))\s+(?:a|[-–—])\s+({DATA})|({DATA})\s+Apenas)$",
+                       re.I)
 SO_A_DATA = re.compile(rf"^({DATA})$")
 DOSE = re.compile(r"\d\s*(?:mg|mcg|µg|ug|g|ml|ui|u|meq|gts?)\b|\b\d{1,2}/\d{1,2}\s*h|\b\d+\s*x\s*/\s*dia"
                   r"|\b(?-i:EV|IV|VO|SC|IM)\b", re.I)
@@ -248,7 +270,7 @@ def _rotulo_no_bloco_do_dia(linha, bloco):
 
 def _ler_dispositivo(linha):
     """O objeto do contrato, ou None se a linha está em outra forma."""
-    m = DISPOSITIVO.match(re.sub(r"^[-•]\s+", "", linha))
+    m = DISPOSITIVO.match(re.sub(r"^[-•]\s+|\s+(?=\.$)", "", linha))
     if not m or re.search(r"\s[-–—]\s|\||=>", m["nome"]):  # "IOT - Não. CVC - Não.": mais que um nome
         return None
     sitio = m["sitio"] or m["sitio_ret"]
@@ -284,9 +306,22 @@ def _cursos(txt, forma, separa=_nomes):
     return cursos or None
 
 
+def _previos(txt):
+    """Os cursos encerrados de "A (<início> a <fim>) // B (<dia> Apenas)", ou None."""
+    cursos = _cursos(txt, ENCERRADO)
+    previos = [{"nome": n, "inicio": d[0], "fim": d[-1]} for n, d in cursos or ()]
+    for curso in previos:
+        if len(curso["inicio"]) == 5:
+            inicio = motor.ler_data(curso["inicio"], motor.ler_data(curso["fim"]))
+            if not inicio:
+                return None
+            curso["inicio"] = f"{inicio:%d/%m/%y}"
+    return previos or None
+
+
 def _ler_item_do_uso(chave, valor):
     """O valor do item no contrato, ou None se a linha está em outra forma."""
-    base = _norm(valor).rstrip(".")
+    base = _norm(valor).rstrip(" .")
     if chave in ("npt", "tne"):
         return {"nao": False, "sim": True}.get(base)
     if base == "nao":
@@ -297,24 +332,45 @@ def _ler_item_do_uso(chave, valor):
         cursos = _cursos(re.sub(r"^sim\s*[-–—.]\s*", "", valor, flags=re.I), EM_USO)
         return cursos and [{"nome": n, "inicio": d[0]} for n, d in cursos]
     if chave == "antibioticos_previos":
-        cursos = _cursos(valor, ENCERRADO)
-        return cursos and [{"nome": n, "inicio": d[0], "fim": d[-1]} for n, d in cursos]
+        return _previos(valor)
     cursos = _cursos(valor, SO_A_DATA, lambda item: [item])
     return cursos and [{"item": n, "data": d[0]} for n, d in cursos]
 
 
 def _ler_uso(linha, dados, avisar):
-    """Põe cada item da linha em dados["uso"]; o que está em outra forma vai para uso_nao_lido, com aviso."""
+    """Põe cada item da linha em dados["uso"]; o que está em outra forma vai para uso_nao_lido, com aviso. Devolve
+    {item: valor} do que a linha diz, ou None se sobrou item sem ler."""
+    lidos, inteira = {}, True
     cortes = [0] + [x for m in SEPARA_ITENS.finditer(_norm(linha)) for x in m.span()] + [len(linha)]
     for ini, fim in zip(cortes[::2], cortes[1::2]):
         item = linha[ini:fim].strip()
         m = ROTULO_DO_USO.match(_norm(item))
-        valor = _ler_item_do_uso(m.lastgroup, item[m.end():]) if m and m.lastgroup not in dados["uso"] else None
-        if valor is None:
+        chave = m and m.lastgroup
+        novos = {chave: _ler_item_do_uso(chave, item[m.end():])} if m else {None: None}
+        if chave == "antibioticos" and novos[chave] is None:  # "Antibióticos: A (<período>) // B (<período>)"
+            novos = {"antibioticos": [], "antibioticos_previos": _previos(item[m.end():])}
+        if None in novos.values() or set(novos) & set(dados["uso"]):
             dados["uso_nao_lido"].append(item)
             avisar(f"linha do Uso fora da forma, passar para `uso` na mão: '{item}'")
+            inteira = False
         else:
-            dados["uso"][m.lastgroup] = valor
+            dados["uso"].update(novos)
+            lidos.update(novos)
+    return lidos if inteira else None
+
+
+def _em_outra_forma(escritas, dados):
+    """As `linhas_da_fonte`: das (linha, o que ela diz), as que o motor escreveria de outro jeito com o mesmo valor."""
+    fora = []
+    for linha, campos in escritas:
+        do_uso = not set(campos) & {"peso_kg", "altura_cm", "alergia"}
+        valores = dados["uso"] if do_uso else dados
+        if campos.get("antibioticos") or any(valores.get(c) != v for c, v in campos.items()):
+            continue  # o D muda a cada plantão; valor que outra linha mudou
+        do_motor = motor.fixos.uso({"uso": campos}, None) if do_uso else motor.fixos.antecedentes(campos)
+        if [motor.fixos.sem_tipografia(x) for x in do_motor] != [motor.fixos.sem_tipografia(linha)]:
+            fora.append({"linha": linha, "campos": copy.deepcopy(campos)})
+    return fora
 
 
 def _ler_abertura(linha, dados, avisar):
@@ -329,8 +385,9 @@ def _ler_abertura(linha, dados, avisar):
     antes = re.sub(r"^\s*(?:de|com)?\s*(?:\d+|\?)\s*anos?\b", "", m["antes"], flags=re.I).strip(" ,")
     if antes or re.search(r"\d{2}/\d{2}", internacao):
         avisar(f"a abertura traz mais que idade, dia e internação: '{linha}'")
-    if not re.search(r"\d{2}/\d{2}", internacao) and _norm(internacao) not in ("internacao em uti", "internacao uti"):
-        dados["internacao"] = internacao
+    conector = "" if _norm(m["conector"]) == "por quadro de" else f" {m['conector']}"
+    if not re.search(r"\d{2}/\d{2}", internacao) and _norm(internacao) + conector != "internacao em uti":
+        dados["internacao"] = internacao + conector
     if dados["documento"] == "evolução":  # na nota de admissão, vale a data do título
         dia = _data(dados["data"])
         if not m["dia"].isdigit() or not 1 <= int(m["dia"]) <= 3650:
@@ -430,6 +487,7 @@ def _ler_leito(linhas, dados, avisar):
     lista_numerada = False  # já apareceu problema com o número escrito
     passou_dos_fixos = False  # já abriu Dispositivos ou Uso, que vêm antes de todo bloco do dia
     lista_de_alergias = False  # "Alergias:" sozinho na linha: as linhas de baixo são os itens
+    escritas = []  # (linha, o que ela diz) de peso, alergias e uso, para `linhas_da_fonte`
     fila = deque((x, False) for x in linhas)
 
     def destinar(destino):
@@ -442,7 +500,7 @@ def _ler_leito(linhas, dados, avisar):
     while fila:
         linha, resto_do_peso = fila.popleft()
         linha = linha.strip()
-        if not linha:
+        if not linha or RISCO.fullmatch(linha):
             branco = True
             continue
         lidas.append([linha, None])
@@ -490,6 +548,8 @@ def _ler_leito(linhas, dados, avisar):
                     destinar("peso_kg")
                     if secao == "fora":
                         pesos_do_dia.append(len(lidas) - 1)
+                if lido and not resto and secao != "fora" and "(" not in medidas and not PESO_CALCULADO.search(medidas):
+                    escritas.append((medidas, lido))
                 branco = depois_do_branco or secao != "fora"  # o peso fecha o texto e a lista que vêm antes dele
                 linha = linha[:m.start()].strip()
                 if not linha:
@@ -569,6 +629,7 @@ def _ler_leito(linhas, dados, avisar):
                 if not ALERGIA_SEM_AGENTE.match(_norm(titulo)):
                     avisar(f"o rótulo da alergia traz mais que o rótulo; a linha ficou inteira, conferir: '{linha}'")
                 dados["alergia"] = linha
+                escritas.append((titulo, {"alergia": linha}))
                 destinar("alergia")
                 continue
             if _titulo(linha) or ("alergia" in dados and depois_do_branco):
@@ -586,11 +647,16 @@ def _ler_leito(linhas, dados, avisar):
         if secao == "cabecalho":
             pass  # sem destino: vira aviso no fim
         elif secao == "uso":
-            _ler_uso(linha, dados, avisar)
+            lidos = _ler_uso(linha, dados, avisar)
+            if lidos:
+                escritas.append((linha, lidos))
             destinar("uso")
         elif secao == "dispositivos":
             d = _ler_dispositivo(linha)
-            if d is None and not re.match(r"(- )?outros?\b", _norm(linha)):
+            if d and d.get("fim") and "troca" not in d and _norm(motor.fixos.sem_tipografia(linha)) != \
+                    _norm(motor.fixos.sem_tipografia(motor.fixos.dispositivos({"dispositivos": [d]})[0])):
+                d = None  # o motor escreveria o período de outro jeito: a linha fica como está
+            if d is None and not RETIRADO.match(linha) and not re.match(r"(- )?outros?\b", _norm(linha)):
                 avisar(f"dispositivo fora da forma, ficou como texto: '{linha}'")
             guardar("dispositivos", d or linha)
         elif secao == "fora":
@@ -617,6 +683,9 @@ def _ler_leito(linhas, dados, avisar):
     ordem = [d for d in dict.fromkeys(destinos) if d in motor.fixos.ORDEM_ANTECEDENTES]
     if ordem != [b for b in motor.fixos.ORDEM_ANTECEDENTES if b in ordem]:
         dados["ordem_antecedentes"] = ordem
+    da_fonte = _em_outra_forma(escritas, dados)
+    if da_fonte:
+        dados["linhas_da_fonte"] = da_fonte
     # sem Dispositivos nem Uso, nada mostra que a história tinha acabado: o que se largou dela fica sem destino
     for lida in a_largar if passou_dos_fixos or not da_historia else ():
         lida[1] = lida[1] or "largada"
@@ -643,12 +712,10 @@ def _ler_leito(linhas, dados, avisar):
     return [x for x, destino in lidas if destino == "largada"]
 
 
-def ler(linhas):
-    """({leito: blocos (ver o topo do arquivo)}, avisos). Os campos que a fonte não traz: listas vazias, `uso` sem o
-    item, e internacao, admissao_uti, alergia, peso_kg, altura_cm e ordem_antecedentes fora do dict."""
-    linhas = [unicodedata.normalize("NFC", x) for x in linhas]  # _norm não muda o comprimento da linha
-    leitos, avisos = {}, []
-    # onde cada leito começa; a seção corrente só importa para "1 - HAS" na lista de problemas
+def cabecalhos(linhas):
+    """([(índice da linha, leito com 2 dígitos, onde o número acaba)] dos cabeçalhos de leito, avisos)."""
+    avisos = []
+    # a seção corrente só importa para "1 - HAS" na lista de problemas
     inicios, secao = [], None
     for i, linha in enumerate(linhas):
         achado = _leito(linhas, i, secao)
@@ -665,6 +732,16 @@ def ler(linhas):
             secao = "problemas"
         elif linha.strip() and not re.match(r"\s*(=>|\d{1,2}\s*[.)–-])", linha):
             secao = None
+    return inicios, avisos
+
+
+def ler(linhas):
+    """({leito: blocos (ver o topo do arquivo)}, avisos). Os campos que a fonte não traz: listas vazias, `uso` sem o
+    item, e internacao, admissao_uti, alergia, peso_kg, altura_cm, ordem_antecedentes e linhas_da_fonte fora
+    do dict."""
+    linhas = [unicodedata.normalize("NFC", x) for x in linhas]  # _norm não muda o comprimento da linha
+    leitos = {}
+    inicios, avisos = cabecalhos(linhas)
     antes = [x.strip() for x in linhas[:inicios[0][0] if inicios else None] if x.strip()]
     if antes:
         avisos.append("antes do primeiro leito, não foi lido: " + "; ".join(f"'{x}'" for x in antes))
@@ -692,6 +769,14 @@ def ler(linhas):
     if not leitos:
         avisos.append("nenhum leito reconhecido na evolução anterior (cabeçalho 'LEITO XX' ou 'XX - NOME')")
     return leitos, avisos
+
+
+def para_o_contrato(lido):
+    """Os campos do leito no JSON do plantão (gerador/schema-plantao.md) com o que `ler` devolveu de um leito. Ficam de
+    fora `uso_nao_lido`, que se passa na mão, e o laboratório e a impressão de ontem, que são base dos de hoje."""
+    leito = {campo: copy.deepcopy(lido[campo]) for campo in NO_CONTRATO if campo in lido}
+    leito["fontes"] = {"blocos_fixos": {"documento": lido["documento"], "data": lido["data"]}}
+    return leito
 
 
 def main():

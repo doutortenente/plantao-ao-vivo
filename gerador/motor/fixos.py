@@ -11,7 +11,12 @@ motor não escreve "Não." do que ninguém informou (quem cobra o campo é o val
   abertura(leito), antecedentes(leito), dispositivos(leito), uso(leito, data), exames_complementares(leito) -> [linhas]
   disp_da_ficha(leito) -> "CVC VJID 01/01  ·  SVD 30/12", os dispositivos presentes na linha "Disp." da ficha-cola
   avisos(leito, data) -> [o que saiu "?" ou precisa de conferência]
+  sem_tipografia(linha) -> a linha sem o que não conta como diferença (espaços e ponto final)
 `data` é a do plantão (`meta.data`).
+
+`linhas_da_fonte` do leito traz as linhas de peso, alergias e uso que a evolução anterior escreve em outra forma
+("ALERGIAS: Nega.", itens do Uso com "||") e o valor que cada uma diz. A linha sai como está enquanto o valor for o
+mesmo; mudou o valor, sai a forma do motor.
 """
 import datetime as dt
 import re
@@ -67,6 +72,20 @@ def com_recuo(linha):
     return "   " + linha if linha.startswith("=>") else linha
 
 
+def sem_tipografia(linha):
+    """A linha com um espaço só entre as palavras e sem o ponto final: "SVD - Não ." e "SVD - Não" são a mesma."""
+    return re.sub(r"\s*\.$", "", " ".join(str(linha).split()))
+
+
+def _da_fonte(leito, valores):
+    """{campo: linha da evolução anterior}, das `linhas_da_fonte` que ainda dizem o mesmo que `valores`."""
+    linhas = {}
+    for item in leito.get("linhas_da_fonte") or []:
+        if item["campos"] and all(c in valores and valores[c] == v for c, v in item["campos"].items()):
+            linhas.update(dict.fromkeys(item["campos"], com_recuo(item["linha"])))
+    return linhas
+
+
 def _linhas(valor):
     """Campo de texto do leito em linhas: lista, ou string com quebras. Linha vazia fica de fora."""
     valor = valor.split("\n") if isinstance(valor, str) else valor or []
@@ -103,8 +122,10 @@ def abertura(leito):
     problemas = _linhas(leito.get("problemas"))
     if not problemas:
         return []
-    linhas = [f"Paciente de {_idade(leito) or '?'} anos, em {_dia_de_uti(leito) or '?'}º dia de "
-              f"{leito.get('internacao') or 'internação em UTI'} por quadro de:"]
+    internacao = str(leito.get("internacao") or "internação em UTI").strip()
+    if not re.search(r"\bquadros? de$", internacao, re.I):  # "internação UTI devido quadro de" já traz o conector
+        internacao += " por quadro de"
+    linhas = [f"Paciente de {_idade(leito) or '?'} anos, em {_dia_de_uti(leito) or '?'}º dia de {internacao}:"]
     n = 0
     for p in problemas:
         if not p.startswith("   =>"):
@@ -140,9 +161,13 @@ def antecedentes(leito):
     kg, altura = PESO.medidas(leito)
     medidas = ([f"Peso: {_numero(kg)} kg"] if kg else []) + ([f"Altura: {_numero(altura)} cm"] if altura else [])
     alergia = str(leito.get("alergia") or "").strip()
+    da_fonte = _da_fonte(leito, leito)
     linhas = {campo: _linhas(leito.get(campo)) for campo in ("historia", "antecedentes", "muc")}
     linhas["peso_kg"] = [" | ".join(medidas)] if medidas else []
-    linhas["alergia"] = [f"Alergias: {alergia[:1].upper()}{alergia[1:]}"] if alergia else []
+    do_peso = [da_fonte.get(campo) for campo, valor in (("peso_kg", kg), ("altura_cm", altura)) if valor]
+    if all(do_peso):  # medida que a fonte não trazia: a linha inteira volta para a forma do motor
+        linhas["peso_kg"] = list(dict.fromkeys(do_peso))
+    linhas["alergia"] = [da_fonte.get("alergia") or f"Alergias: {alergia[:1].upper()}{alergia[1:]}"] if alergia else []
     return [linha for bloco in _ordem_dos_antecedentes(leito.get("ordem_antecedentes")) for linha in linhas[bloco]]
 
 
@@ -219,20 +244,22 @@ def uso(leito, data):
     """Bloco Uso, um item por linha: nome e datas. A dose do antibiótico fica no Plano; a da droga vasoativa, em
     Infusões."""
     u = leito.get("uso") or {}
-    linhas = []
+    itens = {}
     for chave, rotulo in (("dva", "Drogas Vasoativas"), ("sedacao", "Sedação")):
         if chave in u:
-            linhas.append(f"{rotulo}: " + (" + ".join(u[chave]) if u[chave] else "Não."))
+            itens[chave] = f"{rotulo}: " + (" + ".join(u[chave]) if u[chave] else "Não.")
     if "antibioticos" in u:
-        linhas.append("Antibióticos: " + (f"Sim - {_antibioticos(u['antibioticos'], data)}" if u["antibioticos"]
-                                          else "Não."))
+        itens["antibioticos"] = "Antibióticos: " + (f"Sim - {_antibioticos(u['antibioticos'], data)}"
+                                                    if u["antibioticos"] else "Não.")
     if u.get("antibioticos_previos"):
-        linhas.append(com_recuo("=> Prévios: " + " // ".join(_previo(a) for a in u["antibioticos_previos"])))
-    linhas += [f"{r}: {'Sim' if u[c] else 'Não'}." for c, r in (("npt", "NPT"), ("tne", "TNE")) if c in u]
+        itens["antibioticos_previos"] = com_recuo("=> Prévios: "
+                                                  + " // ".join(_previo(a) for a in u["antibioticos_previos"]))
+    itens.update({c: f"{r}: {'Sim' if u[c] else 'Não'}." for c, r in (("npt", "NPT"), ("tne", "TNE")) if c in u})
     if u.get("hemocomponentes"):
-        linhas.append("Hemocomponentes: " + " + ".join(f"{h['item']} ({_curta(h.get('data'))})"
-                                                       for h in u["hemocomponentes"]))
-    return linhas
+        itens["hemocomponentes"] = "Hemocomponentes: " + " + ".join(f"{h['item']} ({_curta(h.get('data'))})"
+                                                                    for h in u["hemocomponentes"])
+    # a linha da fonte com mais de um item sai uma vez, no lugar do primeiro deles
+    return list(dict.fromkeys({**itens, **{c: x for c, x in _da_fonte(leito, u).items() if c in itens}}.values()))
 
 
 # ── exames complementares ────────────────────────────────────────────────────

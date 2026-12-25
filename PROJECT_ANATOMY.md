@@ -10,6 +10,8 @@ O que cada arquivo faz, para ir direto ao que interessa. Visão geral e comandos
 | `gerador/evolucao_anterior.py` | extração: blocos fixos da evolução ou da admissão anterior |
 | `gerador/labs_72h.py` | extração: série de 72 h do laboratório para a ficha-cola |
 | `gerador/contrato/plantao.schema.json` | contrato: esquema do JSON do plantão, versão 2 |
+| `gerador/gramatica.py` | conferência: a forma de cada linha da evolução, em expressões |
+| `gerador/conferir_real.py` | conferência: leitor, blocos fixos e gramática contra as evoluções reais, fora do repositório |
 | `gerador/contrato.py` | contrato: valida a estrutura e escreve a tabela de campos do guia |
 | `gerador/schema-plantao.md` | contrato: guia dos campos |
 | `gerador/validar.py` | fronteira: estrutura e regras de conteúdo, antes de gerar |
@@ -80,6 +82,7 @@ O que cada arquivo faz, para ir direto ao que interessa. Visão geral e comandos
 | Arquivo | Guarda |
 |---|---|
 | `tests/golden/evolucao-exemplo.txt` | a evolução do exemplo, como o motor escreve |
+| `tests/test_plantao_real.py` | conferência com as evoluções reais dele (`PLANTAO_REAL=<pasta>`) e o conferir_real no exemplo |
 | `tests/test_evolucao_completa.py` | cada linha da evolução na forma e na ordem |
 | `tests/test_documentos_nucleo.py` | BRIEFING igual ao motor, caminhos citados e este mapa |
 | `tests/test_fonte_unica.py` | cada regra do formato em um arquivo só |

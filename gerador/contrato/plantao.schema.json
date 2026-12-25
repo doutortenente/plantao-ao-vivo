@@ -38,13 +38,23 @@
         "dia_uti": {"$ref": "#/$defs/preenchido", "description": "\"D3 UTI\". Obrigatório sem `admissao_uti`; com os dois, vale a conta."},
         "turno": {"$ref": "#/$defs/turno", "description": "Turno deste leito, quando é outro que o de `meta`."},
         "hd": {"type": "string", "description": "Hipóteses diagnósticas na ficha-cola (rótulo HD:). Obrigatório aqui ou em `ficha.hd`."},
-        "internacao": {"$ref": "#/$defs/preenchido", "description": "Frase da abertura (\"re-internação em UTI\"). Padrão: \"internação em UTI\"."},
+        "internacao": {"$ref": "#/$defs/preenchido", "description": "Frase da abertura (\"re-internação em UTI\"). Padrão: \"internação em UTI\". Com outro conector que \"por quadro de\", ele vai junto (\"internação UTI devido quadro de\")."},
         "problemas": {"type": "array", "title": "lista de textos", "minItems": 1, "prefixItems": [{"$ref": "#/$defs/problema"}], "items": {"$ref": "#/$defs/preenchido"}, "description": "Problemas da abertura, sem número: o motor numera. O primeiro item é um problema; linha que começa com \"=>\" é subitem do problema de cima."},
         "historia": {"$ref": "#/$defs/textos", "description": "Linhas da história com o rótulo da fonte (\"HMA: …\"). [] quando a fonte não traz."},
         "antecedentes": {"$ref": "#/$defs/textos", "description": "Linhas dos antecedentes com o rótulo da fonte (\"AP: …\"). [] quando a fonte não traz."},
         "muc": {"$ref": "#/$defs/textos", "description": "Linhas das medicações de uso domiciliar com o rótulo da fonte (\"MUC: …\"). [] quando a fonte não traz."},
         "alergia": {"$ref": "#/$defs/preenchido", "description": "Só os agentes, sem rótulo. Paciente sem alergia: \"Nega\"; sem saber: \"?\"."},
         "ordem_antecedentes": {"type": "array", "title": "lista de campos", "items": {"enum": ["historia", "antecedentes", "peso_kg", "muc", "alergia"]}, "description": "Ordem desses blocos na evolução anterior, como o leitor devolve (`peso_kg` leva a altura). Sem o campo, a do docs/BRIEFING.md, parte 3."},
+        "linhas_da_fonte": {
+          "type": "array", "title": "lista de linhas", "description": "Linhas de peso, alergias e uso que a evolução anterior escreve em outra forma, como o leitor devolve. A linha sai igual enquanto os campos dela tiverem o mesmo valor.",
+          "items": {
+            "type": "object", "required": ["linha", "campos"], "additionalProperties": false,
+            "properties": {
+              "linha": {"$ref": "#/$defs/preenchido", "description": "A linha, com o rótulo da fonte: \"ALERGIAS: Nega.\"."},
+              "campos": {"type": "object", "title": "objeto {campo: valor}", "description": "O que a linha diz, nos campos do leito ou de `uso`: {\"alergia\": \"Nega.\"}."}
+            }
+          }
+        },
         "peso_kg": {"$ref": "#/$defs/numero", "description": "30 a 250. Ilegível: \"?\"."},
         "altura_cm": {"$ref": "#/$defs/numero", "description": "120 a 230."},
         "dispositivos": {"type": "array", "title": "lista de dispositivos", "items": {"$ref": "#/$defs/dispositivo"}, "description": "Os cinco de base, mesmo ausentes, e os do paciente, na ordem do docs/BRIEFING.md, parte 4. Texto em vez de objeto: linha livre, sai como está."},

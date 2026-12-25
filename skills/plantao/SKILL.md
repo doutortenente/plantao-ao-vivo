@@ -48,6 +48,7 @@ escaneado: ler as páginas e preencher os mesmos campos.
 | `nome` | a mesma chave, depois de conferir que é o paciente de hoje no leito; nome ausente ou que bate só em parte: confirmar com ele antes de copiar |
 | `problemas`, `historia`, `antecedentes`, `muc`, `alergia`, `peso_kg`, `altura_cm` | a mesma chave |
 | `dispositivos`, `uso`, `exames_complementares`, `internacao`, `admissao_uti`, `ordem_antecedentes` | a mesma chave |
+| `linhas_da_fonte` | a mesma chave: linhas que ele escreve em outra forma; saem iguais enquanto o valor for o mesmo |
 | `exame_fisico`, `plano_anterior` | a mesma chave |
 | `documento`, `data` | `fontes.blocos_fixos` |
 | `uso_nao_lido` | cada linha passa para o item dela em `uso`, na mão |

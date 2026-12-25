@@ -48,13 +48,16 @@ Um arquivo por plantão. É o que a leitura das fontes entrega e o que o motor (
 | `dia_uti` | texto preenchido |  | "D3 UTI". Obrigatório sem `admissao_uti`; com os dois, vale a conta. |
 | `turno` | "diurno" ou "noturno" |  | Turno deste leito, quando é outro que o de `meta`. |
 | `hd` | texto |  | Hipóteses diagnósticas na ficha-cola (rótulo HD:). Obrigatório aqui ou em `ficha.hd`. |
-| `internacao` | texto preenchido |  | Frase da abertura ("re-internação em UTI"). Padrão: "internação em UTI". |
+| `internacao` | texto preenchido |  | Frase da abertura ("re-internação em UTI"). Padrão: "internação em UTI". Com outro conector que "por quadro de", ele vai junto ("internação UTI devido quadro de"). |
 | `problemas` | lista de textos | sim | Problemas da abertura, sem número: o motor numera. O primeiro item é um problema; linha que começa com "=>" é subitem do problema de cima. |
 | `historia` | lista de textos | sim | Linhas da história com o rótulo da fonte ("HMA: …"). [] quando a fonte não traz. |
 | `antecedentes` | lista de textos | sim | Linhas dos antecedentes com o rótulo da fonte ("AP: …"). [] quando a fonte não traz. |
 | `muc` | lista de textos | sim | Linhas das medicações de uso domiciliar com o rótulo da fonte ("MUC: …"). [] quando a fonte não traz. |
 | `alergia` | texto preenchido | sim | Só os agentes, sem rótulo. Paciente sem alergia: "Nega"; sem saber: "?". |
 | `ordem_antecedentes` | lista de campos |  | Ordem desses blocos na evolução anterior, como o leitor devolve (`peso_kg` leva a altura). Sem o campo, a do docs/BRIEFING.md, parte 3. |
+| `linhas_da_fonte` | lista de linhas |  | Linhas de peso, alergias e uso que a evolução anterior escreve em outra forma, como o leitor devolve. A linha sai igual enquanto os campos dela tiverem o mesmo valor. |
+| `linhas_da_fonte[].linha` | texto preenchido | sim | A linha, com o rótulo da fonte: "ALERGIAS: Nega.". |
+| `linhas_da_fonte[].campos` | objeto {campo: valor} | sim | O que a linha diz, nos campos do leito ou de `uso`: {"alergia": "Nega."}. |
 | `peso_kg` | número |  | 30 a 250. Ilegível: "?". |
 | `altura_cm` | número |  | 120 a 230. |
 | `dispositivos` | lista de dispositivos | sim | Os cinco de base, mesmo ausentes, e os do paciente, na ordem do docs/BRIEFING.md, parte 4. Texto em vez de objeto: linha livre, sai como está. |
