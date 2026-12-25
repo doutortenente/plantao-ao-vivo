@@ -135,13 +135,25 @@ class ReadmeBateComOCodigo(unittest.TestCase):
         self.assertIn("Avisos gerais", volta)
         self.assertIn("ao lado de `pacientes`", volta)
 
-    def test_serie_de_72_h_sem_pdf_vai_pelo_navegador(self):
-        resposta = re.search(r"return \{\s+leito: p\.leito.*?\};", JS["montar_resposta.js"], re.S).group()
-        self.assertNotIn("valores", resposta)
-        serie = secao(ler(README), "Do leitor ao plantão")
-        self.assertIn("material do plantão", serie)
-        self.assertIn("skills/exames-navegador", serie)
-        self.assertIn("skills/exames-navegador", secao(ler(LAB), "O que volta"))
+    def test_serie_de_72_h_tem_um_comando_para_os_dois_leitores(self):
+        serie = " ".join(secao(ler(README), "Do leitor ao plantão").split())
+        comando = "python3 gerador/labs_72h.py --valores <plantão>/trabalho/labs-site.json --json"
+        self.assertEqual(serie.count("--valores"), 1)
+        self.assertIn(comando, serie)
+        self.assertIn("o JSON do painel do navegador ou a resposta do n8n", serie)
+        self.assertNotIn("devolve `{}`", serie)
+        for p in (NAVEGADOR, LAB):
+            with self.subTest(p.parent.name):
+                texto = " ".join(ler(p).split())
+                self.assertIn("<plantão>/trabalho/labs-site.json", texto)
+                self.assertNotIn("labs_72h.py", texto)  # o comando mora no README
+        self.assertNotIn("exames-navegador", secao(ler(LAB), "O que volta"))
+
+    def test_secao_do_briefing_citada_no_codigo_existe(self):
+        titulos = set(re.findall(r"^#+ (.+)$", ler(RAIZ / "docs" / "BRIEFING.md"), re.M))
+        citadas = {s for codigo in JS.values() for s in re.findall(r'docs/BRIEFING\.md, "([^"]+)"', codigo)}
+        self.assertTrue(citadas)
+        self.assertEqual(citadas - titulos, set())
 
     def test_nenhum_documento_manda_montar_valores_a_mao(self):
         for p in (README, NAVEGADOR, LAB, RAIZ / "skills" / "plantao" / "SKILL.md"):
@@ -149,21 +161,21 @@ class ReadmeBateComOCodigo(unittest.TestCase):
                 self.assertNotRegex(ler(p), r'"valores"|item de `valores`|com o campo `exames`')
 
     @unittest.skipUnless(shutil.which("node"), "node não instalado")
-    def test_resposta_do_n8n_nao_da_a_serie(self):
-        """O README diz que o comando devolve `{}` com a resposta do n8n: a do código, com um valor na janela."""
+    def test_resposta_do_n8n_da_a_serie(self):
+        """O comando do README, com a resposta que o código monta, traz a série da ficha."""
         resposta = rodar_js(
             "const {montarPaciente} = require('./n8n/exames/montar_resposta.js');"
+            "const ref = '2030-01-10T15:00:00.000Z';"
             "const coleta = '2030-01-10T08:40:00.000Z';"
-            "console.log(JSON.stringify({pacientes: [montarPaciente({leito: '09', nome: 'X', desde: '2030-01-08'}, "
-            "[{coleta, liberado: coleta, grupo: 'CREATININA', exame: 'CREATININA', sigla: 'CR', valor: '1,7', "
-            "chave: 'CREATININA'}], {ref: '2030-01-10T15:00:00.000Z'})]}));")
+            "console.log(JSON.stringify({referencia: ref, pacientes: [montarPaciente({leito: '09', nome: 'X', desde: "
+            "'2030-01-08'}, [{coleta, liberado: coleta, grupo: 'CREATININA', exame: 'CREATININA', sigla: 'CR', "
+            "valor: '1,7', chave: 'CREATININA'}], {ref})]}));")
         self.assertEqual(resposta["pacientes"][0]["laboratorio"], ["CR: 1,7 mg/dl"])
         with tempfile.TemporaryDirectory() as tmp:
-            arquivo = Path(tmp) / "n8n.json"
+            arquivo = Path(tmp) / "labs-site.json"
             arquivo.write_text(json.dumps(resposta), encoding="utf-8")
-            self.assertEqual(self.serie("--valores", arquivo), {})
-        self.assertIn("A resposta do n8n vem sem `valores`, e com ela esse comando devolve `{}`",
-                      " ".join(secao(ler(README), "Do leitor ao plantão").split()))
+            self.assertEqual(self.serie("--valores", arquivo),
+                             {"09": {"lab_titulo": "LABORATÓRIO 10/01", "lab": ["Cr 1,7"]}})
 
     def test_serie_pela_pasta_dos_laudos(self):
         self.assertIn("python3 gerador/labs_72h.py <pasta dos laudos> --json", secao(ler(README), "Do leitor ao plantão"))

@@ -2,8 +2,8 @@
 """O roteiro da skill plantao diz para onde vai cada campo que o leitor da evolução anterior devolve.
 
 A tabela do passo "Blocos fixos" é conferida contra o leitor (as chaves que ele devolve) e contra o contrato (as
-chaves que o leito aceita). A série de 72 h da ficha sai do painel do navegador; os outros caminhos moram em
-n8n/exames/README.md (conferidos em test_docs_exames.py). Regra de formato fica no BRIEFING: as skills do plantão só
+chaves que o leito aceita). A série de 72 h da ficha sai do JSON do leitor de exames; o caminho dos PDFs mora em
+n8n/exames/README.md (conferido em test_docs_exames.py). Regra de formato fica no BRIEFING: as skills do plantão só
 apontam. Rodar: python3 -m unittest discover -s tests -p test_skill_plantao.py
 """
 import json
@@ -77,16 +77,16 @@ def itens(titulo):
 class SerieDaFicha(unittest.TestCase):
     """Passo 3: um caminho por fonte, com a conta no labs_72h.py."""
 
-    def test_o_painel_do_navegador_vai_direto_ao_comando(self):
+    def test_o_json_dos_dois_leitores_vai_direto_ao_comando(self):
         com_valores = [i for i in itens("3. Laboratório") if "--valores" in i]
         self.assertEqual(len(com_valores), 1, com_valores)
-        self.assertIn("`exames-navegador`", com_valores[0])
-        self.assertNotIn("exames-lab", com_valores[0])
+        for trecho in ("`exames-navegador`", "`exames-lab`", "`<plantão>/trabalho/labs-site.json`"):
+            self.assertIn(trecho, com_valores[0])
 
-    def test_n8n_e_pdf_vao_pelo_readme_dos_exames(self):
-        apontam = [i for i in itens("3. Laboratório") if "`exames-lab`" in i and "série" in i]
+    def test_so_com_pdf_vai_pelo_readme_dos_exames(self):
+        apontam = [i for i in itens("3. Laboratório") if "série" in i and "PDF" in i]
         self.assertEqual(len(apontam), 1, apontam)
-        self.assertIn("PDF", apontam[0])
+        self.assertNotIn("exames-lab", apontam[0])
         self.assertIn('`n8n/exames/README.md`, seção "Do leitor ao plantão"', apontam[0])
 
 

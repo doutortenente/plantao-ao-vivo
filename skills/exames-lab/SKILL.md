@@ -18,7 +18,8 @@ No Tijolão, com o n8n ao alcance. No Claude in Chrome, com a aba do site aberta
 Um item por leito, todos na mesma chamada:
 
 ```bash
-curl -s -X POST http://127.0.0.1:5678/webhook/exames-lab -H 'Content-Type: application/json' \
+curl -sS -X POST http://127.0.0.1:5678/webhook/exames-lab -H 'Content-Type: application/json' \
+  --create-dirs -o '<plantão>/trabalho/labs-site.json' \
   -d '{"pacientes":[{"leito":"08","nome":"NOME COMPLETO","desde":"2026-10-24"}]}'
 ```
 
@@ -31,9 +32,8 @@ Sem conexão ou com erro na resposta: seguir por `skills/exames-navegador`. O mo
 
 ## O que volta
 
-Um JSON com um item por paciente. `laboratorio` traz só os itens das linhas do Laboratório, do período desde a
-internação atual.
+Um JSON com um item por paciente, gravado em `<plantão>/trabalho/labs-site.json`. `laboratorio` traz só os itens das
+linhas do Laboratório, do período desde a internação atual.
 
-A série de 72 h da ficha-cola fica fora desta resposta: ela sai pela `skills/exames-navegador` ou dos laudos em PDF do
-material. Os comandos dela e o destino de cada campo no JSON do plantão estão em `n8n/exames/README.md`, seção "Do leitor
-ao plantão"; os avisos, na seção "Avisos".
+A série de 72 h da ficha-cola sai desse mesmo arquivo. O comando dela e o destino de cada campo no JSON do plantão estão
+em `n8n/exames/README.md`, seção "Do leitor ao plantão"; os avisos, na seção "Avisos".

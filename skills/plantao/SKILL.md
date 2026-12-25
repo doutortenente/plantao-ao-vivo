@@ -68,10 +68,11 @@ escaneado: ler as páginas e preencher os mesmos campos.
 1. Buscar no Banco de Resultados, com o nome completo e a admissão de cada paciente: no Claude in Chrome,
    `skills/exames-navegador/SKILL.md`; no Tijolão, `skills/exames-lab/SKILL.md`.
 2. `laboratorio` do leito = as linhas que o leitor devolve, como vêm.
-3. Série de 72 h da ficha: gravar o JSON do painel do `exames-navegador` em `<plantão>/trabalho/labs-site.json` e rodar
-   `python3 gerador/labs_72h.py --valores <labs-site.json> --json`: saem `ficha.lab_titulo` e `ficha.lab` de cada leito.
-4. Laboratório pelo `exames-lab`, ou só com o laudo em PDF: a série sai pelos caminhos de `n8n/exames/README.md`, seção
-   "Do leitor ao plantão", que traz também o comando das linhas de `laboratorio` a partir do PDF.
+3. Série de 72 h da ficha: gravar em `<plantão>/trabalho/labs-site.json` o JSON do painel do `exames-navegador` ou a
+   resposta do `exames-lab` e rodar `python3 gerador/labs_72h.py --valores <labs-site.json> --json`: saem
+   `ficha.lab_titulo` e `ficha.lab` de cada leito.
+4. Só com o laudo em PDF: a série e as linhas de `laboratorio` saem pelos comandos de `n8n/exames/README.md`, seção
+   "Do leitor ao plantão".
 
 ## 4. Folha de controle
 

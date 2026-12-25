@@ -41,7 +41,7 @@ const sufixo = (r) => (String(r.chave || '').match(/#\d+$/) || [''])[0];
 const porNome = (r) => SIGLA_NOME[chaveTexto(r.grupo) + '|' + chaveTexto(r.exame)] || '';
 const siglaDe = (r) => r.sigla || porNome(r);
 const chaveSerie = (r) => (porNome(r) || chaveTexto(r.grupo) + '|' + chaveTexto(r.exame) + sufixo(r)) + (daMaquina(r) ? '|MAQ' : '');
-// sem zero à direita (docs/BRIEFING.md, "Números"): 61,70 => 61,7; 97,00 => 97
+// sem zero à direita (docs/BRIEFING.md, "8. Laboratório"): 61,70 => 61,7; 97,00 => 97
 const semZero = (v) => String(v).replace(/^(-?\d[\d.]*),(\d*?)0+$/, (m, i, d) => (d ? i + ',' + d : i));
 const isoTxt = (v) => {
   const d = v instanceof Date ? v : new Date(String(v || ''));

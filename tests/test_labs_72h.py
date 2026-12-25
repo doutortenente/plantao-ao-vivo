@@ -1,9 +1,13 @@
 # -*- coding: utf-8 -*-
 """Laboratório seriado de 72 h da ficha-cola (22/11/2026). Rodar: python3 -m unittest discover -s tests"""
+import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+from copy import deepcopy
 from datetime import date
 from pathlib import Path
 
@@ -121,6 +125,13 @@ class ValoresDoNavegador(unittest.TestCase):
         (quando, valores, _), = L.ler_valores(self.dados)[0]["09"]
         self.assertEqual((quando.day, quando.hour, valores), (9, 23, {"K": "4,1"}))
 
+    def test_por_coleta_junta_os_grupos_colhidos_na_mesma_hora(self):
+        b = L.bloco(L.ler_valores(self.dados)[0]["09"], por_coleta=True)
+        self.assertEqual(b["lab"][0], "Coletas 08/01 00 h · 09/01 00 h · 10/01 00 h · 10/01 05 h")
+        linhas = " | ".join(b["lab"]).split(" | ")
+        self.assertIn("Ur 135,3 => 133,9 => 143,1 => —", linhas)
+        self.assertIn("Cr 1,2 => 1,4 => 1,1 => —", linhas)
+
     def test_navegador_manda_so_as_siglas_da_serie(self):  # n8n/exames/navegador.js, SIGLAS_72H = ORDEM daqui
         js = (RAIZ / "n8n" / "exames" / "navegador.js").read_text(encoding="utf-8")
         siglas = set(re.findall(r"'([^']+)'", re.search(r"SIGLAS_72H = new Set\(\[([^\]]*)\]\)", js).group(1)))
@@ -132,6 +143,118 @@ class ValoresDoNavegador(unittest.TestCase):
         por_leito, avisos = L.ler_valores(self.dados)
         self.assertEqual(list(por_leito), ["09"])
         self.assertEqual(len(avisos), 2, avisos)
+
+
+# o mesmo laudo lido uma vez, nas duas saídas do código: PlantaoExames.json() (o painel) e a resposta do n8n
+# (montarResposta, que é o que NAV.ler devolve, sem o `valores` que só o navegador junta)
+DUAS_SAIDAS = r"""
+const fs = require('node:fs');
+const NAV = require('./n8n/exames/navegador.js');
+const base = fs.readFileSync('tests/fixtures/laudo-n8n-ficticio.txt', 'utf8');
+const simples = (coleta, ...blocos) => ['Instituto de Biomedicina do ABC', 'Paciente: PACIENTE FICTÍCIO DA SILVA', 'RESULTADO'].concat(
+  ...blocos.map(([nome, valor, un]) => [nome + ' ' + valor, un, 'Material de Coleta : Sangue', 'Data da Coleta: ' + coleta + ' Resultado liberado em: ' + coleta])).join('\n');
+const lista = (coleta, titulo, ...itens) => [titulo, ...itens, 'Data da Coleta: ' + coleta].join('\n');
+const COAG = 'TEMPO DE TROMBOPLASTINA PARCIAL';
+const laudos = [
+  ['2030-01-10T03:20:00Z', base],
+  ['2030-01-08T03:20:00Z', base.replaceAll('10/01/2030', '08/01/2030').replaceAll('09/01/2030', '07/01/2030').replace('250.000', '248.000')],
+  ['2030-01-09T03:20:00Z', simples('09/01/2030 00:20:00', ['CÁLCIO', '8,9', 'mg/dL'], ['ALBUMINA', '3,1', 'g/dL'], ['SÓDIO', '139,0', 'mmol/L'])],
+  ['2030-01-10T03:20:00Z', simples('10/01/2030 00:20:00', ['CÁLCIO TOTAL', '9,2', 'mg/dL'], ['CÁLCIO IÔNICO', '1,12', 'mmol/L'])],
+  ['2030-01-09T12:00:00Z', lista('09/01/2030 09:15:00', COAG, 'Parcial Ativado : 51,00', 'Relação : 1,8')],
+  ['2030-01-10T03:20:00Z', lista('10/01/2030 00:20:00', COAG, 'Tempo de Tromboplastina Parcial Ativado : 54,30')],
+  ['2030-01-09T03:00:00Z', lista('09/01/2030', 'GASOMETRIA ARTERIAL', 'pH : 7,40', 'pCO2 : 41,0')],
+  ['2030-01-02T07:00:00Z', simples('02/01/2030 04:00:00', ['UREIA', '35,0', 'mg/dL'])],
+].map(([coleta, texto], i) => ({ id: 21 + i, coleta, texto }));
+const incl = '2030-01-10T09:00:00.000Z';
+const doc = (l) => ({ id_doc: l.id, nm_doc_titulo: 'RE: 0000000000' + l.id + ' - PACIENTE FICTICIO DA SILVA',
+  dt_doc_real: '/Date(' + Date.parse(l.coleta) + ')/', dt_doc_incl: '/Date(' + Date.parse(incl) + ')/' });
+const ref = '2030-01-10T15:00:00.000Z';
+NAV.ler({ pacientes: [{ leito: '9', nome: 'PACIENTE FICTICIO DA SILVA', desde: '2030-01-01' }], referencia: ref }, {
+  agora: ref, post: async () => JSON.stringify({ total_pages: 1, lista_docs: laudos.map(doc) }),
+  cache: new Map(laudos.map((l) => [l.id + '|' + incl, l.texto])),
+  leitor: require('./n8n/exames/ler_laudo.js'), montar: require('./n8n/exames/montar_resposta.js'),
+}).then((R) => {
+  const painel = JSON.parse(NAV.json(R));
+  for (const p of R.pacientes) delete p.valores;
+  console.log(JSON.stringify({ painel, n8n: R }));
+});
+"""
+
+
+class RespostaDoN8n(unittest.TestCase):
+    """--valores com a resposta do fluxo n8n: a série sai do campo `exames` de montar_resposta.js."""
+
+    def setUp(self):
+        exame = lambda nome, sigla, serie: {"nome": nome, "sigla": sigla, "unidade": "", "referencia": "", "serie": serie}
+        self.exame = exame
+        self.paciente = {"leito": "09", "nome": "PACIENTE FICTICIO DA SILVA", "laboratorio": [], "avisos": [], "exames": [
+            exame("Hemoglobina (HEMOGRAMA)", "HB", "9,60 (31/12 00:20) | 8,30 (01/01 00:20)")]}
+        self.dados = {"referencia": "2030-01-01T15:00:00.000Z", "pacientes": [self.paciente]}
+
+    def coletas(self):
+        por_leito, avisos = L.ler_valores(self.dados)
+        return [(f"{q:%d/%m/%Y %H:%M}", v, g) for q, v, g in por_leito.get("09", [])], avisos
+
+    @unittest.skipUnless(shutil.which("node"), "node não instalado")
+    def test_mesma_serie_do_json_do_painel(self):
+        r = subprocess.run(["node", "-e", DUAS_SAIDAS], capture_output=True, text=True, timeout=60, cwd=RAIZ)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        saidas = json.loads(r.stdout)
+        self.assertNotIn("valores", saidas["n8n"]["pacientes"][0])
+        do_painel, do_n8n = L.ler_valores(saidas["painel"]), L.ler_valores(saidas["n8n"])
+        self.assertEqual(do_n8n, do_painel)
+        self.assertEqual(do_n8n[1], [])
+        for por_coleta in (False, True):
+            with self.subTest(por_coleta=por_coleta):
+                self.assertEqual(L.bloco(do_n8n[0]["09"], por_coleta), L.bloco(do_painel[0]["09"], por_coleta))
+        b = L.bloco(do_n8n[0]["09"])
+        self.assertEqual(b["lab_titulo"], "LABORATÓRIO 08/01 => 09/01 => 10/01")
+        linhas = " | ".join(b["lab"]).split(" | ")
+        for item in ("Plaq 248 => — => 250 mil", "Ca — => 8,9 => 9,2", "CaI — => — => 1,12", "Alb — => 3,1 => —",
+                     "Na — => 139 => —", "TTPA — => 51 => 54,3", "pH 7,46 => 7,40 => 7,46"):
+            with self.subTest(item):
+                self.assertIn(item, linhas)
+
+    def test_o_ano_sai_da_referencia_na_virada(self):
+        self.assertEqual(self.coletas(), ([("31/12/2029 00:20", {"HB": "9,60"}, "HEMOGRAMA"),
+                                           ("01/01/2030 00:20", {"HB": "8,30"}, "HEMOGRAMA")], []))
+
+    def test_so_a_janela_de_valores_do_painel(self):
+        js = (RAIZ / "n8n" / "exames" / "navegador.js").read_text(encoding="utf-8")
+        self.assertEqual(L.DIAS_VALORES, int(re.search(r"DIAS_VALORES = (\d+)", js).group(1)))
+        self.paciente["exames"] = [self.exame("CREATININA", "CR", "1,1 (20/12 00:20) | 1,2 (27/12 00:20)")]
+        self.assertEqual(self.coletas(), ([], []))
+        # internação de mais de um ano: 31/12 e 01/01 de 2028/2029 vêm antes, na mesma série
+        self.paciente["exames"] = [self.exame("CREATININA", "CR",
+                                              "1,1 (31/12 00:20) | 1,2 (01/01 00:20) | 1,3 (31/12 00:20) | 1,4 (01/01 00:20)")]
+        self.assertEqual([(q, v["CR"]) for q, v, _ in self.coletas()[0]],
+                         [("31/12/2029 00:20", "1,3"), ("01/01/2030 00:20", "1,4")])
+
+    def test_so_as_siglas_da_serie_e_calcio_e_albumina_pelo_nome(self):
+        js = (RAIZ / "n8n" / "exames" / "navegador.js").read_text(encoding="utf-8")
+        tabela = re.search(r"SIGLA_FICHA = \{([^}]*)\}", js).group(1)
+        self.assertEqual(L.SIGLA_FICHA, dict(re.findall(r"(\w+): '(\w+)'", tabela)))
+        serie = "1 (01/01 00:20)"
+        self.paciente["exames"] = [self.exame(n, s, serie) for n, s in (
+            ("Hematócrito (HEMOGRAMA)", "HT"), ("CÁLCIO", ""), ("ALBUMINA", ""), ("CÁLCIO [máquina]", ""),
+            ("Albumina (URINA 24 H)", ""), ("pO2 (GASOMETRIA STAT)", "pO2"), ("K (GASOMETRIA STAT)", "K"))]
+        siglas = {s for _, v, _ in self.coletas()[0] for s in v}
+        self.assertEqual(siglas, {"CA", "ALB"})
+
+    def test_mesmo_exame_repetido_na_coleta_fica_o_primeiro(self):
+        self.paciente["exames"] = [self.exame("pH (GASOMETRIA ARTERIAL)", "pH", "7,40 (01/01 00:00) | 7,10 (01/01 00:00)")]
+        self.assertEqual(self.coletas()[0], [("01/01/2030 00:00", {"pH": "7,40"}, "GASOMETRIA ARTERIAL")])
+
+    def test_serie_fora_da_forma_e_resposta_sem_referencia_viram_aviso(self):
+        self.paciente["exames"].append(self.exame("CREATININA", "CR", "1,2 (ontem)"))
+        coletas, avisos = self.coletas()
+        self.assertEqual([len(coletas), len(avisos)], [2, 1])
+        self.assertIn("1,2 (ontem)", avisos[0])
+        sem = deepcopy(self.dados)
+        del sem["referencia"]
+        por_leito, avisos = L.ler_valores(sem)
+        self.assertEqual([por_leito, len(avisos)], [{}, 1])
+        self.assertIn("referencia", avisos[0])
 
 
 if __name__ == "__main__":

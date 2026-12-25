@@ -51,7 +51,7 @@ Junto vêm:
 | `culturas` | Culturas e antibiogramas, com a coleta, a liberação e o resultado. |
 | `pendentes` | Exames sem resultado, de coletas dos últimos 7 dias. Os mais velhos viram uma contagem em `avisos`. |
 | `avisos` | O que conferir naquele paciente (seção "Avisos"). |
-| `exames` | Série completa de cada exame da internação, com a data da coleta. No n8n, na resposta; no navegador, em `PlantaoExames.ultima`. |
+| `exames` | Série completa de cada exame da internação, com a data da coleta. No n8n, na resposta, e a série de 72 h sai dela; no navegador, em `PlantaoExames.ultima`. |
 | `valores` | Só no navegador: valores crus dos últimos 4 dias, para a série de 72 h. |
 
 A resposta tem também um `avisos` geral, ao lado de `pacientes`: vale para a busca inteira. No painel do navegador, é a
@@ -67,18 +67,17 @@ linha "Avisos gerais", no topo.
 | `avisos` que dependem do Dr. | `leito.avisos` |
 | série de 72 h | `ficha.lab_titulo` e `ficha.lab`, pelo comando abaixo |
 
-Série de 72 h com o JSON do painel do navegador:
+Série de 72 h, com o JSON do painel do navegador ou a resposta do n8n, gravados como vieram:
 
 ```bash
 python3 gerador/labs_72h.py --valores <plantão>/trabalho/labs-site.json --json
 ```
 
-A resposta do n8n vem sem `valores`, e com ela esse comando devolve `{}`. Com o n8n, a série sai por um destes caminhos:
+O comando lê `valores` no painel e `exames` na resposta do n8n, e a série sai igual dos dois. Além dos itens das linhas
+do Laboratório, ela traz o cálcio total e a albumina.
 
-- **sem PDF no material do plantão (o normal):** rodar `skills/exames-navegador` e usar o comando de cima com o JSON do
-  painel;
-- **com laudos em PDF no material do plantão:** pôr numa pasta os PDFs, com o leito no começo do nome (`08-laudo.pdf`),
-  e rodar:
+Site fora do alcance e laudos em PDF no material do plantão: pôr os PDFs numa pasta, com o leito no começo do nome
+(`08-laudo.pdf`), e rodar:
 
 ```bash
 python3 gerador/labs_72h.py <pasta dos laudos> --json
@@ -86,7 +85,7 @@ python3 gerador/labs_72h.py <pasta dos laudos> --json
 
 `--por-coleta` dá um ponto por coleta, para o cálcio de 8/8 h; `--leito 08` limita ao leito.
 
-Laudo em PDF e o site fora do alcance: o comando abaixo escreve as linhas. Em `--anterior` vai o Laboratório da evolução
+Ainda com o laudo em PDF, o comando abaixo escreve as linhas do Laboratório. Em `--anterior` vai o Laboratório da evolução
 anterior, um argumento entre aspas por linha:
 
 ```bash

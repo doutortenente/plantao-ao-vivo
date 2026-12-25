@@ -15,8 +15,9 @@ no dia que só teve gasometria. Para ver todas as coletas
 
 Leitura (labs.py) é BETA: conferir contra o PDF; divergência vale o PDF.
 
-Sem PDF (29/11/2026): `--valores` lê o JSON do painel da skill exames-navegador (`PlantaoExames.json()`), que já vem
-do leitor calibrado do fluxo n8n (n8n/exames/ler_laudo.js). Mesma série, mesmas regras.
+Sem PDF (29/11/2026): `--valores` lê o JSON do painel da skill exames-navegador (`PlantaoExames.json()`, campo
+`valores`) ou a resposta do fluxo n8n da skill exames-lab (campo `exames`, de n8n/exames/montar_resposta.js). Os dois
+vêm do mesmo leitor (n8n/exames/ler_laudo.js). Mesma série, mesmas regras.
 
 Uso:
   python3 gerador/labs_72h.py <pasta ou laudos...> [--leito 03] [--por-coleta] [--json]
@@ -26,6 +27,7 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -43,6 +45,11 @@ COLETA = re.compile(r"Data da Coleta:\s*(\d{2}/\d{2}/\d{4})(?:\s+(\d{2}):(\d{2})
 DATA_NOME = re.compile(r"(\d{2})-(\d{2})-(\d{2})(?!\d)")
 LEITO_NOME = re.compile(r"^(\d{1,2})\s*-")
 BRASILIA = timezone(timedelta(hours=-3))  # sem horário de verão desde 2019
+# resposta do n8n: a mesma janela e as mesmas siglas pelo nome que n8n/exames/navegador.js usa no painel
+DIAS_VALORES = 4
+SIGLA_FICHA = {"CALCIO": "CA", "CALCIOTOTAL": "CA", "ALBUMINA": "ALB"}
+PONTO_N8N = re.compile(r"(.+?) \((\d\d)/(\d\d) (\d\d):(\d\d)\)(?: \| |$)")  # "9,30 (10/01 00:20) | ..."
+
 
 def _fonte():
     """Times New Roman ou a Liberation Serif (mesma métrica), achadas pelo fontconfig; sem elas, None."""
@@ -129,11 +136,57 @@ def ler(caminhos):
     return por_leito, avisos
 
 
-def ler_valores(dados):
-    """JSON do painel da skill exames-navegador -> ({leito: [(datetime, {sigla: valor}, fonte)]}, avisos).
+def _data_ate(dia, mes, hora, minuto, teto):
+    """A data mais recente com esse dia, mês e hora que não passa de `teto`; None quando não existe."""
+    for ano in (teto.year, teto.year - 1):
+        try:
+            quando = datetime(ano, mes, dia, hora, minuto)
+        except ValueError:  # 29/02 em ano comum, ou dia que não existe
+            continue
+        if quando <= teto:
+            return quando
+    return None
 
-    Cada valor é [coleta ISO em UTC, sigla, valor, grupo do laudo]. Uma coleta por (hora da coleta, grupo), com a hora
-    de Brasília. Do grupo "GASOMETRIA …" só entram as siglas de labs.GASO (o leitor do n8n já filtra; aqui é a trava)."""
+
+def _valores_do_n8n(exames, ref):
+    """Campo `exames` da resposta do n8n -> ([[datetime de Brasília, sigla, valor, grupo]], [séries fora da forma]).
+
+    A série vem em ordem de coleta e sem o ano ("9,30 (10/01 00:20) | ..."): o ano sai de trás para a frente, a partir
+    da referência da resposta. O nome é "exame (grupo)", ou só o exame quando os dois são iguais."""
+    valores, fora = [], []
+    for e in exames:
+        exame, _, grupo = str(e.get("nome") or "").partition(" (")
+        sigla = e.get("sigla")
+        if not sigla and not grupo:
+            sem_acento = unicodedata.normalize("NFD", exame.upper())
+            sigla = SIGLA_FICHA.get(re.sub(r"[^A-Z0-9]", "", sem_acento))
+        if sigla not in dict(ORDEM):
+            continue
+        serie, teto, achados = str(e.get("serie") or ""), ref, []
+        itens = PONTO_N8N.findall(serie)
+        for valor, *quando in reversed(itens):
+            teto = _data_ate(*map(int, quando), teto)
+            if teto is None:
+                break
+            achados.append([teto, sigla, valor, grupo.removesuffix(")") or exame])
+        if teto is None or PONTO_N8N.sub("", serie) or not itens:
+            fora.append(f"{exame}: {serie}")
+            continue
+        valores += [v for v in reversed(achados) if ref - v[0] <= timedelta(days=DIAS_VALORES)]
+    return valores, fora
+
+
+def _hora_de_brasilia(iso):
+    return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).astimezone(BRASILIA).replace(tzinfo=None)
+
+
+def ler_valores(dados):
+    """JSON do painel (exames-navegador) ou resposta do n8n (exames-lab) -> ({leito: [(datetime, {sigla: valor},
+    fonte)]}, avisos).
+
+    No painel, cada valor é [coleta ISO em UTC, sigla, valor, grupo do laudo]; na resposta do n8n, sai de `exames`.
+    Uma coleta por (hora da coleta, grupo), com a hora de Brasília. Do grupo "GASOMETRIA …" só entram as siglas de
+    labs.GASO (o leitor do n8n já filtra; aqui é a trava)."""
     por_leito, avisos = {}, []
     for p in dados.get("pacientes") or []:
         leito = str(p.get("leito") or "").strip()
@@ -141,17 +194,27 @@ def ler_valores(dados):
             avisos.append(f"{p.get('nome') or '?'}: sem leito no pedido: ignorado")
             continue
         leito = leito.zfill(2)
-        coletas = {}
-        for v in p.get("valores") or []:
+        valores, fora = [], []
+        if "valores" in p:
+            for v in p["valores"] or []:
+                try:
+                    quando, sigla, valor, grupo = v
+                    valores.append([_hora_de_brasilia(quando), str(sigla), str(valor), str(grupo or "")])
+                except (TypeError, ValueError):
+                    fora.append(repr(v))
+        elif p.get("exames"):
             try:
-                quando, sigla, valor, grupo = v
-                quando = datetime.fromisoformat(str(quando).replace("Z", "+00:00")).astimezone(BRASILIA)
-            except (TypeError, ValueError):
-                avisos.append(f"{leito}: valor fora do formato, ignorado: {v!r}"[:200])
+                ref = _hora_de_brasilia(dados.get("referencia"))
+            except ValueError:
+                avisos.append(f"{leito}: resposta sem `referencia`, que dá o ano das coletas: ignorado")
                 continue
-            if "GASOMETRIA" in str(grupo or "").upper() and str(sigla) not in labs.GASO:
+            valores, fora = _valores_do_n8n(p["exames"], ref)
+        avisos += [f"{leito}: valor fora do formato, ignorado: {v}"[:200] for v in fora]
+        coletas = {}
+        for quando, sigla, valor, grupo in valores:
+            if "GASOMETRIA" in grupo.upper() and sigla not in labs.GASO:
                 continue
-            coletas.setdefault((quando.replace(tzinfo=None), str(grupo or "")), {})[str(sigla)] = str(valor)
+            coletas.setdefault((quando, grupo), {}).setdefault(sigla, valor)
         if coletas:
             por_leito.setdefault(leito, []).extend((q, vals, g) for (q, g), vals in sorted(coletas.items()))
     return por_leito, avisos
@@ -161,17 +224,18 @@ def pontos(coletas, por_coleta=False, dias=3, ate=None):
     """Lista ordenada de (ponto, {sigla: valor}) das coletas dos `dias` dias até `ate` (72 h: ate - 2 dias … ate)."""
     coletas = sorted(coletas, key=lambda x: x[0])
     ate = ate or max(q.date() for q, _, _ in coletas)
-    datas = sorted({q.date() for q, _, _ in coletas if 0 <= (ate - q.date()).days < dias})
-    if por_coleta:
-        return [(q, v) for q, v, _ in coletas if q.date() in datas]
+    por_ponto = {}
+    for q, v, n in coletas:
+        if 0 <= (ate - q.date()).days < dias:
+            ponto = q if por_coleta else datetime.combine(q.date(), datetime.min.time())
+            por_ponto.setdefault(ponto, []).append((q, v, n))
     out = []
-    for d in datas:
-        juntos = {}
-        do_dia = [(q, v, n) for q, v, n in coletas if q.date() == d]
+    for ponto, juntas in por_ponto.items():
+        valores = {}
         # gasometria primeiro, depois a última coleta (a gaso só traz as siglas de labs.GASO: não disputa com o sérico)
-        for q, v, n in sorted(do_dia, key=lambda x: ("gaso" not in x[2].lower(), x[0])):
-            juntos.update(v)
-        out.append((datetime.combine(d, datetime.min.time()), juntos))
+        for _, v, _ in sorted(juntas, key=lambda x: ("gaso" not in x[2].lower(), x[0])):
+            valores.update(v)
+        out.append((ponto, valores))
     return out
 
 
@@ -220,14 +284,14 @@ def bloco(coletas, por_coleta=False, ate=None):
 def main():
     ap = argparse.ArgumentParser(description="Laboratório seriado de 72 h para a ficha-cola (BETA)")
     ap.add_argument("entrada", nargs="*", help="pasta(s) ou laudos (PDF com texto / .txt), nome LL-...")
-    ap.add_argument("--valores", help="JSON do painel da skill exames-navegador (PlantaoExames.json()), sem PDF")
+    ap.add_argument("--valores", help="JSON do painel da skill exames-navegador ou resposta do n8n (exames-lab), sem PDF")
     ap.add_argument("--leito", action="append", help="só estes leitos (pode repetir)")
     ap.add_argument("--por-coleta", action="store_true", help="um ponto por coleta (com hora), não por dia")
     ap.add_argument("--json", action="store_true", help="saída JSON {leito: {lab_titulo, lab}}")
     ap.add_argument("--ate", help="último dia da janela (dd/mm/aaaa); padrão: a coleta mais recente de todos os leitos")
     a = ap.parse_args()
     if not a.entrada and not a.valores:
-        ap.error("passe as pastas ou laudos, ou --valores com o JSON do navegador")
+        ap.error("passe as pastas ou laudos, ou --valores com o JSON do painel ou do n8n")
     arqs = []
     for e in a.entrada:
         p = Path(e)
