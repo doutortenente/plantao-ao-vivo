@@ -6,17 +6,20 @@ repositório. Percorre a pasta (a árvore do plantão: inputs, outputs e a subpa
 .txt de evolução ou admissão, leito a leito:
 
   1. blocos fixos: lê (evolucao_anterior), passa para o contrato, confere a estrutura (contrato.py), escreve de volta
-     (motor.fixos) e compara com o texto de origem, linha a linha. Espaço e ponto final não contam. O que o motor refaz a
-     cada plantão (ordem do título, dia de UTI, D do antibiótico) conta como igual, com a contagem à parte;
-  2. conservação: toda linha com texto está num campo lido, num aviso do leitor, no que o motor escreveu de volta ou numa
-     seção que se refaz a cada plantão (sinais vitais, eventos, chegada na admissão, CLCR);
+     (motor.fixos) e compara com o texto de origem, linha a linha. A linha que só muda no ponto final, no espaço, na
+     ordem do título, na grafia do dia de UTI ("03°") ou no D que o motor acrescenta ao antibiótico volta igual, mas é
+     listada à parte, com o motivo. O recuo da linha não conta. O D que a origem traz tem de ser o do motor;
+  2. conservação: toda linha com texto está num campo lido, num aviso do leitor, no que o motor escreveu de volta ou
+     numa seção que se refaz a cada plantão (sinais vitais, eventos, chegada na admissão, CLCR). Leito em que o leitor
+     não reconhece bloco nenhum: todas as linhas ficam sem destino;
   3. blocos do dia: cada linha contra a gramática (gramatica.py);
   4. evolução anterior e seguinte do mesmo leito na pasta: o que mudou nos blocos fixos, fora o dia de UTI e o D do
      antibiótico. É edição dele: lista, sem falhar.
 
 A tela traz só arquivo, leito, bloco e número da linha (a do arquivo, com as vazias); `--texto` mostra as linhas.
 Código de saída: 0 = os blocos fixos dos documentos de 20/12/2026 em diante voltam iguais e nenhuma linha se perde;
-1 = o contrário, ou nada para conferir. Documento anterior a essa data está no formato antigo: a diferença é só listada.
+1 = o contrário, documento dessa data em diante sem bloco fixo, ou nada para conferir. Documento anterior a essa data
+está no formato antigo: a diferença é só listada.
 
 Uso: python3 gerador/conferir_real.py <pasta> [--texto]
 """
@@ -41,14 +44,30 @@ REFEITOS_NO_DIA = ("sinais vitais e balanço", "eventos", "chegada")  # o leitor
 CAMPOS_FIXOS = [c for c in evolucao_anterior.NO_CONTRATO if c not in ("exame_fisico", "plano_anterior")] + ["fontes"]
 TITULO = re.compile(r"^(EVOLU[CÇ][AÃ]O|ADMISS[AÃ]O)\b")
 DIA_DE_UTI = re.compile(r"\bem\s+0*(\d+)\s*[º°ªo]\s*dia\b")
-ATB_EM_USO = re.compile(r"\((?:D\s?(?:\d+|\?),?\s*)?(?:D?I:\s*)?(\d\d/\d\d/\d\d|\?)\s*-\s*Atual\)")
+ATB_EM_USO = re.compile(r"\((?:D\s?(?P<d>\d+|\?),?\s*)?(?:D?I:\s*)?(?P<inicio>\d\d/\d\d/\d\d|\?)\s*-\s*Atual\)")
+
+
+def _titulo_em_ordem(linha):
+    """O título com turno, UTI e data na ordem do motor; sem um dos três, ou outra linha, volta como está."""
+    achados = [re.search(rx, linha) for rx in (r"\bDIURN[AO]\b|\bNOTURN[AO]\b", r"\bUTI \d+\b", r"\d\d/\d\d/\d\d")]
+    return "EVOLUÇÃO " + " ".join(m.group() for m in achados) if TITULO.match(linha) and all(achados) else linha
+
+
+# o que o motor escreve do jeito dele sem mudar o que a linha diz: motivo e a forma comum aos dois lados
+TOLERADO = {
+    "espaço": lambda x: re.sub(r"\s+(?=\.$)", "", " ".join(x.split())),
+    "ponto final": lambda x: re.sub(r"\.$", "", x),
+    "ordem do título": _titulo_em_ordem,
+    "dia de UTI": lambda x: DIA_DE_UTI.sub(r"em \1º dia", x),
+    "D do antibiótico": lambda x: ATB_EM_USO.sub(r"(\g<inicio> - Atual)", x),
+}
 
 
 @dataclass
 class Bloco:
     nome: str
     iguais: int = 0  # com as refeitas
-    refeitas: int = 0
+    refeitas: list = field(default_factory=list)  # [(número, texto, motivos)]: iguais, escritas de outro jeito
     diferentes: list = field(default_factory=list)  # [(número da linha, texto)] da origem
     sobras: list = field(default_factory=list)  # linhas que o motor escreve e a origem não tem
 
@@ -78,8 +97,12 @@ class Leito:
         return bool(self.data and self.data >= FORMATO_DESDE)
 
     @property
+    def tem_fixos(self):
+        return _tem_fixos(self.origem)
+
+    @property
     def fixos_iguais(self):
-        return all(b.igual for b in self.blocos)
+        return self.tem_fixos and all(b.igual for b in self.blocos)
 
 
 @dataclass
@@ -115,27 +138,47 @@ def _secoes(linhas, inicio, fim, admissao):
 
 
 # ── os blocos fixos, ida e volta ─────────────────────────────────────────────
-def _refeita(linha):
-    """A linha sem o que o motor escreve do jeito dele a cada plantão: a ordem do título, "03°" e o D do antibiótico."""
-    linha = fixos.sem_tipografia(linha)
-    if TITULO.match(linha):
-        partes = (re.search(rx, linha) for rx in (r"\bDIURN[AO]\b|\bNOTURN[AO]\b", r"\bUTI \d+\b", r"\d\d/\d\d/\d\d"))
-        achadas = [p.group() if p else "?" for p in partes]
-        return linha if "?" in achadas else "EVOLUÇÃO " + " ".join(achadas)
-    return ATB_EM_USO.sub(r"(\1 - Atual)", DIA_DE_UTI.sub(r"em \1º dia", linha))
+def _tem_fixos(secoes):
+    """Há bloco fixo reconhecido? Só cabeçalho e texto solto depois dele não contam."""
+    return any(secoes.get(b) for b in FIXOS if b not in ("cabeçalho", "antecedentes"))
+
+
+def _refeita(linha, fora=None):
+    """A linha sem o que o motor escreve do jeito dele (TOLERADO), menos o motivo `fora`."""
+    for motivo, comum in TOLERADO.items():
+        if motivo != fora:
+            linha = comum(linha)
+    return linha
+
+
+def _motivos(dele, do_motor):
+    """Em que as duas linhas diferem: tirado só aquele motivo da tolerância, elas deixam de ser iguais."""
+    return [m for m in TOLERADO if _refeita(dele.strip(), m) != _refeita(do_motor.strip(), m)]
+
+
+def _outro_d(dele, do_motor):
+    """O D do antibiótico que a origem traz é diferente do que o motor contou?"""
+    pares = zip(ATB_EM_USO.finditer(dele), ATB_EM_USO.finditer(do_motor))
+    return any((a["d"] or "?") != "?" and (b["d"] == "?" or int(a["d"]) != int(b["d"])) for a, b in pares)
 
 
 def _comparar(nome, origem, do_motor):
     bloco = Bloco(nome)
     a, b = [_refeita(x) for _, x in origem], [_refeita(x) for x in do_motor]
     for tipo, i1, i2, j1, j2 in SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
-        if tipo == "equal":
-            bloco.iguais += i2 - i1
-            bloco.refeitas += sum(fixos.sem_tipografia(x) != fixos.sem_tipografia(y)
-                                  for (_, x), y in zip(origem[i1:i2], do_motor[j1:j2]))
-        else:
+        if tipo != "equal":
             bloco.diferentes += origem[i1:i2]
             bloco.sobras += do_motor[j1:j2]
+            continue
+        for (n, dele), nova in zip(origem[i1:i2], do_motor[j1:j2]):
+            if _outro_d(dele, nova):
+                bloco.diferentes.append((n, dele))
+                bloco.sobras.append(nova)
+                continue
+            bloco.iguais += 1
+            motivos = _motivos(dele, nova)
+            if motivos:
+                bloco.refeitas.append((n, dele, motivos))
     return bloco
 
 
@@ -190,6 +233,7 @@ def _perdidas(secoes, lido, avisos, blocos):
     """As linhas que não estão em campo lido, em aviso, no que voltou igual nem no que se refaz a cada plantão."""
     lidas = {fixos.sem_tipografia(x) for campo, v in lido.items() if campo != "linhas_da_fonte" for x in _textos(v)}
     voltaram = {n for b in blocos for n, _ in secoes.get(b.nome, [])} - {n for b in blocos for n, _ in b.diferentes}
+    com_outro_d = {_refeita(x) for b in blocos for x in b.sobras}  # lida, com o D que o motor contou
     avisos = " ".join(" ".join(a.split()) for a in avisos)
     perdidas = []
     for secao, linhas in secoes.items():
@@ -197,6 +241,7 @@ def _perdidas(secoes, lido, avisos, blocos):
             limpa = fixos.sem_tipografia(texto)
             sem_numero = evolucao_anterior.NUMERO_DA_LISTA.sub("", limpa)
             if not (secao in REFEITOS_NO_DIA or n in voltaram or limpa in lidas or sem_numero in lidas
+                    or _refeita(texto) in com_outro_d
                     or limpa in avisos or limpa.startswith("CLCR (Cockcroft-Gault):")
                     or secao == "cabeçalho" and _do_cabecalho(limpa, lido)):
                 perdidas.append((n, texto))
@@ -214,31 +259,39 @@ def _recusadas(secoes, titulos):
     return fora
 
 
+def _do_leito(linhas, inicio, fim, numero, arquivo):
+    """(Leito, o trecho é de evolução ou admissão?) do trecho que o cabeçalho na linha `inicio` abre."""
+    lidos, avisos = evolucao_anterior.ler(linhas[inicio:fim])
+    lido = lidos[numero]
+    admissao = lido["documento"] == "admissão"
+    data = motor.ler_data(lido["data"])
+    secoes, titulos = _secoes(linhas, inicio, fim, admissao)
+    plantao = _plantao(lido, numero, secoes)
+    do_motor = _fixos_do_motor(plantao, admissao)
+    if "alergia" not in lido:
+        do_motor["antecedentes"] = [x for x in do_motor["antecedentes"] if x != "Alergias: ?"]
+    # no formato antigo, o documento só com os blocos do dia não tem o que comparar
+    compara = _tem_fixos(secoes) or bool(data and data >= FORMATO_DESDE)
+    origem = {b: secoes.get(b, []) for b in FIXOS} if compara else {}
+    if compara and admissao:
+        origem["cabeçalho"] = origem["cabeçalho"][:1]
+    blocos = [_comparar(b, origem[b], do_motor[b]) for b in origem]
+    if any(lido[c] for c in (*evolucao_anterior.LISTAS, "uso")):
+        perdidas = _perdidas(secoes, lido, avisos, blocos)
+    else:
+        perdidas = sorted(x for ls in secoes.values() for x in ls if x[0] != inicio + 1)
+    return (Leito(arquivo, numero, lido["documento"], data, origem, blocos, perdidas, _recusadas(secoes, titulos),
+                  _contrato(plantao) if compara else []),
+            any(lido[c] for c in ("problemas", "dispositivos", "uso", "exame_fisico", "plano_anterior")))
+
+
 def _do_arquivo(arquivo, nome):
-    """Os leitos de um arquivo; [] quando não é evolução nem admissão."""
+    """Os leitos de um arquivo, todos os que têm cabeçalho; [] quando nenhum deles é evolução nem admissão."""
     linhas = evolucao_anterior.linhas_do_arquivo(arquivo)
-    lidos, avisos = evolucao_anterior.ler(linhas)
     inicios = evolucao_anterior.cabecalhos(linhas)[0]
-    trechos = {numero: (i, fim) for (i, numero, _), fim in zip(inicios, [x[0] for x in inicios[1:]] + [len(linhas)])}
-    leitos = []
-    for numero, lido in lidos.items():  # leito repetido: vale o último, e o leitor avisa o que só está no primeiro
-        if not any(lido[c] for c in ("problemas", "dispositivos", "uso", "exame_fisico", "plano_anterior")):
-            continue
-        admissao = lido["documento"] == "admissão"
-        secoes, titulos = _secoes(linhas, *trechos[numero], admissao)
-        plantao = _plantao(lido, numero, secoes)
-        tem_fixos = any(b in secoes for b in FIXOS[1:] if b != "antecedentes")
-        do_motor = _fixos_do_motor(plantao, admissao)
-        if "alergia" not in lido:
-            do_motor["antecedentes"] = [x for x in do_motor["antecedentes"] if x != "Alergias: ?"]
-        origem = {b: secoes.get(b, []) for b in FIXOS} if tem_fixos else {}
-        if admissao:
-            origem["cabeçalho"] = origem["cabeçalho"][:1]
-        blocos = [_comparar(b, origem[b], do_motor[b]) for b in origem]
-        leitos.append(Leito(nome, numero, lido["documento"], motor.ler_data(lido["data"]), origem, blocos,
-                            _perdidas(secoes, lido, avisos, blocos), _recusadas(secoes, titulos),
-                            _contrato(plantao) if tem_fixos else []))
-    return leitos
+    lidos = [_do_leito(linhas, i, fim, numero, nome)
+             for (i, numero, _), fim in zip(inicios, [x[0] for x in inicios[1:]] + [len(linhas)])]
+    return [leito for leito, _ in lidos] if any(clinico for _, clinico in lidos) else []
 
 
 # ── a evolução anterior e a seguinte ─────────────────────────────────────────
@@ -262,7 +315,7 @@ def _mudancas(anterior, seguinte):
 def _pares(leitos):
     """Cada documento com o do dia anterior mais parecido com ele, no mesmo leito e com o mesmo nome."""
     pares = []
-    com_fixos = [r for r in leitos if r.origem and r.data]
+    com_fixos = [r for r in leitos if r.tem_fixos and r.data]
     for seguinte in com_fixos:
         paciente = fixos.sem_tipografia(seguinte.origem["cabeçalho"][0][1])
         antes = [r for r in com_fixos if r.data < seguinte.data
@@ -299,13 +352,17 @@ def _imprimir(r, com_texto):
         for n, texto in linhas if com_texto else ():
             print(f"        {n}: {texto}")
     for b in r.blocos:
-        detalhe = f", {b.refeitas} refeita(s) pelo motor" if b.refeitas else ""
+        detalhe = f", {len(b.refeitas)} em outra forma: " if b.refeitas else ""
+        detalhe += ", ".join(f"{n} ({' + '.join(motivos)})" for n, _, motivos in b.refeitas)
         if b.diferentes:
             detalhe += f"; diferente: {_numeros([n for n, _ in b.diferentes])}"
         if b.sobras:
             detalhe += f"; {len(b.sobras)} linha(s) só no texto do motor"
-        print(f"    {b.nome}: {b.iguais} de {b.total}{detalhe}")
+        print(f"    {b.nome}: {b.iguais - len(b.refeitas)} de {b.total} idênticas{detalhe}")
+        textos([(n, texto) for n, texto, _ in b.refeitas])
         textos(b.diferentes + [("só no texto novo", x) for x in b.sobras])
+    if r.exigido and not r.tem_fixos:
+        print("    nenhum bloco fixo reconhecido")
     print("    linhas sem destino: " + (_numeros([n for n, _ in r.perdidas]) if r.perdidas else "nenhuma"))
     textos(r.perdidas)
     for erro in r.contrato:  # a mensagem do contrato cita o valor

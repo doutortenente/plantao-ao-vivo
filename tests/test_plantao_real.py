@@ -55,14 +55,57 @@ class Conferencia(unittest.TestCase):
         self.assertEqual((r.perdidas, r.recusadas, r.contrato, r.fixos_iguais), ([], [], [], True))
         self.assertEqual(rodar(self.pasta)[0], 0)
 
-    def test_o_que_o_motor_refaz_conta_a_parte(self):  # título, dia de UTI e D do antibiótico
-        texto = GOLDEN.replace("EVOLUÇÃO DIURNA UTI 2 01/01/27", "EVOLUÇÃO DIURNA 01/01/27 - UTI 2")
-        texto = texto.replace("em 3º dia", "em 03° dia").replace("(D2, I: 30/12/26 - Atual)\nNPT",
-                                                                 "(DI: 30/12/26 - Atual)\nNPT")
+    def test_o_que_o_motor_escreve_de_outro_jeito_sai_listado_com_o_motivo(self):
+        texto = GOLDEN
+        for dele, do_motor in (("DIURNA 01/01/27 - UTI 2", "DIURNA UTI 2 01/01/27"), ("em 03° dia", "em 3º dia"),
+                               ("2.\tLRA", "2. LRA"), ("IOT - Não .", "IOT - Não."), ("SVD - Sim (30/12/26).",
+                               "SVD - Sim (30/12/26)"), ("(DI: 30/12/26 - Atual)\nNPT: Não  .",
+                               "(D2, I: 30/12/26 - Atual)\nNPT: Não."), ("TNE: Sim", "TNE: Sim.")):
+            texto = texto.replace(do_motor, dele)
         [r] = self.conferir(texto)
-        self.assertEqual({b.nome: b.refeitas for b in r.blocos if b.refeitas},
-                         {"cabeçalho": 1, "abertura": 1, "uso": 1})
+        n = {x: self.linha(texto, x)
+             for x in ("01/01/27 -", "03°", "LRA KDIGO I", "IOT", "SVD", "Antibi", "NPT", "TNE")}
+        self.assertEqual({b.nome: [(x, motivos) for x, _, motivos in b.refeitas] for b in r.blocos if b.refeitas}, {
+            "cabeçalho": [(n["01/01/27 -"], ["ordem do título"])],
+            "abertura": [(n["03°"], ["dia de UTI"]), (n["LRA KDIGO I"], ["espaço"])],
+            "dispositivos": [(n["IOT"], ["espaço"]), (n["SVD"], ["ponto final"])],
+            "uso": [(n["Antibi"], ["D do antibiótico"]), (n["NPT"], ["espaço"]), (n["TNE"], ["ponto final"])]})
         self.assertTrue(r.fixos_iguais)
+        codigo, tela = rodar(self.pasta)
+        self.assertEqual(codigo, 0)
+        self.assertIn(f"uso: 2 de 5 idênticas, 3 em outra forma: {n['Antibi']} (D do antibiótico), "
+                      f"{n['NPT']} (espaço), {n['TNE']} (ponto final)", tela)
+
+    def test_d_do_antibiotico_que_a_origem_traz_e_conferido(self):
+        texto = GOLDEN.replace("(D2, I: 30/12/26 - Atual)\nNPT", "(D9, I: 30/12/26 - Atual)\nNPT")
+        [r] = self.conferir(texto)
+        self.assertEqual([(b.nome, [x for x, _ in b.diferentes], len(b.sobras)) for b in r.blocos if not b.igual],
+                         [("uso", [self.linha(texto, "Antibióticos:")], 1)])
+        self.assertEqual((r.fixos_iguais, r.perdidas), (False, []))
+        self.assertEqual(rodar(self.pasta)[0], 1)
+
+    def test_leito_sem_bloco_reconhecido_reprova(self):
+        texto = GOLDEN + "\n98 - X\nlinha solta\noutra linha solta\n"
+        r, vazio = self.conferir(texto)
+        n = self.linha(texto, "98 - X")
+        self.assertEqual((r.perdidas, vazio.leito, [x for x, _ in vazio.perdidas]), ([], "98", [n + 1, n + 2]))
+        codigo, tela = rodar(self.pasta)
+        self.assertEqual(codigo, 1)
+        self.assertIn(f"linhas sem destino: linhas {n + 1}, {n + 2}", tela)
+
+    def test_leito_repetido_e_conferido_nas_duas_vezes(self):
+        texto = GOLDEN.replace("Drogas Vasoativas: Nora", "Drogas Vasoativas: 2 Nora") + "\n" + GOLDEN
+        self.assertEqual([(r.leito, r.fixos_iguais) for r in self.conferir(texto)], [("99", False), ("99", True)])
+
+    def test_documento_exigido_sem_bloco_fixo_reprova(self):
+        paciente, resto = GOLDEN.split("\n", 1)
+        dia = "Sinais vitais + " + GOLDEN.split("Sinais vitais + ")[1]
+        [r] = self.conferir(f"{paciente}\n{resto.splitlines()[0]}\n\n{dia}")
+        self.assertEqual((r.exigido, r.blocos[0].nome, r.blocos[0].iguais, r.fixos_iguais),
+                         (True, "cabeçalho", 2, False))
+        codigo, tela = rodar(self.pasta)
+        self.assertEqual(codigo, 1)
+        self.assertIn("nenhum bloco fixo reconhecido", tela)
 
     def test_linha_que_volta_diferente_da_o_numero_e_o_codigo_1(self):
         texto = GOLDEN.replace("Drogas Vasoativas: Noradrenalina", "Drogas Vasoativas: Noradrenalina 0,05 mcg/kg/min")
@@ -72,7 +115,7 @@ class Conferencia(unittest.TestCase):
         self.assertEqual(r.perdidas, [])  # o aviso do leitor cita a linha
         codigo, tela = rodar(self.pasta)
         self.assertEqual(codigo, 1)
-        self.assertRegex(tela, rf"uso: 4 de 5.*linha {n}\b")
+        self.assertRegex(tela, rf"uso: 4 de 5 idênticas; diferente: linha {n}\b")
 
     def test_documento_de_antes_de_20_12_2026_so_lista(self):
         texto = GOLDEN.replace("UTI 2 01/01/27", "UTI 2 19/12/26").replace("Vasoativas: Nora", "Vasoativas: 2 Nora")
@@ -172,6 +215,7 @@ class PlantaoReal(unittest.TestCase):
         for r, caso in self.cada(so_exigidos=True):
             with caso:
                 self.assertEqual({b.nome: [n for n, _ in b.diferentes] for b in r.blocos if not b.igual}, {})
+                self.assertTrue(r.fixos_iguais, "nenhum bloco fixo reconhecido")
 
     def test_gramatica_sem_linha_recusada_de_20_12_em_diante(self):
         for r, caso in self.cada(so_exigidos=True):
