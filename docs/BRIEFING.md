@@ -25,7 +25,8 @@ no tempo, `anterior => atual`. `...` no fim: mais itens iguais, com o mesmo sepa
 | `--` | cada droga em Infusões |
 
 Subitem: três espaços antes do `=>`. Sigla em maiúsculas e com a grafia conferida (KDIGO). Decimal com vírgula, milhar
-com ponto.
+com ponto. Português com todos os acentos, também na linha curta. Maiúsculas: sigla, título e rótulo; a ênfase no meio da
+frase fica em minúsculas. O `=>` vale só nos usos da tabela; na prosa, as ideias se ligam por vírgula ou ponto e vírgula.
 
 ## As doze partes
 
@@ -124,7 +125,7 @@ Exames Complementares:
 
 ```text
 Sinais vitais + balanço <janela>:
-Sinais vitais <hh> - <hh> h + balanço <hh> - <hh> h:
+Sinais vitais <janela> + balanço <janela>:
 Balanço <janela>:
 PAS: <máx> - <mín> mmHg [<N>x <limite>]
 PAD: <máx> - <mín> mmHg [<N>x <limite>]
@@ -134,7 +135,7 @@ FR: <máx> - <mín> rpm [<N>x <limite>]
 SpO2: <máx> - <mín> % (<AA | cateter | máscara>) [<N>x <limite>]
 SpO2: <máx> - <mín> % [<N>x <limite>]
 TAX: <máx> - <mín> ºC [<N>x <limite>]
-Dx: <valor> / <valor> / <valor> / <valor> mg/dl [<N>x <limite>]
+Dx: <valores separados por " / "> mg/dl [<N>x <limite>]
 Sup O2: <suporte atual e parâmetros>
 Dieta: <tipo e via>
 Dieta: <TNE|NPT> <via> <valor> ml/h (<produto>)
@@ -172,7 +173,7 @@ LEUCO: <série> /mm3 (seg <valor>% / bast <valor>%)
 UR: <série> mg/dl | CR: <série> mg/dl
 NA: <valor> | K: <valor> | MG: <valor> | CAI: <valor> | P: <valor>
 Gaso <arterial|venosa> (<dd/mm hh:mm>): pH <valor> / pCO2 <valor> / pO2 <valor> / HCO3 <valor> / BE <valor> / SatO2 <valor> / Lactato <valor>
-Gaso (<dd/mm hh:mm>): pH <valor> / pCO2 <valor>
+Gaso (<dd/mm hh:mm>): pH <valor> / pCO2 <valor> / HCO3 <valor> / BE <valor> / SatO2 <valor> / Lactato <valor>
 Outros: <exame> <série> <unidade> / ...
 CLCR (Cockcroft-Gault): <valor> ml/min
 ```
@@ -243,6 +244,8 @@ Plano terapêutico e Condutas:
 - Uma ordem fica na linha do sistema; duas ou mais, uma por linha.
 - Ordem curta, com verbo de comando (Solicito, Mantida, Correção, Aguarda) e meta numérica quando cabe. O porquê está na
   Impressão. Cada problema da Impressão tem a sua conduta. "Mantenho cuidados intensivos" fica de fora.
+- Conduta concreta: droga com dose e via, meta, exame, procedimento ou equipe, com fonte. Frase genérica ("analgesia
+  otimizada", "conforme protocolo", "se disponível") e mecanismo de ação ficam de fora.
 - Antibiótico com dose, via e intervalo: `ATB: <antibiótico> <dose> <via> <intervalo> (D<n>, I: <dd/mm>)`.
 - Profilaxias é o último item, numa linha só.
 
@@ -293,7 +296,8 @@ Texto e rótulo dos blocos fixos passam iguais de um dia para o outro. Muda isto
 ## Admissão
 
 Nota do 1º dia de UTI. Chega preenchida: cada campo sai do material (nota do PS, relatório de origem, folha, prescrição,
-exames) ou do que ele ditou. Linha sem fonte em nenhum documento fica de fora da nota e vai para o "Conferir".
+exames) ou do que ele ditou. Linha sem fonte em nenhum documento fica de fora da nota e vai para o "Conferir". A linha
+das alergias, os cinco dispositivos de base e os cinco itens do Uso vão sempre: o que falta neles se pergunta a ele.
 
 ```text
 <LL> - <NOME>
@@ -345,10 +349,18 @@ Plano terapêutico e Condutas:
 - Dispositivos, Uso, Exame físico, Exames e Plano: nas formas das partes 4, 5, 9, 6 e 12.
 - Retrato da chegada: 2 a 4 linhas com o estado na entrada da UTI, o achado principal e a conduta inicial.
 - HPMA: um parágrafo em ordem de tempo, do início dos sintomas à indicação da UTI.
+- Medicamentos de uso domiciliar: anticoagulante e antiagregante primeiro.
+- Plano: começa pela conduta que ele ditou, inteira. Somam-se, com lastro no material: investigação pedida no relatório
+  de origem ou no laudo; consequência de dado documentado (alergia, duplicidade ou interação com a medicação de casa,
+  dispositivo); contingência para problema documentado; meta numérica da fonte ou a usual do problema.
+- Reinternação na UTI: a abertura leva a frase da parte 2; o motivo entra no problema 1, e a internação anterior, com as
+  datas, nos antecedentes.
+- Vindo de outra UTI: conta 1º dia nesta UTI; hospital, datas e motivo da internação de lá entram nos antecedentes.
+- Pós-operatório imediato: o problema 1 é o procedimento com a intercorrência; a cirurgia e a data entram na HPMA.
 - Sinais vitais: a primeira aferição na UTI, como está na folha.
 - A nota vai sem `?`: a linha ou o valor ilegível fica de fora e vai para o "Conferir". O gerador acusa erro na nota com
   `?`.
-- O D do antibiótico vai escrito na nota (início = D0): a admissão não passa pelo motor.
+- O D do antibiótico vai escrito na nota (início = D0) e sai do motor: `skills/admissao-uti/SKILL.md`, passo 3.
 
 **A admissão vira evolução no plantão seguinte:**
 
@@ -362,7 +374,8 @@ Plano terapêutico e Condutas:
 
 ## Leitura
 
-- **Só o que está na fonte**: dose, valor, data e diagnóstico saem de documento legível ou do que ele ditou.
+- **Só o que está na fonte**: dose, valor, data, diagnóstico, sigla e nome saem de documento legível ou do que ele
+  ditou.
 - **Ilegível vira `?`**, no lugar do valor; na nota de admissão, fica de fora. A célula com `?` fica fora do máximo, do
   mínimo e da soma, e o motor avisa. Nota de leitura ("ilegível", "rasurado") vai para o "Conferir", no chat.
 - **Medido separado de inferido**: o que a fonte traz, e a conta do motor sobre ela, vai nas partes 7 e 8; a leitura
@@ -371,4 +384,4 @@ Plano terapêutico e Condutas:
   só confere, e a diferença vai para o "Conferir".
 - **Divergência entre fontes** (folha, prescrição, evolução anterior): as duas versões vão para o "Conferir".
 - **Conta é do motor**: máximo e mínimo, contagem, balanço, débito, dose da bomba, CLCR, dia de UTI e D do antibiótico.
-  Na nota de admissão, o D vai escrito.
+  Na nota de admissão, o D vai escrito, como o motor contou.

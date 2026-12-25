@@ -33,7 +33,9 @@ NUCLEO = ("CLAUDE.md", "README.md", "PROJECT_ANATOMY.md", "docs/BRIEFING.md", "d
 N = r"\d+(?:\.\d{3})*(?:,\d+)?"
 MARCADORES = {"N": r"\d+", "n": r"\d+", "dd/mm/aa": r"\d\d/\d\d/\d\d", "dd-mm-aa": r"\d\d-\d\d-\d\d", "dd/mm": r"\d\d/\d\d",
               "dd/mm hh:mm": r"\d\d/\d\d \d\d:\d\d", "hh": r"\d\d", "valor": rf"-?{N}", "máx": N, "mín": N,
-              "série": rf"{N}(?: => {N})*", "exame": r"[^/|]+", "unidade": r"[^\W\d][\w/%]*"}
+              "série": rf"{N}(?: => {N})*", "exame": r"[^/|]+", "unidade": r"[^\W\d][\w/%]*",
+              "janela": r"(?:24 h|\d\d - \d\d h)",
+              'valores separados por " / "': rf"(?:< )?{N}(?: / (?:< )?{N})*"}
 CONTAGEM = re.compile(rf" \[(?:<N>x <limite>|\d+x [<>] {N})\]")  # os números moram na tabela de limiares
 
 
@@ -78,7 +80,8 @@ def casa(padrao, linha, parte):
 
 def leito_com_as_variacoes():
     """O leito do exemplo com as formas que ele não tem: retirado, troca, prévios, alto fluxo, janelas diferentes,
-    linha livre do balanço, só o peso e só a altura."""
+    linha livre do balanço, só o peso e só a altura, vitais em 24 h com o balanço parcial, dois valores de Dx e gaso sem o
+    tipo com os outros seis itens."""
     plantao = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
     leito = plantao["leitos"][0]
     leito.pop("altura_cm")
@@ -102,7 +105,7 @@ def leito_com_as_variacoes():
     leito["perdas"] = [{"nome": "diurese SVD", "serie": {h: 10 for h in ("07", "09", "11", "13", "14")}}]
     leito["outros_balanco"] = ["PVC: 8 mmHg"]
     leito["infusoes_continuas"] = [{"droga": "Vasopressina", "ampolas": 1, "diluente_ml": 99}]
-    leito["laboratorio"] = ["NA: 138 | K: 4,8 | MG: 1,9 | CAI: 1,12 | P: 3,5", "Gaso (01/01 05:40): pH 7,31 / pCO2 34",
+    leito["laboratorio"] = ["NA: 138 | K: 4,8 | MG: 1,9 | CAI: 1,12 | P: 3,5", "Gaso (01/01 05:40): pH 7,31 / pCO2 34 / HCO3 17 / BE -8 / SatO2 94 / Lactato 3,1",
                             "Outros: PCR 100 => 80 / INR 1,2 / TTPA 30 => 45 s"]
     leito["impressao"] = ["Choque séptico: em melhora.", "=> Foco pulmonar"]
     leito["conduta"] = ["1. Renal: UR e CR amanhã.", "2. Profilaxias: TEV: Enoxaparina; LAMG: Pantoprazol; "
@@ -113,7 +116,12 @@ def leito_com_as_variacoes():
                                     "hemocomponentes": [{"item": "02CH", "data": "31/12/25"}]},
                     laboratorio=["Outros: TTPA 30 => 45 s"],
                     infusoes_continuas=[{"droga": "Noradrenalina", "ampolas": 4, "diluente_ml": 234, "ml_h": [3, 2]}])
-    return {"meta": plantao["meta"], "leitos": [leito, sem_peso]}
+    dia_inteiro = copy.deepcopy(leito)  # vitais das 07 às 05 h, balanço até as 18 h
+    dia_inteiro.pop("peso_kg")
+    dia_inteiro["vitais"] = {"PAS": {f"{h % 24:02d}": 100 for h in range(7, 30, 2)}, "Dx": {"07": 130, "17": 150}}
+    dia_inteiro["perdas"] = [{"nome": "diurese SVD", "serie": {f"{h:02d}": 10 for h in range(7, 19)}}]
+    dia_inteiro["ganhos"] = [{"nome": "dieta", "serie": {"07": 50, "18": 50}}]
+    return {"meta": plantao["meta"], "leitos": [leito, sem_peso, dia_inteiro]}
 
 
 def linhas_do_motor():
@@ -159,6 +167,31 @@ class Briefing(unittest.TestCase):
             with self.subTest(linha):
                 rotulo = linha.split(" ")[0]
                 self.assertTrue(any(casa(p, linha, "antecedentes") for p in padroes if p.startswith(rotulo)))
+
+    def test_vitais_com_as_janelas_e_o_numero_de_valores_que_a_folha_traz(self):
+        """As linhas do leito com o dia inteiro nos vitais: o título com `24 h` de um lado só e o Dx de dois valores."""
+        padroes = linhas_padrao(secao(secao(BRIEFING, "As doze partes"), "7. Sinais vitais e balanço", "###"))
+        do_motor = linhas_do_motor()["vitais"]
+        for linha in ("Sinais vitais 24 h + balanço 07 - 19 h:", "Dx: 150 / 130 mg/dl"):
+            with self.subTest(linha):
+                self.assertIn(linha, do_motor)
+                self.assertTrue(any(casa(p, linha, "vitais") for p in padroes))
+
+    def test_casos_da_admissao_e_texto_da_conduta(self):
+        """Regras que só o BRIEFING guarda: as skills apontam para cá."""
+        partes = secao(BRIEFING, "As doze partes")
+        casos = [("Admissão", secao(BRIEFING, "Admissão"), regra) for regra in (
+            r"Reinternação", r"Vindo de outra UTI", r"Pós-operatório imediato", r"anticoagulante e antiagregante\s+primeiro",
+            r"começa pela conduta que ele ditou", r"os cinco dispositivos de base e os cinco itens do\s+Uso vão sempre",
+            r"D do antibiótico[^\n]*\n?[^\n]*sai do\s+motor")]
+        casos += [("Leitura", secao(BRIEFING, "Leitura"), r"sigla e\s+nome saem"),
+                  ("Sinais", secao(BRIEFING, "Sinais"), r"todos os acentos"),
+                  ("Plano", secao(partes, "12. Plano", "###"), r"\"conforme\s+protocolo\""),
+                  ("Plano", secao(partes, "12. Plano", "###"), r"mecanismo de ação")]
+        for onde, texto, regra in casos:
+            with self.subTest(onde=onde, regra=regra):
+                self.assertRegex(texto, regra)
+        self.assertNotIn("não passa pelo motor", BRIEFING)
 
     def test_modelo_da_admissao_na_ordem_que_o_gerador_le(self):
         def rotulos(linhas):

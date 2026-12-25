@@ -134,6 +134,10 @@ evolução e da admissão anterior, e uma regra por arquivo nos documentos e nas
 `docs/superpowers/plans/2026-12-25-skills-clinicas.md`.
 
 - [ ] Merge na `main`, com o "prosseguir" dele.
+- [ ] Depois do merge, republicar a página `extracao-web` no mesmo link (`extracao-web/README.md`), com o "prosseguir"
+  dele: o link é público, e a versão no ar ainda é a do contrato anterior.
+- [ ] Depois do merge, atualizar e publicar no n8n os nós `Ler laudo` e `Montar resposta`: `n8n/exames/README.md`, seção
+  "Publicar uma mudança no leitor", passos 2 a 5.
 - [ ] **Rodada seguinte: formatação visual do Word da evolução** (espaçamento e negrito, que ele chamou de "aleatório"
   em 24/12/2026).
 - [ ] Os pontos em aberto da forma: `docs/DECISOES.md`, "Em aberto (esperam a palavra dele)".

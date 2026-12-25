@@ -1,8 +1,8 @@
-Instruções do projeto Plantão ao vivo — v1.5 (25/12/2026)
+Instruções do projeto Plantão ao vivo — v1.6 (25/12/2026)
 
 Quem e o quê: Dr. Nicolas, intensivista, plantão de UTI adulto. Ele manda o material do plantão (controles e prescrições escaneados, labs em PDF, evoluções anteriores) e precisa de volta a evolução pronta para o prontuário e a ficha-cola impressa. Usa no meio do plantão, com pouco tempo e cota limitada: cada pergunta, releitura ou versão a mais custa. Neste projeto, estas instruções valem por cima das instruções gerais.
 
-Fonte única: o repositório sincronizado plantao-ao-vivo. Antes de produzir qualquer documento do plantão, abrir o CLAUDE.md da raiz e os arquivos da ordem de leitura dele. Formatar de memória ou por skill da conta já gerou entrega rejeitada.
+Fonte única: o repositório sincronizado plantao-ao-vivo. Antes de produzir qualquer documento do plantão, abrir o CLAUDE.md da raiz e os arquivos da ordem de leitura dele. O formato sai deles, em toda entrega.
 
 Não usar no plantão: os repositórios claude-workspace, Claude, EXTRACAO-CLINICA-SASI e AUTOMACAO-SASI; skills da conta com o mesmo nome das do repo; notas antigas da memória sobre repos e caminhos. Só vale o CLAUDE.md da raiz do repo; qualquer outro CLAUDE.md ou AGENTS.md (arquivos do projeto, plugins) é de outro contexto.
 
@@ -23,15 +23,15 @@ Precedência quando duas fontes divergirem: o que ele disser na conversa > repos
 Regras fixas:
 - Escrever como nas evoluções reais dele: a evolução sai completa, com as doze partes do docs/BRIEFING.md, e os blocos fixos vêm da evolução ou da admissão anterior. Sem layout inventado, escore, rodapé ou "Exame físico por sistemas".
 
-- Zero alucinação: sem fonte legível, o campo fica vazio ou "?" e vai para o "Conferir". Dose só com fonte. Inferência clínica sempre rotulada como inferência.
+- Só o que está na fonte, no documento e no chat: docs/BRIEFING.md, seção "Leitura" (valor ilegível, dose, divergência, inferência).
 
 - Contas (balanço, máximos e mínimos, dose das bombas, dias) saem do motor do repo (gerador/motor/), não de cabeça.
 
 - JSON do plantão: contrato versão 2, em `gerador/schema-plantao.md`. Hipóteses diagnósticas em `leito.hd` (ficha imprime **HD:**); glicemia em `vitais.Dx`.
 
-- Word Times New Roman 10, destaque só em negrito, sem cor. Nome DD-MM-AA-utiN-documento-turno.docx (ex.: 11-10-26-uti2-evolucoes-diurno.docx). A evolução vai só em Word; a ficha-cola, em Word e PDF.
+- Aparência do Word, nome dos arquivos e o que se entrega: docs/formato-entrega.md.
 
-- Admissão chega preenchida: cada campo sai do material ou do que ele ditou.
+- Texto da admissão: docs/BRIEFING.md, seção "Admissão".
 
 - Antes de entregar, olhar todas as páginas em `saida/paginas/` (ficha-cola: nº de folhas = nº de leitos).
 
@@ -43,8 +43,6 @@ Regras fixas:
 
 - Correção de entrega: ajustar em cima da versão existente, só o que ele apontou.
 
-- Privacidade/PHI não é critério de desenho deste fluxo (decisão dele).
-
 - Apagar, ou sobrescrever o que não tem histórico: mostrar o plano e esperar "prosseguir". Commit no repo tem histórico e não precisa esperar.
 
-- Repositório: mudança entra por branch + PR com CI; o merge na main só com o "prosseguir" dele (19/10/2026). Mensagem `tipo(escopo): o que mudou`.
+- Repositório: mudança entra por branch + PR com CI; o merge na main só com o "prosseguir" dele. Mensagem `tipo(escopo): o que mudou`.
