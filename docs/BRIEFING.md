@@ -187,8 +187,8 @@ CLCR (Cockcroft-Gault): <valor> ml/min
 - As linhas vêm prontas do leitor de exames (`skills/exames-navegador`, `skills/exames-lab`) e entram como estão.
 - Item sem valor sai da linha; os outros mantêm a ordem.
 - Eletrólitos: só o valor atual, na linha de baixo de UR e CR.
-- Zero à direita: nas linhas de HB, LEUCO, UR e CR e eletrólitos, é cortado (42,0 => 42); CR, K e MG guardam uma casa
-  (1,0). Gaso e Outros ficam com as casas que o leitor entrega (pH 7,310).
+- Zero à direita: cortado em HB, HT, PLAQ, LEUCO, UR, CR e eletrólitos (42,0 => 42); CR, K e MG guardam uma casa (1,0).
+  Gaso e Outros saem como no laudo (pH 7,310), menos o TTPA, que o leitor entrega sem o zero.
 - Gasometria: só os sete itens, nesta ordem, com o tipo, a data e a hora da coleta no rótulo. O resto que o gasômetro
   imprime (Na, K, Hb, Hct, glicose) fica fora da evolução e da ficha-cola, sem comparação com o sérico e sem aviso. Hora
   que o laudo não traz: `(<dd/mm> ?)`.
@@ -358,15 +358,16 @@ Plano terapêutico e Condutas:
 - HPMA: um parágrafo em ordem de tempo, do início dos sintomas à indicação da UTI.
 - Medicamentos de uso domiciliar: anticoagulante e antiagregante primeiro.
 - Plano: começa pela conduta que ele ditou, inteira. Somam-se, com lastro no material: investigação pedida no relatório
-  de origem ou no laudo; consequência de dado documentado (alergia, duplicidade ou interação com a medicação de casa,
-  dispositivo); contingência para problema documentado; meta numérica da fonte ou a usual do problema.
+  de origem ou no laudo; consequência de dado documentado (alergia que interfere no tratamento, duplicidade ou
+  interação com a medicação de casa, dispositivo); contingência para problema documentado. Meta numérica: só a da fonte
+  ou a que ele ditou.
 - Reinternação na UTI: a abertura leva a frase da parte 2; o motivo entra no problema 1, e a internação anterior, com as
   datas, nos antecedentes.
 - Vindo de outra UTI: conta 1º dia nesta UTI; hospital, datas e motivo da internação de lá entram nos antecedentes.
 - Pós-operatório imediato: o problema 1 é o procedimento com a intercorrência; a cirurgia e a data entram na HPMA.
 - Sinais vitais: a primeira aferição na UTI, como está na folha.
 - A nota vai sem `?`: a linha ou o valor ilegível fica de fora e vai para o "Conferir". O gerador acusa erro na nota com
-  `?`.
+  `?` e com nota de leitura (ilegível, rasurado, não registrado).
 - O D do antibiótico vai escrito na nota (início = D0) e sai do motor: `skills/admissao-uti/SKILL.md`, passo 3.
 
 **A admissão vira evolução no plantão seguinte:**

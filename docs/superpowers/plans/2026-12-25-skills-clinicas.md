@@ -25,8 +25,9 @@ que diverge), F (regras do texto), G (formato de skill). Depois deste trabalho, 
 - Conta e texto calculado: só no motor. Documento e skill não repetem conta nem limiar.
 - Texto de skill e de documento na afirmativa, só com o que muda o que o agente faz. Histórico e data de decisão:
   só em `docs/DECISOES.md`.
-- Dado de teste fictício, como os exemplos de hoje (`gerador/exemplo/`, `tests/fixtures/`). JSON, Word e PDF de
-  plantão real ficam fora do repositório.
+- Teste de referência com o dado real dele, lido de pasta fora do repositório, que é público (ordem dele de
+  25/12/2026). Os exemplos fictícios que já existem (`gerador/exemplo/`, `tests/fixtures/`, `tests/golden/`) ficam só
+  para o CI. JSON, Word e PDF de plantão real ficam fora do repositório.
 - Sem dependência nova em tempo de execução. `jsonschema` entra só no CI, para conferir o validador.
 - A formatação visual do Word (espaçamento, negrito, faixa de título) fica como está: é a rodada seguinte.
 - Mensagem de commit: `tipo(escopo): o que mudou`.
@@ -530,7 +531,8 @@ cada um. O frontmatter da skill do sasi mantém o texto "SÓ com pedido explíci
 2. O colchete `[KDIGO n pelo débito]` continua na linha do débito urinário.
 3. Droga por kg em bomba sem peso sai com a vazão em ml/h.
 4. Rótulo `Alergias:` fixo; itens do Uso um por linha.
-5. Testes com dado fictício: dado real de plantão não entra no repositório.
+5. Fechado por ele em 25/12/2026: teste de referência com o dado real dele, lido de pasta fora do repositório, que é
+   público; os exemplos fictícios ficam só para o CI.
 6. Página `extracao-web`: alinhada ao bloco do motor; não lê os blocos fixos (quem preenche é o leitor da evolução
    anterior).
 7. Formatação visual do Word: rodada seguinte.

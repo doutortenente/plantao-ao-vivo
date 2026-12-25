@@ -12,7 +12,7 @@
 | 11/10/2026 | Times New Roman 10, negrito mantido, visual limpo. |
 | 11/10/2026 | Repositório próprio `plantao-ao-vivo`, independente, sem symlinks. |
 | 11/10/2026 | Admissão com skill própria (`admissao-uti`), no padrão das evoluções reais dele: sem escore, sem rodapé, sem "Exame físico por sistemas"; entrega em Word Times New Roman 10. |
-| 12/10/2026 | O projeto do claude.ai sincroniza o `plantao-ao-vivo`; as instruções do projeto ficam versionadas em `docs/instrucoes-projeto.md` (v1.0; hoje v1.6, de 25/12/2026). |
+| 12/10/2026 | O projeto do claude.ai sincroniza o `plantao-ao-vivo`; as instruções do projeto ficam versionadas em `docs/instrucoes-projeto.md` (v1.0; hoje v1.7, de 25/12/2026). |
 | 19/10/2026 | Admissão em A4 (não Carta), margens 1,25 / 1,34 / 2,5 cm. Gerador em `gerador/gerar_admissao.py`. |
 | 19/10/2026 | ATB: dia de início = D0 (iniciou ontem: ontem D0, hoje D1). UTI: dia da admissão = D1. O motor calcula os dois (`preparar` em `gerador/motor/evolucao.py`). |
 | 19/10/2026 | Plantão roda no projeto do claude.ai (hooks do Claude Code não valem lá): as regras viram script, teste e CI. |
@@ -77,7 +77,8 @@ O código faz hoje o que está escrito; cada ponto muda se ele disser.
 2. O colchete `[KDIGO n pelo débito]` fica na linha do débito urinário.
 3. Droga por kg em bomba, sem peso, sai com a vazão em ml/h.
 4. Rótulo `Alergias:` fixo e itens do Uso um por linha.
-5. Testes com dado fictício: dado real de plantão fica fora do repositório.
+5. Fechado por ele em 25/12/2026: teste de referência com o dado real dele, lido de pasta fora do repositório, que é
+   público. Os exemplos fictícios ficam só para o CI.
 6. Página `extracao-web`: alinhada ao bloco do motor, sem ler os blocos fixos (quem preenche é o
    `gerador/evolucao_anterior.py`).
 7. Formatação visual do Word: rodada seguinte.
@@ -182,7 +183,7 @@ Pedido do Dr. Nicolas no plantão de 01/11:
    fixo ou em BIC fica).
 
 A página `extracao-web` acompanhou 1 a 4. O modelo próprio da skill `controles-vitais-janela` (pedido
-"sinais-labs-prescrição") não mudou.
+"sinais-labs-prescrição") não mudou (retirado em 25/12/2026).
 
 ## Água pela sonda na ficha-cola (02/11/2026)
 

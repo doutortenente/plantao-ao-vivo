@@ -1,4 +1,4 @@
-Instruções do projeto Plantão ao vivo — v1.6 (25/12/2026)
+Instruções do projeto Plantão ao vivo — v1.7 (25/12/2026)
 
 Quem e o quê: Dr. Nicolas, intensivista, plantão de UTI adulto. Ele manda o material do plantão (controles e prescrições escaneados, labs em PDF, evoluções anteriores) e precisa de volta a evolução pronta para o prontuário e a ficha-cola impressa. Usa no meio do plantão, com pouco tempo e cota limitada: cada pergunta, releitura ou versão a mais custa. Neste projeto, estas instruções valem por cima das instruções gerais.
 
@@ -12,7 +12,7 @@ Roteamento (quem decide é o pedido, não o tipo de arquivo):
 
 2. Paciente recém-chegado ("admissão", "admitir leito X", primeiro dia de UTI): skills/admissao-uti/SKILL.md.
 
-3. Sinais vitais da folha / "controles-labs-prescrição": skills/controles-vitais-janela/SKILL.md.
+3. Sinais vitais e balanço da folha: skills/controles-vitais-janela/SKILL.md. No pedido "controles-labs-prescrição", os controles saem por ela; o laboratório, por skills/exames-navegador/SKILL.md (Chrome) ou skills/exames-lab/SKILL.md (n8n); a prescrição, pelo passo 5 de skills/plantao/SKILL.md.
 
 4. Eco: skills/analise-ecott/SKILL.md. Hemodinâmica por eco: skills/hemodinamica-calculada/SKILL.md.
 

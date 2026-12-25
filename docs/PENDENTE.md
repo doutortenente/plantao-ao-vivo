@@ -41,6 +41,9 @@ se confirmaram. Cada uma ganhou um teste que falhou antes do conserto e passa de
   `admissao-uti`), que competem com elas.
 - O arquivo de tokens do design system se regenera ao abrir a página do artefato.
 - Trocar o texto das instruções do projeto no claude.ai pelo de `docs/instrucoes-projeto.md`.
+- Decidir: o repositório é público e `skills/controles-vitais-janela/references/amostras/` traz, desde 11/10/2026, a
+  transcrição de folhas e de prescrição reais com campos de identificação. Tornar o repositório privado, ou trocar as
+  amostras e limpar o histórico do git.
 
 ## 5. Peso e bombas (PR `claude/peso-doses-por-kg`, 01/11/2026)
 
@@ -90,7 +93,7 @@ Feito: o fluxo "Exames - Banco de Resultados" (detalhes em `n8n/exames/README.md
 - O Hermes chama pela skill `skills/exames-lab/SKILL.md`.
 - O leitor foi calibrado em 227 laudos reais. O plano do resto está em `docs/PLANO-N8N.md`.
 
-- [x] Ligar o fluxo no passo a passo do plantão (29/11/2026): passo 2 da `skills/plantao`. Os exames vêm do site
+- [x] Ligar o fluxo no passo a passo do plantão (29/11/2026): passo 3 da `skills/plantao`. Os exames vêm do site
   (exames-navegador no Chrome, exames-lab no Tijolão); o `labs.py` continua para o PDF que chegar em `entrada/`.
 - [ ] Antibiograma por disco-difusão: a tabela S/I/R vem em colunas, e o texto do PDF perde a coluna. Hoje sai
   "ler no PDF". Para ler sozinho seria preciso usar a posição de cada palavra na página.

@@ -17,10 +17,13 @@ from unittest import mock
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(RAIZ / "gerador"), str(RAIZ / "tests")]
+import conferir  # noqa: E402
 import entrega  # noqa: E402
 import evolucao_anterior  # noqa: E402
+import ficha_cola  # noqa: E402
 import gerar_admissao  # noqa: E402
 import motor  # noqa: E402
+from evolucao import lab_limpo  # noqa: E402
 from test_skills import SKILLS, verificar_caminhos  # noqa: E402
 
 BRIEFING = (RAIZ / "docs" / "BRIEFING.md").read_text(encoding="utf-8")
@@ -247,6 +250,68 @@ class Briefing(unittest.TestCase):
             with self.subTest(regra):
                 self.assertRegex(secao(partes, titulo, "###"), regra)
 
+    def test_zero_a_direita_por_linha(self):
+        """Corta em cada exame das linhas-padrão; Gaso e Outros saem como no laudo."""
+        regra = " ".join(re.search(r"^- Zero à direita: (.*?)(?=^- )", BRIEFING, re.M | re.S).group(1).split())
+        corta, resto = regra.split(". Gaso e Outros", 1)
+        for sigla in ("HB", "HT", "PLAQ", "LEUCO", "UR", "CR", "NA", "K", "MG", "CAI", "P"):
+            uma_casa = lab_limpo(f"{sigla}: 1,00") == f"{sigla}: 1,0"
+            with self.subTest(sigla):
+                self.assertNotEqual(lab_limpo(f"{sigla}: 1,00"), f"{sigla}: 1,00")
+                self.assertIn("eletrólitos" if sigla in ("NA", "CAI", "P") else sigla, re.findall(r"\w+", corta))
+                self.assertEqual(sigla in re.findall(r"\w+", corta.split("; ")[1]), uma_casa)
+        for linha in ("Gaso arterial (01/01 05:40): pH 7,310", "Outros: INR 1,10"):
+            self.assertEqual(lab_limpo(linha), linha)
+        self.assertRegex(resto, r"^ saem como no laudo \(pH 7,310\)")
+
+    def test_admissao_o_que_o_gerador_acusa_e_a_meta_do_plano(self):
+        texto = " ".join(secao(BRIEFING, "Admissão").split())
+        self.assertIn("O gerador acusa erro na nota com `?` e com nota de leitura (ilegível, rasurado, não registrado).",
+                      texto)
+        self.assertIn("Meta numérica: só a da fonte ou a que ele ditou.", texto)
+        self.assertNotIn("usual do problema", texto)
+
+
+class FichaCola(unittest.TestCase):
+    """As regras da ficha-cola moram no docs/formato-entrega.md."""
+    FORMATO = (RAIZ / "docs" / "formato-entrega.md").read_text(encoding="utf-8")
+
+    def coluna(self, titulo):
+        return " ".join(secao(self.FORMATO, titulo, "###").split())
+
+    def test_perdas_da_grade(self):
+        perdas = ("diurese SVD", "diurese espontânea", "evacuação", "fezes", "resíduo gástrico", "débito SNG", "UF CVVHDF")
+        r = motor.compute_leito({"leito": "1", "perdas": [{"nome": p, "ml": 10} for p in perdas]}, {})
+        _, grade = ficha_cola.celulas_da_grade(r)
+        self.assertEqual(dict(grade), {"Diurese": "20 ml", "Evacuação": "20", "Resíduo": "10 ml", "SNG": "10 ml",
+                                       "UF CVVHDF": "10 ml", "BH": "-70 ml"})
+        texto = self.coluna("Coluna 1: CONTROLES")
+        self.assertIn("Cada perda sai com o nome inteiro", texto)
+        self.assertIn("`Resíduo` (resíduo gástrico) e `SNG` (débito SNG)", texto)
+        self.assertIn("As de diurese vão somadas em Diurese; as fecais (evacuação, fezes), em Evac.", texto)
+
+    def test_bomba_fora_da_tabela_depois_das_do_motor(self):
+        linhas = ficha_cola.infusoes_da_ficha({"infusoes": [{"grupo": "DVA", "ficha": "do motor"}]},
+                                              {"infusoes": [["DVA", ["à mão"]]]})
+        self.assertEqual(linhas, [["DVA", ["do motor", "à mão"]]])
+        self.assertIn("Droga fora da tabela do motor, escrita à mão no mesmo rótulo, fica depois das do motor.",
+                      self.coluna("Coluna 2: PRESCRIÇÃO"))
+
+    def test_pendencias_de_3_a_7(self):
+        self.assertIn("PENDÊNCIAS com □: de 3 a 7, uma linha cada", self.coluna("Coluna 3"))
+
+    def test_seta_e_nota_de_leitura_so_na_evolucao(self):
+        doc = gerar_admissao.Document()
+        doc.styles["Normal"].font.name = conferir.E.FONTE
+        doc.add_paragraph("ilegível ↑")
+        with tempfile.TemporaryDirectory() as tmp:
+            word = Path(tmp) / "x.docx"
+            doc.save(word)
+            erros = {evo: len(conferir.conferir_docx(word, {conferir.E.CORPO}, evolucao=evo)[0]) for evo in (True, False)}
+        self.assertEqual(erros, {True: 2, False: 0})
+        self.assertRegex(secao(self.FORMATO, "Conferência"),
+                         r"travessão entre números; na evolução, também sem\s+seta ↑ ↓ e sem nota de leitura")
+
 
 class DocumentosDoNucleo(unittest.TestCase):
     def test_caminhos_citados_existem(self):
@@ -285,6 +350,35 @@ class DocumentosDoNucleo(unittest.TestCase):
         for data in ("13/12/2026", "15/12/2026", "20/12/2026", "24/12/2026", "25/12/2026"):
             with self.subTest(data):
                 self.assertRegex(texto, rf"(?m)^\| {data} \| \S")
+
+    def test_teste_de_referencia_com_o_dado_real_fora_do_repositorio(self):
+        """Ordem dele de 25/12/2026, na decisão e no plano."""
+        plano = (RAIZ / "docs" / "superpowers" / "plans" / "2026-12-25-skills-clinicas.md").read_text(encoding="utf-8")
+        decisoes = (RAIZ / "docs" / "DECISOES.md").read_text(encoding="utf-8")
+        for onde, texto in (("DECISOES, ponto 5", re.search(r"^5\. .*?(?=^6\. )", secao(
+                                decisoes, "Em aberto (esperam a palavra dele)", "###"), re.M | re.S).group()),
+                            ("plano, restrições", secao(plano, "Restrições globais")),
+                            ("plano, seção 6", secao(plano, "6. Pontos em aberto (vão para a descrição do pedido)"))):
+            with self.subTest(onde):
+                texto = " ".join(texto.split())
+                self.assertRegex(texto, r"(?i)teste de referência com o dado real dele, lido de pasta fora do repositório")
+                self.assertRegex(texto, r"exemplos fictícios[^.;]* só para o CI")
+                self.assertNotRegex(texto, r"(?i)dados? de teste fictício|testes com dado fictício")
+
+    def test_amostras_reais_na_lista_do_dr_nicolas(self):
+        texto = (RAIZ / "docs" / "PENDENTE.md").read_text(encoding="utf-8")
+        itens = re.split(r"^- ", secao(texto, "4. Com o Dr. Nicolas (uma vez só)"), flags=re.M)
+        (item,) = [" ".join(i.split()) for i in itens if "references/amostras/" in i]
+        for trecho in ("público", "privado", "histórico"):
+            self.assertIn(trecho, item)
+
+    def test_rota_de_controles_labs_e_prescricao(self):
+        """Cada parte do pedido tem a sua skill; a controles-vitais-janela só lê a folha."""
+        texto = (RAIZ / "docs" / "instrucoes-projeto.md").read_text(encoding="utf-8")
+        rota = re.search(r"^3\. (.*?)(?=^4\. )", texto, re.M | re.S).group(1)
+        for skill in ("controles-vitais-janela", "exames-navegador", "exames-lab", "plantao"):
+            with self.subTest(skill):
+                self.assertIn(f"skills/{skill}/SKILL.md", rota)
 
 
 if __name__ == "__main__":

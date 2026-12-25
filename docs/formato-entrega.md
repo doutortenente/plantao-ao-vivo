@@ -56,6 +56,8 @@ alertas, contagem e BH em caixa.
 
 - Sinais vitais em grade de 2 colunas, Máx - Mín, com a contagem na mesma linha. `Dx` é a glicemia, em linha própria.
 - BALANÇO em grade: Diurese, perdas e BH; com peso, o débito em ml/kg/h com o KDIGO pelo débito; Evac.
+  - Cada perda sai com o nome inteiro; as formas curtas são `Resíduo` (resíduo gástrico) e `SNG` (débito SNG).
+  - As de diurese vão somadas em Diurese; as fecais (evacuação, fezes), em Evac.
 - LABORATÓRIO: série de 72 h, `Hb 9,6 => 7,8 => 8,3`, eletrólitos também em série, um grupo por linha, com as datas no
   título (`gerador/labs_72h.py`). Com peso, a linha `ClCr 26 ml/min (Cockcroft-Gault)`, do motor.
 
@@ -66,7 +68,8 @@ mesma droga em duas doses pode dividir a linha. Nome da droga em negrito; droga,
 
 - **INFUSÕES E TERAPIAS**: DVA, sedação, ATB com o D e o início, VM/O2, dieta/NPT, TRS.
   - Bombas: do motor (`infusoes_continuas`), uma linha por bomba com o que corre agora:
-    `Hyponor 16 mg/250 ml · 2 ml/h · 0,03 mcg/kg/min`.
+    `Hyponor 16 mg/250 ml · 2 ml/h · 0,03 mcg/kg/min`. Droga fora da tabela do motor, escrita à mão no mesmo rótulo,
+    fica depois das do motor.
   - DIETA em TNE leva a água pela sonda: `Fresubin HP Energy 60 ml/h SNE · Água 200 ml 6/6 h`.
   - VM com altura leva o volume alvo pelo peso predito: `VC 6 - 8 ml/kg (PP 46 kg): 276 - 368 ml`.
 - **POR SISTEMAS**: Neuro, CV, Resp, TGI, Renal, Endócrino, Analgesia, Profilaxia e SN.
@@ -76,8 +79,8 @@ mesma droga em duas doses pode dividir a linha. Nome da droga em negrito; droga,
 
 ### Coluna 3
 
-- PENDÊNCIAS com □: tiradas do plano e das condutas das evoluções anteriores dele e do que ele ditar no plantão. O que
-  ele ditar entra também na PRESCRIÇÃO (coluna 2).
+- PENDÊNCIAS com □: de 3 a 7, uma linha cada, tiradas do plano e das condutas das evoluções anteriores dele e do que ele
+  ditar no plantão. O que ele ditar entra também na PRESCRIÇÃO (coluna 2).
 - ACM, com o título "ACM · a princípio suspenso": "a critério médico" é item suspenso até ele decidir, e fica fora da
   conta de drogas em uso. SUSPENSOS logo abaixo.
 - SE NECESSÁRIO, quando a coluna 2 enche.
@@ -107,7 +110,7 @@ pendências e dos exames.
 
 - 1 folha por leito na ficha-cola;
 - fonte, tamanhos aprovados, texto preto, fundo e fio em preto, branco ou cinza;
-- texto limpo: sem "(revisar)", travessão entre números, seta ↑ ↓ ou nota de leitura.
+- texto limpo: sem "(revisar)" e sem travessão entre números; na evolução, também sem seta ↑ ↓ e sem nota de leitura.
 
 | Código | Significa |
 |---|---|
