@@ -32,3 +32,6 @@ jobs:
 
       - name: Testes
         run: python -m unittest discover -s tests -v
+
+      - name: Testes em JavaScript (leitores de exame)
+        run: node --test tests/exames_n8n.test.js tests/exames_navegador.test.js

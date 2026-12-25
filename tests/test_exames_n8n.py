@@ -15,5 +15,15 @@ class TestExamesN8n(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout[-4000:] + r.stderr[-2000:])
 
 
+class PassoDoCI(unittest.TestCase):
+    def test_o_ci_roda_os_testes_em_javascript_depois_dos_python(self):
+        passos = (RAIZ / ".github" / "workflows" / "testes.yml").read_text(encoding="utf-8").split("- name: ")
+        python = next(i for i, p in enumerate(passos) if "python -m unittest discover -s tests" in p)
+        depois = [p for p in passos[python + 1:] if "run: node --test " in p]
+        self.assertEqual(len(depois), 1, passos)
+        for arq in sorted((RAIZ / "tests").glob("*.test.js")):
+            self.assertIn(f"tests/{arq.name}", depois[0])
+
+
 if __name__ == "__main__":
     unittest.main()
