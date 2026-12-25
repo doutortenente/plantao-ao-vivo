@@ -146,6 +146,42 @@ class Pagina(unittest.TestCase):
         self.assertIn("Sup O2: CNAF 50 L/min FiO2 40%", bloco)
         self.assertIn("cateter O2 2 L/min => CNAF 50 L/min FiO2 40%", self.pendencias("folha_parcial"))
 
+    def test_suporte_ilegivel_entre_duas_leituras_iguais_nao_e_troca(self):
+        self.assertIn("SpO2: 96 - 96 % (cateter O2 2 L/min)", self.bloco("suporte_ilegivel_no_meio"))
+        pend = self.pendencias("suporte_ilegivel_no_meio")
+        self.assertIn("Suporte de O2 com leitura ilegível", pend)
+        self.assertNotIn("Suporte de O2 mudou na janela", pend)
+        pend = self.pendencias("suporte_ilegivel_e_troca")
+        self.assertIn("Suporte de O2 com leitura ilegível", pend)
+        self.assertIn("Suporte de O2 mudou na janela (AA => cateter O2 2 L/min)", pend)
+
+    def test_coleta_da_gasometria_escrita_de_varios_jeitos(self):
+        bloco = self.bloco("coleta_lida")
+        horas = ["05:00", "06:00", "07:40", "08:00", "09:40", "10:40", "11:40", "12:40"]
+        self.assertEqual(bloco[1:], [f"Gaso arterial (01/01 {h}): pH 7,3{i}" for i, h in enumerate(horas)])
+        self.assertNotIn("da coleta", self.pendencias("coleta_lida"))
+
+    def test_coleta_incompleta_cita_o_texto_lido(self):
+        self.assertEqual(self.bloco("coleta_incompleta")[1:], [
+            "Gaso arterial (01/01 ?): pH 7,30", "Gaso arterial (01/01 ?): pH 7,31", "Gaso arterial (?): pH 7,32",
+            "Gaso arterial (?): pH 7,33", "Gaso arterial (?): pH 7,34", "Gaso arterial (?): pH 7,35"])
+        self.assertEqual([p for p in self.saida["coleta_incompleta"]["beds"][0]["pend"] if "da coleta" in p], [
+            'Gasometria (01/01 ?): sem a hora da coleta, lido "01/01 5h4"; ler na folha.',
+            'Gasometria (01/01 ?): sem a hora da coleta, lido "01/01 25:00"; ler na folha.',
+            'Gasometria (?): sem a data da coleta, lido "05:40"; ler na folha.',
+            'Gasometria (?): sem a data e a hora da coleta, lido "2026-01-01"; ler na folha.',
+            'Gasometria (?): sem a data e a hora da coleta, lido "manhã"; ler na folha.',
+            "Gasometria (?): sem a data e a hora da coleta; ler na folha."])
+
+    def test_item_de_gasometria_lido_entre_os_exames_vai_para_as_pendencias(self):
+        self.assertEqual(self.bloco("gaso_entre_exames"), ["Laboratório:", "Outros: PCR 180"])
+        self.assertIn("Lido entre os exames, fora do bloco: PH 7,31 (01/01 05:40), 7,35 (01/01 18:00) / pO2 80 (01/01) / "
+                      "pCO2 34 (sem data) / HCO3- 17 (01/01) / BE-ecf -8 (01/01) / SatO2 94 (01/01) / pH da urina 5,5 "
+                      "(01/01). Conferir na folha se é da gasometria ou da urina.", self.pendencias("gaso_entre_exames"))
+
+    def test_hora_antes_da_data_ordena_a_serie(self):
+        self.assertEqual(self.bloco("lab_hora_antes_da_data"), ["Laboratório:", "UR: 58 => 72 => 58 mg/dl"])
+
     def test_so_balanco(self):
         bloco = self.bloco("so_balanco")
         self.assertEqual(bloco, ["Balanço 24 h:", "Dieta: VO", "Evacuação: 150 ml", "Diurese: 826 ml",

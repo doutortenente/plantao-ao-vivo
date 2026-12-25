@@ -60,6 +60,10 @@ const labs = Object.assign({}, ident, {
 const leuco = (l, seg, bast) => [pagina("labs", Object.assign({}, labs, { gasometrias: [], exames: [["LEUCO", l], ["SEG", seg], ["BAST", bast]]
   .map(([nome, serie]) => ({ nome, unidade: null, serie: serie.map(([data, valor]) => ({ data, valor })) })) }))];
 
+// gasometrias que só mudam no texto da coleta; o pH distingue uma da outra
+const coletas = (...textos) => [pagina("labs", Object.assign({}, labs, { exames: [], gasometrias: textos.map((coleta, i) => (
+  { tipo: "arterial", coleta, ph: `7,3${i}`, pco2: null, po2: null, hco3: null, be: null, sato2: null, lactato: null })) }))];
+
 const pagina = (tipo, paciente) => ({ label: tipo, status: "ok", data: { tipo, pacientes: [paciente] } });
 const afericao = (hora, resto) => Object.assign({ hora, t: "36,5", fr: "18", fc: "88", pa: [{ pas: "120", pad: "70", pam: "87" }], dx: null, spo2: "96", suporte: null }, resto);
 const svCom = (afericoes) => pagina("sv", Object.assign({}, sv, { afericoes }));
@@ -80,6 +84,10 @@ const CENARIOS = {
     svCom(ate19.map((h, i) => afericao(h, { suporte: i < 3 ? "cateter O2 2 L/min" : "CNAF 50 L/min FiO2 40%" }))),
     balCom([{ coluna: "VO", rotulo: null, celulas: cel(ate19.slice(0, 6), "100") }, { coluna: "Diurese", rotulo: null, celulas: cel(ate19.slice(0, 6), "80") }]),
   ], "24"],
+  suporte_ilegivel_no_meio: [[svCom(["cateter O2 2 L/min", "?", "Cateter O2 2 L/min"].map((suporte, i) => afericao(horas[i], { suporte })))], "24"],
+  suporte_ilegivel_e_troca: [[svCom(["AA", "?", "cateter O2 2 L/min"].map((suporte, i) => afericao(horas[i], { suporte })))], "24"],
+  coleta_lida: [coletas("01/01 5h", "01/01 06h", "07:40 01/01", "8h 01/01", "9h40 01/01/2026", "01-01 10:40", "01/01/2026 às 11h40min", "12:40, 01-01-26"), "24"],
+  coleta_incompleta: [coletas("01/01 5h4", "01/01 25:00", "05:40", "2026-01-01", "manhã", null), "24"],
   so_balanco: [[
     balCom([
       { coluna: "VO", rotulo: null, celulas: cel(horas, "50") },
@@ -115,6 +123,14 @@ const CENARIOS = {
     ["CR", [[null, "1,3"], ["01/01", "1,7"], [null, "1,3"]]],
   ].map(([nome, serie]) => pagina("labs", Object.assign({}, labs, { gasometrias: [],
     exames: [{ nome, unidade: null, serie: serie.map(([data, valor]) => ({ data, valor })) }] }))), "24"],
+  gaso_entre_exames: [[["PH", null, [["01/01 05:40", "7.31"], ["01/01 18:00", "7,35"]]], ["pO2", "mmHg", [["01/01", "80"]]],
+    ["pCO2", null, [[null, "34"]]], ["HCO3-", null, [["01/01", "17"]]], ["BE-ecf", null, [["01/01", "-8"]]], ["SatO2", "%", [["01/01", "94%"]]],
+    ["pH da urina", null, [["01/01", "5,5"]]], ["PCR", null, [["01/01", "180"]]],
+  ].map(([nome, unidade, serie]) => pagina("labs", Object.assign({}, labs, { gasometrias: [],
+    exames: [{ nome, unidade, serie: serie.map(([data, valor]) => ({ data, valor })) }] }))), "24"],
+  // a hora antes da data também separa e ordena as coletas da série
+  lab_hora_antes_da_data: [[pagina("labs", Object.assign({}, labs, { gasometrias: [], exames: [
+    { nome: "UR", unidade: null, serie: [["18:00 01/01", "58"], ["05:40 01/01", "72"], ["5h 01/01", "58"]].map(([data, valor]) => ({ data, valor })) }] }))], "24"],
   rotulos_ev: [[balCom([
     { coluna: "Endovenoso", rotulo: "SF", celulas: cel(horas, "10") },
     { coluna: "Endovenoso", rotulo: "NORA", celulas: cel(horas, "3") },

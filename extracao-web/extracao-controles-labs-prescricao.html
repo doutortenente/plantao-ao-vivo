@@ -756,16 +756,33 @@ function labKey(nome){
   var k = String(nome || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9]/g, "");
   return LAB_ALIAS[k] || k;
 }
-/* ordem da coleta: "dd/mm" sem o ano é o dia mais recente que não passa da data do plantão (ref); "hh:mm" desempata */
-var DATA_COLETA = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?:\D+(\d{1,2})(?:\s*[h:]\s*(\d{2}))?)?/;
-function dataOrd(d, ref){
-  var m = String(d || "").match(DATA_COLETA);
-  if (!m) return null;
-  var dia = Number(m[1]), mes = Number(m[2]), ano = m[3] ? Number(m[3]) + (m[3].length === 2 ? 2000 : 0) : ref.getUTCFullYear();
-  if (!m[3] && mes * 100 + dia > (ref.getUTCMonth() + 1) * 100 + ref.getUTCDate()) ano--;
-  return Date.UTC(ano, mes - 1, dia, Number(m[4] || 0), Number(m[5] || 0));
+/* a coleta como a folha escreve: dia e mês com barra ou hífen; hora com ou sem os minutos (5h, 05:40, 5h40), antes ou
+   depois da data. O que falta sai null; número solto depois da data (01/01 5) só ordena, em "solta" */
+var COLETA_DATA = "(0?[1-9]|[12]\\d|3[01])([\\/-])(0?[1-9]|1[0-2])(?!\\d)(?:\\2(\\d{4}|\\d{2})(?!\\d))?";
+var COLETA_HORA = "([01]?\\d|2[0-3])\\s*(?:[h:]\\s*([0-5]\\d)(?!\\d)|h(?!\\s*\\d))";
+var COLETA_INI = "(?:^|[^\\d\\/-])";
+var DATA_HORA = new RegExp(COLETA_INI + COLETA_DATA + "\\D+" + COLETA_HORA, "i");
+var HORA_DATA = new RegExp(COLETA_INI + "([01]?\\d|2[0-3])\\s*(?:h|[h:]\\s*([0-5]\\d))\\D+" + COLETA_DATA.replace("\\2", "\\4"), "i");
+var SO_DATA = new RegExp(COLETA_INI + COLETA_DATA + "(?:\\D+(\\d{1,2})(?!\\d))?", "i");
+var SO_HORA = new RegExp(COLETA_INI + COLETA_HORA, "i");
+function lerColeta(d){
+  var t = String(d || ""), m, c = {dia:null, mes:null, ano:null, h:null, min:0, solta:null};
+  function data(dia, mes, ano){ c.dia = Number(dia); c.mes = Number(mes); c.ano = ano ? Number(ano) + (ano.length === 2 ? 2000 : 0) : null; }
+  function hora(h, min){ c.h = Number(h); c.min = Number(min || 0); }
+  if ((m = t.match(DATA_HORA))){ data(m[1], m[3], m[4]); hora(m[5], m[6]); }
+  else if ((m = t.match(HORA_DATA))){ data(m[3], m[5], m[6]); hora(m[1], m[2]); }
+  else if ((m = t.match(SO_DATA))){ data(m[1], m[3], m[4]); c.solta = m[5] ? Number(m[5]) : null; }
+  else if ((m = t.match(SO_HORA))) hora(m[1], m[2]);
+  return c;
 }
-function temHora(d){ var m = String(d || "").match(DATA_COLETA); return !!(m && m[4]); }
+/* ordem da coleta: data sem o ano é o dia mais recente que não passa da data do plantão (ref); a hora desempata */
+function dataOrd(d, ref){
+  var c = lerColeta(d), ano = c.ano;
+  if (c.dia === null) return null;
+  if (ano === null) ano = ref.getUTCFullYear() - (c.mes * 100 + c.dia > (ref.getUTCMonth() + 1) * 100 + ref.getUTCDate() ? 1 : 0);
+  return Date.UTC(ano, c.mes - 1, c.dia, c.h === null ? c.solta || 0 : c.h, c.min);
+}
+function temHora(d){ var c = lerColeta(d); return c.dia !== null && (c.h !== null || c.solta !== null); }
 /* a mesma coleta escrita de dois jeitos: o ano pode faltar; se falta a hora em uma delas, vale o dia */
 function mesmaColeta(a, b, ref){
   var oa = dataOrd(a, ref), ob = dataOrd(b, ref);
@@ -790,14 +807,15 @@ function linhasGaso(lista, ref, pend){
   lista.map(function(g){ return {g:g, o:dataOrd(g.coleta, ref)}; })
     .sort(function(a, b){ return (a.o === null ? Infinity : a.o) - (b.o === null ? Infinity : b.o) || 0; })
     .forEach(function(x){
-      var v = {}, m = String(x.g.coleta || "").match(/(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?(?:\D+(\d{1,2})\s*[h:]\s*(\d{2}))?/);
+      var v = {}, c = lerColeta(x.g.coleta), lido = String(x.g.coleta || "").trim();
       GASO.forEach(function(it){
         var raw = x.g[it[1]];
         if (raw !== null && raw !== undefined && String(raw).trim() !== "") v[it[0]] = String(raw).trim().replace(/\s*%$/, "").replace(".", ",");
       });
       if (!Object.keys(v).length) return;
-      var quando = "(" + (m ? z2(Number(m[1])) + "/" + z2(Number(m[2])) + " " + (m[3] ? z2(Number(m[3])) + ":" + m[4] : "?") : "?") + ")";
-      if (quando.indexOf("?") !== -1) pend.push("Gasometria " + quando + ": sem a hora da coleta; ler na folha.");
+      var quando = "(" + (c.dia === null ? "?" : z2(c.dia) + "/" + z2(c.mes) + " " + (c.h === null ? "?" : z2(c.h) + ":" + z2(c.min))) + ")";
+      var falta = [c.dia === null ? "a data" : "", c.h === null ? "a hora" : ""].filter(Boolean).join(" e ");
+      if (falta) pend.push("Gasometria " + quando + ": sem " + falta + " da coleta" + (lido && lido !== "?" ? ", lido \"" + lido + "\"" : "") + "; ler na folha.");
       var tipo = /^\s*art/i.test(x.g.tipo) ? "arterial" : (/^\s*ven/i.test(x.g.tipo) ? "venosa" : "");
       if (!tipo){
         var po2 = num(v.pO2);
@@ -810,6 +828,9 @@ function linhasGaso(lista, ref, pend){
     });
   return linhas;
 }
+
+/* item da gasometria (ou o pH da urina) que a leitura pôs entre os exames: vai para as pendências */
+var GASO_EM_EXAMES = /^(PH(DA)?(URIN[A-Z]*)?|PCO2|PO2|HCO3|BE(ECF)?|SATO2|SO2|SAT)$/;
 
 function montaLabs(exList, gasoList, ref, pend){
   var map = {}, ordem = [];
@@ -863,6 +884,10 @@ function montaLabs(exList, gasoList, ref, pend){
   linha(["UR","CR"].filter(tem).map(comUnidade));
   linha(ELETROLITOS.filter(tem).map(function(k){ return k + ": " + ultimo(k).valor; }));
   linhas = linhas.concat(linhasGaso(gasoList, ref, pend));
+  var deGaso = ordem.filter(function(k){ return GASO_EM_EXAMES.test(k) && tem(k); });
+  if (deGaso.length) pend.push("Lido entre os exames, fora do bloco: " + deGaso.map(function(k){
+    return map[k].nome + " " + map[k].serie.map(function(x){ return x.valor + " (" + (x.data || "sem data") + ")"; }).join(", ");
+  }).join(" / ") + ". Conferir na folha se é da gasometria ou da urina.");
   var outros = ordem.filter(function(k){ return !usados[k] && map[k].serie.length; })
     .map(function(k){ return map[k].nome + " " + serie(k) + (map[k].unidade ? " " + map[k].unidade : ""); });
   if (outros.length) linhas.push("Outros: " + outros.join(" / "));
@@ -952,13 +977,10 @@ function buildBed(P, jan, janTxt, ref){
   });
 
   /* suporte: vai o atual, o último da janela */
-  var sups = [];
-  afs.forEach(function(a){
-    var t = String(a.suporte === null || a.suporte === undefined ? "" : a.suporte).trim();
-    if (t && (!sups.length || sups[sups.length - 1].toLowerCase() !== t.toLowerCase())) sups.push(t);
-  });
-  var supLidos = sups.filter(function(t){ return t !== "?"; }), sup = supLidos[supLidos.length - 1];
-  if (supLidos.length < sups.length) pend.push("Suporte de O2 com leitura ilegível: conferir o atual na folha.");
+  var sups = afs.map(function(a){ return String(a.suporte === null || a.suporte === undefined ? "" : a.suporte).trim(); });
+  var supLidos = sups.filter(function(t){ return t && t !== "?"; })
+    .filter(function(t, i, lidos){ return !i || lidos[i - 1].toLowerCase() !== t.toLowerCase(); }), sup = supLidos[supLidos.length - 1];
+  if (sups.indexOf("?") !== -1) pend.push("Suporte de O2 com leitura ilegível: conferir o atual na folha.");
   if (supLidos.length > 1) pend.push("Suporte de O2 mudou na janela (" + supLidos.join(" => ") + "): no bloco vai o último.");
   if (sup && !SUP_PROPRIA.test(sup) && /\b(PCV|VCV|PSV|SIMV)\b|PEEP/i.test(sup)){
     pend.push("Suporte \"" + sup + "\" saiu como VM pela modalidade: conferir se é VM ou VNI.");
