@@ -60,6 +60,7 @@ import bic  # noqa: E402
 import checagens  # noqa: E402
 import fixos  # noqa: E402
 import peso as PESO  # noqa: E402
+import suporte  # noqa: E402
 from fixos import com_recuo, ler_data  # noqa: E402
 
 # ── Dicionário canônico de balanço hídrico ──────────────────────────────────
@@ -329,67 +330,6 @@ def _fmt_v(nome, v):
     if v is None:
         return "?"
     return _fmt(v, 1) if nome == "TAX" else _fmt(round(v) if nome != "TAX" else v)
-
-
-NAO_INVASIVA = re.compile(r"\b(VNI|VMNI|BiPAP|CPAP)\b|n[ãa]o[\s-]+invasiva", re.I)
-
-
-_AR_AMBIENTE = r"\b(?:ar\s+ambiente|AA)\b"
-_ESPONTANEA = r"\b(?:ventila|respira)\w*\s+espont[âa]ne\w*"
-_SUPORTE = r"(?:VMI?|[IT]OT|VNI|VMNI|BiPAP|CPAP|CNAF|ventila[çc][ãa]o(?:\s+mec[âa]nica)?|ventilador)\b"
-# o suporte que o texto cita e o paciente não usa mais, ou não usa: "saiu de IOT", "sem VNI", "IOT de 28/12 a 30/12"
-_FORA_DE_USO = re.compile(
-    rf"\b(?:saiu|retirad[oa]|desmamad[oa]|desconectad[oa]|extubad[oa])\s+d[aeo]\s+{_SUPORTE}"
-    rf"|\bap[óo]s\s+\d+\s*(?:dias?|d|horas?|h)\s+d[aeo]\s+{_SUPORTE}"
-    rf"|\bsem\s+(?:(?:indica[çc][ãa]o|crit[ée]rios?|necessidade)\s+(?:de|para)\s+)?{_SUPORTE}"
-    rf"|\b{_SUPORTE}\s+(?:pr[ée]vi[oa]\b|\(?(?:de\s+)?\d\d/\d\d(?:/\d+)?\s*(?:a|at[ée]|-)\s*\d\d/\d\d)", re.I)
-
-
-# a saída que não aconteceu: "ainda não foi extubado", "sem condições de ser desmamado", "será extubado amanhã"
-_NAO_SAIU = re.compile(r"\b(?:n[ãa]o\s+(?:\w+\s+){0,2}|ser[áa]?\s+)$", re.I)
-_O2_SEM_TUBO = re.compile(rf"{_AR_AMBIENTE}|\b(?:cateter|m[áa]scara|venturi|macro\w*|VNI|VMNI|BiPAP|CPAP|CNAF)\b", re.I)
-_TUBO_DE_VOLTA = re.compile(r"\bre-?[ei]ntub|\bnova\s+(?:IOT|intuba)|\bintubad[oa]\s+novamente|\bfalh"
-                            r"|\b(?:voltou|retornou)\s+(?:para|[àa]o?)\s+[IT]OT\b|\b[IT]OT\s+(?:novamente|de\s+novo)\b", re.I)
-
-
-def _suporte_em_uso(sup):
-    """O texto do suporte sem o que já saiu. O tubo citado junto de "extubado" só sai quando o texto traz o suporte
-    novo (cateter, máscara, VNI, ar ambiente) e o tubo não voltou; na dúvida, fica VM."""
-    sup = sup or ""
-
-    def saiu(m):
-        return not _NAO_SAIU.search(m.string[:m.start()])
-
-    sup = _FORA_DE_USO.sub(lambda m: " " if saiu(m) else m.group(0), sup)
-    if (any(saiu(m) for m in re.finditer(r"\bextubad", sup, re.I)) and _O2_SEM_TUBO.search(sup)
-            and not _TUBO_DE_VOLTA.search(sup)):
-        sup = re.sub(r"\b[IT]OT\b", " ", sup, flags=re.I)
-    return sup
-
-
-def _eh_vm(sup):
-    """Ventilação mecânica invasiva em uso: pelo nome, pela via (IOT, TOT) ou pela modalidade, que a VNI também usa."""
-    sup = re.sub(_ESPONTANEA, " ", _suporte_em_uso(sup), flags=re.I)
-    if re.search(r"\b(VMI?|TOT)\b|IOT", sup, re.I):
-        return True
-    if NAO_INVASIVA.search(sup):
-        return False
-    return bool(re.search(r"\b(PCV|VCV|PSV|SIMV|APRV|PRVC)\b", sup, re.I)
-                or re.search(r"ventila", sup, re.I) and not re.search(_AR_AMBIENTE, sup, re.I))
-
-
-def _suporte_escrito(sup):
-    """"AA" quando o suporte é só ar ambiente, com ou sem "ventilação espontânea"; o resto sai como está no JSON."""
-    resto = re.sub(rf"{_AR_AMBIENTE}|{_ESPONTANEA}|\b(?:ventila|respira)\w*|\bem\b|[\s.,;()]", "", sup or "", flags=re.I)
-    return "AA" if not resto and re.search(_AR_AMBIENTE, sup or "", re.I) else sup
-
-
-def _sup_linha_propria(sup):
-    """'Sup O2:' em linha própria depois do Dx: VM, VNI, VMNI, BiPAP, CPAP e alto fluxo. AA, cateter e máscara ficam entre
-    parênteses no SpO2. O peso predito e o VC alvo seguem só para VM (`_eh_vm`)."""
-    em_uso = _suporte_em_uso(sup)
-    return _eh_vm(sup) or bool(NAO_INVASIVA.search(em_uso)
-                               or re.search(r"\b(CNAF|CAF|HFNC)\b|alto[\s-]*fluxo", em_uso, re.I))
 
 
 # ── texto do laboratório e do exame físico (05/12/2026: "melhore a formatação … qualidade do texto") ─────────────
@@ -737,8 +677,8 @@ def compute_leito(leito, meta=None):
         linhas.append(f"{nome_item}: {valor}")
         cel_balanco.append((nome_item[:1].upper() + nome_item[1:], str(valor).strip()))
 
-    sup = _suporte_escrito(leito.get("sup_o2"))
-    propria = _sup_linha_propria(sup) or "SpO2" not in vitais  # sem a linha do SpO2 não há parêntese para o suporte
+    sup = suporte.escrito(leito.get("sup_o2"))
+    propria = suporte.linha_propria(sup) or "SpO2" not in vitais  # sem a linha do SpO2 não há parêntese para o suporte
     for nm in ORDEM_VITAIS:
         if nm not in vitais:
             continue
@@ -759,7 +699,7 @@ def compute_leito(leito, meta=None):
             linhas.append(f"Sup O2: {sup}")
     if sup and propria and "Dx" not in vitais:
         linhas.append(f"Sup O2: {sup}")
-    dados, av = _calc_peso(leito, _eh_vm(sup))
+    dados, av = _calc_peso(leito, suporte.eh_vm(sup))
     avisos += av
 
     bal = calc_balanco(leito.get("ganhos"), leito.get("perdas"))
