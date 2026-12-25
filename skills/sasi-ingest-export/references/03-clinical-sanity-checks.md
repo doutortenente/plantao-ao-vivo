@@ -1,167 +1,96 @@
-# 🚨 Sanity Checks Clínicos — Zero-Hallucination Validation
+# Auditoria dos valores extraídos
 
-Toda extração passa por esta malha. Campo fora da malha → `requires_review: true` + warning.
+A auditoria marca; o valor fica como foi lido. Cada desvio põe `requires_review: true` no evento e um aviso em
+`source.warnings` com o código da tabela. O JSON segue inteiro.
 
-**Princípio não-negociável:** a malha NÃO corrige o valor. Apenas sinaliza. O médico decide. O sistema não é responsável
-por "melhorar" o que o OCR leu — é responsável por **gritar** quando o valor é clinicamente implausível.
+As faixas são de erro de leitura. Os limiares que contam aferição fora do alvo estão em `docs/BRIEFING.md`, seção
+"Limiares".
 
----
+## Respiratório e gasometria
 
-## 🫁 Respiratório
+| Valor | Marca quando | Código |
+|---|---|---|
+| SpO2 | acima de 100% | `physiological_error` |
+| SpO2 | abaixo de 40% | `review` |
+| FR | abaixo de 4 ou acima de 60 | `review` |
+| FiO2 | fora de 21 a 100% | `physiological_error` |
+| pO2 | acima de 600 mmHg | `review` |
+| P/F | acima de 500 | `review` |
+| pH | fora de 6,80 a 7,80 | `physiological_error` |
+| pCO2 | fora de 10 a 150 mmHg | `review` |
+| HCO3 | fora de 4 a 50 mEq/L | `review` |
+| Lactato | acima de 20 mmol/L | `review` |
 
-| Parâmetro | Range fisiológico | Flag se                    | Ação                                            |
-| --------- | ----------------- | -------------------------- | ----------------------------------------------- |
-| SpO2      | 0–100%            | `> 100`                    | `physiological_error` — impossível              |
-| SpO2      | 0–100%            | `< 40 e paciente vivo`     | `review` — provável erro de leitura             |
-| FR        | 4–80 ipm          | `> 60`                     | `review` — compatível mas extremo               |
-| PaO2      | 20–600 mmHg       | `> 600` sem VM + alta FiO2 | `review`                                        |
-| FiO2      | 21–100%           | `< 21 ou > 100`            | `physiological_error`                           |
-| P/F ratio | 50–500+           | `> 500`                    | `review`                                        |
-| pH        | 6,80–7,80         | fora desse intervalo       | `physiological_error` — incompatível com a vida |
-| pCO2      | 10–150 mmHg       | `> 150`                    | `review`                                        |
-| HCO3      | 4–50 mEq/L        | fora                       | `review`                                        |
-| Lactato   | 0,5–25 mmol/L     | `> 20`                     | `review` — mortalidade >90%                     |
+## Hemodinâmico
 
-**Coerência gaso**: se `pH` normal mas `pCO2 > 60` e `HCO3 < 20` → provavelmente OCR trocou dígitos, flagar.
+| Valor | Marca quando | Código |
+|---|---|---|
+| PAS | fora de 40 a 280 mmHg | `physiological_error` |
+| PAD | fora de 20 a 160 mmHg | `physiological_error` |
+| PAM | fora de 30 a 180 mmHg | `physiological_error` |
+| FC | fora de 20 a 250 bpm | `physiological_error` |
+| Temperatura | fora de 32 a 42 ºC | `physiological_error`; hipotermia terapêutica escrita na fonte: `review` |
 
----
+## Renal e balanço
 
-## 🫀 Hemodinâmico
+| Valor | Marca quando | Código |
+|---|---|---|
+| Diurese em 24 h | acima de 8.000 ml | `review` |
+| BH em 24 h | módulo acima de 10.000 ml | `logical_anomaly` |
+| Creatinina | acima de 15 mg/dl | `review`: confira a unidade |
+| Ureia | acima de 300 mg/dl | `review` |
+| Na | fora de 110 a 180 mEq/L | `review` |
+| K | abaixo de 2 ou acima de 8 mEq/L | `review` |
 
-| Parâmetro     | Range       | Flag se            | Ação                                                                 |
-| ------------- | ----------- | ------------------ | -------------------------------------------------------------------- |
-| PA sistólica  | 40–280 mmHg | fora               | `physiological_error`                                                |
-| PA diastólica | 20–160 mmHg | fora               | `physiological_error`                                                |
-| PAM           | 30–180 mmHg | fora               | `physiological_error`                                                |
-| FC            | 20–250 bpm  | fora               | `physiological_error`                                                |
-| FC            | 30–220      | sinusal sustentado | ok                                                                   |
-| Temperatura   | 32–42°C     | `< 32 ou > 42`     | `physiological_error` ou hipotermia terapêutica (verificar contexto) |
+Diurese zero é valor possível. O débito por kg e o KDIGO pelo débito saem do motor.
 
-**Coerência PA**: `pa_dia > pa_sys` → inverter? NÃO. Marcar `flag: data_inversion_suspected` e retornar ambos como
-estão. **Coerência PAM**: `PAM ≈ (PAS + 2·PAD) / 3`. Se o valor extraído diverge do calculado em > 15 mmHg, marcar
-`review`.
+## Sangue e coagulação
 
----
+| Valor | Marca quando | Código |
+|---|---|---|
+| Hb | abaixo de 3 ou acima de 20 g/dl | `review` |
+| Leucócitos | acima de 80 ×10³/µL | `review` |
+| Plaquetas | abaixo de 10 ×10³/µL | `alert` |
+| Plaquetas sem unidade | 1.000 a 10.000 | `plaq_unit_ambiguous` |
+| INR | acima de 8 | `review` |
 
-## 💧 Renal / BH
+## Dose de droga vasoativa
 
-| Parâmetro   | Range              | Flag se      | Ação                                 |           |                   |
-| ----------- | ------------------ | ------------ | ------------------------------------ | --------- | ----------------- |
-| Diurese 24h | 0–10 000 mL        | `> 8000`     | `review` — provável poliúria ou erro |           |                   |
-| Diurese 24h | 0–10 000           | `= 0`        | ok, oligúria severa / anúria         |           |                   |
-| mL/kg/h     | 0–15               | `< 0,3`      | KDIGO 1 (flag automático, não erro)  |           |                   |
-| BH 24h      | −8000 a +12 000 mL | `            | bh                                   | > 10 000` | `logical_anomaly` |
-| Creatinina  | 0,1–20 mg/dL       | `> 15`       | `review` — checar unidade (µmol/L?)  |           |                   |
-| Ureia       | 5–400 mg/dL        | `> 300`      | `review`                             |           |                   |
-| Na          | 110–180 mEq/L      | fora         | `review`                             |           |                   |
-| K           | 1,5–9,5 mEq/L      | `> 8 ou < 2` | `review` — risco arritmia imediata   |           |                   |
+Dose alta demais costuma ser diluição ou vírgula lida errado.
 
----
+| Droga | Marca quando | Código |
+|---|---|---|
+| Noradrenalina, adrenalina | acima de 2 mcg/kg/min | `dose_absurd_high` |
+| Noradrenalina | abaixo de 0,001 mcg/kg/min | `dose_absurd_low` |
+| Dobutamina, dopamina | acima de 30 mcg/kg/min | `dose_absurd_high` |
+| Vasopressina | acima de 0,1 UI/min | `dose_absurd_high` |
 
-## 🩸 Hematologia
+A dose sai do motor, com vazão, diluição e peso (`infusoes_continuas`). Sem peso, a dose por kg é `null`, com
+`missing: ["peso"]`.
 
-| Parâmetro         | Range           | Flag se                        | Ação                                          |
-| ----------------- | --------------- | ------------------------------ | --------------------------------------------- |
-| Hb                | 2–22 g/dL       | `< 3 ou > 20`                  | `review`                                      |
-| Leucócitos        | 0,1–100 ×10³/µL | `> 80`                         | `review` — leucemóide vs erro                 |
-| Plaquetas         | 1–2000 ×10³/µL  | `< 10`                         | ok (trombocitopenia severa), mas flag `alert` |
-| Plaquetas unidade | —               | valor 1 000–10 000 sem unidade | `plaq_unit_ambiguous`                         |
-| INR               | 0,8–10          | `> 8`                          | `review`                                      |
+## Coerência entre valores
 
----
+| Achado | Marca |
+|---|---|
+| PAD maior que a PAS | `data_inversion_suspected`, com os dois como lidos |
+| PAM a mais de 15 mmHg de (PAS + 2 × PAD) / 3 | `review` |
+| pH normal com pCO2 acima de 60 e HCO3 abaixo de 20 | `review`: dígito trocado |
+| pH acima de 7,5 com HCO3 abaixo de 20 e pCO2 que não é baixo | `review` |
+| pH alto com pCO2 muito alto (7,6 com 80) | `review` |
+| Gasometria venosa com rótulo de arterial | `review`; `pf_ratio` nulo |
+| Cultura positiva sem antibiograma | `antibiograma_missing` |
+| Droga por via oral em paciente com SNE | `clinical_incompatibility` |
+| Liberação prolongada (retard, XR, SR, LP) ou sublingual por sonda | `clinical_incompatibility` |
+| Glicemia de jejum acima de 200 mg/dl | `review` |
+| Glicemia de jejum abaixo de 40 mg/dl | `critical_alert` |
+| Variação do SOFA sem `sofa_baseline` | `delta_unavailable` |
 
-## 💊 DVAs e dose máxima razoável
+Vão pela sonda, triturados: paracetamol, dipirona, metformina, captopril e omeprazol em comprimido.
 
-Não são limites absolutos — são **red flags** que sugerem erro de OCR/diluição.
+## Datas
 
-| Droga         | Dose razoável       | Flag se | Racional                                                       |
-| ------------- | ------------------- | ------- | -------------------------------------------------------------- |
-| Noradrenalina | 0,01–2,0 mcg/kg/min | `> 2,0` | doses acima sugerem diluição errada; marcar `dose_absurd_high` |
-| Adrenalina    | 0,01–2,0 mcg/kg/min | `> 2,0` | idem                                                           |
-| Dobutamina    | 2–20 mcg/kg/min     | `> 30`  | idem                                                           |
-| Vasopressina  | 0,01–0,06 UI/min    | `> 0,1` | idem (dose fixa, não titulada)                                 |
-| Dopamina      | 1–20 mcg/kg/min     | `> 30`  | idem                                                           |
-
-Dose **absurda baixa** (Nor `< 0,001`): provável erro de vírgula; flagar `dose_absurd_low`.
-
-Use `calcDoseInfusao` de `src/lib/calculations/infusao.ts` para o cálculo real a partir de vazão + diluição + peso.
-
----
-
-## 🔗 Incompatibilidades clínicas que disparam alerta
-
-### Droga VO com SNE
-
-Se prescrição tem `via: Oral` E paciente tem `SNE` documentada → flag `clinical_incompatibility`.
-
-**Exceções** (podem ser trituradas e dadas por SNE):
-
-- Paracetamol, dipirona, omeprazol (cápsulas NÃO, comprimidos sim), metformina, captopril.
-
-**Nunca pode SNE** (sublingual/liberação prolongada):
-
-- Nifedipina retard, morfina MST, diazepam SL, nitroglicerina SL, qualquer `XR/SR/LP`.
-
-### Glicemia em jejum absurda
-
-- Jejum declarado + glicemia > 200 mg/dL → flag `review` (DM não-controlado ou hiperglicemia de estresse)
-- Jejum declarado + glicemia < 40 → flag `critical_alert` (hipoglicemia severa)
-
-### pH + HCO3 incongruente
-
-- pH > 7,5 + HCO3 < 20 → matematicamente impossível sem pCO2 muito baixo → flag coerência gaso
-
-### SOFA cardio sem peso
-
-Dose de Nor em mcg/kg/min exige peso. Se `peso = null` → SOFA cardio retorna `null` com `missing: ['peso']`. NÃO assuma
-70kg.
-
-### SOFA sem baseline
-
-ΔSOFA não calculável → marcar `delta_unavailable`, **NÃO** assumir baseline 0.
-
-### Gasometria venosa rotulada como arterial
-
-Gaso venosa rotulada arterial → P/F não aplicável, flag.
-
-### Cultura positiva sem antibiograma
-
-Cultura positiva sem antibiograma → flag `antibiograma_missing` (laudo provavelmente incompleto/preliminar).
-
-### PAM calculada vs medida divergente
-
-PAM calculada vs medida divergente > 15 mmHg → `review`.
-
----
-
-## 📅 Sanity de datas/timestamps
-
-- Data da folha no futuro → flag `date_future`
-- Data da folha > 7 dias antes de hoje → flag `date_stale`
-- Horário com AM/PM em formato BR → BR usa 24h, se aparecer AM/PM suspeitar erro de OCR.
-
----
-
-## 🧠 Conduta com flags
-
-Fluxo:
-
-1. Extrair o valor.
-2. Rodar a malha de ranges.
-3. Se flag: adicionar ao warning array + setar `requires_review: true` do evento.
-4. **NÃO** bloquear o payload — ele segue pro Supabase.
-5. O frontend renderiza com cor amarela (review) ou vermelha (physiological_error) pra chamar atenção.
-
-A inteligência fica no frontend e no intensivista. O OCR é dumb-and-honest: leu assim, reporta assim, com flag se está
-estranho.
-
----
-
-## Modo Nerd — Por que não corrigir automaticamente
-
-Corrigir "silenciosamente" um SpO2 de 145% pra 95% é iatrogenia computacional. Cria confiança falsa no pipeline. O
-princípio **zero-hallucination** do docx CAME-VKG está correto nisto: dado errado deve propagar errado com flag, não
-virar dado "melhorado" por suposição.
-
-O custo de sinalizar um valor estranho é 1 segundo de review do médico. O custo de mascarar um erro é um paciente
-morrendo por decisão baseada em dado inventado. A assimetria é gritante.
+| Achado | Marca |
+|---|---|
+| Folha com data no futuro | `date_future` |
+| Folha de mais de 7 dias | `date_stale` |
+| Hora com AM ou PM | `review`: a folha usa 24 h |

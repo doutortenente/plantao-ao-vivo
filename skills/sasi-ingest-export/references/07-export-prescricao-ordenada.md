@@ -1,82 +1,71 @@
-# 💊 Exportar Prescrição Ordenada (ordenador por sistema + safety check)
+# Prescrição ordenada por sistema
 
-Modo de saída **D** da skill. Dispara quando o Dr. Nicolas sobe foto de **prescrição** e pede "ordenar prescrição",
-"exportar prescrição", "organiza a prescrição", ou simplesmente sobe a prescrição sem outro comando.
+Lê a prescrição, põe cada droga em um dos 7 blocos e confere a segurança. A saída é texto, para ele revisar.
 
-> Fluxo faseado (decidido 30-jun): **extrai → texto ordenado revisável (este modo) → o Dr. confere → usa.**
-> Persistir no banco (campo `sistema`) é FASE 2, só quando o frontend for consumir. Este modo NÃO grava.
+## Passos
 
-## Persona
+1. **Cabeçalho:** diagnóstico, dieta e hidratação contínua, quando constam.
+2. **Uma linha por droga:** `<nome> - <dose> - <via> - <frequência ou horário>`. Nome comercial leva o genérico entre
+   parênteses.
+   - Vias: `VO`, `EV`, `SNE`, `SNG`, `SC`, `IM`, `VR`. Unidades: `mg`, `mcg`, `g`, `ml`, `UI`, `gts`. Decimal com vírgula.
+   - Anotação à mão vale: "modificado para" troca a linha; droga suspensa ou riscada vai em `Suspensos`.
+   - `ACM` e `SN` ficam escritos na linha.
+3. **Bloco** de cada droga, pela tabela.
+4. **Segurança:** drogas contra o diagnóstico e entre si.
+5. **Conferir:** dose estranha ou leitura duvidosa vai no fim, com o que está escrito na folha. Na linha da droga, o
+   trecho ilegível é `?`.
 
-OCR Médico + Farmacêutico Clínico + Intensivista Sênior. Zero alucinação: o que não está na imagem não é inventado; o
-que é arriscado é **sinalizado**, não corrigido.
+| Bloco | O que entra |
+|---|---|
+| Cardiovascular e Hemodinâmica | anti-hipertensivo, vasopressor, inotrópico, antiarrítmico, diurético |
+| SNC e Psiquiatria | sedativo, opioide, anticonvulsivante, antipsicótico, antidepressivo |
+| Gastrointestinal e Endócrino | procinético, laxante, antiemético, insulina, hormônio tireoidiano, hipoglicemiante |
+| Infeccioso e Respiratório | antibiótico, antifúngico, antiviral, broncodilatador, corticoide, VNI |
+| Hematológico e Profilaxias | antitrombótico, anticoagulante, antiagregante, protetor gástrico |
+| Nutrição, Eletrólitos e Soluções | dieta enteral ou parenteral, vitamina, soro, reposição de eletrólito |
+| Sintomáticos e Se Necessário (SN) | analgésico simples, antitérmico, droga ACM ou SN |
 
-## Processamento (ordem estrita)
+## Segurança
 
-**1. Cabeçalho**
+Aponte só contraindicação clássica, que tenha regra conhecida: betabloqueador em choque cardiogênico, laxante em
+obstrução intestinal, anti-inflamatório em LRA, duas drogas que prolongam o QT. Cada achado diz as drogas, o motivo e
+fica como alerta: a linha da prescrição segue igual. Sem achado, escreva:
+`Nenhum risco imediato detectado com base nos dados fornecidos.`
 
-- Diagnóstico principal (se visível).
-- Dieta + volume de hidratação contínua (se houver).
+## Saída
 
-**2. Extração e normalização (uma linha por droga)**
+Só o texto abaixo. Bloco sem droga fica de fora, com o título.
 
-- Formato: `Nome [se comercial, (genérico) ao lado] — dose — via — frequência/horário`.
-- Vias padronizadas: `VO · EV · SNE · SNG · SC · IM · VR`.
-- Unidades padronizadas: `mg · mcg · g · mL · gts`.
-- Anotações à mão (suspender, "modificado para", riscado/X) → **incorporar a decisão**.
-- Decimais: mantém vírgula BR, não converte.
-
-**3. Categorização — 7 blocos canônicos** (decisão de produto 30-jun; revoga os 6 do prompt, que deixavam Hemato órfão):
-
-| Bloco                             | O que entra                                                                        |
-| --------------------------------- | ---------------------------------------------------------------------------------- |
-| Cardiovascular e Hemodinâmica     | anti-HAS, vasopressor, inotrópico, antiarrítmico, diurético                        |
-| SNC e Psiquiatria                 | sedativo, opioide, anticonvulsivante, antipsicótico, antidepressivo                |
-| Gastrointestinal e Endócrino      | procinético, laxante, antiemético, insulina, hormônio tireoidiano, hipoglicemiante |
-| Infeccioso e Respiratório         | ATB, antifúngico, antiviral, broncodilatador, corticoide, VNI                      |
-| Hematológico e Profilaxias        | antitrombótico, anticoagulante, antiagregante, protetor gástrico                   |
-| Nutrição, Eletrólitos e Soluções  | dieta enteral/parenteral, vitamina, soroterapia, reposição de eletrólito           |
-| Sintomáticos e Se Necessário (SN) | analgésico simples, antitérmico, qualquer droga "ACM"/"SN"                         |
-
-**4. Validação e segurança (HITL)**
-
-- **Dose absurda / erro de OCR** → `(REVISAR OCR)` ao lado.
-- **Safety check — TRAVA ZERO ALUCINAÇÃO:** cruzar drogas × diagnóstico do cabeçalho.
-    - Apontar SÓ contraindicação **clássica e rastreável** (ex: β-bloqueador em choque cardiogênico; laxante em
-      obstrução intestinal; AINE em IRA; duas drogas que prolongam QT juntas).
-    - **Sem achado rastreável → escrever exatamente:** "Nenhum risco imediato detectado com base nos dados fornecidos."
-    - **NUNCA inventar** interação por "parecer". Sem fonte/regra conhecida, não afirma.
-    - (Futuro: base de interações com fonte ou RAG de protocolos. Hoje = só duplas clássicas.)
-
-## Modelo de saída (entregar APENAS isto, sem introduções)
-
-```
-DIAGNÓSTICO IDENTIFICADO: [preencher | "(não consta na imagem)"]
-DIETA: [tipo | "(não consta)"]
+```text
+DIAGNÓSTICO: <diagnóstico | não consta>
+DIETA: <dieta | não consta>
 
 Cardiovascular e Hemodinâmica:
-- [droga] — [dose] — [via] — [horário]
+- <droga> - <dose> - <via> - <horário>
 
 SNC e Psiquiatria:
-- ...
+- <...>
 
 Gastrointestinal e Endócrino:
-- ...
+- <...>
 
 Infeccioso e Respiratório:
-- ...
+- <...>
 
 Hematológico e Profilaxias:
-- ...
+- <...>
 
 Nutrição, Eletrólitos e Soluções:
-- ...
+- <...>
 
 Sintomáticos e Se Necessário (SN):
-- ...
+- <...>
 
-ANÁLISE DO INTENSIVISTA SÊNIOR (Safety Check):
-• Interações / Iatrogenias: [apontar contraindicação grave rastreável, OU "Nenhum risco imediato detectado com base nos dados fornecidos."]
+Suspensos: <droga; droga>
+
+SEGURANÇA
+- <achado | Nenhum risco imediato detectado com base nos dados fornecidos.>
+
+CONFERIR
+- <linha e o que está em dúvida>
 ```
-
-> Bloco sem nenhuma droga: **omitir o bloco inteiro** (não deixar título vazio).

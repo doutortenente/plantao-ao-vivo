@@ -1,266 +1,94 @@
-# 📊 Schema Supabase — `eventos_clinicos` + `evolucoes` + `pacientes`
+# Contrato do banco: `pacientes`, `evolucoes`, `eventos_clinicos` e o JSON de ingestão
 
-Este é o **contrato de dados** que o payload de ingest deve respeitar. Espelhado de `src/lib/supabaseClient.ts`.
+Antibiótico, cultura, dispositivo, janela de sinais vitais e os códigos de `tipo` estão em
+`references/08-p0-banco-10ago.md`.
 
----
+## `pacientes`
 
-## Tabela `pacientes`
+Cadastro do leito. Cria ou muda só com pedido (paciente novo, alta, transferência). Um paciente ativo por leito.
 
-Cadastro do leito. Só cria/atualiza quando explicitamente pedido (novo paciente, alta, transferência).
+| Coluna | Forma |
+|---|---|
+| `uti` | `UTI2` (leitos 1 a 12), `UTI3` (1 a 13) ou `UTI4` (1 a 8) |
+| `leito`, `nome` | texto, obrigatórios |
+| `idade` | 0 a 130 |
+| `peso` | 1 a 400 kg |
+| `altura` | 30 a 250 cm |
+| `hd`, `alergias` | texto |
+| `data_adm` | data |
+| `gravidade` | `estavel`, `watcher`, `instavel` ou `critico` |
+| `status_leito` | `ativo`, `alta`, `obito` ou `transferencia` |
+| `sofa_baseline` | inteiro, para a variação do SOFA |
 
-```sql
-create table pacientes (
-  id            uuid primary key default gen_random_uuid(),
-  user_id       uuid references auth.users(id),
-  leito         text not null,
-  uti           text not null check (uti in ('UTI2','UTI3','UTI4')),
-  nome          text not null,
-  idade         integer check (idade between 0 and 130),
-  peso          numeric(5,2) check (peso between 1 and 400),
-  altura        numeric(5,2) check (altura between 30 and 250),
-  hd            text,                         -- hipótese diagnóstica
-  data_adm      date not null default current_date,
-  alergias      text,
-  gravidade     text default 'estavel' check (gravidade in ('estavel','moderado','grave','critico','obito')),
-  status_leito  text default 'ativo' check (status_leito in ('ativo','alta','obito','transferencia')),
-  sofa_baseline integer,                      -- pra ΔSOFA de Sepsis-3
-  created_at    timestamptz default now(),
-  updated_at    timestamptz default now(),
-  unique (uti, leito, status_leito)  -- 1 paciente ativo por leito
-);
-```
+`dispositivos` é calculado pelo banco a partir de `dispositivo_episodios`.
 
-**Escopo de leitos SASI:**
+## `evolucoes`
 
-- UTI2 = 12 leitos (1–12)
-- UTI3 = 13 leitos (1–13)
-- UTI4 = 8 leitos (1–8)
-- Total = 33 leitos
+Um registro por paciente e por plantão, com o retrato dos sistemas.
 
----
+| Coluna | Forma |
+|---|---|
+| `paciente_id` | uuid |
+| `data_evolucao` | data e hora |
+| `plantao` | `manha`, `tarde`, `noite` ou `plantao_24h` |
+| `data_plantao` | data do plantão, a do título da folha |
+| `turno` | `diurna` ou `noturna` |
+| `illness_severity` | a gravidade nesta nota, com os valores de `gravidade` |
+| `tipo_nota` | `admissao`, `seriada`, `alta` ou `andar` |
+| `autor_crm`, `autor_nome` | texto, quando a fonte mostra |
+| `neuro`, `resp`, `hemo`, `tgi`, `renal`, `hemato`, `infecto` | objeto JSON por sistema |
+| `dvas`, `sedativos` | lista de infusões |
+| `impressao`, `conduta` | lista de textos |
+| `sofa_snapshot`, `sofa_total` | calculados pelo banco |
 
-## Tabela `evolucoes`
+Campos de cada sistema (valores em texto, com ponto decimal):
 
-**UM registro por paciente por plantão**. Snapshot completo de sistemas.
+- `neuro`: `gcs_pre_sedacao`, `rass`, `sedacao`, `pupilas`.
+- `resp`: `suporte` (`AA`, `CN`, `O2`, `VNI`, `IOT + VM`), `modo`, `peep`, `ps`, `fr`, `spo2`, `fio2O2` (cateter ou
+  máscara) ou `vmFio2` (ventilador), os dois em fração (`"0.35"`), `pao2`, `ausculta`, `secrecao`.
+- `hemo`: `pa_sys_min`, `pa_sys_max`, `pa_dia_min`, `pa_dia_max`, `pam1` (a **menor** PAM), `pam2` (a maior), `fc_min`,
+  `fc_max`, `perfusao`, `pulso`.
+- `renal`: `diurese` (ml), `diureseHoras`, `bh`, `cr1` (a **maior**), `cr2` (a menor), `ur`, `na_ur`, `trrc`
+  (verdadeiro ou falso).
+- `hemato`: `hb`, `ht`, `leuco`, `plaq1` (a **menor**), `plaqUnit`, `inr`.
+- `infecto`: `atbs_ativas`, com `droga`, `dose`, `via`, `freq`, `data_inicio` e `intencao`.
+- item de `dvas`: `droga`, `diluicao_mg` (ou `diluicao_UI`), `diluicao_ml`, `vazao_ml_h`, `started_at`.
+- item de `sedativos`: `droga`, a vazão com a unidade no nome (`vazao_mcg_h`, `vazao_mg_h`), `started_at`.
 
-```sql
-create table evolucoes (
-  id             uuid primary key default gen_random_uuid(),
-  paciente_id    uuid not null references pacientes(id) on delete cascade,
-  user_id        uuid references auth.users(id),
-  data_evolucao  timestamptz not null default now(),
-  plantao        text check (plantao in ('manha','tarde','noite','plantao_24h')),
-  neuro          jsonb default '{}'::jsonb,
-  resp           jsonb default '{}'::jsonb,
-  hemo           jsonb default '{}'::jsonb,
-  tgi            jsonb default '{}'::jsonb,
-  renal          jsonb default '{}'::jsonb,
-  hemato         jsonb default '{}'::jsonb,
-  infecto        jsonb default '{}'::jsonb,
-  dvas           jsonb default '[]'::jsonb,   -- array de Infusao
-  sedativos      jsonb default '[]'::jsonb,   -- array de Infusao
-  impressao      text[],
-  conduta        text[],
-  sofa_snapshot  jsonb,                       -- cache do cálculo
-  sofa_total     integer,
-  created_at     timestamptz default now(),
-  updated_at     timestamptz default now()
-);
-```
+## `eventos_clinicos`
 
-### Estrutura de cada JSONB de sistema
+Série no tempo: uma linha por valor. Daqui saem a tendência de 72 h, a variação do SOFA e o balanço acumulado.
 
-**`resp`** (campos que o OCR preenche):
+| Coluna | Forma |
+|---|---|
+| `paciente_id`, `evolucao_id` | uuid; o segundo pode ser `null` |
+| `ts` | quando o valor foi medido, obrigatório |
+| `tipo` | código do vocabulário |
+| `valor_num` | número |
+| `valor_json` | objeto, com o complemento do evento |
+| `unidade` | texto |
+| `fonte` | `claude_ocr` quando você leu; `manual` quando ele digitou |
+| `confidence` | 0 a 1 |
+| `source_text` | trecho da fonte |
+| `requires_review` | verdadeiro ou falso |
 
-```json
-{
-  "suporte": "VNI | AA | CN | O2 | IOT + VM",
-  "fr": "28",
-  "spo2": "94",
-  "fio2O2": "0.35",
-  "vmFio2": "0.4",
-  "pao2": "72",
-  "ausculta": "MV+ bilateral, crepitantes em bases",
-  "secrecao": "moderada, amarelada"
-}
-```
+## JSON `sasi-ocr-ingest/v1`
 
-**`hemo`:**
+Exemplo inteiro: `assets/payload-example.json`.
 
-```json
-{
-  "pa_sys_min": "88",
-  "pa_sys_max": "135",
-  "pa_dia_min": "52",
-  "pa_dia_max": "82",
-  "pam1": "62",    // ← MIN! Bug #11
-  "pam2": "90",    // ← MAX
-  "fc_min": "78",
-  "fc_max": "112",
-  "perfusao": "boa | fria | moteada",
-  "pulso": "cheio | fino | filiforme"
-}
-```
+| Campo | O que leva |
+|---|---|
+| `$schema` | `sasi-ocr-ingest/v1` |
+| `extracted_at` | data e hora da extração |
+| `source` | `type`, `fonte`, `confidence_overall` e `warnings` |
+| `target` | `uti`, `leito` e `paciente_id` |
+| `paciente_upsert` | paciente novo ou dado de cadastro mudado; senão `null` |
+| `evolucao_snapshot` | as colunas de `evolucoes` |
+| `eventos_clinicos` | lista, com 1 ou mais |
+| `pendencias` | lista de `{tarefa, prioridade}` (1, 2 ou 3; padrão 2) |
 
-**`renal`:**
-
-```json
-{
-  "diurese": "1200",
-  "diureseHoras": "24",
-  "bh": "-450",
-  "cr1": "1.8",     // pior (maior)
-  "cr2": "1.2",     // melhor
-  "ur": "82",
-  "trrc": false,
-  "na_ur": "45"
-}
-```
-
-**`hemato`:**
-
-```json
-{
-  "hb": "9.2",
-  "ht": "28",
-  "leuco": "14500",
-  "plaq1": "180",    // pior (menor)
-  "plaqUnit": "×10³/µL",
-  "inr": "1.4"
-}
-```
-
-**`dvas`** (array):
-
-```json
-[
-  {
-    "id": "uuid",
-    "droga": "Noradrenalina",
-    "diluicao_mg": 16,
-    "diluicao_ml": 250,
-    "vazao_ml_h": 8,
-    "started_at": "2026-04-24T06:00:00-03:00"
-  }
-]
-```
-
----
-
-## Tabela `eventos_clinicos` — O CORAÇÃO do Meta-Vision
-
-**Timeseries pura**. Cada valor numérico importante vira UMA linha aqui. É daqui que saem as tendências de 72h, o ΔSOFA,
-o BH acumulado.
-
-```sql
-create table eventos_clinicos (
-  id           uuid primary key default gen_random_uuid(),
-  paciente_id  uuid not null references pacientes(id) on delete cascade,
-  evolucao_id  uuid references evolucoes(id) on delete set null,
-  user_id      uuid references auth.users(id),
-  ts           timestamptz not null,           -- quando o valor foi medido (não quando digitado)
-  tipo         text not null check (tipo in (
-                  'sofa_total','sofa_resp','sofa_coag','sofa_liver',
-                  'sofa_cardio','sofa_neuro','sofa_renal',
-                  'pam','pam_min','pf_ratio','lactato','diurese_h',
-                  'bh_h','temp','fc','fr','spo2','hb','plaq',
-                  'cr','ur','leuco','na','k','bb','inr',
-                  'nor_dose','adr_dose','vaso_dose','dobuta_dose',
-                  'gcs','rass','cam_icu','custom'
-                )),
-  valor_num    numeric,
-  valor_json   jsonb,                          -- pra eventos compostos (gaso completa, cultura)
-  unidade      text,
-  fonte        text not null check (fonte in (
-                  'manual','gemini_ocr','claude_ocr','appsheet',
-                  'auto_trigger','edge_function','api_import'
-                )),
-  confidence   numeric(3,2),                   -- 0.00 a 1.00
-  source_text  text,                           -- trecho original do OCR
-  requires_review boolean default false,
-  created_at   timestamptz default now()
-);
-
-create index idx_eventos_pac_ts on eventos_clinicos (paciente_id, ts desc);
-create index idx_eventos_tipo_ts on eventos_clinicos (tipo, ts desc);
-```
-
----
-
-## 📦 PAYLOAD de ingest (schema `sasi-ocr-ingest/v1`)
-
-> Gravação operacional: MCP com comando **deploy** — não POST em Edge Function.
-
-Isto é o **shape exato** que Claude deve produzir ao final da extração:
-
-```json
-{
-  "$schema": "sasi-ocr-ingest/v1",
-  "extracted_at": "2026-04-24T14:32:00-03:00",
-  "source": {
-    "type": "folha_enfermagem | lab_bioquimica | lab_hemograma | lab_gasometria | lab_coag | lab_cultura | laudo_imagem | prescricao | texto_livre",
-    "fonte": "claude_ocr",
-    "confidence_overall": 0.92,
-    "warnings": [
-      "plaquetas sem unidade explícita — assumido ×10³/µL",
-      "timestamp inferido de now() — folha não tinha hora"
-    ]
-  },
-  "target": {
-    "uti": "UTI3",
-    "leito": "7",
-    "paciente_id": null    // null se criar paciente novo; UUID se já existir
-  },
-  "paciente_upsert": null,  // ou objeto Paciente parcial se novo/mudança
-  "evolucao_snapshot": {
-    "data_evolucao": "2026-04-24T06:00:00-03:00",
-    "plantao": "manha",
-    "neuro": { "...": "..." },
-    "resp": { "...": "..." },
-    "hemo": { "...": "..." },
-    "renal": { "...": "..." },
-    "hemato": { "...": "..." },
-    "infecto": { "...": "..." },
-    "dvas": [],
-    "sedativos": []
-  },
-  "eventos_clinicos": [
-    {
-      "ts": "2026-04-24T06:00:00-03:00",
-      "tipo": "pam_min",
-      "valor_num": 62,
-      "unidade": "mmHg",
-      "confidence": 0.95,
-      "source_text": "PAM 62",
-      "requires_review": false
-    },
-    {
-      "ts": "2026-04-24T06:00:00-03:00",
-      "tipo": "lactato",
-      "valor_num": 3.4,
-      "unidade": "mmol/L",
-      "confidence": 0.88,
-      "source_text": "Lac 3,4",
-      "requires_review": false
-    }
-  ],
-  "pendencias": [
-    { "tarefa": "TC abdome controle pós-op", "prioridade": 2 },
-    { "tarefa": "SBT amanhã 10h", "prioridade": 1 }
-  ]
-}
-```
-
-### Regras de preenchimento do payload
-
-1. **`target.paciente_id` é null** → MCP `sasi_deploy_ingest` procura por `(uti, leito, status_leito=ativo)`; se achar,
-   usa; se não, exige `paciente_upsert` preenchido.
-2. **`evolucao_snapshot` é null** quando a foto é só de lab/imagem (eventos isolados). Nesse caso, os valores vão SÓ em
-   `eventos_clinicos` e linkam à evolução ativa do dia.
-3. **`eventos_clinicos` é SEMPRE array** (pode ter 1, 10, 50 itens).
-4. **Toda gasometria gera**: `ph`, `pco2`, `po2`, `hco3`, `be`, `lactato`, `pf_ratio` (se FiO2 disponível) — como
-   `valor_json` num único evento OU eventos separados se o backend preferir (usar separados — mais fácil de plotar).
-5. **Toda dose de DVA vira**: `nor_dose`, `adr_dose`, `vaso_dose`, `dobuta_dose` com `valor_num` em mcg/kg/min.
-6. **`pendencias` é array opcional** de `{tarefa, prioridade}` (prioridade `1`|`2`|`3`, default `2`). Cada item vira uma
-   linha na tabela `pendencias`, com `evolucao_id` linkado à evolução deste deploy (ou `null` se for só lab/imagem).
-   **NÃO repetir a tarefa dentro de `conduta`/`impressao`** — o array é a fonte única.
+1. `target.paciente_id` nulo: `sasi_deploy_ingest` procura o paciente ativo por UTI e leito. Leito sem paciente ativo
+   precisa de `paciente_upsert`.
+2. Só exame ou laudo: `evolucao_snapshot` é `null`, e os valores vão em `eventos_clinicos`, ligados à evolução do dia.
+3. Dose de droga vasoativa: um evento por droga, na unidade do motor.
+4. Cada pendência vira uma linha na tabela `pendencias`; `impressao` e `conduta` ficam sem ela.

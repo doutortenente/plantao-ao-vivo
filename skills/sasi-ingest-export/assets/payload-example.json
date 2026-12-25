@@ -20,6 +20,10 @@
   "evolucao_snapshot": {
     "data_evolucao": "2026-04-24T06:00:00-03:00",
     "plantao": "manha",
+    "data_plantao": "2026-04-24",
+    "turno": "diurna",
+    "illness_severity": "critico",
+    "tipo_nota": "seriada",
     "neuro": {
       "sedacao": "Fentanil 50 mcg/h + Midaz 4 mg/h",
       "rass": "-2",
@@ -74,7 +78,7 @@
           "dose": "1g",
           "via": "EV",
           "freq": "8/8h",
-          "dia_terapia": 3,
+          "data_inicio": "2026-04-21",
           "intencao": "empirica"
         }
       ]
@@ -117,15 +121,6 @@
   "eventos_clinicos": [
     {
       "ts": "2026-04-24T06:00:00-03:00",
-      "tipo": "pam_min",
-      "valor_num": 62,
-      "unidade": "mmHg",
-      "confidence": 0.95,
-      "source_text": "PAM 62",
-      "requires_review": false
-    },
-    {
-      "ts": "2026-04-24T06:00:00-03:00",
       "tipo": "pam",
       "valor_num": 78,
       "unidade": "mmHg",
@@ -162,11 +157,11 @@
     },
     {
       "ts": "2026-04-24T06:00:00-03:00",
-      "tipo": "diurese_h",
-      "valor_num": 0.64,
-      "unidade": "mL/kg/h",
+      "tipo": "diurese_24h",
+      "valor_num": 1100,
+      "unidade": "mL",
       "confidence": 0.90,
-      "source_text": "1100mL/24h / 72kg",
+      "source_text": "Diurese 24h 1100 mL",
       "requires_review": false
     },
     {
@@ -226,19 +221,19 @@
     {
       "ts": "2026-04-24T06:00:00-03:00",
       "tipo": "nor_dose",
-      "valor_num": 0.20,
+      "valor_num": 0.12,
       "unidade": "mcg/kg/min",
       "confidence": 0.93,
-      "source_text": "Nor 8ml/h x 16mg/250ml / 72kg",
+      "source_text": "Nor 8 ml/h, 16 mg/250 ml, 72 kg",
       "requires_review": false
     },
     {
       "ts": "2026-04-24T06:00:00-03:00",
       "tipo": "vaso_dose",
-      "valor_num": 0.04,
+      "valor_num": 0.008,
       "unidade": "UI/min",
       "confidence": 0.90,
-      "source_text": "Vaso 2.4ml/h x 20UI/100ml",
+      "source_text": "Vaso 2,4 ml/h, 20 UI/100 ml",
       "requires_review": false
     },
     {
@@ -250,5 +245,8 @@
       "source_text": "RASS -2",
       "requires_review": false
     }
+  ],
+  "pendencias": [
+    { "tarefa": "Confirmar a unidade das plaquetas com o laboratório", "prioridade": 2 }
   ]
 }
