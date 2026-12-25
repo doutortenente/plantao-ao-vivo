@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Texto da evolução (05/12/2026, "melhore a formatação"): gaso com os 7 itens, decimais, exame, plano e Sup O2.
 Rodar: python3 -m unittest discover -s tests"""
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -275,6 +276,13 @@ class Bloco(unittest.TestCase):
                 self.assertEqual((bloco[0], bloco[-1]), ("SpO2: 98 - 90 % [1x < 92]", f"Sup O2: {sup}"))
                 self.assertEqual(M.suporte.eh_vm(sup), vm)  # só a VM leva o peso predito e o VC alvo
 
+    def test_lista_do_suporte_atual(self):  # a mesma lista que a página de extração cumpre (test_pagina.py)
+        casos = json.loads((RAIZ / "tests" / "fixtures" / "suporte-casos.json").read_text(encoding="utf-8"))
+        for caso in casos:
+            sup = caso["texto"]
+            with self.subTest(sup):
+                self.assertEqual((M.suporte.eh_vm(sup), M.suporte.linha_propria(sup)), (caso["vm"], caso["linha_propria"]))
+
     def test_so_ar_ambiente_sai_aa(self):
         for sup in ("Ar ambiente", "ar ambiente.", "em ar ambiente", "AA", "ventilação espontânea em ar ambiente",
                     "ventilando espontaneamente em ar ambiente (AA)", "respirando em AA"):
@@ -362,7 +370,13 @@ class Bloco(unittest.TestCase):
                     "reintubado pós-extubação 27/12", "IOT 27/12, após extubação acidental",
                     "reintubado por falha da VNI após extubação 27/12", "falha da VNI, re-IOT após extubação 27/12",
                     "re-IOT após extubação 27/12, PCV, VNI suspensa", "reintubado (extubado 27/12 em cateter)",
-                    "reintubado em razão de extubação acidental 27/12", "re-IOT no dia seguinte à extubação acidental 27/12"):
+                    "reintubado em razão de extubação acidental 27/12", "re-IOT no dia seguinte à extubação acidental 27/12",
+                    # com o verbo ou só pela modalidade, fora da oração da VNI
+                    "extubado 27/12 em cateter, precisou reintubar", "extubado 27/12 em VNI, paciente reintubou",
+                    "extubado 27/12 em VNI, optou-se por reintubar", "extubado 27/12 em cateter, optou-se por re-intubar",
+                    "extubado 27/12 em VNI, por piora optou-se por intubar", "extubado 27/12 em cateter, intubei 28/12",
+                    "extubado 27/12 em VNI, agora em PCV", "extubado 27/12 em VNI, agora em VCV FiO2 60%",
+                    "extubado 27/12 em VNI e agora em PCV", "extubado 27/12 em VNI, evoluiu para PCV"):
             with self.subTest(sup):
                 r = M.compute_leito(dict(self.LEITO, sup_o2=sup, **self.CORPO))
                 self.assertEqual(secao(r, "vitais")[-1], f"Sup O2: {sup}")
@@ -393,7 +407,11 @@ class Bloco(unittest.TestCase):
                     "IOT, extubação 27/12 sem sucesso", "IOT, extubação mal sucedida 27/12",
                     "IOT, extubação 27/12 com falha", "IOT, extubação realizada 27/12 sem sucesso",
                     "IOT, extubação 27/12, sem sucesso, VNI", "IOT, extubação 27/12 em VNI sem sucesso",
-                    "IOT, extubado 27/12 sem sucesso"):
+                    "IOT, extubado 27/12 sem sucesso",
+                    # a dúvida e a tentativa: "?" é a marca do ilegível
+                    "IOT, extubado?", "IOT, extubado 28/12?", "IOT, extubado (28/12)?", "IOT, extubado 28/12 (?)",
+                    "IOT, saiu da VM?", "IOT, autoextubação?", "IOT, quase autoextubação", "IOT, quase extubado",
+                    "IOT, autoextubação tentativa", "IOT, autoextubação (tentativa)", "IOT, autoextubação, tentativa"):
             with self.subTest(sup):
                 r = M.compute_leito(dict(self.LEITO, sup_o2=sup, **self.CORPO))
                 self.assertEqual(secao(r, "vitais")[-1], f"Sup O2: {sup}")
@@ -427,6 +445,11 @@ class Bloco(unittest.TestCase):
                     "CNAF, limiar baixo para intubação", "CNAF, baixo limiar para IOT", "CNAF, baixo limiar de intubação",
                     "CNAF, critérios de intubação ausentes",
                     "CNAF, material pronto para intubação", "VNI, possível intubação",
+                    "extubado 27/12 em cateter, não precisou reintubar", "extubado 27/12 em VNI, sem necessidade de reintubar",
+                    "extubado 27/12 em VNI, evitar reintubar", "CNAF, material pronto para intubar", "VNI; se piora, intubar",
+                    # a modalidade que é da VNI
+                    "extubado 27/12 em VNI, PSV 8, PEEP 6", "extubado 27/12 em VNI PEEP 6, PCV 14",
+                    "IOT, autoextubação 27/12 em tentativa de mobilização, cateter 2 L/min",
                     "extubado 27/12 em VNI, IOT 28/12 se falha da VNI", "CNAF, IOT se piora",
                     "extubado 27/12 em cateter, ventilação adequada 28/12, máscara 5 L/min"):
             with self.subTest(sup):
@@ -436,7 +459,10 @@ class Bloco(unittest.TestCase):
     def test_vm_com_outro_suporte_no_texto_continua_vm(self):
         for sup in ("VM noturna por TQT, macronebulização de dia", "em desmame de VM, PSV 8", "desmame de VM",
                     "não colaborativo em IOT", "sem sedação em IOT", "mantém-se intubado, PEEP 8", "intubado, PEEP 8",
-                    "TOT, desconectado do ventilador"):
+                    "TOT, desconectado do ventilador",
+                    # o "se" reflexivo
+                    "se adapta bem à VM", "paciente se apresenta em VM", "paciente se mantém em VM", "se acopla bem à VM",
+                    "paciente se agita em VM"):
             with self.subTest(sup):
                 self.assertTrue(M.suporte.eh_vm(sup))
 

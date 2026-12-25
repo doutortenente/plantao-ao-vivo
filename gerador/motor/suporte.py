@@ -1,15 +1,20 @@
 # -*- coding: utf-8 -*-
 """suporte.py — o que o texto do suporte de O2 (`sup_o2`) diz que o paciente usa agora.
 
-O texto conta a história do tubo em ordem ("extubado 27/12 em VNI, re-IOT 28/12"). Vale a última situação descrita:
+O campo leva só o suporte atual com os parâmetros (docs/BRIEFING.md, parte 7), e o gerador/validar.py avisa quando ele
+traz história. A leitura abaixo é a rede para o texto que chega com ela: decide a linha própria, o peso predito e o VC.
+
+A história do tubo vem em ordem ("extubado 27/12 em VNI, re-IOT 28/12"). Vale a última situação descrita:
   - saída do tubo ("extubado", "saiu da VM") que aconteceu: a negada ("não foi extubado"), a futura ("será extubado",
     "aguarda extubação") e a condicional ("se extubado") não contam. O substantivo "extubação" só conta com prova:
     "após extubação", "extubação realizada", "autoextubação", ou data com o suporte novo e sem plano na oração. A que
-    falhou ("sem sucesso") não conta, nem a que explica o tubo de agora ("re-IOT após extubação 27/12"). Na dúvida, VM;
+    falhou ("sem sucesso"), a duvidosa ("extubado?") e a tentativa não contam, nem a que explica o tubo de agora
+    ("re-IOT após extubação 27/12"). Na dúvida, VM;
   - depois da saída, o tubo citado de novo é volta ("re-IOT", "reintubado", "necessitou de IOT", "IOT desde 28/12"), a
     não ser que seja o tubo antigo: com a duração ("IOT por 5 dias"), com data anterior à da saída ou seguido do suporte
     novo ("extubado, IOT 28/12, cateter"). Tubo com data posterior à da saída é volta, com qualquer resto. O suporte que
     falhou ("falha da VNI") e o cateter que é dispositivo (PiCCO, aspiração) não são suporte novo;
+  - a modalidade depois da VNI é dela ("VNI, PSV 8"), menos quando veio no lugar ("VNI, agora em PCV"): é VM;
   - sem saída no texto, tubo ou ventilador citado é VM, mesmo ao lado de outro suporte ("VM noturna, macro de dia").
 Quem usa: evolucao.py (`Sup O2:` em linha própria, peso predito e VC alvo).
 """
@@ -21,11 +26,15 @@ NAO_INVASIVA = re.compile(r"\b(VNI|VMNI|BiPAP|CPAP)\b|n[ãa]o[\s-]+invasiva", re
 ALTO_FLUXO = re.compile(r"\b(CNAF|CAF|HFNC)\b|alto[\s-]*fluxo", re.I)
 
 _DATA = r"\d\d/\d\d(?:/\d+)?"
-_TUBO = r"(?:\bre[\s-]?)?(?:\b|(?<=re))(?:[IT]OT\b|[ie]ntuba(?:d[oa]|[çc][ãa]o)\b|tubo\s+orotraqueal|novo\s+tubo)"
+_TUBO = (r"(?:\bre[\s-]?)?(?:\b|(?<=re))(?:[IT]OT\b|[ie]ntub(?:ad[oa]|a[çc][ãa]o|ar|ou|aram|ei)\b"
+         r"|tubo\s+orotraqueal|novo\s+tubo)")
 _VENTILADOR = r"\b(?:VMI?\b|ventila[çc][ãa]o(?!\s+(?:espont|n[ãa]o))(?:\s+mec[âa]nica)?|ventilador)"
 _MODALIDADE = r"\b(?:PCV|VCV|PSV|SIMV|APRV|PRVC)\b"
 _INVASIVO = rf"(?:{_TUBO}|{_VENTILADOR})"
 _SEM_TUBO = r"(?:VNI|VMNI|BiPAP|CPAP|CNAF|ventila[çc][ãa]o\s+n[ãa]o[\s-]+invasiva)\b"
+# o ventilador que substituiu a VNI: "VNI, agora em PCV", "VNI e hoje em VCV", "VNI, evoluiu para PCV"
+_NO_LUGAR_DA_VNI = re.compile(rf"(?:[,;.]\s|\be\s)[^,;.]*\b(?:agora|atualmente|no\s+momento|hoje|ontem|TQT|{_DATA})"
+                              r"|\b(?:passou|passad[oa]|evolu\w+|convert\w+|trocad[oa]|piorou)\b", re.I)
 _CITA_VM = re.compile(rf"{_INVASIVO}|{_MODALIDADE}", re.I)
 # o suporte sem tubo; o cateter com nome de dispositivo (PiCCO, aspiração, venoso) não é suporte
 _DISPOSITIVO = (r"(?:de\s+)?(?:venos|arterial|central|vesical|umbilical|pulmonar|peridural|epidural|duplo|triplo|picco"
@@ -46,6 +55,9 @@ _FORA_DE_USO = re.compile(
     rf"(?:{_INVASIVO}|{_SEM_TUBO})"
     rf"|(?:{_INVASIVO}|\b{_SEM_TUBO})\s+(?:pr[ée]vi[oa]\b|\(?at[ée]\s+(?:ontem|{_DATA})"
     rf"|\(?(?:de\s+)?{_DATA}\s*(?:a|at[ée]|-)\s*{_DATA})", re.I)
+# "paciente se adapta bem à VM": o "se" do verbo reflexivo não é condição
+_SE = (r"(?<!-)(?<!paciente )(?<!pcte )(?<!pct )(?:se|caso)"
+       r"(?!\s+(?:mant|encontr|(?:adapt|apresent|acopl|sincroniz)(?:am?|ou|aram)\b))")
 # o que vem antes do tubo que não foi posto: "não necessitou de IOT", "risco de reintubação", "se piora, IOT"
 _TUBO_NAO_POSTO = re.compile(
     r"\b(?:n[ãa]o\s+(?:(?:necessit|precis|requer|tem|h[áa]|foi|ser[áa]|est[áa]\s+mais|mais)\w*\s+)?"
@@ -53,14 +65,14 @@ _TUBO_NAO_POSTO = re.compile(
     r"|(?:risco|imin[êe]ncia|possibilidade|previs[ãa]o)\s+"
     r"|(?:avaliar|considerar|discutir|evitar|programar)\s+(?:a\s+)?(?:necessidade\s+)?"
     r"|limiar\s+(?:(?:muito\s+)?baixo\s+)?|(?:poss[íi]vel|prov[áa]vel|eventual|crit[ée]rios?)\s+"
-    r"|(?<!-)(?:se|caso)\s+(?!mant|encontr)\w+(?:\s+\w+){0,2},?\s+)"
+    rf"|{_SE}\s+\w+(?:\s+\w+){{0,2}},?\s+)"
     r"(?:de\s+|em\s+|com\s+|para\s+)?(?:nova\s+)?$", re.I)
 # "material pronto para intubação" é preparo; "evoluiu para intubação", "levado para intubação" são o tubo posto
 _PARA_INTUBAR = re.compile(r"\bpara\s+(?:a\s+)?(?:nova\s+)?$", re.I)
 _FOI_INTUBAR = re.compile(r"\b(?:evolu|progred|convert|necessi|precis|requer|volt|retorn|levad|encaminhad|transferid"
                           r"|sedad|indicad)\w*\b[^,;.]*$", re.I)
 # o tubo condicional, em quem usa outro suporte: "CNAF, IOT se piora", "VNI, IOT 28/12 se falha"
-_TUBO_SE = re.compile(rf"\s*(?:{_DATA}|hoje)?\s+(?:se|caso)\s+(?!mant|encontr|TRE\b|[^,;.]*extub)", re.I)
+_TUBO_SE = re.compile(rf"\s*(?:{_DATA}|hoje)?\s+{_SE}\s+(?!TRE\b|[^,;.]*extub)", re.I)
 
 _SAIDA = re.compile(rf"\b(?:auto-?)?extubad[oa]\b(?:\s+d[aeo]\s+{_INVASIVO})?"
                     rf"|\b(?:saiu|retirad[oa]|desmamad[oa]|desconectad[oa])\s+d[aeo]\s+{_INVASIVO}"
@@ -70,6 +82,7 @@ _NAO_SAIU = re.compile(
     r"\b(?:n[ãa]o\s+(?:\w+\s+){0,2}|ser[áa]\s+|previst[oa]\s+(?:para\s+)?(?:ser\s+)?"
     r"|(?:a|para|vai|pode|poder[áa]|deve|dever[áa]|aguarda\w*|(?<!depois )(?<!acaba )(?<!acabou )de)\s+ser\s+"
     r"|(?<!-)(?:se|quando|caso)\s+(?:for\s+)?"
+    r"|quase\s+"
     # antes de "extubação"
     r"|(?:aguarda\w*|program\w+|planej\w+|previs[ãa]o|avaliar|falha|falhou|tentativa|crit[ée]rios?|condi[çc][õo]es"
     r"|para|p/|risco|evitar|prevenir|sem)"
@@ -80,13 +93,14 @@ _SAIDA_FUTURA = re.compile(r"[^,;.]*\b(?:amanh[ãa]|programad|previst|planejad)"
 _APOS = re.compile(r"\bp[óo]s[\s-]+(?:a\s+)?$|\bap[óo]s\s+(?:a\s+)?$", re.I)
 _REALIZADA = re.compile(r"\s+(?:(?!n[ãa]o\b|ser)\w+\s+)?"
                         r"(?:realizad|efetuad|efetivad|ocorrid|acidental|bem[\s-]+sucedid)", re.I)
-_PLANO = re.compile(r"(?<!-)\b(?:se|caso|quando|conforme|TRE|plan[oe]\w*|prepar\w*|program\w*|previst\w*|previs[ãa]o"
+_PLANO = re.compile(rf"\b{_SE}\b|(?<!-)\b(?:quando|conforme|TRE|plan[oe]\w*|prepar\w*|program\w*|previst\w*|previs[ãa]o"
                     r"|avaliar|posterg\w*|adiad\w*|suspens\w*|cancelad\w*|protocol\w*|aguard\w*|poss[íi]vel|prov[áa]vel|amanh[ãa]"
                     r"|tentar|tentativa|pensar|confirmar|definir|a\s+ser|propo[sr]\w*|indica\w*"
                     r"|candidat\w*|crit[ée]rios?|condi[çc][õo]es|meta|objetivo|n[ãa]o)\b", re.I)
 
-# "28/12?", com a dúvida na data; e a extubação que não deu certo
-_EM_DUVIDA = re.compile(rf"\s*\(?(?:em\s+)?(?:{_DATA}|hoje|ontem)?\)?\s*\?(?![?/\d])", re.I)
+# "28/12?", com a dúvida na data; a extubação que não passou de tentativa; e a que não deu certo
+_EM_DUVIDA = re.compile(rf"\s*\(?(?:em\s+)?(?:{_DATA}|hoje|ontem)?\)?\s*\(?\?(?![?/\d])", re.I)
+_SO_TENTATIVA = re.compile(r"(?:[^,;.]*|\s*,\s*)\btentativa\b(?!\s+de\b)", re.I)
 _NAO_DEU_CERTO = r"(?:sem\s+(?:sucesso|[êe]xito)|mal[\s-]*sucedid[oa]|falhou|fracassou|frustrad[oa])\b"
 _EXTUBACAO_FALHOU = re.compile(rf"[^,;.]*(?:\b{_NAO_DEU_CERTO}|(?<!sem )\b(?:falha|insucesso|fracasso)\b"
                                rf"|,\s*{_NAO_DEU_CERTO})", re.I)
@@ -143,10 +157,16 @@ def _oracao(m):
     return re.split(corte, m.string[:m.start()])[-1] + m.group(0) + re.split(corte, m.string[m.end():])[0]
 
 
+def _vni_trocada(m):
+    """O ventilador ou a modalidade que `m` achou veio no lugar da VNI citada antes. None sem VNI antes."""
+    vni = list(NAO_INVASIVA.finditer(m.string[:m.start()]))
+    return bool(_NO_LUGAR_DA_VNI.search(m.string[vni[-1].end():m.start()])) if vni else None
+
+
 def _invasivos(txt):
     """Os tubos e ventiladores citados no texto, sem a modalidade que é da VNI ("VNI em PSV")."""
     return [m for m in _CITA_VM.finditer(txt)
-            if not (re.fullmatch(_MODALIDADE, m.group(0), re.I) and NAO_INVASIVA.search(txt[:m.start()]))]
+            if not (re.fullmatch(_MODALIDADE, m.group(0), re.I) and _vni_trocada(m) is False)]
 
 
 def _explica_o_tubo(m):
@@ -175,7 +195,7 @@ def _explica_o_tubo(m):
 def _extubacao_feita(m):
     """O substantivo "extubação" fala do que aconteceu; o resto é plano ("IOT, extubação em VNI")."""
     antes, depois = m.string[:m.start()], m.string[m.end():]
-    if _EXTUBACAO_FALHOU.match(_FALHOU.sub(" ", depois)) or _EM_DUVIDA.match(depois):
+    if _EXTUBACAO_FALHOU.match(_FALHOU.sub(" ", depois)) or _SO_TENTATIVA.match(depois):
         return False
     if re.match(r"auto", m.group(0), re.I) or _REALIZADA.match(depois):
         return True
@@ -191,7 +211,8 @@ def _extubacao_feita(m):
 def _saiu(m):
     """A saída do tubo achada no texto aconteceu, e o texto não fala do tubo que veio depois dela."""
     antes, depois = m.string[:m.start()], m.string[m.end():]
-    if _NAO_SAIU.search(antes) or _SAIDA_FUTURA.match(depois) or _explica_o_tubo(m):
+    if (_NAO_SAIU.search(antes) or _SAIDA_FUTURA.match(depois) or _EM_DUVIDA.match(depois)
+            or _explica_o_tubo(m)):
         return False
     if re.search(r"extuba[çc]", m.group(0), re.I):
         return _extubacao_feita(m)
@@ -224,7 +245,8 @@ def _fora_do_tubo(sup):
         return False
     vm = [m for m in _CITA_VM.finditer(sup, ultima.end())
           if not _TUBO_ANTIGO.match(sup[m.end():]) and not _antes(_quando(m), saida)
-          and not (re.fullmatch(_MODALIDADE, m.group(0), re.I) and NAO_INVASIVA.search(sup[ultima.end():]))]
+          and not (re.fullmatch(_MODALIDADE, m.group(0), re.I) and not _vni_trocada(m)
+                   and NAO_INVASIVA.search(sup[ultima.end():]))]
     if any(_voltou_depois(m, saida) for m in vm if not re.fullmatch(r"ventila[çc][ãa]o", m.group(0), re.I)):
         return False
     return not vm or _cita_o2(sup[vm[-1].end():])
@@ -256,7 +278,7 @@ def eh_vm(sup):
     if re.search(rf"\bVMI?\b|IOT|{_TUBO}", sup, re.I):
         return True
     if NAO_INVASIVA.search(sup):
-        return False
+        return any(_vni_trocada(m) for m in re.finditer(rf"{_MODALIDADE}|\bventilador\b", sup, re.I))
     return bool(re.search(_MODALIDADE, sup, re.I)
                 or re.search(r"ventila", sup, re.I) and not re.search(AR_AMBIENTE, sup, re.I))
 
