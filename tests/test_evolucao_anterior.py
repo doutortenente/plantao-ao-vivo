@@ -12,6 +12,7 @@ sys.path.insert(0, str(RAIZ / "gerador"))
 import evolucao_anterior as EA  # noqa: E402
 import gerar_docx  # noqa: E402
 import motor  # noqa: E402
+import validar  # noqa: E402
 
 from docx import Document  # noqa: E402
 
@@ -353,12 +354,32 @@ class BlocosFixos(unittest.TestCase):
                 self.assertEqual((l.get("peso_kg"), l.get("altura_cm")), (kg, cm))
                 self.assertEqual((l["antecedentes"], l["muc"], avisos), (["AP: HAS."], ["MUC: AAS."], []))
 
+    def test_peso_com_qualificador_vai_para_o_campo_e_o_validador_aceita_o_bloco(self):
+        for linha, kg, cm in (("Peso estimado: 70 kg", 70, None), ("Peso atual: 70 kg", 70, None),
+                              ("Peso (aprox.): 70kg", 70, None), ("Peso atual (balança): 70 kg", 70, None),
+                              ("Peso estimado: 70 kg | Altura (referida): 1,72 m", 70, 172),
+                              ("Altura estimada (joelho): 172 cm", None, 172),
+                              ("Composição corporal (estimada): Altura 172 cm | Peso 70 kg", 70, 172)):
+            for rotulo, campo in (("HMA: tosse.", "historia"), ("AP: HAS.", "antecedentes"), ("MUC: AAS.", "muc")):
+                with self.subTest((linha, campo)):
+                    l, avisos = ler(rotulo, linha)
+                    self.assertEqual((l.get("peso_kg"), l.get("altura_cm"), l[campo], avisos), (kg, cm, [rotulo], []))
+                    self.assertEqual(validar._textos_fixos(l, "L99"), [])
+
+    def test_peso_atual_ao_lado_do_habitual(self):
+        for linha in ("Peso habitual: 80 kg | Peso atual: 70 kg", "Peso atual: 70 kg | Peso habitual: 80 kg"):
+            with self.subTest(linha):
+                l, avisos = ler("HMA: tosse.", linha)
+                self.assertEqual((l["peso_kg"], l["historia"]), (70, ["HMA: tosse.", "Peso habitual: 80 kg"]))
+                self.assertTrue(any("Peso habitual: 80 kg" in a for a in avisos), avisos)
+
     def test_peso_no_fim_da_linha_dos_antecedentes(self):
         l, _ = ler("AP: HAS. | Peso: 70 kg | Altura: 1,70 m")
         self.assertEqual((l["antecedentes"], l["peso_kg"], l["altura_cm"]), (["AP: HAS."], 70, 170))
 
     def test_peso_ilegivel_vira_aviso(self):
         for linha, trecho in (("Peso: ? kg", "? kg"), ("Peso: 70 kg | Altura: ilegível", "Altura: ilegível"),
+                              ("Peso estimado: ? kg", "Peso estimado: ? kg"),
                               ("Peso: 70 kg | Altura: 1,70 m (estimada)", "estimada")):
             with self.subTest(linha):
                 l, avisos = ler("AP: HAS.", linha)
@@ -432,9 +453,9 @@ class BlocosFixos(unittest.TestCase):
 
     def test_peso_em_outra_forma_nao_vira_problema_nem_alergia(self):
         l, avisos = ler("Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:", "1. Sepse",
-                        "Peso habitual: 80 kg", "Alergias:", "- Dipirona", "Peso estimado: 70 kg | MUC: AAS.")
+                        "Peso habitual: 80 kg", "Alergias:", "- Dipirona", "Peso seco: 70 kg | MUC: AAS.")
         self.assertEqual((l["problemas"], l["alergia"], l["antecedentes"], l["muc"]),
-                         (["Sepse"], "Dipirona", ["Peso habitual: 80 kg", "Peso estimado: 70 kg"], ["MUC: AAS."]))
+                         (["Sepse"], "Dipirona", ["Peso habitual: 80 kg", "Peso seco: 70 kg"], ["MUC: AAS."]))
         self.assertEqual(len(avisos), 2)
 
     def test_peso_em_outra_forma_nao_esconde_a_alergia(self):
@@ -442,8 +463,8 @@ class BlocosFixos(unittest.TestCase):
         self.assertEqual((l["antecedentes"], l["alergia"]), (["AP: HAS.", "Peso habitual: 80 kg"], "Dipirona"))
 
     def test_peso_em_outra_forma_nos_sinais_vitais_avisa(self):
-        _, avisos = ler("Sinais vitais + balanço 24 h:", "PAS: 132 - 88 mmHg", "Peso estimado: 70 kg")
-        self.assertTrue(any("Peso estimado: 70 kg" in a for a in avisos), avisos)
+        _, avisos = ler("Sinais vitais + balanço 24 h:", "PAS: 132 - 88 mmHg", "Peso seco: 70 kg")
+        self.assertTrue(any("Peso seco: 70 kg" in a for a in avisos), avisos)
 
     def test_dois_pesos_diferentes_viram_aviso(self):
         l, avisos = ler("Peso: 70 kg", "Sinais vitais + balanço 24 h:", "Peso: 72 kg")

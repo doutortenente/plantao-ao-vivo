@@ -112,17 +112,18 @@ CONTA_DO_MOTOR = re.compile(r"^CLCR \(Cockcroft-Gault\):")
 # linha do peso, nos antecedentes ou (evoluções de antes de 24/12/2026) nos sinais vitais. A fonte entre parênteses
 # (FONTE), o peso predito e o IMC se largam; outro texto entre parênteses vira aviso. No exame, no plano e no
 # laboratório, "Peso:" é texto dele e é copiado
-LINHA_DO_PESO = re.compile(r"(?:^|(?:\||//)\s*)((?:composicao corporal|peso(?:\s+aprox\w*\.?)?|altura)\s*:.*)$")
-# outra forma ("Peso habitual: 80 kg há 3 meses", "Altura 2 m de queda") pode ser história: fica como está, com aviso
-PESO_EM_OUTRA_FORMA = re.compile(r"(?:^|(?:\||//)\s*)((?:composicao corporal|peso|altura)\b"
-                                 r"[^|]*?(?::|\d\s*(?:kg|cm|m)\b).*)$")
 FONTE = (r"\((?:[^\w()]|\d|\b(?:aprox\w*|estimad[oa]|aferid[oa]|referid[oa]|informad[oa]|medid[oa]|calculad[oa]|atual"
          r"|balan[cç]a|leito|maca|altura|joelho|f[oó]rmula|visual|fam[ií]lia|familiar(?:es)?|filh[oa]|espos[oa]"
          r"|acompanhante|paciente|prontu[aá]rio|admiss[aã]o|enfermagem|nutri[cç][aã]o|uti|ps|vc|kg|ml|cm|m|h|e|em|[ao]"
          r"|d[aeo]|n[ao]|pel[ao]|por|segundo|conforme)\b)*\)")
+# entre "Peso" e os dois-pontos ("estimado", "atual (balança)"); o validador recusa as mesmas formas no texto
+QUALIFICADOR = rf"(?:\s+(?:aprox\w*|estimad[oa]|aferid[oa]|referid[oa]|atual)\.?|\s*{FONTE}){{0,2}}"
+LINHA_DO_PESO = re.compile(rf"(?:^|(?:\||//)\s*)((?:composicao corporal|peso|altura){QUALIFICADOR}\s*:.*)$")
+# outra forma ("Peso habitual: 80 kg há 3 meses", "Altura 2 m de queda") pode ser história: fica como está, com aviso
+PESO_EM_OUTRA_FORMA = re.compile(r"(?:^|(?:\||//)\s*)((?:composicao corporal|peso|altura)\b"
+                                 r"[^|]*?(?::|\d\s*(?:kg|cm|m)\b).*)$")
 PESO_CALCULADO = re.compile(r"\b(?:Peso (?:predito|ideal)|IMC)\b\s*:?\s*"
                             rf"(?:(?:\d+(?:[.,]\d+)?|\?)\s*(?:kg(?:/m[2²])?)?(?:\s*{FONTE})?)?", re.I)
-QUALIFICADOR = rf"(?:\s+(?:aprox\w*|estimad[oa]|aferid[oa]|referid[oa]|atual)\.?|\s*{FONTE})?"
 PESO = re.compile(rf"\bpeso\b{QUALIFICADOR}\s*:?\s*(\d+(?:[.,]\d+)?)\s*kg\b(?:\s*{FONTE})?", re.I)
 ALTURA = re.compile(rf"\baltura\b{QUALIFICADOR}\s*:?\s*(\d+(?:[.,]\d+)?)\s*(?:cm|m)?\b", re.I)
 # o que sobra da linha do peso e só fala da medida ("(estimada)", "? kg"): vira aviso, sem ir para bloco nenhum
@@ -219,7 +220,7 @@ def _ler_peso(txt):
                 v = round(v * 100, 1)
             lido[campo] = int(v) if v.is_integer() else v
             resto = resto[:m.start()] + resto[m.end():]
-    resto = re.sub(r"^\s*composi[cç][aã]o corporal\s*:?", "", resto, flags=re.I)
+    resto = re.sub(rf"^\s*composi[cç][aã]o corporal{QUALIFICADOR}\s*:?", "", resto, flags=re.I)
     return lido, resto.strip(" |/.,;:-")
 
 

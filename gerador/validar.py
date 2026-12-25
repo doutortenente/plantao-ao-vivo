@@ -67,7 +67,7 @@ DOSE = re.compile(r"\d\s*(?:mg|mcg|µg|ug|g|gr|gramas?|ml|ui|u|meq|gts?)\b|\b\d{
 # qualificador do leitor ("estimado", "(aprox.)"): "Peso habitual: …" é história. Na alergia, o que vier antes dos
 # dois-pontos, na mesma frase, é do rótulo ("medicamentosas", "a dipirona")
 ROTULO_DO_PESO = re.compile(r"(?:^|\||//)\s*(?:[-–•]\s*)?(?:composicao corporal|peso|altura)"
-                            rf"(?:{evolucao_anterior.QUALIFICADOR}){{2}}\s*:")
+                            rf"{evolucao_anterior.QUALIFICADOR}\s*:")
 ROTULO_DA_ALERGIA = re.compile(r"(?:^|\||//)\s*(?:[-–•]\s*)?alergias?\b(?:(?!//)[^:|.;]){0,60}:")
 # Siglas com a grafia conferida. Só as de 5 letras ou mais: nas curtas, uma letra de diferença é outra sigla (TEV, TEP)
 SIGLAS = ("KDIGO", "APACHE", "NIHSS", "RIFLE")
