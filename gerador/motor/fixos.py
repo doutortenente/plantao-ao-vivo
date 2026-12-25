@@ -16,7 +16,7 @@ motor não escreve "Não." do que ninguém informou (quem cobra o campo é o val
 
 `linhas_da_fonte` do leito traz as linhas de peso, alergias e uso que a evolução anterior escreve em outra forma
 ("ALERGIAS: Nega.", itens do Uso com "||") e o valor que cada uma diz. A linha sai como está enquanto o valor for o
-mesmo; mudou o valor, sai a forma do motor.
+mesmo, com o D do antibiótico contado de novo onde ela o traz; mudou o valor, sai a forma do motor.
 """
 import datetime as dt
 import re
@@ -31,6 +31,12 @@ DIA_UTI = (re.compile(r"\bD\s*(\d+)\s*UTI\b", re.I), re.compile(r"^\s*D\s*(\d+)\
            re.compile(r"(?<![\d?])(\d+)\s*º(?:(?!" + OUTRO_DIA + r")[^\d,;|/()])*\bUTI\b", re.I),
            re.compile(r"^\s*(\d+)\s*º(?:\s*dia)?\s*$", re.I))
 DATA_COM_ANO = re.compile(r"^\s*(\d{1,2})/(\d{1,2})/(?:\d{2})?(\d{2})\s*$")
+# o D escrito na linha da fonte, com o início ao lado: "(D2, I: 30/12/25"
+D_ESCRITO = re.compile(r"(?<=\()D\s?(?:\d+|\?)(?=\s*,\s*(?:D?I\s*:\s*)?(\d{2}/\d{2}/(?:\d{2}){1,2}|\?))", re.I)
+# o dispositivo que entrou no lugar, no fim da linha em texto: "=> SNG (07/06/25)", "=> PICC (MSD - 07/06/25)". Com
+# período no parêntese, ele também já saiu
+TROCA_EM_TEXTO = re.compile(r"=>\s*([^()|]+?)\s*\((?:((?:(?!\d{2}/\d{2}|\?)[^()])+?)\s+[-–—]\s+)?"
+                            r"(\d{2}/\d{2}(?:/(?:\d{2}){1,2})?|\?)\)\s*\.?$")
 
 
 # ── datas e linhas ───────────────────────────────────────────────────────────
@@ -195,6 +201,15 @@ def dispositivos(leito):
     return [_dispositivo(d) if isinstance(d, dict) else com_recuo(d) for d in _itens_de_dispositivo(leito)]
 
 
+def _presente_em_texto(linha):
+    """O que a linha livre diz que está no paciente: ela inteira; da que diz "- Não", só o que entrou no lugar."""
+    linha = str(linha).strip()
+    if not re.search(r"\s[-–—]\s*N[ãa]o\b", linha, re.I):
+        return linha
+    m = TROCA_EM_TEXTO.search(linha)
+    return " ".join(x for x in (m[1], m[2], m[3][:5]) if x) if m else ""
+
+
 def disp_da_ficha(leito):
     """Linha "Disp." da ficha-cola: só o que está no paciente ("CVC VJID 01/01"). Na troca, o novo; a linha livre vai
     inteira, menos a que diz "- Não". O texto do contrato antigo passa como está."""
@@ -203,13 +218,12 @@ def disp_da_ficha(leito):
     presentes = []
     for d in _itens_de_dispositivo(leito):
         if not isinstance(d, dict):
-            if not re.search(r"\s[-–—]\s*N[ãa]o\b", str(d), re.I):
-                presentes.append(str(d).strip())
+            presentes.append(_presente_em_texto(d))
         elif d.get("troca"):
             presentes.append(f"{d['troca']['nome']} {_curta(d['troca'].get('data'))[:5]}")
         elif d.get("inicio") and not d.get("fim"):
             presentes.append(" ".join(x for x in (d["nome"], d.get("sitio"), _curta(d["inicio"])[:5]) if x))
-    return "  ·  ".join(presentes)
+    return "  ·  ".join(p for p in presentes if p)
 
 
 # ── uso ──────────────────────────────────────────────────────────────────────
@@ -224,6 +238,14 @@ def _dia_do_atb(inicio, data):
     if n > 60 and not ler_data(inicio):  # ler_data sem ref só lê data com ano
         return None, _curta(inicio)
     return n, f"{comeco:%d/%m/%y}"
+
+
+def _com_o_d(linha, data):
+    """A linha da fonte com o D do antibiótico contado de novo, onde ela o escreve."""
+    def contado(m):
+        n = _dia_do_atb(m[1], data)[0]
+        return f"D{'?' if n is None else n}"
+    return D_ESCRITO.sub(contado, linha)
 
 
 def _antibioticos(atbs, data):
@@ -259,7 +281,8 @@ def uso(leito, data):
         itens["hemocomponentes"] = "Hemocomponentes: " + " + ".join(f"{h['item']} ({_curta(h.get('data'))})"
                                                                     for h in u["hemocomponentes"])
     # a linha da fonte com mais de um item sai uma vez, no lugar do primeiro deles
-    return list(dict.fromkeys({**itens, **{c: x for c, x in _da_fonte(leito, u).items() if c in itens}}.values()))
+    da_fonte = {c: _com_o_d(x, data) for c, x in _da_fonte(leito, u).items() if c in itens}
+    return list(dict.fromkeys({**itens, **da_fonte}.values()))
 
 
 # ── exames complementares ────────────────────────────────────────────────────

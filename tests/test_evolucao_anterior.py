@@ -244,6 +244,16 @@ class FormasDele(unittest.TestCase):
                                    {"nome": "SNG", "inicio": "05/05", "fim": "06/06/25",
                                     "troca": {"nome": "Nova SNE", "data": "07/06/25"}}])
 
+    def test_retirado_com_troca_em_outra_forma_sai_igual_e_o_novo_vai_para_a_ficha(self):
+        for linha, novo in (("SNE - Não (05/05/25-06/06/25) => Nova SNE (07/06/25)", "Nova SNE 07/06"),
+                            ("SNE - Não (05/05 - 06/06/25) => SNG (07/06/25).", "SNG 07/06"),
+                            ("IOT - Não (05/05/25 a 06/06/25) => TQT (06/06/25)", "TQT 06/06"),
+                            ("CVC - Não (VJID - 05/05/25-06/06/25) => PICC (MSD - 07/06/25)", "PICC MSD 07/06"),
+                            ("SNE - Não (05/05/25-06/06/25) => SNG (07/06/25-08/06/25)", "")):
+            with self.subTest(linha):
+                l = self.confere("Dispositivos:", [linha], dispositivos=[linha])
+                self.assertEqual(motor.fixos.disp_da_ficha(l), novo)
+
     def test_retirado_que_volta_ainda_presente_avisa(self):  # "- Atual" depois do "=>": não é linha de retirado
         linha = "IOT - Não (02/02 a 03/03/25) => nova IOT (03/03/25 - Atual)"
         l, avisos = ler("Dispositivos:", linha)
@@ -291,8 +301,14 @@ class FormasDele(unittest.TestCase):
         l = self.confere(None, ["AP: HAS.", "Peso: 70 kg | Altura: 170 cm", "Alergias: Nega"])
         self.assertNotIn("linhas_da_fonte", l)
 
-    def test_antibiotico_em_uso_fica_fora_de_linhas_da_fonte(self):  # o D muda a cada plantão: a linha é do motor
-        l, _ = ler("Uso:", "Drogas Vasoativas: Não || Antibióticos: Sim - Tazocin (DI: 30/12/25 - Atual)")
+    def test_antibiotico_em_uso_na_mesma_linha_que_outro_item_sai_igual(self):
+        for linha in ("Sedação: Não || Antibióticos: Sim - Tazocin (DI: 30/12/25 - Atual) || NPT: Não || TNE: Sim",
+                      "Antibióticos: Sim - Tazocin + Azitromicina (30/12/25 - Atual) || NPT: Não."):
+            with self.subTest(linha):
+                self.confere("Uso:", [linha])
+
+    def test_antibiotico_em_uso_sozinho_na_linha_fica_na_forma_do_motor(self):
+        l, _ = ler("Uso:", "Antibióticos: Sim - Tazocin (DI: 30/12/25 - Atual)")
         self.assertNotIn("linhas_da_fonte", l)
 
     def test_linha_lida_em_parte_fica_fora_de_linhas_da_fonte(self):
@@ -320,6 +336,15 @@ class BlocosFixos(unittest.TestCase):
         l, avisos = ler(titulo="EVOLUÇÃO DIURNA UTI 2")
         self.assertEqual(l["data"], "?")
         self.assertTrue(any("data" in a for a in avisos), avisos)
+
+    def test_sem_data_no_titulo_vale_a_que_quem_chama_da(self):
+        linhas = ["05 - FULANO", "EVOLUÇÃO DIURNA UTI 2", "Paciente de 60 anos, em 3º dia de internação em UTI por quadro "
+                  "de:", "1. HAS"]
+        leitos, avisos = EA.ler(linhas, "01/01/26")
+        self.assertEqual((leitos["05"]["data"], leitos["05"]["admissao_uti"]), ("01/01/26", "30/12/2025"))
+        self.assertFalse([a for a in avisos if "sem a data" in a])
+        linhas[1] += " 02/01/26"
+        self.assertEqual(EA.ler(linhas, "01/01/26")[0]["05"]["data"], "02/01/26")
 
     def test_abertura(self):
         for frase, internacao in (

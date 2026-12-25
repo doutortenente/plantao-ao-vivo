@@ -207,6 +207,21 @@ class LinhasDaFonte(unittest.TestCase):
                                 "linhas_da_fonte": [self.USO]}, DATA),
                          ["Sedação: Fentanil", "NPT: Não.", "TNE: Sim."])
 
+    def test_antibiotico_em_uso_na_linha_da_fonte_ganha_o_d_do_plantao(self):
+        atb = [{"nome": "Tazocin", "inicio": "30/12/25"}]
+        for escrita, sai in (("(D1, I: 30/12/25 - Atual)", "(D2, I: 30/12/25 - Atual)"),
+                             ("(D?, DI: 30/12/25 - Atual)", "(D2, DI: 30/12/25 - Atual)"),
+                             ("(DI: 30/12/25 - Atual)", "(DI: 30/12/25 - Atual)")):
+            linha = "Sedação: Não || Antibióticos: Sim - Tazocin %s || NPT: Não"
+            fonte = {"linha": linha % escrita, "campos": {"sedacao": [], "antibioticos": atb, "npt": False}}
+            leito = {"uso": {"sedacao": [], "antibioticos": atb, "npt": False}, "linhas_da_fonte": [fonte]}
+            with self.subTest(escrita):
+                self.assertEqual(F.uso(leito, DATA), [linha % sai])
+        leito["uso"]["antibioticos"] = atb + [{"nome": "Azitromicina", "inicio": "31/12/25"}]
+        self.assertEqual(F.uso(leito, DATA), [
+            "Sedação: Não.", "Antibióticos: Sim - Tazocin (D2, I: 30/12/25 - Atual) + Azitromicina (D1, I: 31/12/25 - "
+            "Atual)", "NPT: Não."])
+
     def test_a_altura_que_a_linha_nao_tinha_volta_para_a_forma_do_motor(self):
         so_peso = {"linha": "Peso aprox.: 65kg.", "campos": {"peso_kg": 65}}
         self.assertEqual(F.antecedentes({"peso_kg": 65, "linhas_da_fonte": [so_peso]}), ["Peso aprox.: 65kg."])
@@ -270,6 +285,16 @@ class Dispositivos(unittest.TestCase):
             with self.subTest(linha):
                 self.assertEqual(F.disp_da_ficha({"dispositivos": [linha, "Outros – AVP em MSE (20G)"]}),
                                  "Outros – AVP em MSE (20G)")
+
+    def test_troca_escrita_em_texto_da_o_dispositivo_novo(self):
+        for linha, novo in (("SNE - Não (04/04/25-05/05/25) => SNG (06/05/25)", "SNG 06/05"),
+                            ("CVC – Não (04/04 - 05/05/25) => PICC (MSE - 06/05/25).", "PICC MSE 06/05"),
+                            ("SVD - Não (04/04/25-05/05/25) => SVD (?)", "SVD ?"),
+                            ("IOT - Não (04/04 a 05/05/25) => nova IOT (05/05 a 06/06/25)", ""),
+                            ("CVC - Não (04/04-05/05/25) => PICC (MSE - 06/05/25 - 07/06/25)", ""),
+                            ("CVC - Não (04/04-05/05/25) => PICC (06/05/25 - 07/06/25)", "")):
+            with self.subTest(linha):
+                self.assertEqual(F.disp_da_ficha({"dispositivos": [linha]}), novo)
 
     def test_linha_da_ficha_com_o_texto_antigo(self):
         self.assertEqual(F.disp_da_ficha({"dispositivos": "CVC VJID 01/01  ·  SVD 30/12"}), "CVC VJID 01/01  ·  SVD 30/12")

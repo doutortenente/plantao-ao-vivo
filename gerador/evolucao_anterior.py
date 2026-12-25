@@ -15,12 +15,13 @@ plantão copia dela, nas formas do contrato (gerador/schema-plantao.md).
   peso_kg, altura_cm        → o peso e a altura, em qualquer das formas da linha "Peso:"
   ordem_antecedentes        → a ordem desses blocos no documento, só quando não é a do docs/BRIEFING.md
   dispositivos, uso         → objetos do contrato. Dispositivo retirado que o motor escreveria de outro jeito
-                              ("(02/02/25-03/03/25)") fica texto, e sai igual. Dispositivo em outra forma fica texto e
+                              ("(02/02/25-03/03/25)"), com ou sem troca, fica texto, e sai igual; a ficha lê do texto
+                              o que entrou no lugar. Dispositivo em outra forma fica texto e
                               avisa; linha do Uso em outra forma vai para uso_nao_lido, avisa, e o item fica fora de
                               `uso` (nunca vira "Não.")
   linhas_da_fonte           → linhas de peso, alergias e uso escritas em outra forma que a do motor ("ALERGIAS: Nega.",
                               itens com "||"), com o valor que cada uma diz: o motor repete a linha enquanto o valor
-                              for o mesmo. Fica de fora a do antibiótico em uso, que muda de D a cada plantão
+                              for o mesmo. Fica de fora a que só traz o antibiótico em uso: sai na forma do motor
   exames_complementares     → uma linha por exame, com os títulos de grupo
   exame_fisico              → cópia literal (o Dr. altera ao "canetar"; só sai o que ficou falso)
   plano_anterior            → o motor alerta droga que o plano mandou suspender e continua prescrita
@@ -155,12 +156,12 @@ DISPOSITIVO = re.compile(rf"""^(?P<nome>.+?)\s+[-–—]\s+(?:
     (?:\s*=>\s*(?P<troca>[^()]+?)\s*\((?P<data_troca>{DATA})\))?
 )\.?$""", re.I | re.X)
 
-# o retirado nas outras formas que ele escreve: hífen no período, e o que entrou no lugar também retirado. Nada nesta
-# linha está no paciente
+# o retirado nas outras formas que ele escreve: hífen no período e, depois do "=>", o que entrou no lugar, presente (uma
+# data) ou também retirado (período)
 DIA = r"(?:\d{2}/\d{2}(?:/\d{2}(?:\d{2})?)?|\?)"
 PERIODO = rf"\((?:[^()]+?\s+[-–—]\s+)?{DIA}(?:\s+a\s+|\s*[-–—]\s*){DIA}\)"
 RETIRADO = re.compile(rf"^(?:(?!\s[-–—]\s|=>)[^|()])+\s+[-–—]\s+N[ãa]o\.?\s*{PERIODO}"
-                      rf"(?:\s*=>\s*[^()|]+?\s*{PERIODO})?\.?$", re.I)
+                      rf"(?:\s*=>\s*[^()|]+?\s*(?:{PERIODO}|\((?:[^()]+?\s+[-–—]\s+)?{DIA}\)))?\.?$", re.I)
 RISCO = re.compile(r"[-–—_=*]{3,}")  # a linha que separa um leito do outro
 
 ITENS_DO_USO = {
@@ -368,8 +369,9 @@ def _em_outra_forma(escritas, dados):
     for linha, campos in escritas:
         do_uso = not set(campos) & {"peso_kg", "altura_cm", "alergia"}
         valores = dados["uso"] if do_uso else dados
-        if campos.get("antibioticos") or any(valores.get(c) != v for c, v in campos.items()):
-            continue  # o D muda a cada plantão; valor que outra linha mudou
+        so_o_antibiotico = bool(campos.get("antibioticos")) and len(campos) == 1  # a forma é a do motor, com o D
+        if so_o_antibiotico or any(valores.get(c) != v for c, v in campos.items()):  # valor que outra linha mudou
+            continue
         do_motor = motor.fixos.uso({"uso": campos}, None) if do_uso else motor.fixos.antecedentes(campos)
         if [motor.fixos.sem_tipografia(x) for x in do_motor] != [motor.fixos.sem_tipografia(linha)]:
             fora.append({"linha": linha, "campos": copy.deepcopy(campos)})
@@ -656,7 +658,7 @@ def _ler_leito(linhas, dados, avisar):
             destinar("uso")
         elif secao == "dispositivos":
             d = _ler_dispositivo(linha)
-            if d and d.get("fim") and "troca" not in d and _norm(motor.fixos.sem_tipografia(linha)) != \
+            if d and d.get("fim") and _norm(motor.fixos.sem_tipografia(linha)) != \
                     _norm(motor.fixos.sem_tipografia(motor.fixos.dispositivos({"dispositivos": [d]})[0])):
                 d = None  # o motor escreveria o período de outro jeito: a linha fica como está
             if d is None and not RETIRADO.match(linha) and not re.match(r"(- )?outros?\b", _norm(linha)):
@@ -738,10 +740,10 @@ def cabecalhos(linhas):
     return inicios, avisos
 
 
-def ler(linhas):
-    """({leito: blocos (ver o topo do arquivo)}, avisos). Os campos que a fonte não traz: listas vazias, `uso` sem o
-    item, e internacao, admissao_uti, alergia, peso_kg, altura_cm, ordem_antecedentes e linhas_da_fonte fora
-    do dict."""
+def ler(linhas, data="?"):
+    """({leito: blocos (ver o topo do arquivo)}, avisos). `data` ("dd/mm/aa") vale para o documento que não traz a dele.
+    Os campos que a fonte não traz: listas vazias, `uso` sem o item, e internacao, admissao_uti, alergia, peso_kg,
+    altura_cm, ordem_antecedentes e linhas_da_fonte fora do dict."""
     linhas = [unicodedata.normalize("NFC", x) for x in linhas]  # _norm não muda o comprimento da linha
     leitos = {}
     inicios, avisos = cabecalhos(linhas)
@@ -757,7 +759,7 @@ def ler(linhas):
                           + ("; só na primeira: " + "; ".join(f"'{x}'" for x in so_na_primeira) if so_na_primeira else ""))
         dia = _data(linhas[i])
         leitos[n] = dados = {"nome": _nome(linhas[i], fim_do_numero), "documento": "evolução",
-                             "data": f"{dia:%d/%m/%y}" if dia else "?", **{k: [] for k in LISTAS}, "uso": {}}
+                             "data": f"{dia:%d/%m/%y}" if dia else data, **{k: [] for k in LISTAS}, "uso": {}}
         if _a_mais(linhas[i][fim_do_numero:].replace(dados["nome"], "", 1)):
             avisos.append(f"L{n}: o cabeçalho traz mais que o nome, conferir: '{linhas[i].strip()}'")
         largadas = _ler_leito(linhas[i + 1:seguinte], dados, lambda txt, n=n: avisos.append(f"L{n}: {txt}"))

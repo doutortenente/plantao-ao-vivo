@@ -39,6 +39,7 @@ class Conferencia(unittest.TestCase):
         self.pasta = Path(tmp.name)
 
     def conferir(self, texto, nome="evolucoes.txt"):
+        (self.pasta / nome).parent.mkdir(parents=True, exist_ok=True)
         (self.pasta / nome).write_text(texto, encoding="utf-8")
         leitos, _ = CR.conferir(self.pasta)
         return leitos
@@ -52,7 +53,7 @@ class Conferencia(unittest.TestCase):
         self.assertEqual([(b.nome, b.iguais, b.total) for b in r.blocos], [
             ("cabeçalho", 2, 2), ("abertura", 5, 5), ("antecedentes", 5, 5), ("dispositivos", 5, 5), ("uso", 5, 5),
             ("exames complementares", 1, 1)])
-        self.assertEqual((r.perdidas, r.recusadas, r.contrato, r.fixos_iguais), ([], [], [], True))
+        self.assertEqual((r.perdidas, r.recusadas, r.listadas, r.contrato, r.fixos_iguais), ([], [], [], [], True))
         self.assertEqual(rodar(self.pasta)[0], 0)
 
     def test_o_que_o_motor_escreve_de_outro_jeito_sai_listado_com_o_motivo(self):
@@ -144,8 +145,8 @@ class Conferencia(unittest.TestCase):
     def test_linha_que_o_leitor_perde_aparece(self):
         ler = CR.evolucao_anterior.ler
 
-        def perde(linhas):
-            leitos, avisos = ler(linhas)
+        def perde(*args):
+            leitos, avisos = ler(*args)
             leitos["99"]["exame_fisico"].pop(2)
             leitos["99"]["historia"].pop()
             return leitos, avisos
@@ -163,18 +164,81 @@ class Conferencia(unittest.TestCase):
         [r] = self.conferir(f"LEITO 99  PACIENTE FICTÍCIO DE EXEMPLO\n{antigo}\nLinha solta\nSinais vitais + {dia}")
         self.assertEqual(r.perdidas, [])  # o aviso do leitor cita a linha solta
 
-    def test_linha_que_a_gramatica_recusa_e_listada_sem_mudar_o_codigo(self):
+    def test_texto_livre_em_outra_forma_e_listado_sem_mudar_o_codigo(self):
         texto = GOLDEN.replace("- Sistema Digestório:", "- TGI:").replace("Exame físico:", "Exame Físico Geral:")
         [r] = self.conferir(texto)
-        self.assertEqual([(s, m, n) for s, m, n, _ in r.recusadas],
-                         [("exame físico", "título", self.linha(texto, "Exame Físico Geral:")),
-                          ("exame físico", "forma", self.linha(texto, "- TGI:"))])
-        self.assertEqual(rodar(self.pasta)[0], 0)
+        titulo, tgi = self.linha(texto, "Exame Físico Geral:"), self.linha(texto, "- TGI:")
+        self.assertEqual([(s, m, n) for s, m, n, _ in r.listadas],
+                         [("exame físico", ["título do exame físico"], titulo),
+                          ("exame físico", ["rótulo do exame físico"], tgi)])
+        self.assertEqual(r.recusadas, [])
+        codigo, tela = rodar(self.pasta)
+        self.assertEqual(codigo, 0)
+        self.assertIn(f"exame físico, em outra forma: {titulo} (título do exame físico), {tgi} (rótulo do exame físico)",
+                      tela)
 
-    def test_campo_fora_do_contrato_e_listado(self):
-        [r] = self.conferir(GOLDEN.replace("Dispositivos:\nIOT - Não.\n", "Dispositivos:\nIOT - Sim (35/13/26)\n"))
+    def test_linha_do_motor_que_a_gramatica_recusa_reprova_de_20_12_em_diante(self):
+        for dele, do_motor, secao in (("mg/dl | NA: 138", "mg/dl\nNA: 138", "laboratório"),
+                                      ("Peso: 70 kg\nDieta: enteral", "Dieta: enteral", "sinais vitais e balanço")):
+            with self.subTest(secao):
+                texto = GOLDEN.replace(do_motor, dele)
+                [r] = self.conferir(texto)
+                self.assertEqual([s for s, _, _, _ in r.recusadas], [secao])
+                self.assertEqual(rodar(self.pasta)[0], 1)
+                [r] = self.conferir(texto.replace("UTI 2 01/01/27", "UTI 2 19/12/26"))
+                self.assertEqual([s for s, _, _, _ in r.recusadas], [secao])
+                self.assertEqual(rodar(self.pasta)[0], 0)
+
+    def test_erro_de_contrato_reprova_de_20_12_em_diante(self):
+        texto = GOLDEN.replace("Dispositivos:\nIOT - Não.\n", "Dispositivos:\nIOT - Sim (35/13/26)\n")
+        [r] = self.conferir(texto)
         self.assertEqual(len(r.contrato), 1, r.contrato)
         self.assertIn("dispositivos", r.contrato[0])
+        self.assertEqual((r.fixos_iguais, r.perdidas, rodar(self.pasta)[0]), (True, [], 1))
+        [r] = self.conferir(texto.replace("UTI 2 01/01/27", "UTI 2 19/12/26"))
+        self.assertEqual((len(r.contrato), rodar(self.pasta)[0]), (1, 0))
+
+    def test_documento_sem_data_no_titulo_usa_a_do_nome(self):
+        texto = GOLDEN.replace("DIURNA UTI 2 01/01/27", "DIURNA UTI 2").replace("(D2, I: 30/12/26 - Atual)\nNPT",
+                                                                              "(I: 30/12/26 - Atual)\nNPT")
+        abertura = self.linha(texto, "Paciente de")  # sem data nenhuma, o "3º dia" não vira data de admissão
+        for nome, data, exigido in (("19-12-26-uti2/evolucoes.txt", "19/12/26", False),
+                                    ("19-12-26-uti2/outputs/20-12-26-evolucoes.txt", "20/12/26", True),
+                                    ("20-12-26-uti2/19-12-26-uti2/inputs/evolucoes.txt", "19/12/26", False),
+                                    ("35-13-26-uti2/evolucoes.txt", None, True), ("evolucoes.txt", None, True)):
+            with self.subTest(nome):
+                [r] = self.conferir(texto, nome)
+                self.assertEqual((r.data and f"{r.data:%d/%m/%y}", r.exigido, [n for n, _ in r.perdidas]),
+                                 (data, exigido, [] if data else [abertura]))
+                self.assertEqual([b.nome for b in r.blocos if not b.igual],
+                                 ["cabeçalho"] if data else ["cabeçalho", "abertura"])
+                self.assertEqual(rodar(self.pasta)[0], 1 if exigido else 0)
+                (self.pasta / nome).unlink()
+
+    def test_a_data_do_titulo_vale_sobre_a_do_nome(self):
+        [r] = self.conferir(GOLDEN, "19-12-26-uti2/19-12-26-evolucoes.txt")
+        self.assertEqual((f"{r.data:%d/%m/%y}", r.exigido), ("01/01/27", True))
+
+    def test_o_fim_da_saida_traz_o_resumo_por_arquivo_e_o_total(self):
+        do_dia = sum(1 for x in GOLDEN.split("Exames Complementares:")[1].splitlines()[3:] if x)
+        outra = GOLDEN.replace("IOT - Não.", "IOT - Não").replace("2.\tLRA", "2. LRA").replace(
+            "SVD - Sim (30/12/26)", "SVD - Sim  (30/12/26).").replace("Vasoativas: Nora", "Vasoativas: 2 Nora").replace(
+            "- Sistema Digestório:", "- TGI:").replace("mg/dl\nNA: 138", "mg/dl | NA: 138")
+        self.conferir(GOLDEN, "a.txt")
+        self.conferir(outra, "b.txt")
+        esperado = f"""Resumo
+  a.txt
+    blocos fixos: 23 idênticas, 0 em outra forma, 0 diferentes, 0 sem destino
+    blocos do dia: {do_dia} na gramática, 0 recusadas, 0 listadas
+  b.txt
+    blocos fixos: 20 idênticas, 2 em outra forma (espaço + ponto final 1, ponto final 1), 1 diferentes, 0 sem destino
+    blocos do dia: {do_dia - 3} na gramática, 1 recusadas, 1 listadas (rótulo do exame físico 1)
+  total
+    blocos fixos: 43 idênticas, 2 em outra forma (espaço + ponto final 1, ponto final 1), 1 diferentes, 0 sem destino
+    blocos do dia: {2 * do_dia - 3} na gramática, 1 recusadas, 1 listadas (rótulo do exame físico 1)
+"""
+        tela = rodar(self.pasta)[1]
+        self.assertEqual(tela[tela.index("Resumo\n"):].rsplit("\n", 2)[0] + "\n", esperado)
 
     def test_evolucao_seguinte_so_lista_o_que_ele_editou(self):
         seguinte = GOLDEN.replace("UTI 2 01/01/27", "UTI 2 02/01/27").replace("em 3º dia", "em 4º dia").replace(
@@ -235,10 +299,13 @@ class PlantaoReal(unittest.TestCase):
                 self.assertEqual({b.nome: [n for n, _ in b.diferentes] for b in r.blocos if not b.igual}, {})
                 self.assertTrue(r.fixos_iguais, "nenhum bloco fixo reconhecido")
 
-    def test_gramatica_sem_linha_recusada_de_20_12_em_diante(self):
+    def test_sinais_vitais_e_laboratorio_na_gramatica_de_20_12_em_diante(self):
+        """O que o motor escreve passa inteiro. O texto livre dele (exame, eventos, impressão, plano) só é listado."""
         for r, caso in self.cada(so_exigidos=True):
             with caso:
                 self.assertEqual([(secao, motivo, n) for secao, motivo, n, _ in r.recusadas], [])
+                if r.documento == "evolução":  # a admissão não tem as duas seções
+                    self.assertTrue(all(r.do_dia.get(s) for s in CR.gramatica.DO_MOTOR), r.do_dia)
 
 
 if __name__ == "__main__":

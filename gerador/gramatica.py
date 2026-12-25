@@ -6,7 +6,12 @@ gramatica.py — a forma de cada linha da evolução (docs/BRIEFING.md, as doze 
   recusadas(secao, linhas) -> [(índice, motivo)]: as linhas de uma seção, com o título na frente, que a gramática não
       aceita. Motivo: "título", "forma" (nenhuma linha-padrão da seção) ou "ordem" (linha-padrão fora do lugar ou
       repetida). Linha que falta não conta
+  listadas(secao, linhas) -> [(índice, [motivos])]: as mesmas linhas de uma seção de texto livre (TEXTO_LIVRE), com o
+      motivo nas palavras fixas de `_motivos`
   secao(linha) -> a seção que o título abre, em qualquer grafia dele ("Exame Físico Geral:"), ou None
+
+O que o pipeline escreve passa inteiro. Na evolução dele, DO_MOTOR passa inteiro, e TEXTO_LIVRE é o texto dele: a linha
+em outra forma é só listada.
 
 Quem usa: tests/test_evolucao_completa.py e gerador/conferir_real.py.
 """
@@ -24,6 +29,14 @@ SITIO_E_DATA = rf"(?:[^()]+ - )?{DATA}"
 def vital(nome, unidade):
     return rf"{nome}: {N} - {N} {unidade}{FLAG}"
 
+
+ROTULOS_DO_EXAME = ("Pele e mucosas", "Sistema Nervoso Central", "Sistema CardioVascular", "Sistema Respiratório",
+                    "Sistema Digestório", r"MMSS \| MMII")
+PROFILAXIAS = r"Profilaxias: TEV: .+; LAMG: .+; cabeceira \d+º"
+
+# as seções do dia: as que o motor escreve e as de texto livre
+DO_MOTOR = ("sinais vitais e balanço", "laboratório")
+TEXTO_LIVRE = ("exame físico", "eventos", "impressão", "plano")
 
 # Cada seção: nome, título (None = sem título) e as linhas-padrão na ordem, (expressão, mínimo, máximo).
 VARIAS = 99
@@ -61,14 +74,12 @@ GRAMATICA = [
         (rf"Gaso (?:arterial|venosa) \(\d{{2}}/\d{{2}} \d{{2}}:\d{{2}}\): pH {N} / pCO2 {N} / pO2 {N} / HCO3 {N} / "
          rf"BE -?{N} / SatO2 {N} / Lactato {N}", 0, VARIAS),
         (r"Outros: .+", 0, 1), (rf"CLCR \(Cockcroft-Gault\): {N} ml/min", 0, 1)]),
-    ("exame físico", "Exame físico:", [(rf"- {rotulo}: .+\.", 1, 1) for rotulo in (
-        "Pele e mucosas", "Sistema Nervoso Central", "Sistema CardioVascular", "Sistema Respiratório",
-        "Sistema Digestório", r"MMSS \| MMII")]),
+    ("exame físico", "Exame físico:", [(rf"- {rotulo}: .+\.", 1, 1) for rotulo in ROTULOS_DO_EXAME]),
     ("eventos", "Evolução / Eventos 24 h:", [(r"[A-ZÀ-Ú].+\.", 1, VARIAS)]),
     ("impressão", "Impressão / Problemas ativos:", [(r"\d+\. [^:]+: .+\.|   => .+", 1, VARIAS)]),
     ("plano", "Plano terapêutico e Condutas:", [
         (r"\d+\. (?!Profilaxias)[^:]+:(?: .+)?|- .+[;.]|   => .+", 1, VARIAS),
-        (r"\d+\. Profilaxias: TEV: .+; LAMG: .+; cabeceira \d+º\.", 1, 1)]),
+        (rf"\d+\. {PROFILAXIAS}\.", 1, 1)]),
 ]
 
 
@@ -111,10 +122,14 @@ def secao(linha):
     return next((nome for nome, rx in TITULOS if re.fullmatch(rf"{rx}\s*:", base)), None)
 
 
+def _limpa(linha):
+    linha = " ".join(linha.split())
+    return "   " + linha if linha.startswith("=>") else linha
+
+
 def recusadas(secao, linhas):
     _, titulo, padroes = next(s for s in GRAMATICA if s[0] == secao)
-    limpas = [" ".join(l.split()) for l in linhas]
-    limpas = ["   " + l if l.startswith("=>") else l for l in limpas]
+    limpas = [_limpa(l) for l in linhas]
     fora = [] if not titulo or re.fullmatch(titulo, limpas[0]) else [(0, "título")]
     lugar, vezes = 0, 0  # a linha-padrão corrente e quantas linhas já casaram com ela
     for i, linha in enumerate(limpas[1:] if titulo else limpas, start=1 if titulo else 0):
@@ -125,3 +140,49 @@ def recusadas(secao, linhas):
             continue
         lugar, vezes = cabe, vezes + 1 if cabe == lugar else 1
     return fora
+
+
+# "4. Renal", "5 Profilaxias". "10.000 => 11.000" e "24 h de febre" são texto
+ITEM = re.compile(r"\d+(?P<ponto>\.)? (?:(?<=\. )|(?=[A-ZÀ-Ú]))")
+
+
+def _solta(linha):
+    """Na Impressão, a linha sem número nem "=>": a leitura do problema de cima, quebrada em mais de uma linha."""
+    return bool(linha) and not ITEM.match(linha) and not linha.startswith("   =>")
+
+
+def _motivos(secao, linha, seguinte):
+    """Por que a linha de texto livre foge da forma, em palavras fixas. As marcas que faltam no começo ou no meio dela
+    (inicial maiúscula, o ponto do número, o "- " da ação, o ";" das Profilaxias) são "erro de digitação"."""
+    item = ITEM.match(linha)
+    resto = linha[item.end():] if item else linha
+    rotulo = solta = sem_sistema = digitacao = False
+    sem_ponto = not linha.endswith(".")
+    if secao == "exame físico":
+        rotulo = not re.match(rf"- (?:{'|'.join(ROTULOS_DO_EXAME)}): ", linha)
+    elif secao == "eventos":
+        digitacao = linha[0].islower()
+    elif secao == "impressão":
+        solta = _solta(linha) or _solta(seguinte)
+        sem_sistema = bool(item) and ":" not in resto
+        digitacao = bool(item) and not item["ponto"]
+        sem_ponto = sem_ponto and not _solta(seguinte)  # o ponto é do fim da leitura
+    elif item:
+        profilaxias = resto.startswith("Profilaxias")
+        titulo = ":" not in resto and seguinte.startswith("- ")  # "4. Renal": faltam os dois-pontos do fim
+        sem_sistema = ":" not in resto and not titulo and not profilaxias
+        digitacao = not item["ponto"] or profilaxias and not re.match(PROFILAXIAS, resto)
+        sem_ponto = titulo or profilaxias and sem_ponto
+    else:
+        digitacao = not linha.startswith("- ")
+        sem_ponto = not linha.endswith((";", "."))
+    achados = (("rótulo do exame físico", rotulo), ("leitura em linha solta sob o problema", solta),
+               ("item sem sistema", sem_sistema), ("erro de digitação", digitacao), ("pontuação final", sem_ponto))
+    return [motivo for motivo, tem in achados if tem] or ["outra forma"]
+
+
+def listadas(secao, linhas):
+    limpas = [_limpa(l) for l in linhas] + [""]
+    do_titulo = "título do exame físico" if secao == "exame físico" else "título"
+    return [(i, {"título": [do_titulo], "ordem": ["ordem"]}.get(motivo) or _motivos(secao, limpas[i], limpas[i + 1]))
+            for i, motivo in recusadas(secao, linhas)]

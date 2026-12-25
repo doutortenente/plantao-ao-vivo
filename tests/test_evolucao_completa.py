@@ -63,6 +63,37 @@ class EvolucaoCompleta(unittest.TestCase):
                 self.assertEqual(gramatica.recusadas("exame físico", linhas), esperado)
         self.assertEqual(gramatica.recusadas("impressão", ["Impressão / Problemas ativos:", "=> <texto>"]), [])
 
+    def test_cada_linha_de_texto_livre_listada_com_o_motivo(self):
+        """As formas da evolução de 20/12, em palavras fixas. Seção, linhas depois do título e {linha: motivos}."""
+        ponto, rotulo, solta = "pontuação final", "rótulo do exame físico", "leitura em linha solta sob o problema"
+        sistema, digitacao = "item sem sistema", "erro de digitação"
+        for secao, linhas, esperado in (
+                ("exame físico", ["- Sistema CardioVascular: <texto>"], {1: [ponto]}),
+                ("exame físico", ["- ACV: <texto>.", "- AR: <texto>;", "- MMSS: <texto> | MMII: <texto>."],
+                 {1: [rotulo], 2: [rotulo, ponto], 3: [rotulo]}),
+                ("exame físico", ["- MMSS | MMII: <texto>.", "=> <texto>."], {2: [rotulo]}),
+                ("exame físico", ["- MMSS | MMII: <texto>.", "- Pele e mucosas: <texto>."], {2: ["ordem"]}),
+                ("eventos", ["Texto,", "texto.", "texto"], {1: [ponto], 2: [digitacao], 3: [digitacao, ponto]}),
+                ("impressão", ["1. Problema: <leitura>", "2. Problema: <leitura>."], {1: [ponto]}),
+                ("impressão", ["1. Problema:", "<leitura>;", "10.000 => 11.000.", "2. Problema: <leitura>."],
+                 {1: [solta], 2: [solta], 3: [solta]}),
+                ("impressão", ["1. Problema: <leitura> =>", "<leitura>"], {1: [solta], 2: [solta, ponto]}),
+                ("impressão", ["1. Problema <leitura>."], {1: [sistema]}),
+                ("plano", ["1. Sistema", "- <ação>", "- <ação>;", "2. <ação>."], {1: [ponto], 2: [ponto], 4: [sistema]}),
+                ("plano", ["1. Sistema:", "<ação>;", "2 Profilaxias: TEV: <x>; LAMG: <x>; cabeceira 30º."],
+                 {2: [digitacao], 3: [digitacao]}),
+                ("plano", ["1. Profilaxias: TEV: <x>; LAMG: <x>; cabeceira 30º"], {1: [ponto]}),
+                ("plano", ["1. Profilaxias: TEV: <x> LAMG: <x>; cabeceira 30º."], {1: [digitacao]}),
+                ("plano", ["1. Sistema:<ação>;"], {1: ["outra forma"]})):
+            titulo = next(t for s, t, _ in gramatica.GRAMATICA if s == secao)
+            with self.subTest(linhas):
+                self.assertEqual(dict(gramatica.listadas(secao, [titulo] + linhas)), esperado)
+        self.assertEqual(gramatica.listadas("exame físico", ["Exame Físico Geral:"]), [(0, ["título do exame físico"])])
+
+    def test_secoes_do_motor_e_de_texto_livre_sao_as_do_dia(self):
+        nomes = [s for s, _, _ in gramatica.GRAMATICA]
+        self.assertEqual(list(gramatica.DO_MOTOR + gramatica.TEXTO_LIVRE), nomes[nomes.index("sinais vitais e balanço"):])
+
     def test_secao_que_o_titulo_abre(self):
         for linha, secao in (("Exame Físico Geral:", "exame físico"), ("Sinais vitais 00 - 05 h + balanço 00 - 07 h:",
                              "sinais vitais e balanço"), ("Balanço 24 h:", "sinais vitais e balanço"),
