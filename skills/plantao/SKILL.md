@@ -16,7 +16,7 @@ description: >
 > Reescrita em 11/10/2026 (repositório `plantao-ao-vivo`). A versão de 18/07/2026 entregava `.md` no OneDrive e
 > confiava no rodapé da folha de balanço; as duas coisas mudaram (ver `docs/DECISOES.md`).
 > Doutrina de transcrição: `skills/controles-vitais-janela`. Formato do texto: `docs/BRIEFING.md`.
-> Formato dos Word: `docs/formato-entrega.md`. Conta: `skills/sasi-ingest-export/scripts/build_passagem.py`.
+> Formato dos Word: `docs/formato-entrega.md`. Conta: `gerador/motor/evolucao.py`.
 
 ## Entrada
 
@@ -57,7 +57,7 @@ Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
    gravar o JSON do painel em `$W/labs-site.json` (`$W` = `<plantão>/trabalho`) e rodar
    `python3 gerador/labs_72h.py --valores $W/labs-site.json --json` (`ficha.lab_titulo` e `ficha.lab`, série de 72 h
    com eletrólitos). Sem o site, laudo em PDF:
-   `python3 skills/sasi-ingest-export/scripts/labs.py laudo.pdf --anterior "<linhas de Laboratório da evolução
+   `python3 gerador/motor/labs.py laudo.pdf --anterior "<linhas de Laboratório da evolução
    anterior>"` (BETA: conferir contra o PDF; divergência vale o PDF e vai para o Conferir) e
    `python3 gerador/labs_72h.py <pasta dos labs> --json` (`--por-coleta` para cálcio 8/8 h e afins).
 3. **Folhas de controle.** Ler os PNG que o `preparar.py` gerou (150 dpi visão geral, metades a 300 dpi).

@@ -56,7 +56,7 @@ DERIVAÇÕES:
 
 - **Ingesta (janela)** = soma das CÉLULAS de ganho da(s) janela(s). Célula ilegível → `?` e aviso no Conferir.
 - **Diurese** = soma das CÉLULAS da coluna Diurese (a última célula não é o total). `D:` do rodapé só confere.
-- **BH** = Σ ganhos − Σ perdas pelas células (motor `build_passagem.py`). `BH:` do rodapé só confere; divergência
+- **BH** = Σ ganhos − Σ perdas pelas células (motor `gerador/motor/evolucao.py`). `BH:` do rodapé só confere; divergência
   vai para o Conferir, nunca para o bloco.
 - **Evacuação** = nº de episódios + qualidade (P/L/E/ME/SC) + quantidade (+/++/+++).
 - **Resíduo gástrico / Dreno** → linha extra se houver valor.

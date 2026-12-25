@@ -50,7 +50,7 @@ As pastas ele decidiu: `onedrive:000_PLANTÂO_AO_VIVO/<plantão>/` (só o vigent
 3. **Exames:** o n8n chama o fluxo de exames com os leitos e as admissões. As linhas `laboratorio` e `coletas` voltam
    para o JSON do plantão, e os avisos vão para o "Conferir".
 4. **Montar o JSON:** é a única etapa que precisa de modelo, e fica com o Hermes ou com o Claude, como hoje. O motor
-   (`build_passagem.py`) faz as contas.
+   (`gerador/motor/evolucao.py`) faz as contas.
 5. **Gerar e conferir:** `gerar_docx.py`, depois `conferir.py`. Se a saída não for 0, não entrega.
 6. **Sincronizar** a saída para o OneDrive (etapa 2).
 

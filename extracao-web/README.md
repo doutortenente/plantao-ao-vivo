@@ -63,7 +63,7 @@ O botão "Copiar JSON do plantão" copia o plantão inteiro no formato do `gerad
   laboratório e as pendências em `avisos` (`diagnostico` no JSON foi aposentado em 11/11/2026);
 - `prescricao_lida`: a prescrição lida, pelos 7 blocos. O Claude monta o bloco `ficha` a partir dela.
 
-No chat, o motor (`build_passagem.py`) refaz as contas e é a conta oficial. O JSON sai da leitura, não das edições
+No chat, o motor (`gerador/motor/evolucao.py`) refaz as contas e é a conta oficial. O JSON sai da leitura, não das edições
 feitas no bloco.
 
 ## O que precisa para rodar

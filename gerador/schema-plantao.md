@@ -1,6 +1,6 @@
 # Contrato do JSON do plantão
 
-Um arquivo por plantão. Lido pelo motor (`skills/sasi-ingest-export/scripts/build_passagem.py`) e pelo gerador
+Um arquivo por plantão. Lido pelo motor (`gerador/motor/evolucao.py`) e pelo gerador
 (`gerador/gerar_docx.py`). Exemplo completo: `gerador/exemplo/plantao-exemplo.json`.
 
 Regra geral: o JSON leva números CRUS (células, séries). Quem soma, conta flag e formata é o motor.
@@ -74,7 +74,7 @@ Campo sem fonte → omitido. Ilegível → `"?"` dentro da série.
 }
 ```
 
-Cruzamentos de segurança (`skills/sasi-ingest-export/scripts/checagens.py`, rodam no motor): alergia × prescrição
+Cruzamentos de segurança (`gerador/motor/checagens.py`, rodam no motor): alergia × prescrição
 pela classe da droga, falta de profilaxia de TEV (só o plano que diz por quê — contraindicação, plaquetopenia,
 sangramento — dispensa o alerta), duplicidade (IBP, anticoagulante, mesma droga em dois itens) e droga suspensa no
 `plano_anterior` (lido por oração: "não suspender" e "se sangrar, suspender" não contam). Item suspenso não conta como
@@ -107,7 +107,7 @@ escreve:
 
 ## Bombas (`infusoes_continuas`)
 
-Uma entrada por droga em BIC da tabela do app calculadoras-uti (`skills/sasi-ingest-export/scripts/bic.py`):
+Uma entrada por droga em BIC da tabela do app calculadoras-uti (`gerador/motor/bic.py`):
 noradrenalina, vasopressina, adrenalina, dobutamina, milrinone, nitroprussiato, nitroglicerina, dopamina, fentanil,
 midazolam, propofol, cetamina, dexmedetomidina, morfina, rocurônio (genérico, marca ou apelido: Hyponor, Dormonid,
 Precedex…). Droga fora da tabela (amiodarona, insulina…) é ERRO aqui: fica na linha manual da ficha e no texto.

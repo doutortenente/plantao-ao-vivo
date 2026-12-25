@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-checagens.py — cruzamentos de segurança da prescrição (rodam dentro do motor, build_passagem.py).
+checagens.py — cruzamentos de segurança da prescrição (rodam dentro do motor, evolucao.py).
 
 Não mudam nada no texto: cada achado vira aviso "ALERTA: …", que sai no topo do "Conferir" e no chat.
   1. Alergia × prescrição (pela classe da droga; penicilina × cefalosporina/carbapenêmico como reação cruzada).

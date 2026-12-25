@@ -3,7 +3,7 @@
 > Leia ISTO antes de tocar em QUALQUER folha/lab/prescrição do Dr. Nicolas.
 > Revisado em 11/10/2026 (e em 21/11/2026: sem "Terapias vigentes"; em 29/11/2026: vitais um item por linha e
 > laboratório do Banco de Resultados): janela padrão 24 h, evolução só com os blocos que mudam, entrega em Word
-> (`docs/formato-entrega.md`), motor em `skills/sasi-ingest-export/scripts/build_passagem.py`.
+> (`docs/formato-entrega.md`), motor em `gerador/motor/evolucao.py`.
 > Output = instrumento clínico-legal que ele cola no prontuário. Sem explicação,
 > sem preâmbulo, sem elogio. Só dado clínico limpo.
 
@@ -11,7 +11,7 @@
 
 1. **MODO EXTRAÇÃO PURA — zero explicação dentro do bloco clínico.** Nada de "(recalculado…)", "(soma das células…)", "(revisar)", "(em queda)" no meio. Toda observação/conferência/divergência vai FORA, num rodapé ("Flags táticos"). O bloco que ele cola no prontuário é limpo.
 
-2. **Diurese e BH: some as células, NUNCA o total escrito à mão.** A última célula não é a diurese total. Motor: `skills/sasi-ingest-export/scripts/build_passagem.py`.
+2. **Diurese e BH: some as células, NUNCA o total escrito à mão.** A última célula não é a diurese total. Motor: `gerador/motor/evolucao.py`.
 
 3. **Laboratório é SEÇÃO PRÓPRIA, com séries (`=>`).** Nunca embutir lab no exame físico.
 
@@ -152,7 +152,7 @@ Impressão), sem "encher linguiça" e sem "Mantenho cuidados intensivos". Profil
 ## 4. Diurese/BH
 
 - Some TODAS as células de diurese (não a última). BH = Σganhos − Σperdas.
-- Nunca confie no total manuscrito. Conferir com `skills/sasi-ingest-export/scripts/build_passagem.py`.
+- Nunca confie no total manuscrito. Conferir com `gerador/motor/evolucao.py`.
 - Caso 11/10/2026 L10: UF de CVVHDF 70 ml/h × 4 + 80 ml/h × 8 = 920 ml no diurno; o rodapé dizia 960.
 - Resíduo gástrico e débito de SNG são perdas e entram na soma, mesmo quando o rodapé da folha não os soma.
 - Caso 04/07 L04: última célula 600, mas diurese total 780 (100+30+10+40+600) → BH +1369 (folha escreveu +1449 com

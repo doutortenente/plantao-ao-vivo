@@ -50,7 +50,7 @@ Antibiograma: 1 linha por antibiótico em `antibiograma {cultura_id, antibiotico
 1 linha por vital por janela: `{tipo, janela_inicio, janela_fim, valor_max, valor_min, n_total (nº de
 aferições NA FOLHA — não chutar 12), n_fora_baixo + limiar_baixo, n_fora_alto + limiar_alto,
 fonte:'claude_ocr', confidence, source_text}`.
-Os números saem do `build_passagem.py` — o LLM não conta. Limiares default = os do BRIEFING
+Os números saem do `gerador/motor/evolucao.py` — o LLM não conta. Limiares default = os do BRIEFING
 (PAS<90 · PAD<50 · PAM<65 · FC>100 · FR>20 · SpO2<92 · TAX<35,5 · Dx>180); hipertensão (PAM>110) quando a
 folha justificar. Chave única `(paciente, tipo, janela_fim)`: reprocessar a mesma folha não duplica.
 Render pronto no formato da nota: `vw_janelas_24h_render` → "PAM 90-56 (4/12 <65)".

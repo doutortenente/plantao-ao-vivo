@@ -10,7 +10,7 @@ gerar_docx.py — gera os dois Word do plantão a partir de UM arquivo JSON.
 
 Fonte Times New Roman; destaque só por negrito (rótulos, flags, alertas). Sem cor.
 Toda conta (Máx - Mín, flags, balanço) vem do motor:
-skills/sasi-ingest-export/scripts/build_passagem.py
+gerador/motor/evolucao.py
 
 Uso:
   python3 gerador/gerar_docx.py plantao.json --saida pasta/

@@ -10,6 +10,8 @@ nota*.txt
 *.docx
 *.pdf
 !gerador/exemplo/*.json
+!gerador/contrato/*.schema.json
+.claude/worktrees/
 __pycache__/
 *.pyc
 .env

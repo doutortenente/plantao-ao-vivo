@@ -25,7 +25,7 @@ correções listadas em `docs/DECISOES.md`.
    página `extracao-web` exporta o JSON.
 3. O Claude monta um JSON no contrato `gerador/schema-plantao.md` com os números **crus** (células, séries).
    Hipóteses diagnósticas: campo `hd` no leito (`vitais.Dx` continua sendo glicemia).
-4. O motor `skills/sasi-ingest-export/scripts/build_passagem.py` faz toda a conta e cruza a prescrição
+4. O motor `gerador/motor/evolucao.py` faz toda a conta e cruza a prescrição
    (`checagens.py`):
    - Máx - Mín, flags e balanço pela soma das células;
    - dias de ATB (início = D0) e de UTI (admissão = D1);
@@ -60,7 +60,7 @@ docs/
 skills/
   plantao/                      orquestrador do plantão
   controles-vitais-janela/      transcrição das folhas de controle (+ referências e amostras)
-  sasi-ingest-export/           ingest SASI, templates e o MOTOR (scripts/build_passagem.py)
+  sasi-ingest-export/           ingest SASI e templates
   hemodinamica-calculada/       calculadora hemodinâmica por eco (scripts/calc_hemo.py)
   admissao-uti/                 nota de admissão
   analise-ecott/                leitura de ecocardiograma
@@ -70,6 +70,7 @@ n8n/
   exames/                       fluxo "Exames - Banco de Resultados": leitor do laudo, resposta, fluxo exportado e
                                 navegador.js (o fluxo rodando na página do site)
 gerador/
+  motor/                        o MOTOR: conta e texto (evolucao.py, bic.py, labs.py, peso.py, checagens.py)
   gerar_docx.py                 gera evolução + ficha-cola (chama validar, conferir e entrega)
   ficha_cola.py                 a ficha-cola (modelo de 12/10/2026) e o ajuste em 1 folha
   estilo.py                     fonte, tamanhos, cinzas, fios e margens (tokens do design system)

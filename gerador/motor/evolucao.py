@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-build_passagem.py — motor determinístico do plantão (UTI adulto)
+evolucao.py — motor determinístico do plantão (UTI adulto)
 ================================================================
 O LLM lê a letra da enfermagem; este script faz TODA a conta.
 Formato de saída: docs/BRIEFING.md (fonte única do formato).
@@ -21,10 +21,10 @@ O que o motor garante
     D escrito à mão que diverge da conta é corrigido e vira aviso.
 
 Uso
-  python3 build_passagem.py --demo
-  python3 build_passagem.py --file plantao.json      # {"meta":{..},"leitos":[..]} ou 1 leito
-  python3 build_passagem.py --json '{...}'
-  cat plantao.json | python3 build_passagem.py
+  python3 gerador/motor/evolucao.py --demo
+  python3 gerador/motor/evolucao.py --file plantao.json      # {"meta":{..},"leitos":[..]} ou 1 leito
+  python3 gerador/motor/evolucao.py --json '{...}'
+  cat plantao.json | python3 gerador/motor/evolucao.py
 
 Entrada (por leito) — ver gerador/schema-plantao.md para o contrato completo
   {

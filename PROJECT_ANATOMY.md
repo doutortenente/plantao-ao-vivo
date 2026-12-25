@@ -4,24 +4,24 @@ Generated: 2026-11-29 | 117 files | ~256.9K tokens if all read
 ## Structure
 | Path | Lines | ~Tokens | Type |
 |------|-------|---------|------|
-| skills/sasi-ingest-export/scripts/build_passagem.py | 916 | 10.7K | source |
+| gerador/motor/evolucao.py | 916 | 10.7K | source |
 | gerador/ficha_cola.py | 807 | 8.9K | source |
 | skills/hemodinamica-calculada/scripts/calc_hemo.py | 588 | 6.0K | source |
 | gerador/validar.py | 481 | 6.1K | source |
-| skills/sasi-ingest-export/scripts/checagens.py | 368 | 4.5K | source |
+| gerador/motor/checagens.py | 368 | 4.5K | source |
 | n8n/exames/navegador.js | 347 | 4.7K | source |
 | n8n/exames/ler_laudo.js | 343 | 4.0K | source |
 | tests/test_peso_integracao.py | 313 | 4.0K | source |
 | tests/test_checagens.py | 312 | 4.2K | source |
 | gerador/labs_72h.py | 257 | 2.9K | source |
 | gerador/gerar_docx.py | 249 | 2.9K | source |
-| skills/sasi-ingest-export/scripts/bic.py | 249 | 3.3K | source |
+| gerador/motor/bic.py | 249 | 3.3K | source |
 | tests/test_ficha_exame.py | 237 | 2.7K | source |
 | gerador/preparar.py | 230 | 2.8K | source |
 | sync/plantao_sync.py | 213 | 2.3K | source |
 | tests/exames_navegador.test.js | 212 | 3.1K | source |
 | tests/test_bic.py | 202 | 2.8K | source |
-| skills/sasi-ingest-export/scripts/labs.py | 179 | 2.3K | source |
+| gerador/motor/labs.py | 179 | 2.3K | source |
 | tests/test_validar.py | 179 | 2.4K | source |
 | n8n/exames/montar_resposta.js | 175 | 2.4K | source |
 | gerador/conferir.py | 152 | 1.6K | source |
@@ -34,7 +34,7 @@ Generated: 2026-11-29 | 117 files | ~256.9K tokens if all read
 | tests/test_conferir.py | 121 | 1.3K | source |
 | gerador/evolucao_anterior.py | 119 | 1.2K | source |
 | tests/exames_n8n.test.js | 118 | 1.8K | source |
-| skills/sasi-ingest-export/scripts/peso.py | 117 | 993 | source |
+| gerador/motor/peso.py | 117 | 993 | source |
 | tests/test_motor.py | 115 | 1.4K | source |
 | tests/test_pagina.py | 96 | 1.1K | source |
 | tests/test_evolucao_compacta.py | 88 | 1.1K | source |
@@ -119,6 +119,6 @@ Generated: 2026-11-29 | 117 files | ~256.9K tokens if all read
 ## Heaviest files (read these with offset/limit)
 1. extracao-web/extracao-controles-labs-prescricao.html — 1088 lines (~15.5K tokens)
 2. n8n/exames/fluxo-exames-banco-de-resultados.json — 784 lines (~12.1K tokens)
-3. skills/sasi-ingest-export/scripts/build_passagem.py — 916 lines (~10.7K tokens)
+3. gerador/motor/evolucao.py — 916 lines (~10.7K tokens)
 4. gerador/ficha_cola.py — 807 lines (~8.9K tokens)
 5. skills/controles-vitais-janela/references/amostras/prescricao-uti2-2026-06-21.md — 1421 lines (~6.7K tokens)

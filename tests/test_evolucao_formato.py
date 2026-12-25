@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as M  # noqa: E402
+sys.path.insert(0, str(RAIZ / "gerador" / "motor"))
+import evolucao as M  # noqa: E402
 
 
 class Gaso(unittest.TestCase):

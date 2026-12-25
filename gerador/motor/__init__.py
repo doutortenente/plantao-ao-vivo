@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""motor.py — a interface do motor para o gerador: `import motor`.
+"""gerador/motor/ — o motor do plantão, com a interface dele para o gerador: `import motor`.
 
-Só este arquivo sabe em que pasta o motor mora e em quantos arquivos ele se divide. O que não está aqui é
-implementação dele; falta um nome, ele entra aqui sem "_" (tests/test_interface_motor.py cobra isso).
+Só este arquivo sabe em quantos arquivos o motor se divide. O que não está aqui é implementação dele; falta um nome,
+ele entra aqui sem "_" (tests/test_interface_motor.py cobra isso).
 
 O plantão e o leito
   - preparar(plantao) -> (plantao, avisos): conta os dias de ATB e de UTI numa cópia. O plantão preparado se usa como o
@@ -19,9 +19,10 @@ Módulos: bic (bombas), labs (leitura de laudo) e peso (peso, idade e sexo). Nel
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills" / "sasi-ingest-export" / "scripts"))
+# os arquivos do motor se importam pelo nome (import bic), como no comando python3 gerador/motor/evolucao.py
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bic  # noqa: E402,F401
 import labs  # noqa: E402,F401
 import peso  # noqa: E402,F401
-from build_passagem import (AGREGADO, ORDEM_VITAIS, build, chaves_fora_de_hora, classify,  # noqa: E402,F401
-                            compactar, compute_leito, ler_data, por_hora, preparar)
+from evolucao import (AGREGADO, ORDEM_VITAIS, build, chaves_fora_de_hora, classify,  # noqa: E402,F401
+                      compactar, compute_leito, ler_data, por_hora, preparar)

@@ -21,7 +21,7 @@ Como lê:
   - analito repetido no laudo com valores diferentes, ou linha de analito sem número: aviso.
 
 Uso:
-  python3 skills/sasi-ingest-export/scripts/labs.py laudo.pdf [--anterior "HB: 11,2 g/dl | HT: 33 %" ...]
+  python3 gerador/motor/labs.py laudo.pdf [--anterior "HB: 11,2 g/dl | HT: 33 %" ...]
 """
 import argparse
 import re

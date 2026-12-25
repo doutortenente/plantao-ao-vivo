@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
-import build_passagem as motor  # noqa: E402
+sys.path.insert(0, str(RAIZ / "gerador" / "motor"))
+import evolucao as motor  # noqa: E402
 
 # textos que ensinam o formato (amostras OCR e o histórico de decisões ficam de fora)
 DOUTRINA = [p for p in RAIZ.rglob("*.md")
@@ -76,9 +76,21 @@ class Doutrina(unittest.TestCase):
         except (OSError, subprocess.CalledProcessError):
             self.skipTest("sem git")
         # n8n/: definição de fluxo exportada (sem dado de paciente), não é plantão
-        permitidos = ("gerador/exemplo/", "skills/sasi-ingest-export/assets/", "tests/fixtures/", "n8n/")
+        permitidos = ("gerador/exemplo/", "gerador/contrato/plantao.schema.json",
+                      "skills/sasi-ingest-export/assets/", "tests/fixtures/", "n8n/")
         dados = [a for a in arquivos if re.search(r"\.(json|docx|pdf)$", a) and not a.startswith(permitidos)]
         self.assertEqual(dados, [], "JSON/Word/PDF de plantão versionado (só exemplos fictícios)")
+
+    def test_gitignore_deixa_o_contrato_e_barra_o_plantao(self):
+        casos = {"gerador/contrato/plantao.schema.json": False, "gerador/exemplo/plantao-exemplo.json": False,
+                 "gerador/plantao.json": True, "gerador/contrato/plantao.json": True,
+                 "gerador/contrato/leito02.json": True, ".claude/worktrees/unidade/README.md": True}
+        for caminho, ignorado in casos.items():
+            with self.subTest(caminho):
+                r = subprocess.run(["git", "-C", str(RAIZ), "check-ignore", "-q", "--no-index", caminho])
+                if r.returncode > 1:
+                    self.skipTest("sem git")
+                self.assertEqual(r.returncode == 0, ignorado)
 
 
 if __name__ == "__main__":

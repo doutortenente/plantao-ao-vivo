@@ -111,7 +111,7 @@ Layout completo da folha em `references/mapa-folha.md`. Resumo operacional:
 - Perdas: Diurese · SNG/SNE · Evacuação · Resíduo Gástrico · Dreno.
 - **Balanço = soma das CÉLULAS, nunca o total escrito à mão** (corrigido 11/10/2026; ver docs/BRIEFING.md §4).
   Os rodapés `Ganhos 6-18h`, `Ganhos 19-6h`, `D:` e `BH:` servem só de CONFERÊNCIA. Divergência vai para o
-  rodapé da resposta, fora do bloco. A conta é do motor `skills/sasi-ingest-export/scripts/build_passagem.py`.
+  rodapé da resposta, fora do bloco. A conta é do motor `gerador/motor/evolucao.py`.
   Exemplo real (11/10/2026, UF de CVVHDF): rodapé diurno 960 ml; células 70 ml/h × 4 + 80 ml/h × 8 = 920 ml.
 - **Ingesta** = soma das células de ganho dos dois turnos (rodapé só confere).
 - **Evacuação:** contar + qualidade + quantidade (ex.: "4x líquida +++/4"). Sem registro legível →
@@ -320,7 +320,7 @@ Regras:
 - ORTOGONALIDADE DE EIXOS: Eventos = só o delta; Exame físico = só estado; Impressão = problema + tendência em
   palavra (em ascensão/em melhora/estável), sem seta; Plano = ação 1:1 com cada problema + meta numérica.
 - Linha/sistema/bloco sem dado → omitir. Observação/divergência → rodapé "Conferir", fora do bloco.
-- Template completo e checklist: `docs/BRIEFING.md`. Conta: motor `build_passagem.py`.
+- Template completo e checklist: `docs/BRIEFING.md`. Conta: motor `gerador/motor/evolucao.py`.
   Entrega em Word: `gerador/gerar_docx.py` (ver `docs/formato-entrega.md`).
 
 ---
@@ -330,7 +330,7 @@ Regras:
 1. Identificar todos os leitos e parear SV + balanço.
 2. Definir janela (default 24 h; recortar turno se pedido) e rotular.
 3. Transcrever q2h sob zero alucinação (`?` no ilegível; FR×FC por fisiologia).
-4. Passar as séries cruas ao motor (`skills/sasi-ingest-export/scripts/build_passagem.py`): ele faz Máx - Mín,
+4. Passar as séries cruas ao motor (`gerador/motor/evolucao.py`): ele faz Máx - Mín,
    flags e balanço somando CÉLULAS. O LLM não faz conta.
 5. Extrair Sup O2 / Dieta / células de ganho e perda / Evacuação; rodapé da folha só para conferência.
 6. Detectar BIC/DVA e dispositivos; incerto vai para o Conferir.

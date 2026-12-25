@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""A interface do motor é gerador/motor.py: em gerador/, só ele sabe onde o motor mora e em quantos arquivos se
-divide. Rodar: python3 -m unittest discover -s tests"""
+"""A interface do motor é gerador/motor/__init__.py: fora de gerador/motor/, o gerador só conhece `import motor`.
+Rodar: python3 -m unittest discover -s tests"""
 import ast
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -11,15 +12,16 @@ import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-INTERFACE = RAIZ / "gerador" / "motor.py"
-PASTA_DO_MOTOR = "sasi-ingest-export"
-PARTES = {p.stem for p in (RAIZ / "skills" / PASTA_DO_MOTOR / "scripts").glob("*.py")}
+PASTA_DO_MOTOR = RAIZ / "gerador" / "motor"
+INTERFACE = PASTA_DO_MOTOR / "__init__.py"
+PARTES = {p.stem for p in PASTA_DO_MOTOR.glob("*.py")} - {"__init__"}
+CAMINHO = re.compile(r"(^|/)motor(/|$)|\bevolucao\.py")  # RAIZ / "gerador" / "motor", "gerador/motor/evolucao.py"
 EXEMPLO = RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json"
 TEM_PDF = bool(shutil.which("soffice") and shutil.which("pdfinfo") and shutil.which("pdftoppm"))
 
 
 def _docstrings(arvore):
-    """Os textos de documentação: podem apontar o build_passagem.py como o motor."""
+    """Os textos de documentação: podem apontar o evolucao.py como o motor."""
     return {id(n.value) for n in ast.walk(arvore) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
 
 
@@ -48,24 +50,33 @@ def _apelidos(arvore, do_motor):
         do_motor = do_motor | novos
 
 
+def _modulos_publicos():
+    """Os módulos que a interface oferece: from motor import peso vale; from motor import checagens, não."""
+    return {a.name for no in ast.walk(ast.parse(INTERFACE.read_text(encoding="utf-8"))) if isinstance(no, ast.Import)
+            for a in no.names if a.name in PARTES}
+
+
 def faltas(codigo):
     """O que um arquivo sabe do motor sem passar pela interface: caminho, arquivo interno ou nome privado."""
     arvore = ast.parse(codigo)
     docs, do_motor, achados = _docstrings(arvore), {"motor"}, []
+    internos = PARTES - _modulos_publicos()
     for no in ast.walk(arvore):
         if isinstance(no, ast.Import):
-            achados += [f"linha {no.lineno}: importa {a.name}" for a in no.names if a.name.split(".")[0] in PARTES]
+            achados += [f"linha {no.lineno}: importa {a.name}" for a in no.names
+                        if a.name.split(".")[0] in PARTES or a.name.startswith("motor.")]
             do_motor |= {a.asname for a in no.names if a.name == "motor" and a.asname}
         elif isinstance(no, ast.ImportFrom):
-            if no.module in PARTES:
+            if no.module in PARTES or (no.module or "").startswith("motor."):
                 achados.append(f"linha {no.lineno}: importa {no.module}")
             elif no.module == "motor":
                 do_motor |= {a.asname or a.name for a in no.names}
                 achados += [f"linha {no.lineno}: nome privado {a.name}" for a in no.names if a.name.startswith("_")]
+                achados += [f"linha {no.lineno}: importa {a.name}" for a in no.names if a.name in internos]
             else:  # o motor visto por outro arquivo: from labs_72h import labs
                 do_motor |= {a.asname or a.name for a in no.names if _parte(a.name)}
         elif isinstance(no, ast.Constant) and isinstance(no.value, str) and id(no) not in docs:
-            if PASTA_DO_MOTOR in no.value or "build_passagem" in no.value:
+            if CAMINHO.search(no.value):
                 achados.append(f"linha {no.lineno}: caminho do motor")
     do_motor = _apelidos(arvore, do_motor)
     for no in ast.walk(arvore):
@@ -77,14 +88,28 @@ def faltas(codigo):
 
 class SoAInterfaceConheceOMotor(unittest.TestCase):
     def test_gerador_so_usa_a_interface(self):
-        arquivos = sorted((RAIZ / "gerador").rglob("*.py"))
-        self.assertIn(INTERFACE, arquivos)
-        achados = {str(p.relative_to(RAIZ)): faltas(p.read_text(encoding="utf-8")) for p in arquivos if p != INTERFACE}
-        self.assertEqual({p: f for p, f in achados.items() if f}, {}, "use o motor por gerador/motor.py")
+        arquivos = sorted(p for p in (RAIZ / "gerador").rglob("*.py") if PASTA_DO_MOTOR not in p.parents)
+        self.assertIn(RAIZ / "gerador" / "gerar_docx.py", arquivos)
+        achados = {str(p.relative_to(RAIZ)): faltas(p.read_text(encoding="utf-8")) for p in arquivos}
+        self.assertEqual({p: f for p, f in achados.items() if f}, {}, "use o motor por import motor")
+
+    def test_o_motor_inteiro_mora_em_gerador_motor(self):
+        self.assertLessEqual({"evolucao", "bic", "labs", "peso", "checagens"}, PARTES)
+        self.assertEqual(list((RAIZ / "skills" / "sasi-ingest-export").rglob("*.py")), [])
+
+    def test_a_interface_reexporta_os_nomes_do_motor(self):
+        nomes = ("bic labs peso AGREGADO ORDEM_VITAIS build chaves_fora_de_hora classify compactar compute_leito "
+                 "ler_data por_hora preparar").split()
+        r = subprocess.run([sys.executable, "-B", "-c", "import motor, sys; print(motor.__file__); "
+                            "print([n for n in sys.argv[1:] if not hasattr(motor, n)])", *nomes],
+                           cwd=RAIZ / "gerador", capture_output=True, text=True)
+        self.assertEqual(r.stdout.splitlines(), [str(INTERFACE), "[]"], r.stderr)
 
     def test_o_teste_acusa_cada_jeito_de_passar_por_fora(self):
-        for codigo in ('sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))',
-                       "import build_passagem as motor", "def f():\n    import peso", "from bic import fmt",
+        for codigo in ('sys.path.insert(0, str(RAIZ / "gerador" / "motor"))',
+                       'rodar("gerador/motor/evolucao.py")', "import evolucao as motor", "import motor.peso",
+                       "from motor.bic import fmt", "from motor import checagens",
+                       "def f():\n    import peso", "from bic import fmt",
                        "import motor\nmotor._fmt(1)", "import motor as m\nm.peso._num(1)",
                        "from motor import peso as PESO\nPESO._num(1)", "from motor import _fmt",
                        "import gerar_docx\ngerar_docx.motor._fmt(1)", "import validar\nvalidar.bic._num(1)",
@@ -95,7 +120,7 @@ class SoAInterfaceConheceOMotor(unittest.TestCase):
                 self.assertEqual(len(faltas(codigo)), 1, faltas(codigo))
 
     def test_o_teste_deixa_passar_o_uso_pela_interface(self):
-        self.assertEqual(faltas('"""A conta é do build_passagem.py."""\nimport motor\nfrom motor import labs\n'
+        self.assertEqual(faltas('"""A conta é do evolucao.py."""\nimport motor\nfrom motor import labs\n'
                                 'motor.ler_data("01/01/2026")\nlabs.extrair("")\nself._data = 1\n'), [])
 
 
@@ -136,6 +161,11 @@ class ComandosDeOutraPasta(unittest.TestCase):
         r = self.rodar("ficha_cola.py", self.gravar("plantao.json", self.plantao), "ficha.docx")
         self.assertEqual((r.returncode, r.stdout), (0, "ficha.docx\n"), r.stderr)
         self.assertTrue((self.fora / "ficha.docx").exists())
+
+    def test_demo_do_motor(self):
+        r = self.rodar("motor/evolucao.py", "--demo")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Sinais vitais + balanço", r.stdout)
 
     def test_serie_de_72_h(self):
         painel = {"pacientes": [{"leito": "09", "nome": "PACIENTE FICTICIO", "valores": [

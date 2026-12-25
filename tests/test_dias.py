@@ -9,9 +9,9 @@ import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
+sys.path.insert(0, str(RAIZ / "gerador" / "motor"))
 sys.path.insert(0, str(RAIZ / "gerador"))
-import build_passagem as m  # noqa: E402
+import evolucao as m  # noqa: E402
 import ficha_cola  # noqa: E402
 import gerar_docx  # noqa: E402
 from docx import Document  # noqa: E402

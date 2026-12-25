@@ -1,6 +1,6 @@
 ---
 name: sasi-ingest-export
-description: "SASI (Supabase) — ingest e export estruturado, SÓ com pedido explícito: 'ingerir leito X', 'salvar no Supabase', 'deploy', 'exportar evolução/turno para o SASI'. Foto de folha de enfermagem, controles, labs ou prescrição sozinhos NÃO são esse pedido (instruções do projeto, regra 5): plantão vai para skills/plantao, controles para controles-vitais-janela, admissão para admissao-uti. Extrai dados para a tabela eventos_clinicos/evolucoes com ZERO ALUCINAÇÃO (campo sem fonte legível = null + warning). O motor scripts/build_passagem.py desta pasta é usado pelo gerador do plantão e faz toda a conta."
+description: "SASI (Supabase) — ingest e export estruturado, SÓ com pedido explícito: 'ingerir leito X', 'salvar no Supabase', 'deploy', 'exportar evolução/turno para o SASI'. Foto de folha de enfermagem, controles, labs ou prescrição sozinhos NÃO são esse pedido (instruções do projeto, regra 5): plantão vai para skills/plantao, controles para controles-vitais-janela, admissão para admissao-uti. Extrai dados para a tabela eventos_clinicos/evolucoes com ZERO ALUCINAÇÃO (campo sem fonte legível = null + warning). O motor gerador/motor/evolucao.py é usado pelo gerador do plantão e faz toda a conta."
 ---
 
 # 🪖 SASI — Ingest & Export Clínico
@@ -97,7 +97,7 @@ copiar-e-colar direto na evolução oficial. (O template v1 SOAP legado não vei
 **C. Exportar Turno** (quando pedir "passagem", "exportar turno", "passagem de plantão"):
 Leia `references/05-export-passagem-turno.md`. Saída é **1 página A4**, condensada, por paciente ou bloco de leitos. **O
 cálculo é do script, não do LLM.** Balanço hídrico, Máx–Mín dos vitais e flags saem do motor determinístico
-`scripts/build_passagem.py` — o LLM extrai os números **crus** por leito, o motor calcula e monta o `.md`. Ver «🧮 Motor
+`gerador/motor/evolucao.py` — o LLM extrai os números **crus** por leito, o motor calcula e monta o `.md`. Ver «🧮 Motor
 de cálculo» abaixo. Motivo: LLM erra aritmética/classificação (contava diurese como ingesta, somava balanço errado).
 
 **D. Exportar Prescrição Ordenada** (quando subir foto de prescrição ou pedir "ordenar/exportar prescrição"):
@@ -107,7 +107,7 @@ agora, SQL é fase 2 (quando o frontend consumir).
 
 ---
 
-## 🧮 Motor de cálculo determinístico — `scripts/build_passagem.py`
+## 🧮 Motor de cálculo determinístico — `gerador/motor/evolucao.py`
 
 **Regra de ouro: o LLM NÃO faz aritmética** (mesma doutrina de `hemodinamica-calculada`). O LLM lê a folha e extrai os
 números **crus**; o script calcula. Isso mata o bug de balanço (diurese contada como ingesta, soma errada) de forma
@@ -120,8 +120,8 @@ bloco `.md` no formato da passagem.
 **Uso:**
 
 ```bash
-python3 scripts/build_passagem.py --file leito.json   # 1 leito OU {"meta":..,"leitos":[..]}
-python3 scripts/build_passagem.py --demo              # validação (com o bug embutido → corrigido)
+python3 gerador/motor/evolucao.py --file leito.json   # 1 leito OU {"meta":..,"leitos":[..]}
+python3 gerador/motor/evolucao.py --demo              # validação (com o bug embutido → corrigido)
 ```
 
 **JSON de entrada (o que o LLM extrai, por leito):**
@@ -153,7 +153,7 @@ python3 scripts/build_passagem.py --demo              # validação (com o bug e
 - **Warnings** (reclassificações, item sem `ml`, nome desconhecido) saem no stderr — sempre revisar.
 
 **Pipeline de velocidade:** extrair os leitos em **paralelo** (um subagente por leito) → cada um cospe o JSON cru →
-`build_passagem.py` consolida o `.md`. O gargalo nunca foi o banco; foi preparo sequencial + LLM calculando.
+`gerador/motor/evolucao.py` consolida o `.md`. O gargalo nunca foi o banco; foi preparo sequencial + LLM calculando.
 
 ---
 
@@ -211,7 +211,7 @@ O banco ganhou tabelas novas e regras novas. O `sasi_deploy_ingest` v1 cobre só
 `references/08-p0-banco-10ago.md`. O essencial:
 
 1. **Janela de vitais → tabela `janelas_24h`**, não mais eventos `pam_min`/`pas_min` (viraram legado).
-   Max/min + contagem de excursões saem do `build_passagem.py` (o LLM não conta). Reprocessar a mesma folha
+   Max/min + contagem de excursões saem do `gerador/motor/evolucao.py` (o LLM não conta). Reprocessar a mesma folha
    não duplica (chave única por paciente+tipo+fim da janela).
 2. **ATB → tabela `atbs`** (1 linha por curso, com `data_inicio`/`data_fim`/`duracao_planejada_dias` — o "7"
    do D7/7). D-day nunca se grava: é derivado.

@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "skills" / "sasi-ingest-export" / "scripts"))
+sys.path.insert(0, str(RAIZ / "gerador" / "motor"))
 import bic  # noqa: E402
 
 # (droga, ampolas, volume final em ml (0 = puro), ml/h, peso em kg, dose esperada) — autoteste do app

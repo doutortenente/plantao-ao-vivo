@@ -14,7 +14,7 @@
 | 11/10/2026 | Admissão com skill própria (`admissao-uti`), no padrão das evoluções reais dele: sem escore, sem rodapé, sem "Exame físico por sistemas"; entrega em Word Times New Roman 10. |
 | 12/10/2026 | O projeto do claude.ai sincroniza o `plantao-ao-vivo`; as instruções do projeto ficam versionadas em `docs/instrucoes-projeto.md` (v1.0; hoje v1.4, de 27/11/2026). |
 | 19/10/2026 | Admissão em A4 (não Carta), margens 1,25 / 1,34 / 2,5 cm. Gerador em `gerador/gerar_admissao.py`. |
-| 19/10/2026 | ATB: dia de início = D0 (iniciou ontem: ontem D0, hoje D1). UTI: dia da admissão = D1. O motor calcula os dois (`preparar` em `build_passagem.py`). |
+| 19/10/2026 | ATB: dia de início = D0 (iniciou ontem: ontem D0, hoje D1). UTI: dia da admissão = D1. O motor calcula os dois (`preparar` em `gerador/motor/evolucao.py`). |
 | 19/10/2026 | Plantão roda no projeto do claude.ai (hooks do Claude Code não valem lá): as regras viram script, teste e CI. |
 | 19/10/2026 | Exceções aprovadas ao "TNR 10 em tudo", só na ficha-cola: 8 (rótulo LEITO), 9 (rótulos e flags), 13 (nome), 20 (nº do leito) e o "– " de EXAMES. |
 | 19/10/2026 | Mudanças entram por branch + PR com CI; o merge na `main` é de uma vez, com o "prosseguir" dele. |
@@ -52,7 +52,7 @@ Origem: `doutortenente/claude-workspace`. O que estava desatualizado ou errado e
 6. **Janela.** BRIEFING dizia `[12 h / 6 h]`; vale 24 h.
 7. **Módulo C da skill de controles** (sequência de 21/06/26) não tinha Laboratório e usava títulos diferentes do
    BRIEFING. Substituído pela sequência do BRIEFING.
-8. **Motor `build_passagem.py`:**
+8. **Motor `gerador/motor/evolucao.py`:**
    - classificava "evacuação" como GANHO (o radical "ev" casava por substring) — corrigido (radical curto só casa
      palavra inteira; vence o radical mais longo);
    - não conhecia UF/ultrafiltração nem diálise — acrescentado como perda;
