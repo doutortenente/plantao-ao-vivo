@@ -57,13 +57,14 @@ Paciente de <idade> anos, em <N>º dia de <internação em UTI> por quadro de:
 <rótulo dos antecedentes>: <texto>
 Peso: <valor> kg | Altura: <valor> cm
 Peso: <valor> kg
+Altura: <valor> cm
 <rótulo das medicações>: <texto>
 Alergias: <Nega | agentes>
 ```
 
 - Texto e rótulo são os da evolução anterior: `HMA:`, `HPMA:`, `HAP:` ou `História da Moléstia Atual (HMA):`; `AP:` ou
   `Antecedentes:`; `MUC:` ou `Medicações de uso domiciliar:`.
-- Peso e altura aparecem uma vez na evolução: aqui.
+- Peso e altura aparecem uma vez na evolução: aqui. Quando só um tem fonte, a linha traz só ele.
 - `Alergias:` sai sempre com este rótulo.
 
 ### 4. Dispositivos
@@ -142,6 +143,7 @@ Diurese: <valor> ml | Débito urinário: <valor> ml/kg/h em <N> h
 Diurese: <valor> ml | Débito urinário: <valor> ml/kg/h em <N> h [KDIGO <n> pelo débito]
 Diurese: <valor> ml
 <perda, com o nome da folha>: <valor> ml
+<outra medida da folha>: <valor> <unidade>
 BH: <-|+> <valor> ml
 Infusões:
 -- <droga>: <série> <unidade>
@@ -157,6 +159,8 @@ Infusões:
   `Sup O2:`, depois do Dx, só com o suporte atual e os parâmetros.
 - Débito urinário: na linha da Diurese, quando há peso. O colchete do KDIGO sai quando o débito cruza o limiar.
 - Outras perdas (resíduo gástrico, dreno, UF): entre a Diurese e o BH.
+- Outra medida da folha (PVC): linha livre de `outros_balanco`, depois das perdas e antes do BH. Sai como está no JSON e
+  fica fora da soma.
 - Infusões: depois do BH, só a série de doses. Droga por kg sem peso sai com a vazão em ml/h. Diluição: na ficha-cola.
 
 ### 8. Laboratório
@@ -342,6 +346,9 @@ Plano terapêutico e Condutas:
 - Retrato da chegada: 2 a 4 linhas com o estado na entrada da UTI, o achado principal e a conduta inicial.
 - HPMA: um parágrafo em ordem de tempo, do início dos sintomas à indicação da UTI.
 - Sinais vitais: a primeira aferição na UTI, como está na folha.
+- A nota vai sem `?`: a linha ou o valor ilegível fica de fora e vai para o "Conferir". O gerador acusa erro na nota com
+  `?`.
+- O D do antibiótico vai escrito na nota (início = D0): a admissão não passa pelo motor.
 
 **A admissão vira evolução no plantão seguinte:**
 
@@ -356,11 +363,12 @@ Plano terapêutico e Condutas:
 ## Leitura
 
 - **Só o que está na fonte**: dose, valor, data e diagnóstico saem de documento legível ou do que ele ditou.
-- **Ilegível vira `?`**, no lugar do valor. A célula com `?` fica fora do máximo, do mínimo e da soma, e o motor avisa.
-  Nota de leitura ("ilegível", "rasurado") vai para o "Conferir", no chat.
+- **Ilegível vira `?`**, no lugar do valor; na nota de admissão, fica de fora. A célula com `?` fica fora do máximo, do
+  mínimo e da soma, e o motor avisa. Nota de leitura ("ilegível", "rasurado") vai para o "Conferir", no chat.
 - **Medido separado de inferido**: o que a fonte traz, e a conta do motor sobre ela, vai nas partes 7 e 8; a leitura
   clínica vai na Impressão. Hipótese sem dado que a sustente vai para o chat, com o nome de inferência.
 - **Balanço = soma das células** da folha, com resíduo gástrico, sonda, dreno e UF nas perdas. O total escrito no rodapé
   só confere, e a diferença vai para o "Conferir".
 - **Divergência entre fontes** (folha, prescrição, evolução anterior): as duas versões vão para o "Conferir".
 - **Conta é do motor**: máximo e mínimo, contagem, balanço, débito, dose da bomba, CLCR, dia de UTI e D do antibiótico.
+  Na nota de admissão, o D vai escrito.

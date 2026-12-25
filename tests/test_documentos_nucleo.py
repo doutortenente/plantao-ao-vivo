@@ -77,7 +77,8 @@ def casa(padrao, linha, parte):
 
 
 def leito_com_as_variacoes():
-    """O leito do exemplo com as formas que ele não tem: retirado, troca, prévios, alto fluxo, janelas diferentes."""
+    """O leito do exemplo com as formas que ele não tem: retirado, troca, prévios, alto fluxo, janelas diferentes,
+    linha livre do balanço, só o peso e só a altura."""
     plantao = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
     leito = plantao["leitos"][0]
     leito.pop("altura_cm")
@@ -99,6 +100,7 @@ def leito_com_as_variacoes():
     leito["vitais"] = {"PAS": {"07": 100, "19": 80}, "SpO2": {"07": 95, "19": 90}}
     leito["ganhos"] = [{"nome": "dieta", "serie": {"07": 50, "14": 50}}]
     leito["perdas"] = [{"nome": "diurese SVD", "serie": {h: 10 for h in ("07", "09", "11", "13", "14")}}]
+    leito["outros_balanco"] = ["PVC: 8 mmHg"]
     leito["infusoes_continuas"] = [{"droga": "Vasopressina", "ampolas": 1, "diluente_ml": 99}]
     leito["laboratorio"] = ["NA: 138 | K: 4,8 | MG: 1,9 | CAI: 1,12 | P: 3,5", "Gaso (01/01 05:40): pH 7,31 / pCO2 34",
                             "Outros: PCR 100 => 80 / INR 1,2 / TTPA 30 => 45 s"]
@@ -107,7 +109,7 @@ def leito_com_as_variacoes():
                         "cabeceira 30º."]
     sem_peso = copy.deepcopy(leito)
     sem_peso.pop("peso_kg")
-    sem_peso.update(vitais={}, uso={**leito["uso"], "antibioticos": [], "sedacao": [],
+    sem_peso.update(altura_cm=172, vitais={}, uso={**leito["uso"], "antibioticos": [], "sedacao": [],
                                     "hemocomponentes": [{"item": "02CH", "data": "31/12/25"}]},
                     laboratorio=["Outros: TTPA 30 => 45 s"],
                     infusoes_continuas=[{"droga": "Noradrenalina", "ampolas": 4, "diluente_ml": 234, "ml_h": [3, 2]}])
@@ -147,6 +149,17 @@ class Briefing(unittest.TestCase):
                     self.assertTrue(any(re.fullmatch(expressao(p), linha) for linha in linhas),
                                     f"linha-padrão que o motor não escreve no exemplo nem nas variações: \"{p}\"")
 
+    def test_peso_e_altura_tem_linha_padrao_propria(self):
+        """Na parte 3, "<rótulo dos antecedentes>: <texto>" casa com qualquer linha: só vale o do rótulo."""
+        padroes = linhas_padrao(secao(secao(BRIEFING, "As doze partes"),
+                                      "3. História, antecedentes, peso, medicações e alergias", "###"))
+        medidas = [x for x in linhas_do_motor()["antecedentes"] if x.startswith(("Peso: ", "Altura: "))]
+        self.assertEqual(medidas, ["Peso: 70 kg | Altura: 172 cm", "Peso: 70 kg", "Altura: 172 cm"])
+        for linha in medidas:
+            with self.subTest(linha):
+                rotulo = linha.split(" ")[0]
+                self.assertTrue(any(casa(p, linha, "antecedentes") for p in padroes if p.startswith(rotulo)))
+
     def test_modelo_da_admissao_na_ordem_que_o_gerador_le(self):
         def rotulos(linhas):
             return [m.group(0) if m else x.strip() for x in linhas
@@ -174,6 +187,24 @@ class Briefing(unittest.TestCase):
         forma = "Sim - <antibiótico> (D<n>, I: <dd/mm/aa> - Atual)"
         self.assertIn(forma, " ".join(do_uso(secao(BRIEFING, "As doze partes"))))
         self.assertIn(forma, modelo)
+
+    def test_admissao_sem_interrogacao_e_com_o_d_escrito_na_nota(self):
+        """O gerador da admissão acusa "?" e passa o D como está na nota; o BRIEFING diz as duas coisas."""
+        nota = (RAIZ / "tests" / "fixtures" / "admissao-ficticia.txt").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("shutil.which", return_value=None):
+            entrada, word = Path(tmp) / "nota.txt", Path(tmp) / "nota.docx"
+            entrada.write_text(nota.replace("FC: 112 bpm", "FC: ? bpm").replace("(D1, I:", "(D7, I:"), encoding="utf-8")
+            gerar_admissao.gerar(entrada, word)
+            erros, _ = gerar_admissao.conferir_admissao(word)
+            texto = "\n".join(p.text for p in gerar_admissao.Document(str(word)).paragraphs)
+        self.assertTrue(any("FC: ? bpm" in e for e in erros), erros)
+        self.assertIn("(D7, I: 31/12/25 - Atual)", texto)
+        for titulo, regra in (("Admissão", r"sem `\?`: a linha ou o valor ilegível fica de\s+fora"),
+                              ("Admissão", r"D do antibiótico vai escrito na nota \(início = D0\)"),
+                              ("Leitura", r"vira `\?`\*\*, no lugar do valor; na nota de admissão, fica de\s+fora"),
+                              ("Leitura", r"Na nota de admissão, o D\s+vai escrito")):
+            with self.subTest(regra):
+                self.assertRegex(secao(BRIEFING, titulo), regra)
 
     def test_regras_dele_da_gasometria_e_do_plano(self):
         partes = secao(BRIEFING, "As doze partes")

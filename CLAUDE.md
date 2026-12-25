@@ -25,7 +25,8 @@ data: `docs/DECISOES.md`.
   (`python3 gerador/evolucao_anterior.py <arquivo>`); o exame físico é cópia, e ele atualiza à mão.
 - **Conta é do motor** (`gerador/motor/`): balanço pela soma das células, dose das bombas, débito, CLCR, dia de UTI e D
   do antibiótico. Transcrever o número cru.
-- **Só o que está na fonte**: ilegível vira `?` e vai para o "Conferir"; dose só com fonte legível.
+- **Só o que está na fonte**: ilegível vira `?` (na admissão, fica de fora) e vai para o "Conferir"; dose só com fonte
+  legível.
 - **Laboratório** vem do Banco de Resultados, sem ele baixar PDF: `skills/exames-navegador` no Claude in Chrome,
   `skills/exames-lab` no Tijolão (n8n). As linhas de cada leito vão como estão para `laboratorio`. Série de 72 h da
   ficha: `python3 gerador/labs_72h.py --valores <JSON do painel>` (ou `<pasta dos labs>`, com PDF).
