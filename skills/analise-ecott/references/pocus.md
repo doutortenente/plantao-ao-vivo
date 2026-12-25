@@ -1,7 +1,7 @@
 # Modo A: POCUS à beira-leito
 
-Medidas que o próprio intensivista faz: qualitativas ou semiquantitativas, com velocidade acima da precisão. Cada número
-leva "(POCUS)"; dúvida diagnóstica pede eco formal. A conta de VCI, débito, PSAP, E/e' e fluido-responsividade sai do
+Medidas que o próprio intensivista faz: qualitativas ou semiquantitativas, com velocidade acima da precisão. Fonte de
+cada número e pedido de eco formal: "Regras da leitura" em `skills/analise-ecott/SKILL.md`. A conta de VCI, débito, PSAP, E/e' e fluido-responsividade sai do
 `calc_hemo.py` (passo 4 do `SKILL.md`).
 
 ## 1. Função sistólica do VE

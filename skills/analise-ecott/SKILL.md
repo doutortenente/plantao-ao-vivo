@@ -78,9 +78,10 @@ Eco dentro da evolução do plantão: uma linha com a data em `exames_complement
 
 ## Regras da leitura
 
-1. A nota traz só o que está na imagem ou na descrição. Achado ausente: "não avaliado", ou a linha sai.
-2. Cada número leva a fonte: "FEVE 30% (Simpson, laudo)" e "FEVE ~30% (olhômetro, POCUS)" têm confiança diferente e
-   mudam a conduta.
+1. A nota traz só o que está na imagem ou na descrição. Achado ausente: "não avaliado" (no modo B,
+   "não consta no laudo"), ou a linha sai.
+2. Cada número leva a fonte em toda a nota: "FEVE 30% (Simpson, laudo)" é quantitativo, de alta confiança; "FEVE ~30%
+   (olhômetro, POCUS)" é semiquantitativo. A diferença muda a conduta.
 3. POCUS é triagem: olhômetro e EPSS são semiquantitativos. Dúvida diagnóstica: recomendar eco formal.
 4. RVS com PVC estimada pela VCI é semiquantitativa: vale a tendência.
 

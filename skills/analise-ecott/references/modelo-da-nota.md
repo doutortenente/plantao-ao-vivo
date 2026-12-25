@@ -49,9 +49,7 @@ Perfil provável: {perfil}.
 
 ## Preenchimento
 
-- Fonte: "FEVE 30% (Simpson, laudo)" é quantitativo, de alta confiança; "FEVE ~30% (olhômetro, POCUS)" é
-  semiquantitativo, de triagem. A distinção fica em toda a nota.
-- Campo sem dado: a linha sai, ou fica "não avaliado neste exame". Laudo sem strain: a nota segue sem strain.
+Fonte de cada número e campo sem dado: "Regras da leitura" em `skills/analise-ecott/SKILL.md`.
 
 Aviso do diâmetro estimado:
 

@@ -1,6 +1,6 @@
 # Modo B: laudo formal do ecocardiograma transtorácico
 
-Dados quantitativos do ecocardiografista. Entra o que está no laudo; campo ausente: "não consta no laudo".
+Dados quantitativos do ecocardiografista. Fonte e campo ausente: "Regras da leitura" em `skills/analise-ecott/SKILL.md`.
 
 ## 1. Função sistólica do VE
 
