@@ -34,16 +34,15 @@ Cada página lida gasta o limite de uso do Claude de quem usa.
 2. O Claude transcreve as imagens para JSON. Ilegível vira `?`; campo vazio fica de fora.
 3. A página monta o JSON do leito e escreve o bloco a partir dele, com as contas do motor
    (`gerador/motor/evolucao.py`):
-   - a janela do título é a que a folha cobre;
-   - o balanço é a soma das células, pelo nome do item no dicionário do motor; o rodapé só confere;
-   - o suporte de O2 é o último da janela; a troca vai para as pendências;
+   - janela do título, balanço, suporte de O2 e tipo da gasometria: `docs/BRIEFING.md`, partes 7 e 8;
+   - vão para as pendências o suporte que mudou na janela, o que traz história (o aviso do `gerador/validar.py`), o que só
+     tem a modalidade ou a PEEP e a gasometria sem tipo na folha que sai venosa ou sem pO2;
    - volume em linha sem hora legível entra no total das 24 h; sinal vital sem hora vai para as
      pendências e, nas 24 h, conta nos flags críticos com a marca "hora ilegível";
    - o rótulo da coluna Endovenoso vai para as pendências, para conferir a droga da bomba;
    - o mesmo valor da mesma coleta, lido em duas páginas, entra uma vez na série do laboratório;
    - segmentados e bastões acompanham o LEUCO da mesma coleta (sem data, contam como da atual); os de outra coleta vão
      para as pendências;
-   - a gasometria sem tipo na folha é classificada pelo pO2, e a venosa vai para as pendências;
    - a hora da coleta em quatro dígitos (`0540`, `1800h`) é lida como hora; a que pode ser o ano (`01/01 2026`) só ordena;
    - a coleta da gasometria sem data ou sem hora legível sai com `?` no rótulo, e o texto lido vai para as pendências;
    - pH, pCO2, pO2, HCO3, BE e SatO2 lidos entre os exames, também com outro nome (PaO2, bicarbonato, excesso de base),
@@ -70,7 +69,8 @@ Quem monta o plantão completa:
 ## Mudar a página
 
 `tests/test_pagina.py` abre a página no Chromium com leituras simuladas (`tests/pagina/teste_pagina.js`) e compara o
-bloco com o do motor, linha a linha, e os limiares e o dicionário do balanço com os do código. Precisa de node,
+bloco com o do motor, linha a linha, e os limiares e o dicionário do balanço com os do código. O suporte de O2 segue a
+lista `tests/fixtures/suporte-casos.json`, que o motor também cumpre: forma nova de suporte entra nela. Precisa de node,
 playwright e Chromium; sem eles, é pulado. Página com erro reprova.
 
 ```

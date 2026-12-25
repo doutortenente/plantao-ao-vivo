@@ -4,6 +4,7 @@ de dar os mesmos números. Precisa de node + playwright (Chromium); sem eles o t
 Rodar: python3 -m unittest discover -s tests"""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,8 @@ import evolucao_anterior  # noqa: E402
 import validar  # noqa: E402
 
 PAGINA = RAIZ / "extracao-web" / "extracao-controles-labs-prescricao.html"
+CASOS_DE_SUPORTE = json.loads((RAIZ / "tests" / "fixtures" / "suporte-casos.json").read_text(encoding="utf-8"))
+REAL = os.environ.get("PLANTAO_REAL")  # a pasta das evoluções reais, fora do repositório (tests/test_plantao_real.py)
 FIXOS = RAIZ / "tests" / "fixtures" / "evolucao-anterior-ficticia.txt"
 
 
@@ -35,9 +38,10 @@ ENV = _node_env()
 SEM_CHROMIUM = 77  # saída do teste_pagina.js quando o navegador não abre
 
 
-def ler_pagina(pagina, env):
-    """As saídas da página nos cenários. Só o Chromium que não abre pula o teste; página quebrada reprova."""
-    r = subprocess.run(["node", str(RAIZ / "tests" / "pagina" / "teste_pagina.js"), str(pagina)], env=env,
+def ler_pagina(pagina, env, *textos):
+    """As saídas da página nos cenários; `textos`: arquivo com mais textos de suporte. Só o Chromium que não abre pula o
+    teste; página quebrada reprova."""
+    r = subprocess.run(["node", str(RAIZ / "tests" / "pagina" / "teste_pagina.js"), str(pagina), *textos], env=env,
                        capture_output=True, text=True, timeout=120)
     if r.returncode == SEM_CHROMIUM:
         raise unittest.SkipTest(f"Chromium não abriu: {r.stderr[-300:]}")
@@ -155,6 +159,64 @@ class Pagina(unittest.TestCase):
         self.assertIn("Suporte de O2 com leitura ilegível", pend)
         self.assertIn("Suporte de O2 mudou na janela (AA => cateter O2 2 L/min)", pend)
 
+    def test_suporte_atual_igual_ao_motor(self):
+        """A lista que o motor cumpre (test_evolucao_formato.py), pela função da página e pelo bloco inteiro."""
+        for i, caso in enumerate(CASOS_DE_SUPORTE):
+            sup = caso["texto"]
+            with self.subTest(sup):
+                self.assertEqual(self.saida["suporte"][i], [caso["vm"], caso["linha_propria"]])
+                bloco = self.bloco(f"suporte_{i}")
+                self.assertEqual(f"Sup O2: {sup}" in bloco, caso["linha_propria"])
+                self.assertEqual("SpO2: 96 - 96 %" in bloco, caso["linha_propria"])
+                sem_spo2 = self.bloco(f"suporte_{i}_sem_spo2")  # sem o parêntese do SpO2, o suporte vai na linha dele
+                self.assertEqual([linha[:8] for linha in sem_spo2].count("Sup O2: "), 1)
+                self.assertNotIn("com história", self.pendencias(f"suporte_{i}"))
+
+    def test_suporte_com_historia_mostra_o_aviso_do_validador(self):
+        self.assertEqual(self.saida["historia"].replace("\\/", "/"), validar.HISTORIA_DO_SUPORTE.pattern)
+        for i in range(4):
+            leito = json.loads(self.saida[f"suporte_historia_{i}"]["json"])["leitos"][0]
+            with self.subTest(leito["sup_o2"]):
+                [aviso] = [a for a in validar.validar_leito(self.completo(leito))[1] if "`sup_o2` com história" in a]
+                self.assertIn(aviso.replace("L07: ", ""), self.pendencias(f"suporte_historia_{i}").split("\n"))
+                self.assertIn(f"Sup O2: {leito['sup_o2']}", self.saida[f"suporte_historia_{i}"]["beds"][0]["texto"])
+
+    def completo(self, leito):
+        """O leito da página com o que quem monta o plantão completa, do exemplo."""
+        exemplo = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+        return dict(exemplo["leitos"][0], leito=leito["leito"], sup_o2=leito["sup_o2"])
+
+    def test_suporte_so_pela_modalidade_pede_conferencia(self):
+        self.assertIn('Suporte "PCV PEEP 8 FiO2 40%" saiu como VM pela modalidade', self.pendencias("so_vitais"))
+        for i, caso in enumerate(CASOS_DE_SUPORTE):
+            if caso["texto"] in ("TOT, PCV", "PSV por TQT", "VMI por TOT, PCV", "VMNI", "BiPAP PCV 14 x 6"):
+                with self.subTest(caso["texto"]):
+                    self.assertNotIn("pela modalidade", self.pendencias(f"suporte_{i}"))
+        self.assertIn("Sup O2: VM PEEP 8 FiO2 40%", self.bloco("suporte_so_peep"))
+        self.assertIn('Suporte "PEEP 8 FiO2 40%" saiu como VM pela PEEP', self.pendencias("suporte_so_peep"))
+
+    def test_dessaturacao_em_ar_ambiente_nao_conta_como_com_o2(self):
+        self.assertIn("SpO2: 90 - 90 % (AA) [12x < 92]", self.bloco("dessaturacao_em_ar_ambiente"))
+        self.assertEqual(self.saida["dessaturacao_em_ar_ambiente"]["beds"][0]["flags"], [])
+
+    @unittest.skipUnless(REAL, "sem PLANTAO_REAL (pasta das evoluções reais)")
+    def test_suporte_das_evolucoes_reais_igual_ao_motor(self):
+        lidos = []  # (arquivo e linha, texto do suporte): o texto fica fora da tela
+        for arquivo in sorted(Path(REAL).rglob("*.docx")):
+            for n, linha in enumerate(evolucao_anterior.linhas_do_arquivo(arquivo), start=1):
+                m = re.match(r"\s*(?:Sup\.? O2:\s*(?P<linha>.+?)|SpO2:.*?\((?P<parentese>[^)]+)\).*)\s*$", linha)
+                if m:
+                    lidos.append((f"{arquivo.name}:{n}", m["linha"] or m["parentese"], bool(m["linha"])))
+        self.assertTrue(lidos)
+        with tempfile.TemporaryDirectory() as pasta:
+            textos = Path(pasta) / "textos.json"
+            textos.write_text(json.dumps([t for _, t, _ in lidos]), encoding="utf-8")
+            da_pagina = ler_pagina(PAGINA, ENV, str(textos))["suporte"][len(CASOS_DE_SUPORTE):]
+        for (onde, sup, propria), visto in zip(lidos, da_pagina, strict=True):
+            with self.subTest(onde):
+                self.assertEqual(visto, [motor.suporte.eh_vm(sup), motor.suporte.linha_propria(sup)])
+                self.assertEqual(visto[1], propria)  # a linha em que ele escreveu
+
     def test_coleta_da_gasometria_escrita_de_varios_jeitos(self):
         bloco = self.bloco("coleta_lida")
         horas = ["05:00", "06:00", "07:40", "08:00", "09:40", "10:40", "11:40", "12:40"]
@@ -218,7 +280,7 @@ class Pagina(unittest.TestCase):
             "Sinais vitais + balanço 24 h:", "PAS: 120 - 88 mmHg [1x < 90]", "PAD: ? - ? mmHg",
             "PAM: 80 - 60 mmHg [1x < 65]",
             "FC: 88 - 88 bpm", "FR: 18 - 18 rpm", "SpO2: ? - ? %", "TAX: 38,2 - 36,5 ºC [1x > 37,8]",
-            "Dx: 250 mg/dl [1x > 180]", "Sup O2: VM PCV PEEP 8 FiO2 40%", "Dieta: Enteral 50 ml/h"])
+            "Dx: 250 mg/dl [1x > 180]", "Sup O2: PCV PEEP 8 FiO2 40%", "Dieta: Enteral 50 ml/h"])
         pend = self.pendencias("so_vitais")
         self.assertIn("1 linha(s) sem hora legível", pend)
         self.assertIn("PAM 40", pend)

@@ -684,11 +684,47 @@ function valores(serie){
 }
 function numeros(serie){ return valores(serie).filter(function(v){ return typeof v === "number"; }); }
 
-/* suporte em linha própria depois do Dx; ar ambiente, cateter e máscara ficam entre parênteses no SpO2 */
-var SUP_PROPRIA = /\bVM\b|ventila|TQT.*(PCV|VCV|PSV)|IOT|\b(VNI|BiPAP|CPAP|CNAF|CAF|HFNC)\b|alto[\s-]*fluxo/i;
+/* Suporte de O2 atual, como gerador/motor/suporte.py: os casos de tests/fixtures/suporte-casos.json dão o mesmo nos dois.
+   As expressões leem o texto sem acento e em minúsculas. */
+var SUP_ESPONTANEA = /\b(?:ventila|respira)\w*\s+espontane\w*/g;
+var SUP_AUSENTE = /\bsem\s+(?:vmi?|vni|vmni|bipap|cpap|cnaf|[it]ot)\b/g;
+var SUP_TUBO = /\bvmi?\b|\b[it]ot\b|\bintubad[oa]\b|\btubo\s+orotraqueal\b/;
+var SUP_NAO_INVASIVA = /\b(?:vni|vmni|bipap|cpap)\b|nao[\s-]+invasiva/;
+var SUP_MODALIDADE = /\b(?:pcv|vcv|psv|simv|aprv|prvc)\b/;
+var SUP_ALTO_FLUXO = /\b(?:cnaf|caf|hfnc)\b|alto[\s-]*fluxo/;
+var SUP_AA = /\b(?:ar\s+ambiente|aa)\b/;
+/* texto com história: a expressão é a do validador (gerador/validar.py, HISTORIA_DO_SUPORTE) */
+var SUP_HISTORIA = /(?<!bipap )\b(?:0[1-9]|[12]\d|3[01])\/(?:0[1-9]|1[0-2])\b|\b(?:hoje|ontem|anteontem|agora)\b|\b\d+ dias?\b|\b(?:auto-?)?extub\w+|\bdecanul\w+|\bre[ -]?(?:[it]ot|[ie]ntub\w+)\b|\b[ie]ntub(?:ar|ou|aram|ei|acao)\b|\bnov[oa] (?:[it]ot|tubo)\b|\b(?:saiu|retirad[oa]|desmamad[oa]|desconectad[oa]) d[aeo]\b|\b(?:voltou|retornou|evoluiu|passou|precisou|necessitou|piorou|falhou|falha|suspens[oa])\b|\b(?:novamente|de novo|desde|previ[oa]|apos)\b/;
+
+function semAcento(t){ return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+function supEmUso(sup){ return semAcento(sup).replace(SUP_ESPONTANEA, " ").replace(SUP_AUSENTE, " "); }
+/* ventilação mecânica invasiva: pelo nome, pela via (IOT, TOT) ou pela modalidade, que a VNI também usa */
+function supEhVM(sup){
+  var t = supEmUso(sup);
+  if (SUP_TUBO.test(t)) return true;
+  if (SUP_NAO_INVASIVA.test(t)) return false;
+  return SUP_MODALIDADE.test(t) || (/ventila/.test(t) && !SUP_AA.test(t));
+}
+/* linha própria depois do Dx; ar ambiente, cateter e máscara ficam entre parênteses no SpO2 */
+function supLinhaPropria(sup){
+  var t = supEmUso(sup);
+  return supEhVM(sup) || SUP_NAO_INVASIVA.test(t) || SUP_ALTO_FLUXO.test(t);
+}
+/* "AA" quando o suporte é só ar ambiente; o resto sai como está */
+function supEscrito(sup){
+  var t = semAcento(sup), resto = t.replace(SUP_ESPONTANEA, "").replace(/\b(?:ar\s+ambiente|aa)\b|\b(?:ventila|respira)\w*|\bem\b|[\s.,;()]/g, "");
+  return !resto && SUP_AA.test(t) ? "AA" : sup;
+}
+/* o aviso do validador para o texto com história; null para o suporte atual */
+function supHistoria(sup){
+  var nfc = String(sup || "").normalize("NFC"), m = SUP_HISTORIA.exec(semAcento(nfc));
+  return m && "`sup_o2` com história (\"" + nfc.substr(m.index, m[0].length) + "\"): o campo leva só o suporte atual com os parâmetros; a história vai em Evolução / Eventos: " + nfc.slice(0, 70);
+}
 
 function linhasVitais(vitais, sup){
-  var out = [], propria = !!sup && SUP_PROPRIA.test(sup);
+  sup = supEscrito(sup);
+  /* sem a linha do SpO2 não há parêntese; texto com história sai inteiro na linha dele, com o aviso nas pendências */
+  var out = [], propria = !!sup && (!!supHistoria(sup) || supLinhaPropria(sup) || !vitais.SpO2);
   VP.forEach(function(p){
     if (!vitais[p.lab]) return;
     var ns = numeros(vitais[p.lab]).sort(function(a, b){ return b - a; }), val;
@@ -987,8 +1023,12 @@ function buildBed(P, jan, janTxt, ref){
     .filter(function(t, i, lidos){ return !i || lidos[i - 1].toLowerCase() !== t.toLowerCase(); }), sup = supLidos[supLidos.length - 1];
   if (sups.indexOf("?") !== -1) pend.push("Suporte de O2 com leitura ilegível: conferir o atual na folha.");
   if (supLidos.length > 1) pend.push("Suporte de O2 mudou na janela (" + supLidos.join(" => ") + "): no bloco vai o último.");
-  if (sup && !SUP_PROPRIA.test(sup) && /\b(PCV|VCV|PSV|SIMV)\b|PEEP/i.test(sup)){
+  var historia = supHistoria(sup), supTxt = supEmUso(sup);
+  if (historia) pend.push(historia);
+  else if (supEhVM(sup) && !SUP_TUBO.test(supTxt) && !/ventila|\btqt\b/.test(supTxt)){
     pend.push("Suporte \"" + sup + "\" saiu como VM pela modalidade: conferir se é VM ou VNI.");
+  } else if (sup && !supLinhaPropria(sup) && /\bpeep\b/.test(supTxt)){  /* só a pressão: o motor precisa do nome */
+    pend.push("Suporte \"" + sup + "\" saiu como VM pela PEEP: conferir se é VM ou VNI.");
     sup = "VM " + sup;
   }
 
@@ -1117,7 +1157,7 @@ function buildBed(P, jan, janTxt, ref){
   var fcAlta = leituras("fc").filter(function(x){ return x.n.v > 100; });
   if (fcAlta.length >= 3 && pamBaixa.length) flags.push("FC > 100 em " + fcAlta.length + "x" + marca(fcAlta) + " com PAM < 65" + (pamBaixa.every(semHoraLegivel) ? " (hora ilegível)" : ""));
   var spo2O2 = leituras("spo2").filter(function(x){
-    var sup = x.a && x.a.suporte ? String(x.a.suporte).trim().toUpperCase() : "";
+    var sup = x.a && x.a.suporte ? supEscrito(String(x.a.suporte).trim()).toUpperCase() : "";
     return x.n.v < 92 && sup && sup !== "AA" && sup !== "?";
   });
   if (spo2O2.length >= 2) flags.push("SpO2 < 92 em " + spo2O2.length + "x com O2" + marca(spo2O2));
@@ -1165,7 +1205,7 @@ function plantaoJSON(R){
   if (avisos.length && leitos.length) leitos[0].avisos = avisos.concat(leitos[0].avisos);
   return {meta: meta, leitos: leitos};
 }
-window.__extracao = {S: S, LIMIARES: LIMIARES, CANON: CANON, assemble: assemble, plantaoJSON: plantaoJSON, jsonOrdenado: jsonOrdenado};  /* para o teste da página */
+window.__extracao = {S: S, SUP_HISTORIA: SUP_HISTORIA, supEhVM: supEhVM, supLinhaPropria: supLinhaPropria, LIMIARES: LIMIARES, CANON: CANON, assemble: assemble, plantaoJSON: plantaoJSON, jsonOrdenado: jsonOrdenado};  /* para o teste da página */
 
 /* --------------------------------------------------------------- saída */
 function assembleAndRender(){

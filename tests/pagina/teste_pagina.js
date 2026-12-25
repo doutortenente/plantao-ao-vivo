@@ -1,6 +1,7 @@
 // Teste da página de extração (extracao-web): leituras simuladas → bloco e JSON do plantão.
-// Uso: node tests/pagina/teste_pagina.js <pagina.html>  → imprime, em JSON, {<cenário>: {beds, json}} e as tabelas da
-// página (limiares e dicionário do balanço).
+// Uso: node tests/pagina/teste_pagina.js <pagina.html> [textos.json]  → imprime, em JSON, {<cenário>: {beds, json}}, as
+// tabelas da página (limiares, dicionário do balanço, história do suporte) e, em `suporte`, o que a página diz de cada
+// texto de suporte de O2: os da lista tests/fixtures/suporte-casos.json e os do arquivo passado.
 // O teste em Python (tests/test_pagina.py) roda o motor sobre o JSON e compara com o bloco da página.
 const { chromium } = require("playwright");
 const path = require("path");
@@ -152,6 +153,20 @@ const CENARIOS = {
   dx_ilegivel: [[svCom(horas.map((h) => afericao(h, { dx: "?", spo2: "?", suporte: "AA" })))], "24"],
 };
 
+// cada suporte da lista, na folha com e sem SpO2, e os textos com história
+const CASOS = require("../fixtures/suporte-casos.json").map((c) => c.texto);
+const comSuporte = (suporte, resto) => [[svCom(horas.map((h) => afericao(h, Object.assign({ suporte }, resto))))], "24"];
+CASOS.forEach((texto, i) => {
+  CENARIOS[`suporte_${i}`] = comSuporte(texto);
+  CENARIOS[`suporte_${i}_sem_spo2`] = comSuporte(texto, { spo2: null });
+});
+["extubado 27/12 em cateter, reintubado", "VNI, re-IOT", "cateter 2 L/min, saiu da VM", "Cateter 2 L/min, IOT prévia"].forEach((texto, i) => {
+  CENARIOS[`suporte_historia_${i}`] = comSuporte(texto);
+});
+CENARIOS.suporte_so_peep = comSuporte("PEEP 8 FiO2 40%");
+CENARIOS.dessaturacao_em_ar_ambiente = comSuporte("Ar ambiente", { spo2: "90" });
+const TEXTOS = CASOS.concat(process.argv[3] ? JSON.parse(require("fs").readFileSync(process.argv[3], "utf8")) : []);
+
 const SEM_CHROMIUM = 77;  // código de saída só para o navegador que não abre; test_pagina.py pula o teste com ele
 
 (async () => {
@@ -160,9 +175,10 @@ const SEM_CHROMIUM = 77;  // código de saída só para o navegador que não abr
   const page = await browser.newPage();
   await page.route(/^https?:/, (r) => r.abort());  // sem rede: fontes e pdf.js não carregam, e não precisam
   await page.goto("file://" + path.resolve(process.argv[2]), { waitUntil: "domcontentloaded" });
-  const out = await page.evaluate((cenarios) => {
+  const out = await page.evaluate(([cenarios, textos]) => {
     const X = window.__extracao;
-    const saida = { limiares: X.LIMIARES, canon: X.CANON };
+    const saida = { limiares: X.LIMIARES, canon: X.CANON, historia: X.SUP_HISTORIA.source,
+      suporte: textos.map((t) => [X.supEhVM(t), X.supLinhaPropria(t)]) };
     for (const [nome, [paginas, janela]] of Object.entries(cenarios)) {
       X.S.pages = paginas.map((p, i) => Object.assign({ id: i + 1 }, p));
       document.querySelector(`input[name="jan"][value="${janela}"]`).checked = true;
@@ -170,7 +186,7 @@ const SEM_CHROMIUM = 77;  // código de saída só para o navegador que não abr
       saida[nome] = { beds: R.beds.map((b) => ({ titulo: b.titulo, texto: b.texto, pend: b.pend, flags: b.flags })), json: X.jsonOrdenado(X.plantaoJSON(R)) };
     }
     return saida;
-  }, CENARIOS);
+  }, [CENARIOS, TEXTOS]);
   console.log(JSON.stringify(out));
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
