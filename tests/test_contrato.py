@@ -12,7 +12,9 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "gerador"))
 import contrato as C  # noqa: E402
+import evolucao_anterior as EA  # noqa: E402
 import motor  # noqa: E402
+import validar as V  # noqa: E402
 
 try:
     from jsonschema import Draft202012Validator
@@ -21,6 +23,11 @@ except ImportError:
 
 EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
 GUIA = RAIZ / "gerador" / "schema-plantao.md"
+GOLDEN = RAIZ / "tests" / "golden" / "evolucao-exemplo.txt"
+ANTERIOR = RAIZ / "tests" / "fixtures" / "evolucao-anterior-ficticia.txt"
+# os blocos que o plantão copia da evolução anterior
+FIXOS = ("internacao", "problemas", "historia", "antecedentes", "muc", "alergia", "peso_kg", "altura_cm",
+         "dispositivos", "uso", "exames_complementares")
 
 # todas as formas da seção "Contrato" do plano: cada campo novo, com as variações
 BLOCOS = {
@@ -138,6 +145,46 @@ class Estrutura(unittest.TestCase):
                       {"meta": {"contrato": 2}, "leitos": ["x", None]}):
             with self.subTest(dados):
                 self.assertTrue(C.validar_estrutura(dados))
+
+
+def com_os_blocos_de(lido):
+    """O exemplo com os blocos fixos lidos no lugar dos dele: o que o leitor não trouxe fica de fora."""
+    def mudar(leito, _):
+        for campo in FIXOS:
+            leito.pop(campo, None)
+        leito.update({campo: copy.deepcopy(lido[campo]) for campo in FIXOS if campo in lido})
+        leito["fontes"]["blocos_fixos"] = {"documento": lido["documento"], "data": lido["data"]}
+    return com(mudar)
+
+
+class LeitorNoContrato(unittest.TestCase):
+    """O que evolucao_anterior.ler devolve entra no JSON do plantão como está."""
+    maxDiff = None
+
+    def test_blocos_lidos_passam_na_validacao(self):
+        for arquivo in (GOLDEN, ANTERIOR):
+            leitos, _ = EA.ler(EA.linhas_do_arquivo(arquivo))
+            with self.subTest(arquivo.name):
+                self.assertEqual(leitos["99"]["uso_nao_lido"], [])
+                self.assertEqual(V.validar(com_os_blocos_de(leitos["99"])), ([], []))
+
+    def test_item_do_uso_que_o_leitor_nao_leu_e_o_unico_que_o_validador_cobra(self):
+        """O leito 07 traz "TNE: 40 ml/h": o leitor avisa e não decide; o plantão só gera com o item escrito."""
+        leitos, avisos = EA.ler(EA.linhas_do_arquivo(ANTERIOR))
+        lido = leitos["07"]
+        self.assertEqual(lido["uso_nao_lido"], ["TNE: 40 ml/h"])
+        self.assertTrue(any("TNE: 40 ml/h" in a for a in avisos), avisos)
+        erros, _ = V.validar(com_os_blocos_de(lido))
+        self.assertEqual(len(erros), 1, erros)
+        self.assertIn("L99: falta `uso.tne`", erros[0])
+        lido["uso"]["tne"] = True
+        self.assertEqual(V.validar(com_os_blocos_de(lido))[0], [])
+
+    def test_blocos_lidos_do_golden_reescrevem_o_golden(self):
+        leitos, avisos = EA.ler(EA.linhas_do_arquivo(GOLDEN))
+        self.assertEqual(avisos, [])
+        preparado, _ = motor.preparar(com_os_blocos_de(leitos["99"]))
+        self.assertEqual(motor.build(preparado)[0].splitlines(), GOLDEN.read_text(encoding="utf-8").splitlines())
 
 
 class PalavrasDoEsquema(unittest.TestCase):
