@@ -51,14 +51,17 @@
 | 25/12/2026 | Motor em `gerador/motor/` (estava em `skills/sasi-ingest-export/scripts/`); `build_passagem.py` virou `evolucao.py`. |
 | 25/12/2026 | Skills em `skills/<nome>/`, com link em `.claude/skills/<nome>` para o Claude Code carregar. São oito, com os mesmos nomes. |
 | 25/12/2026 | Uma regra, um arquivo: texto no `docs/BRIEFING.md`, Word e ficha-cola no `docs/formato-entrega.md`, campos no `gerador/schema-plantao.md`, datas aqui. `tests/test_fonte_unica.py` confere. |
+| 25/12/2026 | Teste de referência com o dado real dele, lido de pasta fora do repositório, que é público. Os exemplos fictícios ficam só para o CI. |
+| 25/12/2026 | Linha de peso, de alergias ou do Uso que a evolução anterior escreve em outra forma sai como na anterior enquanto o valor for o mesmo; a forma do `docs/BRIEFING.md` é a do paciente novo e a de quando o valor muda. Vem da evolução real de 20/12/2026, editada por ele, que é a referência do formato. |
 
 ## Forma da evolução: o que o plano de 25/12/2026 fechou
 
 A especificação dele deixava estes pontos sem regra. A forma completa está no `docs/BRIEFING.md`; o plano, em
 `docs/superpowers/plans/2026-12-25-skills-clinicas.md` (seção 3).
 
-- **Uso**: um item por linha, drogas unidas por ` + `. Antibióticos com o mesmo início dividem o parêntese; com inícios
-  diferentes, cada um leva o seu. Prévios unidos por ` // `; curso de um dia, `Apenas`. Hemocomponentes por último.
+- **Uso**, na forma do paciente novo: um item por linha, drogas unidas por ` + `. Antibióticos com o mesmo início dividem
+  o parêntese; com inícios diferentes, cada um leva o seu. Prévios unidos por ` // `; curso de um dia, `Apenas`.
+  Hemocomponentes por último.
 - **Dispositivos**: sem sítio, só a data; o retirado fica com o período; a troca vai no fim da linha.
 - **Subitem `=>`**: três espaços no texto, recuo de parágrafo no Word.
 - **Peso**: no lugar em que a evolução anterior o traz (`ordem_antecedentes`); sem anterior, depois dos antecedentes e
@@ -76,12 +79,9 @@ O código faz hoje o que está escrito; cada ponto muda se ele disser.
 1. Cateter e máscara de O2 ficam entre parênteses no SpO2; só alto fluxo, VM, VNI, BiPAP e CPAP vão para `Sup O2:`.
 2. O colchete `[KDIGO n pelo débito]` fica na linha do débito urinário.
 3. Droga por kg em bomba, sem peso, sai com a vazão em ml/h.
-4. Rótulo `Alergias:` fixo e itens do Uso um por linha.
-5. Fechado por ele em 25/12/2026: teste de referência com o dado real dele, lido de pasta fora do repositório, que é
-   público. Os exemplos fictícios ficam só para o CI.
-6. Página `extracao-web`: alinhada ao bloco do motor, sem ler os blocos fixos (quem preenche é o
+4. Página `extracao-web`: alinhada ao bloco do motor, sem ler os blocos fixos (quem preenche é o
    `gerador/evolucao_anterior.py`).
-7. Formatação visual do Word: rodada seguinte.
+5. Formatação visual do Word: rodada seguinte.
 
 ## Correções feitas ao montar este repositório (11/10/2026)
 

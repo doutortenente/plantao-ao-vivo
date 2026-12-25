@@ -134,7 +134,7 @@ página extracao-web). Depois: documento = `docs/BRIEFING.md` em todas as linhas
 "historia": ["HMA: ..."],            // obrigatório ([] quando a fonte não traz). Linhas com o rótulo da fonte.
 "antecedentes": ["AP: HAS."],        // idem
 "muc": ["MUC: Losartana 50 mg 12/12 h."],   // idem
-"alergia": "Dipirona",               // já existia: fonte única; a evolução escreve "Alergias: <valor>"
+"alergia": "Dipirona",               // já existia: fonte única; a evolução escreve "Alergias: <valor>" (paciente novo)
 "dispositivos": [                    // obrigatório. Os cinco de base, nesta ordem, e depois os do paciente
   {"nome": "IOT"},                                                   // sem datas = ausente
   {"nome": "CVC", "sitio": "VJID", "inicio": "01/01/26"},            // inicio sem fim = presente
@@ -293,8 +293,8 @@ Plano terapêutico e Condutas:
 
 Decisões de forma que a página deixa em aberto e este plano fecha:
 
-- Itens do Uso: um por linha; mais de uma droga no item: ` + `. Antibióticos com o mesmo início dividem o
-  parêntese; com inícios diferentes, cada um leva o seu, unidos por ` + `. Prévios: `   => Prévios: <antibiótico>
+- Itens do Uso, no paciente novo: um por linha; mais de uma droga no item: ` + `. Antibióticos com o mesmo início
+  dividem o parêntese; com inícios diferentes, cada um leva o seu, unidos por ` + `. Prévios: `   => Prévios: <antibiótico>
   (<dd/mm/aa> a <dd/mm/aa>)`, cursos unidos por ` // `; início igual ao fim: `(<dd/mm/aa> Apenas)`.
   Hemocomponentes: última linha, itens unidos por ` + `.
 - Dispositivo presente sem sítio: `<nome> - Sim (<dd/mm/aa>)`. Retirado com sítio:
@@ -310,7 +310,8 @@ Decisões de forma que a página deixa em aberto e este plano fecha:
 - Infusões sem dose calculável: droga por kg sem peso sai com a série da vazão em ml/h; sem vazão, `-- <droga>: sem
   vazão na folha`. Os avisos de hoje continuam.
 - Eventos sem fonte: só o título, como hoje. Com fonte e sem evento: uma frase curta, escrita por quem monta o JSON.
-- Linha `Alergias:` sempre com este rótulo.
+- As formas de peso, `Alergias:` e Uso acima são a do paciente novo e a de quando o valor muda. Linha que a evolução
+  anterior escreve em outra forma sai como na anterior enquanto o valor for o mesmo (evolução real de 20/12/2026).
 - Plano: item com uma ordem fica na linha do sistema; com duas ou mais, uma por linha, `- <ação>;` (A16).
   Profilaxias ficam numa linha só.
 
@@ -530,7 +531,9 @@ cada um. O frontmatter da skill do sasi mantém o texto "SÓ com pedido explíci
 1. Cateter e máscara de O2 continuam entre parênteses no SpO2; a página só tira dali o alto fluxo.
 2. O colchete `[KDIGO n pelo débito]` continua na linha do débito urinário.
 3. Droga por kg em bomba sem peso sai com a vazão em ml/h.
-4. Rótulo `Alergias:` fixo; itens do Uso um por linha.
+4. Fechado em 25/12/2026 pela evolução real de 20/12/2026, editada por ele: linha de peso, de alergias ou do Uso em
+   outra forma sai como na anterior enquanto o valor for o mesmo; a forma da seção 3 é a do paciente novo e a de quando
+   o valor muda.
 5. Fechado por ele em 25/12/2026: teste de referência com o dado real dele, lido de pasta fora do repositório, que é
    público; os exemplos fictícios ficam só para o CI.
 6. Página `extracao-web`: alinhada ao bloco do motor; não lê os blocos fixos (quem preenche é o leitor da evolução

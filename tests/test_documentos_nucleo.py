@@ -82,7 +82,7 @@ def casa(padrao, linha, parte):
 
 
 def leito_com_as_variacoes():
-    """O leito do exemplo com as formas que ele não tem: retirado, troca, prévios, alto fluxo, janelas diferentes,
+    """O leito do exemplo com as formas que ele não tem: retirado, troca, conector da abertura, prévios, alto fluxo, janelas diferentes,
     linha livre do balanço, só o peso e só a altura, vitais em 24 h com o balanço parcial, dois valores de Dx e gaso sem o
     tipo com os outros seis itens."""
     plantao = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
@@ -93,6 +93,7 @@ def leito_com_as_variacoes():
         {"nome": "Cateter arterial", "sitio": "radial E", "inicio": "01/01/26"},
         {"nome": "SVD", "inicio": "28/12", "fim": "30/12/25"},
         {"nome": "SNE", "inicio": "30/12/25", "troca": {"nome": "SNG", "data": "01/01/26"}},
+        {"nome": "IOT", "inicio": "28/12", "fim": "30/12/25", "troca": {"nome": "TQT", "data": "30/12/25"}},
         "Outros - AVP em MSE (20G)"]
     leito["uso"] = {
         "dva": [], "sedacao": ["Midazolam", "Fentanil"], "npt": False, "tne": True,
@@ -115,7 +116,7 @@ def leito_com_as_variacoes():
                         "cabeceira 30º."]
     sem_peso = copy.deepcopy(leito)
     sem_peso.pop("peso_kg")
-    sem_peso.update(altura_cm=172, vitais={}, uso={**leito["uso"], "antibioticos": [], "sedacao": [],
+    sem_peso.update(internacao="internação UTI devido quadro de", altura_cm=172, vitais={}, uso={**leito["uso"], "antibioticos": [], "sedacao": [],
                                     "hemocomponentes": [{"item": "02CH", "data": "31/12/25"}]},
                     laboratorio=["Outros: TTPA 30 => 45 s"],
                     infusoes_continuas=[{"droga": "Noradrenalina", "ampolas": 4, "diluente_ml": 234, "ml_h": [3, 2]}])
@@ -159,6 +160,43 @@ class Briefing(unittest.TestCase):
                 for p in padroes:
                     self.assertTrue(any(re.fullmatch(expressao(p), linha) for linha in linhas),
                                     f"linha-padrão que o motor não escreve no exemplo nem nas variações: \"{p}\"")
+
+    def test_linha_da_evolucao_anterior_em_outra_forma(self):
+        """O que o leitor e o motor fazem com a linha da anterior, e a regra escrita uma vez no BRIEFING."""
+        def blocos(*linhas, **muda):
+            lidos, _ = evolucao_anterior.ler(["99 - PACIENTE FICTÍCIO DE EXEMPLO", "EVOLUÇÃO DIURNA UTI 2 01/01/26", "",
+                                              *linhas])
+            leito = evolucao_anterior.para_o_contrato(lidos["99"])
+            leito["uso"].update(muda.pop("uso", {}))
+            leito.update(muda)
+            return motor.fixos.antecedentes(leito) + motor.fixos.dispositivos(leito) + motor.fixos.uso(leito, "02/01/2026")
+        for linhas in (("ALERGIAS: Nega.",), ("Peso aprox.: 70kg.",),
+                       ("Uso:", "Drogas Vasoativas: Não || Sedação: Não"),
+                       ("Uso:", "Antibióticos: Ceftriaxona (28/12/25 a 30/12/25) // Tazocin (30/12/25 a 31/12/25)"),
+                       ("Dispositivos:", "SVD - Não (28/12/25-30/12/25)"), ("Dispositivos:", "SVD - Não (28/12/25 a ?)"),
+                       ("Dispositivos:", "IOT - Não (28/12 a 30/12/25) => nova IOT (30/12 a 31/12/25)")):
+            with self.subTest(linhas[-1]):
+                self.assertEqual(blocos(*linhas), [linhas[-1]])
+        self.assertEqual(blocos("ALERGIAS: Nega.", alergia="Dipirona"), ["Alergias: Dipirona"])
+        self.assertEqual(blocos("Uso:", "Drogas Vasoativas: Não || Sedação: Não", uso={"dva": ["Noradrenalina"]}),
+                         ["Drogas Vasoativas: Noradrenalina", "Sedação: Não."])
+        self.assertEqual(blocos("Uso:", "Antibióticos: Sim - Tazocin (30/12/25 - Atual)"),
+                         ["Antibióticos: Sim - Tazocin (D3, I: 30/12/25 - Atual)"])
+
+        texto = " ".join(BRIEFING.split())
+        partes = secao(BRIEFING, "As doze partes")
+        self.assertEqual(texto.count("sai como na anterior enquanto o valor for o mesmo"), 1)
+        self.assertIn("são a forma do paciente novo e a de quando o valor muda: linha de peso, de alergias ou do Uso que a "
+                      "evolução anterior escreve em outra forma sai como na anterior", " ".join(partes.split("### 1.")[0].split()))
+        for antiga in ("sai sempre com este rótulo", "Um item por linha, só nome e datas"):
+            self.assertNotIn(antiga, texto)
+        for titulo, regra in (
+                ("4. Dispositivos", "com o período; fim desconhecido, `?`. Período com hífen e troca por dispositivo que "
+                                    "também já saiu ficam como na evolução anterior."),
+                ("5. Uso", "a linha do antibiótico em uso sai sempre na forma acima, com o D do dia."),
+                ("5. Uso", "Só cursos encerrados: `Antibióticos: Não.` e, embaixo, os Prévios.")):
+            with self.subTest(regra):
+                self.assertIn(regra, " ".join(secao(partes, titulo, "###").split()))
 
     def test_peso_e_altura_tem_linha_padrao_propria(self):
         """Na parte 3, "<rótulo dos antecedentes>: <texto>" casa com qualquer linha: só vale o do rótulo."""
@@ -359,8 +397,8 @@ class DocumentosDoNucleo(unittest.TestCase):
         """Ordem dele de 25/12/2026, na decisão e no plano."""
         plano = (RAIZ / "docs" / "superpowers" / "plans" / "2026-12-25-skills-clinicas.md").read_text(encoding="utf-8")
         decisoes = (RAIZ / "docs" / "DECISOES.md").read_text(encoding="utf-8")
-        for onde, texto in (("DECISOES, ponto 5", re.search(r"^5\. .*?(?=^6\. )", secao(
-                                decisoes, "Em aberto (esperam a palavra dele)", "###"), re.M | re.S).group()),
+        for onde, texto in (("DECISOES, tabela", "\n".join(re.findall(
+                                r"^\| 25/12/2026 \| (.*teste de referência.*) \|$", decisoes, re.M | re.I))),
                             ("plano, restrições", secao(plano, "Restrições globais")),
                             ("plano, seção 6", secao(plano, "6. Pontos em aberto (vão para a descrição do pedido)"))):
             with self.subTest(onde):
@@ -368,6 +406,41 @@ class DocumentosDoNucleo(unittest.TestCase):
                 self.assertRegex(texto, r"(?i)teste de referência com o dado real dele, lido de pasta fora do repositório")
                 self.assertRegex(texto, r"exemplos fictícios[^.;]* só para o CI")
                 self.assertNotRegex(texto, r"(?i)dados? de teste fictício|testes com dado fictício")
+
+    def test_forma_da_evolucao_anterior_fechada_na_decisao_e_no_plano(self):
+        """Peso, alergias e Uso em outra forma: decidido pela evolução real de 20/12/2026."""
+        plano = (RAIZ / "docs" / "superpowers" / "plans" / "2026-12-25-skills-clinicas.md").read_text(encoding="utf-8")
+        decisoes = (RAIZ / "docs" / "DECISOES.md").read_text(encoding="utf-8")
+        abertos = secao(decisoes, "Em aberto (esperam a palavra dele)", "###")
+        self.assertTrue(abertos)
+        for fechado in ("Fechado", "Alergias:", "itens do Uso"):
+            self.assertNotIn(fechado, abertos)
+        forma = secao(plano, "3. Texto de referência")
+        for antiga in ("sempre com este rótulo", "Itens do Uso: um por linha"):
+            self.assertNotIn(antiga, forma)
+        ponto = re.search(r"^4\. .*?(?=^5\. )", secao(plano, "6. Pontos em aberto (vão para a descrição do pedido)"),
+                          re.M | re.S).group()
+        self.assertIn("Fechado", ponto)
+        linha = "\n".join(re.findall(r"^\| 25/12/2026 \| (.*enquanto o valor for o mesmo.*) \|$", decisoes, re.M))
+        for onde, texto in (("DECISOES", linha), ("plano, seção 3", forma), ("plano, ponto 4", ponto)):
+            with self.subTest(onde):
+                texto = " ".join(texto.split())
+                self.assertIn("enquanto o valor for o mesmo", texto)
+                self.assertIn("evolução real de 20/12", texto)
+
+    def test_auditoria_do_sasi_aponta_o_limiar_do_script(self):
+        """Plaquetas sem unidade e faixa de FiO2 moram em gerador/motor/conversoes.py."""
+        from conversoes import converter
+        self.assertTrue(converter({"plaq": 5000})["plaq_unit_ambiguous"])
+        self.assertEqual(converter({"po2": 80, "fio2": 10, "gaso": "arterial"})["requires_review"], ["fio2"])
+        texto = (RAIZ / "skills" / "sasi-ingest-export" / "references" / "03-clinical-sanity-checks.md").read_text(
+            encoding="utf-8")
+        for rotulo, campo in (("Plaquetas sem unidade", "plaq_unit_ambiguous"), ("FiO2", "requires_review")):
+            with self.subTest(rotulo):
+                (linha,) = re.findall(rf"^\| {rotulo} \|.*$", texto, re.M)
+                self.assertIn("`gerador/motor/conversoes.py`", linha)
+                self.assertIn(f"`{campo}`", linha)
+                self.assertNotRegex(linha.replace("FiO2", ""), r"\d")
 
     def test_plano_do_n8n_testa_com_o_dado_real(self):
         texto = " ".join((RAIZ / "docs" / "PLANO-N8N.md").read_text(encoding="utf-8").split())

@@ -31,7 +31,9 @@ frase fica em minúsculas. O `=>` vale só nos usos da tabela; na prosa, as idei
 ## As doze partes
 
 Todo leito tem as doze, nesta ordem. Linha sem fonte fica de fora; valor ilegível sai `?`. As partes 2 a 6 são os blocos
-fixos: vêm da evolução anterior.
+fixos: vêm da evolução anterior. As linhas-padrão delas são a forma do paciente novo e a de quando o valor muda: linha de
+peso, de alergias ou do Uso que a evolução anterior escreve em outra forma sai como na anterior enquanto o valor for o
+mesmo.
 
 ### 1. Linha do paciente e título
 
@@ -44,12 +46,14 @@ EVOLUÇÃO <DIURNA|NOTURNA> UTI <n> <dd/mm/aa>
 
 ```text
 Paciente de <idade> anos, em <N>º dia de <internação em UTI> por quadro de:
+Paciente de <idade> anos, em <N>º dia de <internação UTI devido quadro de>:
 <n>. <problema>
    => <subitem>
 ```
 
 - Dia da admissão = 1º dia. O motor conta.
-- Outra internação muda a frase: "re-internação em UTI", "internação em unidade semi-intensiva".
+- Outra internação muda a frase: "re-internação em UTI", "internação em unidade semi-intensiva". Frase e conector da
+  evolução anterior ficam (segunda forma); o dia é o de hoje.
 
 ### 3. História, antecedentes, peso, medicações e alergias
 
@@ -68,7 +72,6 @@ Alergias: <Nega | agentes>
 - A ordem dos blocos é a da evolução anterior (campo `ordem_antecedentes`, que o leitor devolve). Sem anterior, a de
   cima; bloco que a anterior não tinha entra depois do que vem antes dele na ordem de cima.
 - Peso e altura aparecem uma vez na evolução: aqui. Quando só um tem fonte, a linha traz só ele.
-- `Alergias:` sai sempre com este rótulo.
 
 ### 4. Dispositivos
 
@@ -80,13 +83,16 @@ Dispositivos:
 <dispositivo> - Não (<sítio> - <dd/mm> a <dd/mm/aa>)
 <dispositivo> - Não (<dd/mm> a <dd/mm/aa>)
 <dispositivo> - Sim (<dd/mm/aa>) => <novo dispositivo> (<dd/mm/aa>)
+<dispositivo> - Não (<dd/mm> a <dd/mm/aa>) => <novo dispositivo> (<dd/mm/aa>)
 Outros - <dispositivo> em <sítio> (<calibre>)
 ```
 
 - Um por linha. Os cinco de base vão sempre, nesta ordem: IOT, CVC, Cateter arterial, SVD e a sonda (SNE, SNG ou
   SNE/SNG). Depois, os do paciente: PowerPICC, TQT, marca-passo, drenos, acesso periférico.
-- As formas, na ordem do bloco: ausente, presente com e sem sítio, retirado com e sem sítio, troca, linha livre.
-- O retirado continua na lista, com o período.
+- As formas, na ordem do bloco: ausente, presente com e sem sítio, retirado com e sem sítio, troca sem e com o
+  período do que saiu, linha livre.
+- O retirado continua na lista, com o período; fim desconhecido, `?`. Período com hífen e troca por dispositivo que
+  também já saiu ficam como na evolução anterior.
 
 ### 5. Uso
 
@@ -105,11 +111,12 @@ TNE: <Não|Sim>.
 Hemocomponentes: <nn>CH (<dd/mm/aa>) + ...
 ```
 
-- Um item por linha, só nome e datas. Dose, via e intervalo do antibiótico: no Plano. Dose da droga em bomba: em
-  Infusões.
+- Só nome e datas. Dose, via e intervalo do antibiótico: no Plano. Dose da droga em bomba: em Infusões.
 - Item sem uso: `Não.`, e a linha acaba.
-- Início do antibiótico = D0. O motor conta. Antibióticos do mesmo dia dividem o parêntese.
-- Prévios e Hemocomponentes: quando houve. `Apenas` é o curso de um dia.
+- Início do antibiótico = D0. O motor conta: a linha do antibiótico em uso sai sempre na forma acima, com o D do dia.
+  Antibióticos do mesmo dia dividem o parêntese.
+- Prévios e Hemocomponentes: quando houve. `Apenas` é o curso de um dia. Só cursos encerrados: `Antibióticos: Não.` e,
+  embaixo, os Prévios.
 
 ### 6. Exames complementares
 
@@ -292,7 +299,7 @@ Texto e rótulo dos blocos fixos passam iguais de um dia para o outro. Muda isto
 | 2 | o dia de internação (motor); problema novo ou resolvido |
 | 3 | sigla com grafia errada, corrigida na passagem |
 | 4 | dispositivo posto, retirado ou trocado |
-| 5 | o D do antibiótico (motor); droga iniciada ou suspensa, que passa para Prévios; hemocomponente novo |
+| 5 | o D do antibiótico (motor); droga iniciada ou suspensa; antibiótico encerrado, que passa para Prévios; hemocomponente novo |
 | 6 | exame novo, com a data |
 | 7 e 8 | tudo: folha e exames do dia |
 | 9 | o que ele altera |
