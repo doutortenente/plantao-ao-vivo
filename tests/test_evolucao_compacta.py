@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """Formato de entrega pedido em 02/11/2026 (o bloco numa linha só foi desfeito em 29/11/2026: um item por linha), sem "Ingesta hídrica",
-séries com "=>", UR e CR seriais na linha dos eletrólitos (eletrólitos sem série) e, na ficha-cola, sem aferição
-de glicemia nem escala de correção. Rodar: python3 -m unittest discover -s tests"""
+séries com "=>", bombas em Infusões, só com as doses, e, na ficha-cola, sem aferição de glicemia nem escala de correção. Rodar: python3 -m unittest discover -s tests"""
 import json
 import sys
 import tempfile
@@ -14,6 +13,11 @@ sys.path.insert(0, str(RAIZ / "gerador" / "motor"))
 import evolucao as motor  # noqa: E402
 import ficha_cola  # noqa: E402
 import gerar_docx  # noqa: E402
+
+
+def secao(r, qual):
+    """Linhas da seção pelo id ("vitais", "laboratorio"…); [] se ela não saiu."""
+    return next((linhas for i, _, linhas in r["secoes"] if i == qual), [])
 
 EXEMPLO = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
 
@@ -34,15 +38,15 @@ class BlocoCompacto(unittest.TestCase):
         self.assertNotIn("Ingesta", txt)
 
     def test_diurese_e_debito_na_mesma_linha(self):
-        linhas = motor.compactar(["PAS: 120 - 100 mmHg", "Peso: 73 kg | Altura: 156 cm",
+        linhas = motor.compactar(["PAS: 120 - 100 mmHg", "Dieta: geral VO",
                                   "Diurese: 1.200 ml", "Débito urinário: 1,37 ml/kg/h em 12 h", "BH: + 232 ml"])
-        self.assertEqual(linhas, ["PAS: 120 - 100 mmHg", "Peso: 73 kg | Altura: 156 cm",
+        self.assertEqual(linhas, ["PAS: 120 - 100 mmHg", "Dieta: geral VO",
                                   "Diurese: 1.200 ml | Débito urinário: 1,37 ml/kg/h em 12 h", "BH: + 232 ml"])
 
     def test_motor_guarda_as_linhas_separadas(self):
         r = motor.compute_leito(self.leito, self.meta)  # quem junta é o compactar, na hora de imprimir
-        self.assertGreater(len(r["secoes"][0][1]), 5)
-        self.assertFalse(any("Ingesta" in l for l in r["secoes"][0][1]))
+        self.assertGreater(len(secao(r, "vitais")), 5)
+        self.assertFalse(any("Ingesta" in l for l in secao(r, "vitais")))
 
     def test_ficha_sem_ganhos_no_balanco(self):
         r = motor.compute_leito(self.leito, self.meta)
@@ -61,13 +65,32 @@ class BlocoCompacto(unittest.TestCase):
 
     def test_bomba_com_seta_nova(self):
         r = motor.compute_leito(self.leito, self.meta)
-        nora = [l for l in r["secoes"][0][1] if l.startswith("Noradrenalina")]
+        nora = [l for l in secao(r, "vitais") if l.startswith("-- Noradrenalina")]
         self.assertTrue(nora and "=>" in nora[0] and "->" not in nora[0], nora)
+
+    def test_bloco_sem_peso(self):  # o peso mora nos antecedentes
+        r = motor.compute_leito(self.leito, self.meta)
+        self.assertFalse(any("Peso" in l or "Altura" in l for l in secao(r, "vitais")))
+        self.assertIn("Peso: 70 kg | Altura: 172 cm", secao(r, "antecedentes"))
 
     def test_creatinina_com_as_duas_setas(self):
         import peso
         self.assertEqual(peso.creatinina(["UR: 58 => 72 mg/dl | CR: 1,3 => 1,7 mg/dl | NA: 138"]), (1.7, 1.3))
         self.assertEqual(peso.creatinina(["CR: 1,3 -> 1,7 mg/dl"]), (1.7, 1.3))  # evolução antiga
+
+
+class RotuloNoWord(unittest.TestCase):
+    def test_ate_onde_vai_o_negrito(self):
+        from docx import Document
+        for linha, rotulo in (("- Pele e mucosas:corado", "- Pele e mucosas:"), ("- Geral: corado.", "- Geral:"),
+                              ("PCR:12 mg/dl", "PCR:"),
+                              ("Gaso arterial (01/01 05:40): pH 7,31", "Gaso arterial (01/01 05:40):"),
+                              ("TC de crânio às 10:30 sem sangramento", "")):
+            with self.subTest(linha=linha):
+                p = Document().add_paragraph()
+                gerar_docx.rotulo_valor(p, linha)
+                self.assertEqual("".join(r.text for r in p.runs if r.bold), rotulo)
+                self.assertEqual(p.text, linha)
 
 
 class FichaSemGlicemia(unittest.TestCase):

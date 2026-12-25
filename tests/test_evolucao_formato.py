@@ -10,26 +10,96 @@ sys.path.insert(0, str(RAIZ / "gerador" / "motor"))
 import evolucao as M  # noqa: E402
 
 
+def secao(r, qual):
+    """Linhas da seção pelo id ("vitais", "laboratorio"…); [] se ela não saiu."""
+    return next((linhas for i, _, linhas in r["secoes"] if i == qual), [])
+
+
+def lab(*linhas):
+    """(linhas do Laboratório, avisos) como a evolução imprime."""
+    return M.laboratorio_limpo(list(linhas))
+
+
 class Gaso(unittest.TestCase):
     def test_so_os_sete_na_ordem_do_briefing(self):
         # Linha real do leito 04 em 05/12/2026: P/F e glicose do gasômetro tinham entrado.
         linha = ("Gaso (05/12 00:34): pH 7,478 / pCO2 35,5 / pO2 56,4 / HCO3 26,5 / BE 2,8 / Lactato 1,7 / "
                  "SatO2 91,1 % / pO2/FiO2 270 / Glicose 102")
-        self.assertEqual(M.lab_limpo(linha), "Gaso (05/12 00:34): pH 7,478 / pCO2 35,5 / pO2 56,4 / HCO3 26,5 / "
-                                             "BE 2,8 / SatO2 91,1 % / Lactato 1,7")
+        self.assertEqual(M.lab_limpo(linha), "Gaso venosa (05/12 00:34): pH 7,478 / pCO2 35,5 / pO2 56,4 / "
+                                             "HCO3 26,5 / BE 2,8 / SatO2 91,1 % / Lactato 1,7")
 
     def test_eletrolitos_e_hb_do_gasometro_saem(self):
         linha = "Gaso: pH 7,35 / pCO2 40 / pO2 80 / Na 126 / K 3,1 / Hb 10,6 / Hct 31 / BE-ecf -2,0 / SO2% 95 / Lac 2,1"
-        self.assertEqual(M.lab_limpo(linha), "Gaso: pH 7,35 / pCO2 40 / pO2 80 / BE -2,0 / SatO2 95 / Lactato 2,1")
+        self.assertEqual(M.lab_limpo(linha), "Gaso arterial: pH 7,35 / pCO2 40 / pO2 80 / BE -2,0 / SatO2 95 / "
+                                             "Lactato 2,1")
 
     def test_ja_limpa_nao_muda(self):
-        linha = "Gaso: pH 7,40 / pCO2 40 / pO2 90 / HCO3 24 / BE 0 / SatO2 97 % / Lactato 1,0"
+        linha = "Gaso arterial (05/12 00:34): pH 7,40 / pCO2 40 / pO2 90 / HCO3 24 / BE 0 / SatO2 97 % / Lactato 1,0"
         self.assertEqual(M.lab_limpo(linha), linha)
 
     def test_a_hora_da_coleta_nunca_sai_do_rotulo(self):  # 05/12/2026: "não tire essa porra"
-        for rotulo in ("Gaso (05/12 00:34):", "Gaso A (05/12 00:34):", "Gaso (?):", "Gaso (05/12 ?):"):
-            self.assertEqual(M.lab_limpo(f"{rotulo} pH 7,31 / Na 126 / Lac 3,1"), f"{rotulo} pH 7,31 / Lactato 3,1")
+        for rotulo, sai in (("Gaso (05/12 00:34):", "Gaso (05/12 00:34):"), ("Gaso (?):", "Gaso (?):"),
+                            ("Gaso A (05/12 00:34):", "Gaso arterial (05/12 00:34):"),
+                            ("Gaso (05/12 ?):", "Gaso (05/12 ?):")):
+            self.assertEqual(M.lab_limpo(f"{rotulo} pH 7,31 / Na 126 / Lac 3,1"), f"{sai} pH 7,31 / Lactato 3,1")
 
+    def test_coleta_fora_dos_parenteses_fica_inteira(self):
+        self.assertEqual(M.lab_limpo("Gaso arterial 05/12 00:34: pH 7,31 / Na 126"), "Gaso arterial 05/12 00:34: pH 7,31")
+
+    def test_o_tipo_do_laudo_vale(self):
+        for rotulo, tipo in (("Gaso A", "arterial"), ("GasoA", "arterial"), ("gaso arterial", "arterial"),
+                             ("Gasometria arterial", "arterial"), ("Gaso V", "venosa"), ("Gaso venosa", "venosa"),
+                             ("GASOMETRIA VENOSA", "venosa"), ("Gaso art", "arterial"), ("Gaso art.", "arterial"),
+                             ("Gaso ven", "venosa"), ("GASO VEN.", "venosa"), ("Gasometria venoso", "venosa"),
+                             ("Gaso - venosa", "venosa"), ("Gaso – arterial", "arterial"), ("Gaso — ven.", "venosa")):
+            for po2 in ("pO2 40", "pO2 90", "HCO3 20"):  # com título, o pO2 não muda o tipo
+                with self.subTest(rotulo=rotulo, po2=po2):
+                    self.assertEqual(lab(f"{rotulo} (05/12 00:34): pH 7,31 / {po2}"),
+                                     ([f"Gaso {tipo} (05/12 00:34): pH 7,31 / {po2}"], []))
+
+    def test_tipo_fora_da_forma_nao_vira_o_do_po2(self):
+        for rotulo in ("Gaso cateter venoso (05/12 00:34)", "Gaso (venosa 05/12 00:34)", "Gaso amostra V (05/12 00:34)",
+                       "Gaso central, ven. (05/12 00:34)"):
+            with self.subTest(rotulo=rotulo):
+                linhas, avisos = lab(f"{rotulo}: pH 7,31 / pO2 70")
+                self.assertEqual(linhas, [f"{rotulo}: pH 7,31 / pO2 70"])
+                self.assertEqual(len(avisos), 1)
+                self.assertIn("conferir se é arterial ou venosa", avisos[0])
+
+    def test_dois_tipos_com_barra_ficam_como_vieram(self):  # saía "Gaso arterial /V (05/12 00:34)", sem aviso
+        for rotulo, sai in (("Gaso A/V", "Gaso A/V"), ("Gaso V / A", "Gaso V / A"), ("Gaso art./ven.", "Gaso art./ven."),
+                            ("Gasometria arterial/venosa", "Gaso arterial/venosa"), ("GasoA/V", "Gaso A/V")):
+            with self.subTest(rotulo=rotulo):
+                linhas, avisos = lab(f"{rotulo} (05/12 00:34): pH 7,31 / pO2 90 / Na 126")
+                self.assertEqual(linhas, [f"{sai} (05/12 00:34): pH 7,31 / pO2 90"])
+                self.assertEqual(len(avisos), 1)
+                self.assertIn("conferir se é arterial ou venosa", avisos[0])
+
+    def test_texto_livre_sem_tipo_segue_pelo_po2(self):
+        self.assertEqual(lab("Gaso UTI 2 (05/12 00:34): pH 7,31 / pO2 70"),
+                         (["Gaso arterial UTI 2 (05/12 00:34): pH 7,31 / pO2 70"], []))
+
+    def test_sem_o_tipo_decide_o_po2(self):
+        self.assertEqual(lab("Gaso (05/12 00:34): pH 7,31 / pO2 60,1"),
+                         (["Gaso arterial (05/12 00:34): pH 7,31 / pO2 60,1"], []))
+        linhas, avisos = lab("Gaso (05/12 00:34): pH 7,31 / pO2 60")
+        self.assertEqual(linhas, ["Gaso venosa (05/12 00:34): pH 7,31 / pO2 60"])
+        self.assertEqual(len(avisos), 1)
+        self.assertIn("Gaso (05/12 00:34)", avisos[0])
+        self.assertIn("venosa", avisos[0])
+
+    def test_sem_tipo_e_sem_po2_avisa(self):
+        for itens in ("pH 7,31 / HCO3 17", "pH 7,31 / pO2 ?"):
+            with self.subTest(itens=itens):
+                linhas, avisos = lab(f"Gaso (05/12 00:34): {itens}")
+                self.assertEqual(linhas, [f"Gaso (05/12 00:34): {itens}"])
+                self.assertEqual(len(avisos), 1)
+                self.assertIn("sem o tipo", avisos[0])
+
+    def test_o_aviso_chega_ao_conferir(self):
+        r = M.compute_leito({"leito": "1", "nome": "X", "laboratorio": ["Gaso (05/12 00:34): pH 7,31 / pO2 40"]})
+        self.assertEqual(secao(r, "laboratorio"), ["Gaso venosa (05/12 00:34): pH 7,31 / pO2 40"])
+        self.assertTrue(any(a.startswith("Gaso (05/12 00:34)") for a in r["avisos"]), r["avisos"])
 
     def test_item_com_dois_pontos(self):  # revisão 20/12/2026: "pCO2: 34" sumia e o Na ficava
         self.assertEqual(M.lab_limpo("Gaso (05/12 00:34): pH 7,31 / pCO2: 34 / Na 126"),
@@ -39,8 +109,8 @@ class Gaso(unittest.TestCase):
 
     def test_rotulo_gasometria_e_maiusculo(self):  # revisão 20/12/2026: Na e K do gasômetro passavam
         self.assertEqual(M.lab_limpo("Gasometria arterial (05/12 00:34): pH 7,31 / Na 126 / K 3,1"),
-                         "Gasometria arterial (05/12 00:34): pH 7,31")
-        self.assertEqual(M.lab_limpo("GASO (05/12 00:34): pH 7,31 / Na 126"), "GASO (05/12 00:34): pH 7,31")
+                         "Gaso arterial (05/12 00:34): pH 7,31")
+        self.assertEqual(M.lab_limpo("GASO (05/12 00:34): pH 7,31 / Na 126"), "Gaso (05/12 00:34): pH 7,31")
 
 
 class Decimais(unittest.TestCase):
@@ -58,6 +128,28 @@ class Decimais(unittest.TestCase):
         self.assertEqual(M.lab_limpo(linha), linha)
 
 
+class Linhas(unittest.TestCase):
+    def test_eletrolitos_na_linha_de_baixo(self):
+        self.assertEqual(lab("UR: 58 => 72 mg/dl | CR: 1,3 => 1,7 mg/dl | NA: 138 | K: 4,8 | MG: 1,9 | CAI: 1,12")[0],
+                         ["UR: 58 => 72 mg/dl | CR: 1,3 => 1,7 mg/dl", "NA: 138 | K: 4,8 | MG: 1,9 | CAI: 1,12"])
+
+    def test_linha_que_ja_vem_separada_nao_muda(self):
+        linhas = ["HB: 9 g/dl | HT: 28 %", "UR: 58 mg/dl | CR: 1,3 mg/dl", "NA: 138 | K: 4,8"]
+        self.assertEqual(lab(*linhas), (linhas, []))
+
+    def test_leuco_com_o_percentual_colado(self):
+        self.assertEqual(lab("LEUCO: 16.200 => 18.400 /mm3 (seg 82 % / bast 6 %)")[0],
+                         ["LEUCO: 16.200 => 18.400 /mm3 (seg 82% / bast 6%)"])
+
+    def test_de_novo_da_o_mesmo_texto(self):
+        cru = ["HT: 33 => 32 %", "LEUCO: 9.000 /mm3 (seg 82 % / bast 6 %)", "UR: 58 | CR: 1,30 mg/dl | K: 4,0",
+               "Gaso (01/01 05:40): pH 7,31 / pO2 78", "Gaso V (01/01 06:00): pH 7,30 / pO2 38",
+               "Gaso (01/01 07:00): pH 7,30 / pO2 38", "Gaso (01/01 08:00): pH 7,30"]
+        uma = lab(*cru)[0]
+        self.assertEqual(lab(*uma)[0], uma)
+        self.assertEqual(len(uma), 8)
+
+
 class Exame(unittest.TestCase):
     def test_espacos_barras_e_ponto(self):
         self.assertEqual(M.exame_limpo("- ACV:  RCR em 2T,\tBCNF sem sopros//Perfusão periférica preservada"),
@@ -72,6 +164,10 @@ class Plano(unittest.TestCase):
     def test_duas_ordens_na_linha_do_tema_viram_topicos(self):
         self.assertEqual(M.conduta_limpa(["2. Neuropsíquico: medidas para delirium; estímulo à sedestação."]),
                          ["2. Neuropsíquico:", "- Medidas para delirium;", "- Estímulo à sedestação."])
+
+    def test_ponto_e_virgula_entre_parenteses_no_tema(self):
+        self.assertEqual(M.conduta_limpa(["3. Resp (VM; PSV): desmamar; gasometria."]),
+                         ["3. Resp (VM; PSV):", "- Desmamar;", "- Gasometria."])
 
     def test_uma_ordem_fica_na_linha(self):
         self.assertEqual(M.conduta_limpa(["3. Infeccioso: mantido Rocefin (D10; I: 25/11)."]),
@@ -91,26 +187,72 @@ class Plano(unittest.TestCase):
         self.assertEqual(M.conduta_limpa(linhas), linhas)
 
 
+class Subitem(unittest.TestCase):
+    """"=>" é subitem da linha de cima: sem número e com três espaços."""
+
+    def test_no_plano(self):
+        self.assertEqual(M.conduta_limpa(["1. Infeccioso:", "- Colher hemoculturas;", "=> Se febre: trocar ATB; TC.",
+                                          "2. Renal: diurese."]),
+                         ["1. Infeccioso:", "- Colher hemoculturas;", "   => Se febre: trocar ATB; TC.",
+                          "2. Renal: diurese."])
+
+    def test_no_meio_do_item_do_plano(self):  # a contingência escrita depois de ";" saía como ordem, "- => se b"
+        for linha, sai in (
+                ("2. Infecto: a; => se b: c; d.", ["2. Infecto:", "- A;", "   => se b: c;", "- D."]),
+                ("2. Infecto: a; d; => se b: c.", ["2. Infecto:", "- A;", "- D;", "   => se b: c."]),
+                ("- a; => se b: c; d.", ["- A;", "   => se b: c;", "- D."]),
+                ("- a; => se b (c; d);", ["- A;", "   => se b (c; d);"])):
+            with self.subTest(linha=linha):
+                self.assertEqual(M.conduta_limpa([linha]), sai)
+                self.assertEqual(M.conduta_limpa(sai), sai)
+
+    def test_uma_ordem_com_contingencia_fica_na_linha_do_tema(self):
+        sai = ["2. Infecto: colher culturas;", "   => se febre: trocar ATB."]
+        self.assertEqual(M.conduta_limpa(["2. Infecto: colher culturas; => se febre: trocar ATB."]), sai)
+        self.assertEqual(M.conduta_limpa(sai), sai)
+
+    def test_item_sem_tema_nao_parte_na_contingencia(self):  # "se febre:" virava o tema do item
+        l = "2. Colher culturas; => se febre: trocar ATB; TC."
+        self.assertEqual(M.conduta_limpa([l]), [l])
+
+    def test_linha_vazia_nao_ganha_numero(self):
+        r = M.compute_leito({"leito": "1", "nome": "X", "impressao": "Sepse.\n\nHAS.\n"})
+        self.assertEqual(secao(r, "impressao"), ["1. Sepse.", "2. HAS."])
+
+    def test_na_impressao(self):
+        r = M.compute_leito({"leito": "1", "nome": "X", "impressao": ["Sepse: em melhora.", "=> PCR 200 => 90", "HAS."]})
+        self.assertEqual(secao(r, "impressao"), ["1. Sepse: em melhora.", "   => PCR 200 => 90", "2. HAS."])
+
+
 class Bloco(unittest.TestCase):
     LEITO = {"leito": "04", "nome": "TESTE", "vitais": {"SpO2": [98, 90], "Dx": [174, 80]},
              "laboratorio": ["HB: 14,60 => 15,50 g/dl"], "impressao": ["SARA."], "conduta": ["1. Resp: CNAF."]}
 
     def test_vni_em_linha_propria(self):
         r = M.compute_leito(dict(self.LEITO, sup_o2="CNAF FiO2 40 % · VNI às 11 e 17 h"), {"janela": "24 h"})
-        bloco = r["secoes"][0][1]
+        bloco = secao(r, "vitais")
         self.assertIn("Sup O2: CNAF FiO2 40 % · VNI às 11 e 17 h", bloco)
         self.assertFalse(any(l.startswith("SpO2") and "(" in l for l in bloco))
 
+    def test_alto_fluxo_em_linha_propria(self):
+        for sup in ("CNAF 50 L/min FiO2 40%", "cateter nasal de alto fluxo 40 L/min, FiO2 35%", "HFNC 30 L/min",
+                    "Alto-fluxo 40 L/min FiO2 40%"):
+            for vitais in (self.LEITO["vitais"], {"SpO2": [98, 90]}):  # com e sem Dx
+                with self.subTest(sup=sup):
+                    bloco = secao(M.compute_leito(dict(self.LEITO, vitais=vitais, sup_o2=sup)), "vitais")
+                    self.assertEqual((bloco[0], bloco[-1]), ("SpO2: 98 - 90 % [1x < 92]", f"Sup O2: {sup}"))
+
     def test_cateter_continua_entre_parenteses(self):
         r = M.compute_leito(dict(self.LEITO, sup_o2="cateter O2 2 l/min"), {"janela": "24 h"})
-        self.assertTrue(any(l.startswith("SpO2") and "(cateter O2 2 l/min)" in l for l in r["secoes"][0][1]))
+        self.assertTrue(any(l.startswith("SpO2") and "(cateter O2 2 l/min)" in l for l in secao(r, "vitais")))
 
-    def test_seis_secoes_mesmo_sem_eventos(self):
+    def test_eventos_sem_fonte_sai_so_o_titulo(self):
         r = M.compute_leito(dict(self.LEITO, exame_fisico=["- Geral: corado."]), {"janela": "24 h"})
-        titulos = [t for t, _ in r["secoes"]]
+        titulos = [t for _, t, _ in r["secoes"]]
         self.assertEqual(titulos[1:], ["Laboratório:", "Exame físico:", "Evolução / Eventos 24 h:",
                                        "Impressão / Problemas ativos:", "Plano terapêutico e Condutas:"])
-        self.assertEqual(dict(r["secoes"])["Evolução / Eventos 24 h:"], [])
+        self.assertEqual(secao(r, "evolucao"), [])
+        self.assertIn("\n\nEvolução / Eventos 24 h:\n\nImpressão", M.render_leito(self.LEITO)[0])
 
 
 if __name__ == "__main__":

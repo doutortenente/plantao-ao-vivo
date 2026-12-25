@@ -11,6 +11,15 @@ import evolucao as m  # noqa: E402
 SLOTS = m.SLOTS
 
 
+def secao(r, qual):
+    """Linhas da seção pelo id ("vitais", "laboratorio"…); [] se ela não saiu."""
+    return next((linhas for i, _, linhas in r["secoes"] if i == qual), [])
+
+
+def titulo(r):
+    return next(t for i, t, _ in r["secoes"] if i == "vitais")
+
+
 def leito(horas, **extra):
     serie = {h: 100 + i for i, h in enumerate(horas)}
     return dict({"leito": "10", "nome": "X", "vitais": {"PAS": serie, "PAM": serie, "FC": serie}}, **extra)
@@ -20,12 +29,12 @@ class Janela(unittest.TestCase):
     def test_24h_completa(self):
         r = m.compute_leito(leito(SLOTS), {"janela": "24 h"})
         self.assertEqual(r["janela"], "24 h")
-        self.assertEqual(r["secoes"][0][0], "Sinais vitais + balanço 24 h:")
+        self.assertEqual(titulo(r), "Sinais vitais + balanço 24 h:")
         self.assertFalse(any("janela" in a for a in r["avisos"]))
 
     def test_so_noite_caso_11_10(self):
         r = m.compute_leito(leito(SLOTS[6:]), {"janela": "24 h"})
-        self.assertEqual(r["secoes"][0][0], "Sinais vitais + balanço 19 - 05 h:")
+        self.assertEqual(titulo(r), "Sinais vitais + balanço 19 - 05 h:")
         self.assertTrue(any(a.startswith("ALERTA: janela pedida é 24 h") and "faltou o diurno" in a
                             for a in r["avisos"]))
 
@@ -56,7 +65,7 @@ class Janela(unittest.TestCase):
 
     def test_hora_com_duas_leituras_e_ilegivel(self):
         r = m.compute_leito({"leito": "1", "nome": "X", "vitais": {"PAS": {"07": [140, 132], "09": "?", "19": 90}}}, {})
-        self.assertIn("PAS: 140 - 90 mmHg", r["secoes"][0][1])
+        self.assertIn("PAS: 140 - 90 mmHg", secao(r, "vitais"))
         self.assertTrue(any("(09 h)" in a for a in r["avisos"]))
 
     def test_balanco_por_hora_soma_igual(self):
@@ -117,17 +126,17 @@ class JanelaReal(unittest.TestCase):
         r = m.compute_leito(l, {"data": "28/11/2026", "janela": "24 h"})
         self.assertEqual(r["janela"], "07 - 21 h")
         self.assertEqual(r["janela_balanco"], "07 - 19 h")
-        self.assertIn("Débito urinário: 1,00 ml/kg/h em 12 h", r["secoes"][0][1])  # 600 ml / 12 h / 50 kg
+        self.assertIn("Débito urinário: 1,00 ml/kg/h em 12 h", secao(r, "vitais"))  # 600 ml / 12 h / 50 kg
 
     def test_24h_completa_nao_muda(self):
         r = m.compute_leito(leito(SLOTS), {"janela": "24 h"})
         self.assertEqual((r["janela"], r["janela_balanco"]), ("24 h", "24 h"))
-        self.assertEqual(r["secoes"][0][0], "Sinais vitais + balanço 24 h:")
+        self.assertEqual(titulo(r), "Sinais vitais + balanço 24 h:")
 
     def test_titulo_separa_vitais_e_balanco_quando_diferem(self):
         l = leito(SLOTS[:8], ganhos=[{"nome": "dieta SNE", "serie": {f"{h:02d}": 40 for h in range(7, 19)}}])
         r = m.compute_leito(l, {"janela": "24 h"})
-        self.assertEqual(r["secoes"][0][0], "Sinais vitais 07 - 21 h + balanço 07 - 19 h:")
+        self.assertEqual(titulo(r), "Sinais vitais 07 - 21 h + balanço 07 - 19 h:")
 
     def test_sem_folha_de_vitais_titulo_so_do_balanco(self):
         # 05/12/2026 L02: só veio a página do balanço; o título dizia "Sinais vitais 24 h" sem vital nenhum
@@ -135,7 +144,7 @@ class JanelaReal(unittest.TestCase):
              "ganhos": [{"nome": "dieta SNE", "serie": {f"{h:02d}": 55 for h in range(7, 23)}}],
              "perdas": [{"nome": "diurese", "serie": {"10": 500, "22": 500}}]}
         r = m.compute_leito(l, {"janela": "24 h"})
-        self.assertEqual(r["secoes"][0][0], "Balanço 07 - 23 h:")
+        self.assertEqual(titulo(r), "Balanço 07 - 23 h:")
 
     def test_ficha_usa_a_janela_real_do_balanco(self):
         sys.path.insert(0, str(RAIZ / "gerador"))

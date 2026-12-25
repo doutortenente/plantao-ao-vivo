@@ -4,7 +4,7 @@
 gerar_docx.py — gera os dois Word do plantão a partir de UM arquivo JSON.
 
   1. DD-MM-AA-utiN-evolucoes-<turno>.docx   (retrato, 1 leito por página)
-     Só os blocos que mudam no dia, na ordem do docs/BRIEFING.md.
+     A evolução completa, na ordem do docs/BRIEFING.md.
   2. DD-MM-AA-utiN-ficha-cola-<turno>.docx  (paisagem, 1 FOLHA por leito) + .pdf
      Modelo aprovado em 12/10/2026: gerador/ficha_cola.py, a partir do bloco `ficha` de cada leito.
 
@@ -93,8 +93,9 @@ def rotulos_compactos(p, linha, tam=None):
 
 
 def rotulo_valor(p, linha, tam=None):
-    # O rótulo pode ter hora entre parênteses: "Gaso (05/12 00:34):" (05/12/2026: o negrito parava no "00:").
-    m = re.match(r"^(-\s)?((?:[^:(]|\([^)]*\)){1,40}):(.*)$", linha)
+    # O rótulo pode ter hora entre parênteses: "Gaso arterial (05/12 00:34):". Hora no meio da frase ("às 10:30") não é
+    # fim de rótulo: são dois-pontos entre dígitos.
+    m = re.match(r"^(-\s)?((?:[^:(]|\([^)]*\)){1,40})(?:(?<!\d):|:(?!\d))(.*)$", linha)
     if m:
         T(p, (m.group(1) or "") + m.group(2) + ":", True, tam)
         com_flags(p, m.group(3), tam)
@@ -103,6 +104,31 @@ def rotulo_valor(p, linha, tam=None):
 
 
 # ── EVOLUÇÕES ────────────────────────────────────────────────────────────────
+def _escrever_linha(q, qual, l):
+    """Recuo e negrito de uma linha da seção `qual` (o id que o motor dá)."""
+    pf = q.paragraph_format
+    if l.startswith("=>"):  # subitem da linha de cima
+        pf.left_indent = Cm(1.3); pf.first_line_indent = Cm(-0.4)
+        com_flags(q, l)
+        return
+    if qual == "conduta" and l.startswith("- "):
+        pf.left_indent = Cm(0.9); pf.first_line_indent = Cm(-0.4)
+    elif re.match(r"^(\d+\.\s|-\s)", l):
+        pf.left_indent = Cm(0.5); pf.first_line_indent = Cm(-0.5)
+    if qual in ("conduta", "impressao"):
+        m = re.match(r"^(\d+\.\s[^:]{1,40}:)(.*)$" if qual == "conduta" else r"^(\d+\.\s)(.*)$", l)
+        if m:
+            T(q, m.group(1), True); T(q, m.group(2))
+        else:
+            T(q, l)
+    elif qual in ("abertura", "evolucao"):
+        com_flags(q, l)
+    elif qual in ("antecedentes", "vitais"):
+        rotulos_compactos(q, l)
+    else:
+        rotulo_valor(q, l)
+
+
 def gerar_evolucoes(plantao, caminho):
     plantao, _ = motor.preparar(plantao)  # cru ou preparado, os dias saem certos
     meta = plantao.get("meta", {})
@@ -113,48 +139,33 @@ def gerar_evolucoes(plantao, caminho):
     s.top_margin = s.bottom_margin = Cm(E.MARGEM_EVOLUCAO_VERTICAL)
     for i, leito in enumerate(plantao["leitos"]):
         r = motor.compute_leito(leito, meta)
+        paciente, titulo_da_evolucao = r["cabecalho"]
         p = doc.add_paragraph()
         if i:
             p.paragraph_format.page_break_before = True
-        T(p, f"LEITO {leito['leito']}  ", True, tam=TAM)
-        T(p, leito.get("nome", ""), True, tam=TAM)
+        T(p, paciente, True, tam=TAM)
         p2 = doc.add_paragraph()
-        info = [leito.get("idade_sexo"), leito.get("dia_uti"),
-                f"Evolução {({'noturno': 'noturna', 'diurno': 'diurna'}).get(meta.get('turno', ''), meta.get('turno', ''))} {meta.get('unidade', '')}".strip(), meta.get("data")]
-        T(p2, "  ·  ".join(x for x in info if x))
+        T(p2, titulo_da_evolucao)
         filete(p2, E.FIO_TITULO); p2.paragraph_format.space_after = Pt(6)
-        for n_sec, (titulo, linhas) in enumerate(r["secoes"]):
-            if n_sec == 0:  # sinais vitais + balanço: um item por linha (29/11/2026)
+        for qual, titulo, linhas in r["secoes"]:
+            if qual == "vitais":  # um item por linha, com o débito na linha da diurese
                 linhas = motor.compactar(linhas)
-            h = doc.add_paragraph()
-            h.paragraph_format.space_before = Pt(7); h.paragraph_format.space_after = Pt(2)
-            h.paragraph_format.keep_with_next = True
-            T(h, titulo, True, tam=TAM); filete(h, E.FIO_SECAO, E.PAPEL_CINZA_SECAO)
-            if not any(l.strip() for l in linhas):  # seção sem fonte (Eventos): só o título, para ele escrever.
+            linhas = [l.strip() for l in linhas if l.strip()]
+            if titulo:
+                h = doc.add_paragraph()
+                h.paragraph_format.space_before = Pt(7); h.paragraph_format.space_after = Pt(2)
+                h.paragraph_format.keep_with_next = True
+                T(h, titulo, True, tam=TAM); filete(h, E.FIO_SECAO, E.PAPEL_CINZA_SECAO)
+            if not linhas:  # seção sem fonte (Eventos): só o título, para ele escrever.
                 # O parágrafo vazio de 4 pt separa o fio deste título do fio do próximo (o Word junta os dois).
                 vazio = doc.add_paragraph().paragraph_format
                 vazio.line_spacing = Pt(4); vazio.space_before = vazio.space_after = Pt(0)
                 continue
-            plano = titulo.startswith("Plano")
-            for l in linhas:
-                if not l.strip():
-                    continue
+            for n, l in enumerate(linhas):
                 q = doc.add_paragraph(); q.paragraph_format.space_after = Pt(0.5)
-                if re.match(r"^(\d+\.\s|-\s)", l):
-                    q.paragraph_format.left_indent = Cm(0.5); q.paragraph_format.first_line_indent = Cm(-0.5)
-                if plano and l.startswith("- "):
-                    q.paragraph_format.left_indent = Cm(0.9); q.paragraph_format.first_line_indent = Cm(-0.4)
-                m_num = re.match(r"^(\d+\.\s[^:]{1,40}:)(.*)$", l) if plano else re.match(r"^(\d+\.\s)(.*)$", l)
-                if titulo.startswith(("Evolução",)):
-                    com_flags(q, l)
-                elif m_num and (plano or titulo.startswith("Impressão")):
-                    T(q, m_num.group(1), True); T(q, m_num.group(2))
-                elif plano or titulo.startswith("Impressão"):
-                    T(q, l)
-                elif n_sec == 0:
-                    rotulos_compactos(q, l)
-                else:
-                    rotulo_valor(q, l)
+                if qual == "antecedentes" and not n:  # bloco sem título: o vão que o título daria
+                    q.paragraph_format.space_before = Pt(7)
+                _escrever_linha(q, qual, l)
     doc.save(caminho)
 
 

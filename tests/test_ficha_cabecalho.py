@@ -72,6 +72,22 @@ class CabecalhoDocx(unittest.TestCase):
         self.assertIn("Altura:  165 cm", txt)
 
 
+class Dispositivos(unittest.TestCase):
+    LISTA = [{"nome": "IOT"}, {"nome": "CVC", "sitio": "VJID", "inicio": "01/01/26"},
+             {"nome": "SVD", "inicio": "28/12", "fim": "30/12/25"}]
+
+    def test_lista_do_contrato_sai_so_com_os_presentes(self):
+        dados = json.loads(EXEMPLO.read_text(encoding="utf-8"))
+        dados["leitos"][0]["dispositivos"] = self.LISTA
+        self.assertIn("Disp.:  CVC VJID 01/01\n", texto_ficha(dados))
+
+    def test_texto_curto_da_ficha_passa_por_cima(self):
+        dados = json.loads(EXEMPLO.read_text(encoding="utf-8"))
+        dados["leitos"][0]["dispositivos"] = self.LISTA
+        dados["leitos"][0]["ficha"]["disp"] = "CVC VJID"
+        self.assertIn("Disp.:  CVC VJID\n", texto_ficha(dados))
+
+
 class Balanco(unittest.TestCase):
     def test_sem_ganhos(self):
         dados = json.loads(EXEMPLO.read_text(encoding="utf-8"))

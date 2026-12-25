@@ -30,6 +30,13 @@ class Atb(unittest.TestCase):
         self.assertEqual(txt, "Tazocin 4,5 g (D2, I: 30/12)")
         self.assertIn("estava D3, a conta dá D2", av[0])
 
+    def test_forma_do_uso_com_atual(self):
+        self.assertEqual(m.dias_atb("Tazocin (D?, I: 30/12/25 - Atual)", DIA), ("Tazocin (D2, I: 30/12/25 - Atual)", []))
+        self.assertEqual(m.dias_atb("Tazocin (D?, I: 30/12)", DIA), ("Tazocin (D2, I: 30/12)", []))
+        txt, av = m.dias_atb("Tazocin (D1, I: 30/12/25 - Atual)", DIA)
+        self.assertEqual(txt, "Tazocin (D2, I: 30/12/25 - Atual)")
+        self.assertIn("estava D1, a conta dá D2", av[0])
+
     def test_d_certo_nao_avisa(self):
         self.assertEqual(m.dias_atb("x (D2, I: 30/12)", DIA), ("x (D2, I: 30/12)", []))
 
@@ -157,7 +164,7 @@ def com_d9_errado():
     """O exemplo com o D do ATB e o dia de UTI escritos errados (o certo é D2 e D3)."""
     def mudar(l):
         l["terapias"] = ["ATB: Ceftriaxona 2 g EV 1x/dia (D9, I: 30/12)"]
-        l.update(admissao_uti="30/12/2025", dia_uti="D9 UTI")
+        l.update(admissao_uti="30/12/2025", dia_uti="D9 UTI", problemas=["PAC grave"])
     return exemplo(mudar)
 
 
@@ -166,6 +173,8 @@ def so_com_as_datas():
     def mudar(l):
         l.pop("dia_uti")
         l["admissao_uti"] = "30/12/2025"
+        l["problemas"] = ["PAC grave"]
+        l["uso"] = {"antibioticos": [{"nome": "Ceftriaxona", "inicio": "30/12/25"}]}
         l["impressao"] = ["1. PAC grave em ceftriaxona (D?, I: 30/12)."]
         next(x for x in l["ficha"]["infusoes"] if x[0] == "ATB")[1] = ["Ceftriaxona 2 g EV 1x/dia (D?, I: 30/12)"]
     return exemplo(mudar)
@@ -194,7 +203,7 @@ class CruOuPreparado(unittest.TestCase):
     def test_motor_da_o_mesmo_texto_e_os_mesmos_avisos(self):
         cru = com_d9_errado()
         texto, avisos = m.build(cru)
-        self.assertIn("D3 UTI", texto)
+        self.assertIn("em 3º dia de internação em UTI", texto)
         self.assertIn("L99: dia de UTI estava D9, a conta dá D3 (admissão = D1) — corrigido", avisos)
         self.assertIn("L99: ATB: estava D9, a conta dá D2 (início 30/12 = D0) — corrigido", avisos)
         self.assertEqual(m.build(m.preparar(cru)[0]), (texto, avisos))
@@ -217,7 +226,8 @@ class CruOuPreparado(unittest.TestCase):
 
     def test_evolucao_do_plantao_cru_traz_os_dias(self):
         texto = texto_do_word(gerar_docx.gerar_evolucoes, so_com_as_datas())
-        self.assertIn("D3 UTI", texto)
+        self.assertIn("em 3º dia de internação em UTI", texto)
+        self.assertIn("Sim - Ceftriaxona (D2, I: 30/12/25 - Atual)", texto)
         self.assertIn("ceftriaxona (D2, I: 30/12)", texto)
 
     def test_ficha_do_plantao_cru_traz_os_dias(self):

@@ -197,9 +197,9 @@ def nome_na_ficha(item, d):
 def linha(item, kg=None, ganhos=None):
     """Texto da evolução e da ficha de um item de `infusoes_continuas`. Droga fora da tabela -> None.
 
-    Evolução: "Noradrenalina: 16 mg/250 ml (64 mcg/ml), 3 -> 2 ml/h (0,05 -> 0,03 mcg/kg/min)" (rótulo = droga,
-    como as outras linhas do bloco). Ficha, em 1 linha, o que corre agora: "Hyponor 16 mg/250 ml · 2 ml/h · 0,03
-    mcg/kg/min" (a folha tem de caber; a sequência fica na evolução).
+    Evolução, na lista "Infusões:": "-- Noradrenalina: 0,05 => 0,03 mcg/kg/min", só a série de doses; droga por kg sem
+    peso leva a série da vazão ("-- Noradrenalina: 3 => 2 ml/h"). Ficha, em 1 linha, a diluição e o que corre agora:
+    "Hyponor 16 mg/250 ml · 2 ml/h · 0,03 mcg/kg/min" (a folha tem de caber; a sequência fica na evolução).
     Devolve {"id", "grupo", "evolucao", "ficha", "doses", "avisos"} (avisos com "ALERTA:" quando passa do teto)."""
     d = achar(item.get("droga"))
     if d is None:
@@ -214,7 +214,7 @@ def linha(item, kg=None, ganhos=None):
                            "dose não calculada"]}
     unidade_massa = "UI" if d["cu"].startswith("UI") else "mg"
     bolsa = f"{fmt(amp * (mg_amp or d['mg']))} {unidade_massa}/{fmt(volume_final(d, amp, dil, vfin, ml_amp), 1)} ml"
-    evo, fic = f"{d['nome']}: {bolsa} ({fmt(c)} {d['cu']})", f"{nome_na_ficha(item, d)} {bolsa}"
+    evo, fic = f"-- {d['nome']}:", f"{nome_na_ficha(item, d)} {bolsa}"
     avisos = []
     folha = _serie_do_balanco(d, ganhos)
     fonte = item.get("ml_h") if item.get("ml_h") is not None else folha
@@ -227,17 +227,18 @@ def linha(item, kg=None, ganhos=None):
                           f"balanço ({' => '.join(fmt(v, 1) for v in seq_folha)} ml/h): a dose saiu do `ml_h`, conferir")
     if not seq:
         avisos.append(f"{d['nome']}: sem vazão na folha (nem `ml_h` nem série no balanço): dose não calculada")
-        return {"id": d["id"], "grupo": d["grupo"], "evolucao": f"{evo}, sem vazão na folha",
+        return {"id": d["id"], "grupo": d["grupo"], "evolucao": f"{evo} sem vazão na folha",
                 "ficha": f"{fic} · sem vazão na folha", "doses": [], "avisos": avisos}
     vaz = " => ".join(fmt(v, 1) for v in seq) + " ml/h"
     doses = [dose(d, c, v, kg) for v in seq]
     if None in doses:
         avisos.append(f"{d['nome']}: sem peso, dose por kg não calculada")
-        return {"id": d["id"], "grupo": d["grupo"], "evolucao": f"{evo}, {vaz}",
+        return {"id": d["id"], "grupo": d["grupo"], "evolucao": f"{evo} {vaz}",
                 "ficha": f"{fic} · {fmt(seq[-1], 1)} ml/h", "doses": [], "avisos": avisos}
     n = casas(d)
     doses = [arred(x, n) for x in doses]
-    txt_dose = " => ".join(fmt(x, n) for x in doses) + f" {d['du']}"
+    mostradas = [fmt(x, n) for x in doses]
+    serie = " => ".join(x for i, x in enumerate(mostradas) if not i or x != mostradas[i - 1])
     maior = max(doses)
     if d["teto"] is not None and maior > d["teto"]:
         avisos.append(f"ALERTA: {d['nome']} {fmt(maior, n)} {d['du']} acima do teto de {fmt(d['teto'], 3)} "
@@ -245,5 +246,5 @@ def linha(item, kg=None, ganhos=None):
     for i, limite, alerta, texto in ALEM_DO_TETO:
         if d["id"] == i and maior > limite and not (d["teto"] is not None and maior > d["teto"]):
             avisos.append(("ALERTA: " if alerta else "") + f"{d['nome']} {fmt(maior, n)} {d['du']}: {texto}")
-    return {"id": d["id"], "grupo": d["grupo"], "evolucao": f"{evo}, {vaz} ({txt_dose})",
+    return {"id": d["id"], "grupo": d["grupo"], "evolucao": f"{evo} {serie} {d['du']}",
             "ficha": f"{fic} · {fmt(seq[-1], 1)} ml/h · {fmt(doses[-1], n)} {d['du']}", "doses": doses, "avisos": avisos}

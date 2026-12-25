@@ -42,10 +42,10 @@ NAIR = {
               "vigiar": ["a", "b", "c"], "lab": ["Ur 84,4 | Cr 1,5"]},
 }
 
-PESO = "Peso: 66 kg | Altura: 153 cm | Peso predito: 46 kg (VC 6 - 8 ml/kg: 276 - 368 ml)"
+PESO = "Peso: 66 kg | Altura: 153 cm"
 DEBITO = "Débito urinário: 0,38 ml/kg/h em 12 h [KDIGO 2 pelo débito]"
-NORA = "Noradrenalina: 16 mg/250 ml (64 mcg/ml), 3 => 2 ml/h (0,05 => 0,03 mcg/kg/min)"
-DOBUTA = "Dobutamina: 1.000 mg/250 ml (4.000 mcg/ml), 5 ml/h (5,05 mcg/kg/min)"
+NORA = "-- Noradrenalina: 0,05 => 0,03 mcg/kg/min"
+DOBUTA = "-- Dobutamina: 5,05 mcg/kg/min"
 CLCR = "CLCR (Cockcroft-Gault): 26 ml/min"
 
 
@@ -58,8 +58,10 @@ def leito(mudar=None, meta=None):
 
 
 def bloco(l, m):
+    """(tudo o que o motor devolve, as linhas de sinais vitais + balanço, {id da seção: linhas})."""
     r = motor.compute_leito(l, m)
-    return r, r["secoes"][0][1], dict(r["secoes"][1:])
+    sec = {i: linhas for i, _, linhas in r["secoes"]}
+    return r, sec["vitais"], sec
 
 
 def _celulas(tabelas):
@@ -74,16 +76,19 @@ def _celulas(tabelas):
 class Evolucao(unittest.TestCase):
     def test_linhas_calculadas(self):
         r, linhas, sec = bloco(*leito())
-        for esperada in (PESO, DEBITO, NORA, DOBUTA):
-            self.assertIn(esperada, linhas)
-        self.assertEqual(sec["Laboratório:"][-1], CLCR)
+        self.assertIn(PESO, sec["antecedentes"])
+        self.assertIn(DEBITO, linhas)
+        self.assertEqual(linhas[-3:], ["Infusões:", NORA, DOBUTA])
+        self.assertEqual((round(r["pp"]), r["vc"]), (46, (276, 368)))  # peso predito e VC: só na ficha-cola
+        self.assertFalse(any("predito" in x or "VC" in x for x in linhas + sec["antecedentes"]))
+        self.assertEqual(sec["laboratorio"][-1], CLCR)
 
     def test_ordem_no_bloco(self):
         _, linhas, _ = bloco(*leito())
         i = {k: next(n for n, x in enumerate(linhas) if x.startswith(k))
-             for k in ("Sup O2", "Peso", "Dieta", "Diurese", "Débito", "Noradrenalina", "BH")}
-        self.assertTrue(i["Sup O2"] < i["Peso"] < i["Dieta"] < i["Diurese"] < i["Débito"] < i["Noradrenalina"]
-                        < i["BH"], i)
+             for k in ("Sup O2", "Dieta", "Diurese", "Débito", "BH", "Infusões:", "-- Noradrenalina")}
+        self.assertTrue(i["Sup O2"] < i["Dieta"] < i["Diurese"] < i["Débito"] < i["BH"] < i["Infusões:"]
+                        < i["-- Noradrenalina"], i)
 
     def test_aviso_de_creatinina_subindo(self):
         r, _, _ = bloco(*leito())
@@ -140,7 +145,7 @@ class Evolucao(unittest.TestCase):
     def test_em_trs_sem_clcr_e_sem_kdigo(self):
         # em UF/CVVHDF o Cockcroft-Gault não vale para ajustar dose, e TRS já é KDIGO 3
         r, linhas, sec = bloco(*leito(lambda l, m: l["perdas"].append({"nome": "UF (CVVHDF)", "ml": 800})))
-        self.assertNotIn(CLCR, sec["Laboratório:"])
+        self.assertNotIn(CLCR, sec["laboratorio"])
         self.assertIn("Débito urinário: 0,38 ml/kg/h em 12 h", linhas)
         self.assertTrue(any("TRS" in a and "Cockcroft" in a for a in r["avisos"]), r["avisos"])
 
@@ -148,22 +153,23 @@ class Evolucao(unittest.TestCase):
         r, _, sec = bloco(*leito(lambda l, m: l.__setitem__("peso_kg", 90)))  # IMC 38
         self.assertTrue(any("IMC" in a and "superestima" in a for a in r["avisos"]), r["avisos"])
 
-    def test_sem_vm_nao_mostra_vc(self):
-        _, linhas, _ = bloco(*leito(lambda l, m: l.__setitem__("sup_o2", "AA")))
-        self.assertIn("Peso: 66 kg | Altura: 153 cm", linhas)
+    def test_sem_vm_nao_tem_vc(self):
+        r, _, sec = bloco(*leito(lambda l, m: l.__setitem__("sup_o2", "AA")))
+        self.assertIsNone(r["vc"])
+        self.assertIn(PESO, sec["antecedentes"])
 
     def test_sem_peso_nada_por_kg(self):
         r, linhas, sec = bloco(*leito(lambda l, m: l.pop("peso_kg")))
-        self.assertFalse(any(x.startswith(("Peso", "Débito")) for x in linhas))
-        self.assertIn("Noradrenalina: 16 mg/250 ml (64 mcg/ml), 3 => 2 ml/h", linhas)
-        self.assertNotIn(CLCR, sec["Laboratório:"])
+        self.assertFalse(any(x.startswith("Débito") for x in linhas))
+        self.assertIn("-- Noradrenalina: 3 => 2 ml/h", linhas)
+        self.assertNotIn(CLCR, sec["laboratorio"])
         self.assertTrue(any("sem peso" in a for a in r["avisos"]), r["avisos"])
 
     def test_droga_fora_da_tabela_vira_aviso(self):
         def mudar(l, m):
             l["infusoes_continuas"].append({"droga": "amiodarona", "ampolas": 6, "diluente_ml": 232, "ml_h": 10})
         r, linhas, _ = bloco(*leito(mudar))
-        self.assertFalse(any(x.lower().startswith("amiodarona") for x in linhas))
+        self.assertFalse(any("amiodarona" in x.lower() for x in linhas))
         self.assertTrue(any("amiodarona" in a and "fora da tabela" in a for a in r["avisos"]), r["avisos"])
 
     def test_teto_sai_como_alerta_no_topo(self):

@@ -44,10 +44,11 @@ def guardar_anterior(pasta, nomes):
 
 
 def _por_leito(texto):
-    blocos, atual = {}, None
-    for linha in texto.splitlines():
-        m = re.match(r"^LEITO (\S+) —", linha)
-        if m:
+    """{leito: [linhas]}. O leito começa na dupla "99 - NOME" e "EVOLUÇÃO …"."""
+    blocos, atual, linhas = {}, None, texto.splitlines()
+    for linha, seguinte in zip(linhas, linhas[1:] + [""]):
+        m = re.match(r"^(\S+) - ", linha)
+        if m and seguinte.startswith("EVOLUÇÃO"):
             atual = m.group(1)
             blocos[atual] = []
         if atual:
@@ -174,6 +175,7 @@ def entregar_plantao(plantao, saida, ajuste=True):
     sufixo = f"-{turno}" if turno else ""
     evo = pasta / gerar_docx.nome_arquivo(meta, "evolucoes" + sufixo, "docx")
     cola = pasta / gerar_docx.nome_arquivo(meta, "ficha-cola" + sufixo, "docx")
+    # o PDF da evolução só existe solto na pasta de rodadas antigas: hoje ele fica em paginas/
     historico = guardar_anterior(pasta, [evo.name, cola.name, evo.with_suffix(".pdf").name,
                                          cola.with_suffix(".pdf").name, "mensagem.md", "evolucoes.txt"])
     gerar_docx.gerar_evolucoes(plantao, evo)

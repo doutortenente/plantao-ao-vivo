@@ -94,11 +94,11 @@ class SoAInterfaceConheceOMotor(unittest.TestCase):
         self.assertEqual({p: f for p, f in achados.items() if f}, {}, "use o motor por import motor")
 
     def test_o_motor_inteiro_mora_em_gerador_motor(self):
-        self.assertLessEqual({"evolucao", "bic", "labs", "peso", "checagens"}, PARTES)
+        self.assertLessEqual({"evolucao", "fixos", "bic", "labs", "peso", "checagens"}, PARTES)
         self.assertEqual(list((RAIZ / "skills" / "sasi-ingest-export").rglob("*.py")), [])
 
     def test_a_interface_reexporta_os_nomes_do_motor(self):
-        nomes = ("bic labs peso AGREGADO ORDEM_VITAIS build chaves_fora_de_hora classify compactar compute_leito "
+        nomes = ("bic fixos labs peso AGREGADO ORDEM_VITAIS build chaves_fora_de_hora classify compactar compute_leito "
                  "ler_data por_hora preparar").split()
         r = subprocess.run([sys.executable, "-B", "-c", "import motor, sys; print(motor.__file__); "
                             "print([n for n in sys.argv[1:] if not hasattr(motor, n)])", *nomes],
@@ -121,7 +121,8 @@ class SoAInterfaceConheceOMotor(unittest.TestCase):
 
     def test_o_teste_deixa_passar_o_uso_pela_interface(self):
         self.assertEqual(faltas('"""A conta é do evolucao.py."""\nimport motor\nfrom motor import labs\n'
-                                'motor.ler_data("01/01/2026")\nlabs.extrair("")\nself._data = 1\n'), [])
+                                'motor.ler_data("01/01/2026")\nmotor.fixos.uso({}, "")\nlabs.extrair("")\n'
+                                'self._data = 1\n'), [])
 
 
 class ComandosDeOutraPasta(unittest.TestCase):

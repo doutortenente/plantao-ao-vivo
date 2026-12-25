@@ -329,7 +329,8 @@ function paraBanco(meta, texto, erro, agora) {
         chave: base + (cont[base] > 1 ? '#' + cont[base] : ''), id_doc: meta.id_doc, paciente: meta.paciente, leito: meta.leito,
         grupo: b.grupo, exame: v.exame, sigla: v.sigla, valor: v.valor, valor_num: v.valor_num, unidade: v.unidade,
         referencia: String(v.referencia || '').slice(0, 300), material: b.material, coleta, liberado: b.liberado,
-        obs: [v.obs, b.obs, obsColeta].filter(Boolean).join(' | ').slice(0, 500),
+        // obsColeta na frente: montar_resposta.js lê a marca "laudo sem hora", que não pode cair no corte do obs
+        obs: [obsColeta, v.obs, b.obs].filter(Boolean).join(' | ').slice(0, 500),
       });
     }
   }

@@ -96,9 +96,9 @@ class IdaEVolta(unittest.TestCase):
             gerar_docx.gerar_evolucoes(EXEMPLO, evo)
             leitos, avisos = EA.ler(EA.linhas_do_arquivo(evo))
         l = EXEMPLO["leitos"][0]
-        # o Word sai com o texto limpo pelo motor (05/12/2026); o leitor devolve esse texto.
-        # A seção é (título, linhas) ou (id, título, linhas): o título e as linhas são sempre os dois últimos
-        secoes = {s[-2]: [x.strip() for x in s[-1]] for s in motor.compute_leito(l, EXEMPLO["meta"])["secoes"]}
+        # o Word sai com o texto limpo pelo motor (05/12/2026); o leitor devolve esse texto, sem o recuo do subitem
+        secoes = {titulo: [x.strip() for x in linhas]
+                  for _, titulo, linhas in motor.compute_leito(l, EXEMPLO["meta"])["secoes"]}
         self.assertEqual(avisos, [])
         self.assertEqual(leitos["99"]["exame_fisico"], secoes["Exame físico:"])
         self.assertEqual(leitos["99"]["plano_anterior"], secoes["Plano terapêutico e Condutas:"])

@@ -103,14 +103,14 @@ class LinhaDaNair(unittest.TestCase):
         r = bic.linha({"droga": "noradrenalina", "ampolas": 4, "diluente_ml": 234,
                        "ml_h": {"07": 3, "15": 3, "16": 2, "18": 2}}, 66)
         # 3 x 64 / 66 / 60 = 0,048; 2 x 64 / 66 / 60 = 0,032
-        self.assertEqual(r["evolucao"], "Noradrenalina: 16 mg/250 ml (64 mcg/ml), 3 => 2 ml/h (0,05 => 0,03 mcg/kg/min)")
-        # na ficha, 1 linha com o que corre agora (a sequência fica na evolução): a folha tem de caber
+        self.assertEqual(r["evolucao"], "-- Noradrenalina: 0,05 => 0,03 mcg/kg/min")
+        # na evolução, só a série de doses; na ficha, 1 linha com a diluição e o que corre agora
         self.assertEqual(r["ficha"], "Noradrenalina 16 mg/250 ml · 2 ml/h · 0,03 mcg/kg/min")
         self.assertEqual(r["grupo"], "DVA")
 
     def test_dobutamina_5_ml_h(self):
         r = bic.linha({"droga": "Dobutrex", "ampolas": 4, "diluente_ml": 170, "ml_h": 5}, 66)
-        self.assertEqual(r["evolucao"], "Dobutamina: 1.000 mg/250 ml (4.000 mcg/ml), 5 ml/h (5,05 mcg/kg/min)")
+        self.assertEqual(r["evolucao"], "-- Dobutamina: 5,05 mcg/kg/min")
         # na ficha, a marca da prescrição; apelido ("dobuta") sai pelo genérico
         self.assertEqual(r["ficha"], "Dobutrex 1.000 mg/250 ml · 5 ml/h · 5,05 mcg/kg/min")
         apelido = bic.linha({"droga": "dobuta", "ampolas": 4, "diluente_ml": 170, "ml_h": 5}, 66)
@@ -119,35 +119,47 @@ class LinhaDaNair(unittest.TestCase):
     def test_sedacao(self):
         mida = bic.linha({"droga": "midazolam", "ampolas": 3, "diluente_ml": 120, "ml_h": 4}, 66)
         fenta = bic.linha({"droga": "fentanil", "ampolas": 5, "diluente_ml": 0, "ml_h": 1}, 66)
-        self.assertEqual(mida["evolucao"], "Midazolam: 150 mg/150 ml (1 mg/ml), 4 ml/h (0,06 mg/kg/h)")
-        self.assertEqual(fenta["evolucao"], "Fentanil: 2,5 mg/50 ml (50 mcg/ml), 1 ml/h (50 mcg/h)")
+        self.assertEqual(mida["evolucao"], "-- Midazolam: 0,06 mg/kg/h")
+        self.assertEqual(fenta["evolucao"], "-- Fentanil: 50 mcg/h")
         self.assertEqual(mida["grupo"], "SEDAÇÃO")
 
 
 class SemPesoSemVazaoTeto(unittest.TestCase):
     def test_sem_peso_nao_calcula_dose_por_kg(self):
         r = bic.linha({"droga": "noradrenalina", "ampolas": 4, "diluente_ml": 234, "ml_h": 2}, None)
-        self.assertEqual(r["evolucao"], "Noradrenalina: 16 mg/250 ml (64 mcg/ml), 2 ml/h")
+        self.assertEqual(r["evolucao"], "-- Noradrenalina: 2 ml/h")
+        self.assertEqual(r["ficha"], "Noradrenalina 16 mg/250 ml · 2 ml/h")
         self.assertTrue(any("sem peso" in a for a in r["avisos"]), r["avisos"])
 
     def test_droga_sem_peso_calcula_mesmo_sem_peso(self):
         r = bic.linha({"droga": "vasopressina", "ampolas": 2, "volume_final_ml": 100, "ml_h": 6}, None)
-        self.assertEqual(r["evolucao"], "Vasopressina: 40 UI/100 ml (0,4 UI/ml), 6 ml/h (0,04 UI/min)")
+        self.assertEqual(r["evolucao"], "-- Vasopressina: 0,04 UI/min")
         self.assertEqual(r["avisos"], [])
 
     def test_sem_vazao_na_folha(self):
         r = bic.linha({"droga": "noradrenalina", "ampolas": 4, "diluente_ml": 234}, 66)
-        self.assertEqual(r["evolucao"], "Noradrenalina: 16 mg/250 ml (64 mcg/ml), sem vazão na folha")
+        self.assertEqual(r["evolucao"], "-- Noradrenalina: sem vazão na folha")
+        self.assertEqual(r["ficha"], "Noradrenalina 16 mg/250 ml · sem vazão na folha")
+        self.assertTrue(any("sem vazão na folha" in a for a in r["avisos"]), r["avisos"])
+
+    def test_sem_peso_a_serie_da_vazao(self):
+        r = bic.linha({"droga": "Hyponor", "ampolas": 4, "diluente_ml": 234, "ml_h": {"07": 0, "13": 5, "21": 2.5}})
+        self.assertEqual(r["evolucao"], "-- Noradrenalina: 0 => 5 => 2,5 ml/h")
+
+    def test_dose_igual_na_casa_mostrada_aparece_uma_vez(self):
+        # 3 e 3,2 ml/h em 66 kg = 0,048 e 0,052: as duas são 0,05
+        r = bic.linha({"droga": "nora", "ampolas": 4, "diluente_ml": 234, "ml_h": {"07": 3, "11": 3.2, "16": 2}}, 66)
+        self.assertEqual(r["evolucao"], "-- Noradrenalina: 0,05 => 0,03 mcg/kg/min")
 
     def test_vazao_sai_da_serie_do_balanco(self):
         ganhos = [{"nome": "dieta SNE", "serie": {"07": 40}}, {"nome": "Nora", "serie": {"07": 3, "16": 2}}]
         r = bic.linha({"droga": "noradrenalina", "ampolas": 4, "diluente_ml": 234}, 66, ganhos)
-        self.assertIn(", 3 => 2 ml/h", r["evolucao"])
+        self.assertEqual(r["evolucao"], "-- Noradrenalina: 0,05 => 0,03 mcg/kg/min")
 
     def test_acima_do_teto_e_alerta(self):
         # 70 ml/h x 64 mcg/ml / 66 kg / 60 = 1,13 mcg/kg/min; teto 1 (definido pelo Dr. no app)
         r = bic.linha({"droga": "noradrenalina", "ampolas": 4, "diluente_ml": 234, "ml_h": 70}, 66)
-        self.assertIn("(1,13 mcg/kg/min)", r["evolucao"])
+        self.assertEqual(r["evolucao"], "-- Noradrenalina: 1,13 mcg/kg/min")
         self.assertTrue(any(a.startswith("ALERTA:") and "teto" in a for a in r["avisos"]), r["avisos"])
 
     def test_no_teto_nao_alerta(self):
@@ -182,13 +194,13 @@ class SemPesoSemVazaoTeto(unittest.TestCase):
                           66, ganhos)
         difere = bic.linha({"droga": "noradrenalina", "ampolas": 4, "diluente_ml": 234, "ml_h": 5}, 66, ganhos)
         self.assertEqual(igual["avisos"], [])
-        self.assertIn(", 5 ml/h", difere["evolucao"])  # vale o `ml_h`, mas o Conferir mostra a folha
+        self.assertEqual(difere["evolucao"], "-- Noradrenalina: 0,08 mcg/kg/min")  # vale o `ml_h`, mas o Conferir mostra a folha
         self.assertTrue(any("3 => 2" in a and "balanço" in a for a in difere["avisos"]), difere["avisos"])
 
     def test_item_estranho_no_balanco_nao_derruba(self):
         r = bic.linha({"droga": "noradrenalina", "ampolas": 4, "diluente_ml": 234}, 66,
                       ["lixo", {"nome": "nora", "serie": {"07": 3}}])
-        self.assertIn(", 3 ml/h", r["evolucao"])
+        self.assertEqual(r["evolucao"], "-- Noradrenalina: 0,05 mcg/kg/min")
 
 
 class Arredondamento(unittest.TestCase):

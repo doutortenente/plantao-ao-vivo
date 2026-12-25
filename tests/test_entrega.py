@@ -66,13 +66,24 @@ class Mensagem(unittest.TestCase):
 
 
 class Historico(unittest.TestCase):
+    @staticmethod
+    def texto(pas):
+        return (f"01 - FULANO FICTÍCIO\nEVOLUÇÃO DIURNA UTI 2 01/01/26\n\nPAS: {pas}\n\n"
+                "02 - BELTRANO FICTÍCIO\nEVOLUÇÃO DIURNA UTI 2 01/01/26\n\nPAS: 9\n")
+
+    def test_leito_e_a_dupla_de_linhas_do_cabecalho(self):
+        # linha "NN - Texto" sem o título embaixo é texto do leito, não outro leito
+        antes = self.texto(1).replace("PAS: 1", "12 - Alta para enfermaria\nPAS: 1")
+        self.assertEqual(entrega.diff_por_leito(antes, antes.replace("PAS: 1", "PAS: 2")),
+                         {"01": ["-PAS: 1", "+PAS: 2"]})
+
     def test_guarda_e_compara(self):
         with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "x.docx").write_text("v1"); (Path(tmp) / "evolucoes.txt").write_text("LEITO 01 — A\nPAS: 1\n")
+            (Path(tmp) / "x.docx").write_text("v1"); (Path(tmp) / "evolucoes.txt").write_text(self.texto(1))
             h = entrega.guardar_anterior(tmp, ["x.docx", "evolucoes.txt", "nao-existe.pdf"])
             self.assertTrue((h / "x.docx").exists())
             self.assertFalse((Path(tmp) / "x.docx").exists())
-            mudou = entrega.diff_por_leito((h / "evolucoes.txt").read_text(), "LEITO 01 — A\nPAS: 2\n")
+            mudou = entrega.diff_por_leito((h / "evolucoes.txt").read_text(), self.texto(2))
         self.assertEqual(mudou, {"01": ["-PAS: 1", "+PAS: 2"]})
 
     def test_nada_para_guardar(self):
@@ -128,9 +139,12 @@ class RodadaDoPlantao(unittest.TestCase):
         self.assertEqual(rodada.arquivos, tuple(self.saida / n for n in (EVOLUCAO + ".docx", FICHA + ".docx",
                                                                        FICHA + ".pdf")))
         self.assertEqual({p.name for p in self.saida.iterdir()},
-                         {EVOLUCAO + ".docx", EVOLUCAO + ".pdf", FICHA + ".docx", FICHA + ".pdf", "evolucoes.txt",
+                         {EVOLUCAO + ".docx", FICHA + ".docx", FICHA + ".pdf", "evolucoes.txt",
                           "mensagem.md", "paginas"})
         self.assertEqual(len(list((self.saida / "paginas").glob(FICHA + "-*.png"))), 1)
+        self.assertTrue((self.saida / "paginas" / (EVOLUCAO + ".pdf")).exists())  # só para conferir as páginas
+        self.assertIn(f"({EVOLUCAO}.docx, {FICHA}.docx, {FICHA}.pdf)",
+                      (self.saida / "mensagem.md").read_text(encoding="utf-8").splitlines()[0])
         self.assertIn("ALERTA: alergia a Dipirona", rodada.avisos[0])  # segurança no topo do Conferir
         self.assertIn("- " + rodada.avisos[0], rodada.relatorio)
         self.assertIn("Conferência: OK", rodada.relatorio)

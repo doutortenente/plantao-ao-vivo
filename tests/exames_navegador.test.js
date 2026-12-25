@@ -156,8 +156,9 @@ test('ler: seção Laboratório igual à do n8n, com a busca em 2 páginas', asy
   assert.equal(p.leito, '09');
   assert.deepEqual(p.laboratorio, [
     'HB: 9,30 g/dl | HT: 27,90 % | PLAQ: 250.000 /mm3',
-    'LEUCO: 10.300 /mm3 (seg 81 % / bast 2 %)',
-    'UR: 35,0 => 40,0 mg/dl | CR: 1,3 mg/dl | K: 4,1',
+    'LEUCO: 10.300 /mm3 (seg 81% / bast 2%)',
+    'UR: 35,0 => 40,0 mg/dl | CR: 1,3 mg/dl',
+    'K: 4,1',
     'Gaso (10/01 05:40): pH 7,456 / pCO2 34,2 / HCO3 24,3 / BE -3,2 / SatO2 96,2 / Lactato 2,7',
     'Outros: PCR 12,50 / INR 1.03',
   ]);
@@ -202,7 +203,7 @@ test('painel: leito, linhas, avisos e o JSON para o labs_72h.py', async () => {
   const R = await NAV.ler(PEDIDO_LEITO, deps(siteFalso({ pdf: { 25: '"PGh0bWw+"' } })));
   const t = NAV.textoDoPainel(R);
   assert.match(t, /LEITO 09 — PACIENTE FICTICIO DA SILVA — desde 01\/01\/2030/);
-  assert.ok(t.includes('UR: 35,0 => 40,0 mg/dl | CR: 1,3 mg/dl | K: 4,1'));
+  assert.ok(t.includes('UR: 35,0 => 40,0 mg/dl | CR: 1,3 mg/dl\nK: 4,1\n'));
   assert.match(t, /Avisos: .*PDF não lido/);
   assert.match(t, /Coletas: .*10\/01 00:20/);
   const json = JSON.parse(t.split('\n').find((l) => l.startsWith('{"gerado_em"')));

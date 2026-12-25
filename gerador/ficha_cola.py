@@ -258,7 +258,9 @@ def rotulo_cabecalho(celula, rotulo, after=0):
 
 def dado(leito, chave):
     v = leito["ficha"].get(chave)
-    return v if v not in (None, "") else (leito.get(CABECALHO[chave]) or "")
+    if v not in (None, ""):
+        return v
+    return motor.fixos.disp_da_ficha(leito) if chave == "disp" else leito.get(CABECALHO[chave]) or ""
 
 
 def janelas(leito, meta, jan=None, jan_bal=None):

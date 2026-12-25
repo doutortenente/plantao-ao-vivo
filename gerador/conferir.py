@@ -12,7 +12,8 @@ Erros (a entrega não pode sair assim):
 Sem LibreOffice/pdfinfo também é erro: sem PDF não dá para contar as folhas, e a entrega não sai.
 Avisos: "→" no texto.
 
-Também gera o PDF da evolução e um PNG por página em <saida>/paginas/, para olhar todas as folhas.
+Também gera em <saida>/paginas/ o PDF da evolução e um PNG por página, para olhar todas as folhas. A evolução se
+entrega só em Word: o PDF dela é de conferência.
 
 Uso:
   python3 gerador/conferir.py <evolucoes.docx> <ficha-cola.docx> --leitos N
@@ -95,8 +96,8 @@ def conferir_docx(caminho, tamanhos, evolucao=False):
     return erros, avisos
 
 
-def para_pdf(docx):
-    return office.para_pdf(docx)
+def para_pdf(docx, pasta=None):
+    return office.para_pdf(docx, pasta)
 
 
 def paginas(pdf):
@@ -123,7 +124,8 @@ def conferir(evolucoes, ficha, n_leitos):
         erros.append("sem LibreOffice/pdfinfo: sem PDF e sem contar as folhas — instale os dois antes de entregar")
         return erros, avisos, pngs
     pasta = Path(ficha).parent / "paginas"
-    pdf_evo = para_pdf(evolucoes)
+    pasta.mkdir(parents=True, exist_ok=True)
+    pdf_evo = para_pdf(evolucoes, pasta)
     pdf_ficha = Path(ficha).with_suffix(".pdf")
     if not pdf_ficha.exists() or pdf_ficha.stat().st_mtime < Path(ficha).stat().st_mtime:
         pdf_ficha = para_pdf(ficha)  # PDF de uma versão anterior do .docx não vale
