@@ -336,7 +336,21 @@ class Bloco(unittest.TestCase):
                     "extubado 27/12, PCV por TOT, cateter venoso central", "extubado 27/12 em VNI, IOT há 2 dias",
                     "reintubado 28/12 (extubado 27/12 em cateter)", "VM desde 28/12 (extubado 27/12)",
                     "extubado 27/12, novo tubo 28/12", "IOT 01/01, extubado 31/12 em VNI",
-                    "extubado 27/12, reintubado 28/12, VNI suspensa", "TOT 28/12, extubado da IOT 30/12, reintubado 31/12"):
+                    "extubado 27/12, reintubado 28/12, VNI suspensa", "TOT 28/12, extubado da IOT 30/12, reintubado 31/12",
+                    # o que vem depois do tubo: o suporte que falhou e o cateter que é dispositivo
+                    "extubado 27/12 em VNI, IOT 28/12 por falha da VNI",
+                    "extubado 27/12 em cateter, IOT 28/12, falha de máscara",
+                    "extubado ontem em VNI, IOT hoje por falha da VNI", "extubado em VNI, IOT hoje por falha da VNI",
+                    "extubado hoje em VNI, IOT hoje por falha da VNI", "extubado 27/12, IOT 28/12 após falha de CNAF",
+                    "extubado 27/12 em VNI, IOT 28/12, PCV, cateter de PiCCO", "extubado 27/12, IOT, PCV, cateter de PiCCO",
+                    "extubado em VNI, IOT por intolerância à VNI", "extubado 27/12, IOT, PCV, cateter de aspiração",
+                    # tubo com data posterior à da saída, com qualquer resto
+                    "extubado 27/12 em VNI, IOT 28/12, VNI suspensa",
+                    "extubado (27/12) em VNI, IOT (28/12), máscara reservada",
+                    "extubado 27/12 em VNI, 28/12: IOT, VNI suspensa",
+                    "27/12 extubado em VNI; em 28/12, IOT, VNI suspensa",
+                    "extubado 31/12 em VNI, IOT 01/01, VNI suspensa", "extubado 27/12 em VNI, IOT hoje, VNI suspensa",
+                    "extubado 27/12 em VNI, evoluiu para intubação 28/12"):
             with self.subTest(sup):
                 r = M.compute_leito(dict(self.LEITO, sup_o2=sup, **self.CORPO))
                 self.assertEqual(secao(r, "vitais")[-1], f"Sup O2: {sup}")
@@ -347,9 +361,18 @@ class Bloco(unittest.TestCase):
                     "IOT, a ser extubado hoje para VNI", "IOT, deve ser extubado amanhã para cateter",
                     "IOT, vai ser extubado para VNI", "IOT, extubação programada para cateter nasal",
                     "VM em PSV, aguarda extubação para VNI", "IOT; se extubado, VNI", "TOT, extubado amanhã, cateter",
-                    "TOT, falha de extubação para cateter"):
+                    "TOT, falha de extubação para cateter", "IOT, extubação em VNI",
+                    "IOT PCV. TRE hoje; extubação em VNI", "IOT, plano: extubação + VNI",
+                    "IOT, PCV. Extubação protocolada para VNI", "IOT, extubação postergada para VNI",
+                    "IOT, extubação 30/12 em VNI se TRE ok", "VM em PCV; extubação para cateter conforme TRE",
+                    "TOT, PCV, em preparo de extubação para máscara", "IOT, TRE hoje, extubação 30/12 em VNI",
+                    "IOT, plano: extubação 30/12 em VNI", "IOT, extubação hoje para cateter", "IOT, VNI após extubação",
+                    "IOT, PCV; após extubação, VNI", "IOT, extubação será realizada em VNI",
+                    "IOT, risco de extubação acidental, máscara reservada", "IOT, extubação não realizada, VNI reservada"):
             with self.subTest(sup):
-                self.assertTrue(M.suporte.eh_vm(sup))
+                r = M.compute_leito(dict(self.LEITO, sup_o2=sup, **self.CORPO))
+                self.assertEqual(secao(r, "vitais")[-1], f"Sup O2: {sup}")
+                self.assertIsNotNone(r["vc"])
 
     def test_ultima_situacao_sem_tubo_nao_e_vm(self):
         for sup in ("após ser extubado da IOT, AA", "pôde ser extubado hoje da IOT, cateter 2 L/min",
@@ -360,7 +383,18 @@ class Bloco(unittest.TestCase):
                     "extubado 27/12 em cateter, não necessitou de IOT", "extubado hoje em VNI, risco de reintubação",
                     "extubado hoje em VNI, sem necessidade de nova IOT", "VNI; se piora, IOT", "não IOT, CNAF 60 L/min",
                     "extubação 30/12, cateter 2 L/min, IOT prévia", "IOT, extubação 30/12, cateter 2 L/min",
-                    "não está mais em VM, cateter 2 L/min", "TQT em BiPAP", "TOT até ontem, máscara 5 L/min"):
+                    "não está mais em VM, cateter 2 L/min", "TQT em BiPAP", "TOT até ontem, máscara 5 L/min",
+                    # extubação que aconteceu
+                    "VNI após extubação", "após extubação, cateter 2 L/min", "cateter 2 L/min pós-extubação, IOT por 5 dias",
+                    "IOT, extubação realizada, cateter 2 L/min", "IOT, extubação acidental hoje, máscara 5 L/min",
+                    "IOT, autoextubação hoje, máscara 5 L/min", "IOT, extubação ontem, cateter 2 L/min",
+                    "IOT, TRE ok. Extubação 30/12, cateter 2 L/min", "IOT ontem, extubado 30/12, cateter 2 L/min",
+                    # intubação que não foi feita
+                    "CNAF, limiar baixo para intubação", "CNAF, baixo limiar para IOT", "CNAF, baixo limiar de intubação",
+                    "CNAF, critérios de intubação ausentes",
+                    "CNAF, material pronto para intubação", "VNI, possível intubação",
+                    "extubado 27/12 em VNI, IOT 28/12 se falha da VNI", "CNAF, IOT se piora",
+                    "extubado 27/12 em cateter, ventilação adequada 28/12, máscara 5 L/min"):
             with self.subTest(sup):
                 self.assertFalse(M.suporte.eh_vm(sup))
                 self.assertIsNone(M.compute_leito(dict(self.LEITO, sup_o2=sup, **self.CORPO))["vc"])
