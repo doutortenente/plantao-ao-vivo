@@ -83,10 +83,13 @@ def verificar_formato_antigo(texto, caminho):
 
 
 def verificar_guia(texto, caminho):
-    """O guia do contrato diz o que o JSON leva; a forma da linha que sai é do BRIEFING."""
+    """O guia do contrato diz o que o JSON leva; a forma da linha que sai é do BRIEFING, e a da ficha-cola é do
+    docs/formato-entrega.md."""
     diz = "forma do texto que sai ({}): tire e aponte a parte do docs/BRIEFING.md"
     return achados([(r"-- [A-ZÀ-Ú]\w+:|\bPeso: \d|\bApenas\b|sem\s+vazão\s+na\s+folha|=\s*D[01]\b|D0\b|sai \"Não\.\""
-                     r"|uma ordem por linha|na linha da diurese|última linha do laboratório", diz)], texto, caminho)
+                     r"|uma ordem por linha|na linha da diurese|última linha do laboratório", diz),
+                    (r"·\s*\d+(?:,\d+)? ml/h\s*·|\b3 a 7\b|somadas\s+em\s+Diurese|\bem\s+Evac\.",
+                     "forma da ficha-cola ({}): tire e aponte docs/formato-entrega.md")], texto, caminho)
 
 
 def verificar_briefing_titulos(texto, caminho):
@@ -240,6 +243,14 @@ class Verificadores(unittest.TestCase):
                        "uma ordem por linha (\"- …;\")"):
             with self.subTest(trecho):
                 self.assertEqual(len(verificar_guia(APONTA + trecho + "\n", DOC)), 1)
+
+    def test_guia_com_o_formato_da_ficha(self):
+        self.assertEqual(verificar_guia(APONTA + "`vigiar`: uma linha cada (docs/formato-entrega.md, Coluna 3).\n", DOC), [])
+        for trecho in ("`Hyponor 16 mg/250 ml · 3 ml/h · 0,05 mcg/kg/min`", "PENDÊNCIAS: 3 a 7, uma linha cada",
+                       "as de\ndiurese, somadas em Diurese", "as fecais, em Evac."):
+            with self.subTest(trecho):
+                [falta] = verificar_guia(APONTA + trecho + "\n", DOC)
+                self.assertIn("docs/formato-entrega.md", falta)
 
     def test_briefing_sem_um_titulo(self):
         problemas = verificar_briefing_titulos(MODELO.replace("Uso:\n", ""), BRIEFING)

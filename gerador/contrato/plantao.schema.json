@@ -94,7 +94,7 @@
       "properties": {
         "infusoes": {"$ref": "#/$defs/blocosDaFicha", "description": "INFUSÕES E TERAPIAS: ATB, VM ou O2, DIETA ou NPT, TRS. As linhas DVA, SEDAÇÃO e BNM saem de `infusoes_continuas`."},
         "sistemas": {"$ref": "#/$defs/blocosDaFicha", "description": "POR SISTEMAS: a prescrição inteira, um item por linha. ACM e SUSPENSOS têm bloco próprio."},
-        "vigiar": {"$ref": "#/$defs/textos", "description": "PENDÊNCIAS: 3 a 7, uma linha cada."},
+        "vigiar": {"$ref": "#/$defs/textos", "description": "PENDÊNCIAS, uma linha cada (docs/formato-entrega.md, Coluna 3)."},
         "lab": {"$ref": "#/$defs/textos", "description": "Série de 72 h (`gerador/labs_72h.py`)."},
         "lab_titulo": {"type": "string", "description": "Título do laboratório, com as datas da série."},
         "exames": {"$ref": "#/$defs/textos", "description": "Exame relevante em uma linha."},

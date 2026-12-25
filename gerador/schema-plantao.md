@@ -148,7 +148,7 @@ Um arquivo por plantão. É o que a leitura das fontes entrega e o que o motor (
 |---|---|---|---|
 | `infusoes` | lista de ["RÓTULO", ["item", …]] | sim | INFUSÕES E TERAPIAS: ATB, VM ou O2, DIETA ou NPT, TRS. As linhas DVA, SEDAÇÃO e BNM saem de `infusoes_continuas`. |
 | `sistemas` | lista de ["RÓTULO", ["item", …]] | sim | POR SISTEMAS: a prescrição inteira, um item por linha. ACM e SUSPENSOS têm bloco próprio. |
-| `vigiar` | lista de textos | sim | PENDÊNCIAS: 3 a 7, uma linha cada. |
+| `vigiar` | lista de textos | sim | PENDÊNCIAS, uma linha cada (docs/formato-entrega.md, Coluna 3). |
 | `lab` | lista de textos | sim | Série de 72 h (`gerador/labs_72h.py`). |
 | `lab_titulo` | texto |  | Título do laboratório, com as datas da série. |
 | `exames` | lista de textos |  | Exame relevante em uma linha. |
@@ -228,8 +228,7 @@ rodapé da folha e só confere.
 - O nome precisa de uma palavra do dicionário `CANON` do motor (dieta, soro, EV, diluição, NPT, CH, hemácias, plaquetas,
   ingesta, reposição, sedação, bicarbonato, glicose, ATB… / diurese, SVD, SNG, SOG, resíduo, dreno, hemovac, colostomia,
   ileostomia, evacuação, UF, CVVHDF, diálise…). Nome fora dele é erro: ficaria fora da conta.
-- Na evolução, a perda sai na forma do `docs/BRIEFING.md`, parte 7; na grade da ficha-cola, com o nome inteiro (as de
-  diurese, somadas em Diurese; as fecais, em Evac.).
+- A perda na evolução: `docs/BRIEFING.md`, parte 7. Na grade da ficha-cola: `docs/formato-entrega.md`, Coluna 1.
 - `dieta`, `sup_o2` e `outros_balanco` são texto livre e saem inteiros na evolução, fora da grade.
 
 ## Peso
@@ -246,7 +245,8 @@ débito fica sem conta, com aviso, quando a diurese é 0 ou tem célula ilegíve
 
 Uma entrada por droga em bomba da tabela do motor (`gerador/motor/bic.py`): noradrenalina, vasopressina, adrenalina,
 dobutamina, milrinone, nitroprussiato, nitroglicerina, dopamina, fentanil, midazolam, propofol, cetamina,
-dexmedetomidina, morfina e rocurônio, pelo genérico ou pela marca. Outra droga vai na linha manual da ficha.
+dexmedetomidina, morfina e rocurônio, pelo genérico ou pela marca. Outra droga vai à mão em
+`ficha.infusoes`, no rótulo dela (DVA, SEDAÇÃO ou BNM).
 
 ```jsonc
 "infusoes_continuas": [
@@ -258,8 +258,7 @@ dexmedetomidina, morfina e rocurônio, pelo genérico ou pela marca. Outra droga
   dois. Apresentação diferente da tabela: `mg_por_ampola`, `ml_por_ampola`.
 - A vazão é `ml_h` (número ou série por hora) ou, sem ele, a série do balanço com o nome da droga (célula = ml/h).
 - A linha que sai na evolução: `docs/BRIEFING.md`, parte 7.
-- Na ficha-cola, as linhas DVA, SEDAÇÃO e BNM saem do motor, uma por bomba, com a diluição e o que corre agora
-  (`Hyponor 16 mg/250 ml · 3 ml/h · 0,05 mcg/kg/min`). Droga fora da tabela, escrita à mão no mesmo rótulo, fica depois.
+- Na ficha-cola, as linhas DVA, SEDAÇÃO e BNM saem do motor (`docs/formato-entrega.md`, Coluna 2).
 - A bomba repetida à mão é erro: a droga nas linhas DVA, SEDAÇÃO e BNM de `ficha.infusoes` ou em `outros_balanco`, e o
   item dela com vazão, dose por tempo ou "BIC" em `ficha.sistemas`. Item ACM, SOS ou "sem uso" pode; em `ficha.sistemas`,
   a dose avulsa da mesma droga e o item que só a cita ("Hidrocortisona … se noradrenalina >= 0,25 mcg/kg/min") também.
