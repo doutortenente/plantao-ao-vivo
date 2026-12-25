@@ -220,9 +220,9 @@ class BlocosFixos(unittest.TestCase):
                 l, avisos = ler(titulo=titulo)
                 self.assertEqual((l["documento"], l["data"], avisos), ("evolução", "01/01/26", []))
 
-    def test_sem_data_no_titulo_avisa(self):
+    def test_sem_data_no_titulo_vira_interrogacao_e_avisa(self):  # "?" é o que o contrato aceita
         l, avisos = ler(titulo="EVOLUÇÃO DIURNA UTI 2")
-        self.assertEqual(l["data"], "")
+        self.assertEqual(l["data"], "?")
         self.assertTrue(any("data" in a for a in avisos), avisos)
 
     def test_abertura(self):

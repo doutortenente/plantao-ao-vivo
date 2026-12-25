@@ -4,7 +4,8 @@
 evolucao_anterior.py — lê a evolução ou a nota de admissão anterior (.docx ou .txt) e devolve, por leito, o que o
 plantão copia dela, nas formas do contrato (gerador/schema-plantao.md).
 
-  nome, documento, data     → de quem é ("" se o cabeçalho não diz), "evolução" ou "admissão", e o dia ("dd/mm/aa")
+  nome, documento, data     → de quem é ("" se o cabeçalho não diz), "evolução" ou "admissão", e o dia ("dd/mm/aa",
+                              ou "?" se o documento não diz)
   admissao_uti              → só da nota de admissão ("dd/mm/aaaa"): o motor conta o dia de UTI a partir dela
   internacao, problemas     → a frase da abertura, quando não é "internação em UTI", e os problemas sem o número
   historia, antecedentes,   → as linhas com o rótulo que têm; da admissão saem o retrato da chegada
@@ -653,13 +654,13 @@ def ler(linhas):
                           + ("; só na primeira: " + "; ".join(f"'{x}'" for x in so_na_primeira) if so_na_primeira else ""))
         dia = _data(linhas[i])
         leitos[n] = dados = {"nome": _nome(linhas[i], fim_do_numero), "documento": "evolução",
-                             "data": f"{dia:%d/%m/%y}" if dia else "", **{k: [] for k in LISTAS}, "uso": {}}
+                             "data": f"{dia:%d/%m/%y}" if dia else "?", **{k: [] for k in LISTAS}, "uso": {}}
         if _a_mais(linhas[i][fim_do_numero:].replace(dados["nome"], "", 1)):
             avisos.append(f"L{n}: o cabeçalho traz mais que o nome, conferir: '{linhas[i].strip()}'")
         largadas = _ler_leito(linhas[i + 1:seguinte], dados, lambda txt, n=n: avisos.append(f"L{n}: {txt}"))
         ficaram[n] = [x for x in do_leito if x not in largadas]
     for n, dados in leitos.items():
-        if not dados["data"]:
+        if dados["data"] == "?":
             avisos.append(f"L{n}: sem a data do documento anterior")
         if not dados["exame_fisico"]:
             avisos.append(f"L{n}: exame físico da evolução anterior não reconhecido — copiar na mão")

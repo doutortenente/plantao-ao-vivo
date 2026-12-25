@@ -168,6 +168,15 @@ class LeitorNoContrato(unittest.TestCase):
                 self.assertEqual(leitos["99"]["uso_nao_lido"], [])
                 self.assertEqual(V.validar(com_os_blocos_de(leitos["99"])), ([], []))
 
+    def test_documento_sem_data_passa_na_validacao(self):
+        linhas = EA.linhas_do_arquivo(GOLDEN)
+        i = next(i for i, x in enumerate(linhas) if x.startswith("EVOLUÇÃO"))
+        linhas[i] = linhas[i].rsplit(" ", 1)[0]
+        leitos, avisos = EA.ler(linhas)
+        self.assertEqual(avisos, ["L99: sem a data do documento anterior"])
+        self.assertEqual(V.validar(com_os_blocos_de(leitos["99"])),
+                         ([], ["L99: \"?\" em `fontes`: evolução (data)"]))
+
     def test_item_do_uso_que_o_leitor_nao_leu_e_o_unico_que_o_validador_cobra(self):
         """O leito 07 traz "TNE: 40 ml/h": o leitor avisa e não decide; o plantão só gera com o item escrito."""
         leitos, avisos = EA.ler(EA.linhas_do_arquivo(ANTERIOR))
