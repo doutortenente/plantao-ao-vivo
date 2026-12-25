@@ -308,6 +308,23 @@ class Outros(unittest.TestCase):
                          {"PCR": "120,0", "INR": "1,20", "Lactato": "2,1"})
 
 
+    def test_ttpa_com_a_unidade_e_sem_zero_a_direita(self):  # os nomes do laudo, como no montar_resposta.js
+        for nome in ("TTPA", "Tempo de Tromboplastina Parcial Ativado", "Parcial Ativado"):
+            with self.subTest(nome):
+                self.assertEqual(labs.ler_laudo(f"INR : 1,00\n{nome}   26,00 seg.\n", ["Outros: INR 1,00 / TTPA 25,90 s"]),
+                                 (["Outros: INR 1,00 => 1,00 / TTPA 25,9 => 26 s"], []))
+
+    def test_ttpa_com_os_dois_nomes_no_laudo_e_um_exame(self):
+        laudo = "TEMPO DE TROMBOPLASTINA PARCIAL\nTempo de Tromboplastina Parcial Ativado   26,0 seg.\nTTPA   26,00 s\nRelação   0,9\n"
+        self.assertEqual(labs.ler_laudo(laudo), (["Outros: TTPA 26 s"], []))
+
+    def test_ttpa_depois_da_gasometria_nao_se_perde(self):  # o título do exame fecha o bloco do gasômetro
+        for titulo in ("TTPA", "TEMPO DE TROMBOPLASTINA PARCIAL", "TEMPO DE TROMBOPLASTINA PARCIAL ATIVADO"):
+            with self.subTest(titulo):
+                linhas, _ = labs.ler_laudo(f"GASOMETRIA ARTERIAL\npH   7,31\n{titulo}\nParcial Ativado   26,0 seg.\n")
+                self.assertIn("Outros: TTPA 26 s", linhas)
+
+
 class Urina(unittest.TestCase):
     """05/12/2026, leito 12: o pH 5,5 e os leucócitos 37.000 do exame de urina entraram no laboratório."""
 

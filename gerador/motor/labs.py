@@ -46,13 +46,15 @@ LAB_ALIAS = {
     "BEECF": "BE", "SO2": "SatO2",  # nomes do gasômetro (BE-ecf, SO2%), como em n8n/exames/ler_laudo.js
     "PCR": "PCR", "PROTEINACREATIVA": "PCR", "PROTEINACREATIVAPCR": "PCR", "TROPONINA": "Troponina",
     "TROPONINAI": "Troponina", "DDIMERO": "D-dímero", "INR": "INR", "RNI": "INR",
+    # os nomes do TTPA no laudo, como em n8n/exames/montar_resposta.js: um exame só
+    "TTPA": "TTPA", "TEMPODETROMBOPLASTINAPARCIALATIVADO": "TTPA", "PARCIALATIVADO": "TTPA",
 }
 UNIDADE = {"HB": "g/dl", "HT": "%", "PLAQ": "/mm3", "LEUCO": "/mm3", "UR": "mg/dl", "CR": "mg/dl"}
 # O que sai do bloco GASOMETRIA (docs/BRIEFING.md, linha Gaso, 05/12/2026). Hct, Na, K, Cl, iCa, Glu, TCO2, BE-b, SBC,
 # O2Ct, O2Cap, PO2/FIO2, Hb e nCa do gasômetro não entram em linha nenhuma nem disputam com o sérico.
 GASO = ("pH", "pCO2", "pO2", "HCO3", "BE", "SatO2", "Lactato")
 PO2_ARTERIAL = 60  # mmHg: acima disso, a gasometria sem o tipo no título é arterial
-OUTROS = ("PCR", "Troponina", "D-dímero", "INR")
+OUTROS = ("PCR", "Troponina", "D-dímero", "INR", "TTPA")
 # "Data da Coleta: 04/12/2026 22:23:00" -> "04/12 22:23", o rótulo da linha Gaso (ordem dele, 05/12/2026: "não tire")
 COLETA = re.compile(r"(?i)data\s+da\s+coleta\s*:?\s*(\d{2})/(\d{2})(?:/(\d{2,4}))?(?:\s+(\d{2}):(\d{2}))?")
 TITULO_GASO = re.compile(r"\s*GASOMETRIA\b")
@@ -61,7 +63,8 @@ TITULO_URINA = re.compile(r"\s*(EXAME\s+DE\s+URINA|URINA\b|EAS\b|SUMARIO\s+DE\s+
 # SERINGA e CALCULADO, não estão aqui)
 TITULO_SORO = re.compile(r"\s*(HEMOGRAMA|BIOQUIMICA|COAGULOGRAMA|FUNCAO\s+RENAL|UREIA|CREATININA|SODIO|POTASSIO|"
                          r"MAGNESIO|FOSFORO|CALCIO(\s+IONICO|\s+TOTAL)?|PROTEINA\s+C\s+REATIVA|PCR|TROPONINA\w*|"
-                         r"D-?DIMERO|TEMPO\s+DE\s+PROTROMBINA|TTPA|ALBUMINA)\s*$")
+                         r"D-?DIMERO|TEMPO\s+DE\s+PROTROMBINA|TTPA|"
+                         r"TEMPO\s+DE\s+TROMBOPLASTINA\s+PARCIAL(\s+ATIVADO)?|ALBUMINA)\s*$")
 # milhar com ponto (150.000) | decimal com ponto (1.7, 7.31, -2.5: 1 ou 2 casas não é milhar) | inteiro ou vírgula
 NUMERO = re.compile(r"(?<![\w,.])((?<!-)[<>]\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+\.\d{1,2}|-?\d+(?:,\d+)?)(?![\w])")
 # o nome pode fechar com "%" ("SO2%" do gasômetro = SatO2)
@@ -80,6 +83,11 @@ OUTRA_ESCALA = {
 def _br(numero):
     """Decimal com ponto (1.7) vira vírgula (1,7), o padrão do BRIEFING; milhar (150.000) fica."""
     return numero.replace(".", ",") if re.fullmatch(r"-?\d+\.\d{1,2}", numero) else numero
+
+
+def _sem_zero(sigla, valor):
+    """O TTPA sai sem zero à direita (26,00 => 26), como no leitor do site; os outros ficam como no laudo."""
+    return re.sub(r",(\d*?)0+$", lambda m: f",{m.group(1)}" if m.group(1) else "", valor) if sigla == "TTPA" else valor
 
 
 def _chave(nome):
@@ -199,7 +207,7 @@ def _ler(texto):
             avisos.append(f"lab: {sigla} sem número legível na linha \"{linha.strip()[:60]}\"")
             continue
         valor = ((num.group(1) or "").replace(" ", "") + " " if num.group(1) else "") + _br(num.group(2))
-        valor = valor.strip()
+        valor = _sem_zero(sigla, valor.strip())
         resto = linha[num.end():].lstrip()
         if sigla in OUTRA_ESCALA and re.match(OUTRA_ESCALA[sigla], resto, re.I):
             avisos.append(f"lab: {sigla} {valor} com unidade \"{resto.split('  ')[0].strip()}\" no laudo (o bloco "
@@ -255,7 +263,7 @@ def anteriores(linhas):
             nums = NUMERO.findall(serie)
             if sigla and nums and not (da_gaso and sigla == "Lactato"):
                 ult = nums[-1]
-                ant[sigla] = ((ult[0] or "").replace(" ", "") + " " if ult[0] else "") + _br(ult[1])
+                ant[sigla] = _sem_zero(sigla, ((ult[0] or "").replace(" ", "") + " " if ult[0] else "") + _br(ult[1]))
     return ant
 
 
@@ -286,7 +294,7 @@ def montar(valores, ant=None, gasos=(), lactato=None):
     outros = {k: valores[k] for k in OUTROS if k in valores}
     if lactato:
         outros["Lactato"] = lactato
-    linha([f"{k} {serie(k, v)}" for k, v in outros.items()], " / ", "Outros: ")
+    linha([f"{k} {serie(k, v)}{' s' if k == 'TTPA' else ''}" for k, v in outros.items()], " / ", "Outros: ")
     return linhas
 
 
