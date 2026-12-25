@@ -42,6 +42,8 @@ O "Controle de dor", no topo, costuma vir vazio.
 **Perdas**
 
 - Diurese, SNG/SNE, Evacuação, Resíduo Gástrico, Dreno/SVD
+- Dreno/SVD serve a duas perdas: o rótulo manuscrito diz se é sonda vesical ou dreno, e dele sai o nome do item
+  (`SKILL.md`, Mapa de extração)
 - A última célula da Diurese é uma célula como as outras; o total fica no rodapé
 
 **Rodapés** (`conferencia_enfermagem`)

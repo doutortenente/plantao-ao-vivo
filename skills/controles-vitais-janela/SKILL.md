@@ -65,7 +65,8 @@ Junte as duas páginas pelo nome e pelo leito do cabeçalho.
 | Nutrição | `dieta` e `ganhos` | texto com tipo, via e vazão em `dieta`; as células em `ganhos` (`dieta SNE`, `água SNE`, `medicação VO`) |
 | Endovenoso (bomba) | `ganhos` | o rótulo manuscrito com "(bomba)": `NORA (bomba)`, `BIC ilegível (bomba)` |
 | Infus. Rápida, Dil. | `ganhos` | `infusão rápida`, `diluição` |
-| Diurese, SNG/SNE, Resíduo Gástrico, Dreno, UF | `perdas` | o nome da folha: `diurese (SVD)`, `resíduo gástrico`, `dreno de tórax` |
+| Diurese, SNG/SNE, Resíduo Gástrico, UF | `perdas` | o nome da folha: `diurese`, `resíduo gástrico` |
+| Dreno/SVD | `perdas` | o nome sai do rótulo manuscrito: sonda vesical é `diurese (SVD)`; dreno é `dreno de <tipo>`, como `dreno de tórax` |
 | Evacuação | `evacuacao` | episódios, aspecto e quantidade: `2x líquida (++)`; com volume medido, a célula vai também em `perdas` |
 | Rodapés de total | `conferencia_enfermagem` | `ganhos`, `perdas`, `diurese` e `bh` da janela transcrita |
 | Data da folha | `fontes.vitais` | `{"documento": "folha de controle", "data": "31/12/25"}` |
@@ -75,7 +76,10 @@ Junte as duas páginas pelo nome e pelo leito do cabeçalho.
 - **Nome do item:** o da folha, com uma palavra que o motor reconhece (guia do contrato, seção Balanço). Coluna
   abreviada ganha a palavra que falta: "SNE" em Ganhos é `dieta SNE`, "Med" é `medicação`.
 - **Bomba:** as células dão a vazão em ml/h. Droga vasoativa, sedativo e bloqueador entram também em
-  `infusoes_continuas`, com ampolas e diluente da prescrição (guia do contrato, seção Bombas).
+  `infusoes_continuas`, com ampolas e diluente da prescrição (guia do contrato, seção Bombas). Sem prescrição, a bomba
+  fica só em `ganhos`, e `infusoes_continuas` fica fora do JSON.
+- **Dreno/SVD:** o motor soma na diurese todo nome com "SVD"; por isso o nome do dreno leva só o tipo. Rótulo em branco
+  ou ilegível: `dreno`, com a dúvida em `avisos`.
 - **Célula em branco:** a hora fica fora da série.
 
 ## Leitura segura
