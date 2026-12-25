@@ -54,12 +54,12 @@ O que cada arquivo faz, para ir direto ao que interessa. Visão geral e comandos
 |---|---|
 | `skills/plantao/` | o plantão, do material à entrega |
 | `skills/admissao-uti/` | nota de admissão do leito novo |
-| `skills/controles-vitais-janela/` | leitura da folha de controle |
-| `skills/exames-navegador/` | laboratório pelo Claude in Chrome |
-| `skills/exames-lab/` | laboratório pelo n8n, no Tijolão |
-| `skills/analise-ecott/` | leitura de ecocardiograma |
-| `skills/hemodinamica-calculada/` | hemodinâmica por eco, com a calculadora |
-| `skills/sasi-ingest-export/` | banco SASI, só com pedido explícito |
+| `skills/ler-folha-de-controle/` | leitura da folha de controle |
+| `skills/ler-exames-pelo-chrome/` | laboratório pelo Claude in Chrome |
+| `skills/ler-exames-pelo-n8n/` | laboratório pelo n8n, no Tijolão |
+| `skills/interpretar-ecocardiograma/` | leitura de ecocardiograma |
+| `skills/calcular-hemodinamica/` | hemodinâmica por eco, com a calculadora |
+| `skills/gravar-no-banco-sasi/` | banco SASI, só com pedido explícito |
 
 ## Documentos
 

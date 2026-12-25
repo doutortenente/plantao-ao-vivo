@@ -80,13 +80,13 @@ class SerieDaFicha(unittest.TestCase):
     def test_o_json_dos_dois_leitores_vai_direto_ao_comando(self):
         com_valores = [i for i in itens("3. Laboratório") if "--valores" in i]
         self.assertEqual(len(com_valores), 1, com_valores)
-        for trecho in ("`exames-navegador`", "`exames-lab`", "`<plantão>/trabalho/labs-site.json`"):
+        for trecho in ("`ler-exames-pelo-chrome`", "`ler-exames-pelo-n8n`", "`<plantão>/trabalho/labs-site.json`"):
             self.assertIn(trecho, com_valores[0])
 
     def test_so_com_pdf_vai_pelo_readme_dos_exames(self):
         apontam = [i for i in itens("3. Laboratório") if "série" in i and "PDF" in i]
         self.assertEqual(len(apontam), 1, apontam)
-        self.assertNotIn("exames-lab", apontam[0])
+        self.assertNotIn("ler-exames-pelo-n8n", apontam[0])
         self.assertIn('`n8n/exames/README.md`, seção "Do leitor ao plantão"', apontam[0])
 
 
@@ -101,7 +101,7 @@ class RegraNoBriefing(unittest.TestCase):
             self.assertIn(campo, passo)
 
     def test_celula_ilegivel_da_folha(self):
-        (item,) = [x for x in skill("controles-vitais-janela").split("\n- ") if x.startswith("Célula ilegível")]
+        (item,) = [x for x in skill("ler-folha-de-controle").split("\n- ") if x.startswith("Célula ilegível")]
         self.assertIn('`"?"`', item)
         self.assertIn('`docs/BRIEFING.md`, "Leitura"', " ".join(item.split()))
         self.assertNotIn("tira da conta", item)

@@ -4,8 +4,9 @@
 labs.py — lê o laudo de laboratório em PDF por programa (BETA) e monta a seção Laboratório do BRIEFING.
 
 Estado: BETA, para laudo em PDF solto. O leitor calibrado em laudos reais (227, em 12/11/2026) é o do fluxo n8n
-(`n8n/exames/ler_laudo.js`), que as skills exames-lab e exames-navegador usam direto do Banco de Resultados: no plantão,
-prefira o site. Aqui, o Claude confere o resultado contra o PDF: o que divergir vale o PDF e vai para o Conferir.
+(`n8n/exames/ler_laudo.js`), que as skills ler-exames-pelo-n8n e ler-exames-pelo-chrome usam direto do Banco de
+Resultados: no plantão, prefira o site. Aqui, o Claude confere o resultado contra o PDF: o que divergir vale o PDF e
+vai para o Conferir.
 
 Como lê:
   - `pdftotext -layout`; cada linha que começa com um analito conhecido (LAB_ALIAS) dá um valor: o PRIMEIRO

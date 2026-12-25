@@ -10,7 +10,7 @@ Instruções para o Claude quando o Dr. Nicolas manda o material do plantão ("n
 1. `docs/BRIEFING.md`: formato do texto clínico, evolução e admissão (arquivo único).
 2. `docs/formato-entrega.md`: os Word, os nomes de arquivo e a ficha-cola.
 3. `skills/plantao/SKILL.md`: passo a passo do plantão.
-4. `skills/controles-vitais-janela/SKILL.md`: como ler a folha de controle.
+4. `skills/ler-folha-de-controle/SKILL.md`: como ler a folha de controle.
 
 Admissão de leito novo: `skills/admissao-uti/SKILL.md`. Campos do JSON: `gerador/schema-plantao.md`. Decisões dele, com
 data: `docs/DECISOES.md`.
@@ -24,9 +24,10 @@ data: `docs/DECISOES.md`.
 - **Evolução completa**: as doze partes do `docs/BRIEFING.md`. Os blocos fixos saem da evolução ou da admissão anterior,
   com `python3 gerador/evolucao_anterior.py <arquivo>`.
 - **Fonte ilegível, inferência ou divergência**: seguir a seção "Leitura" do `docs/BRIEFING.md`.
-- **Laboratório** vem do Banco de Resultados, sem ele baixar PDF: `skills/exames-navegador` no Claude in Chrome,
-  `skills/exames-lab` no Tijolão (n8n). As linhas de cada leito vão como estão para `laboratorio`. Série de 72 h da
-  ficha: `python3 gerador/labs_72h.py --valores <JSON do painel>` (ou `<pasta dos labs>`, com PDF).
+- **Laboratório** vem do Banco de Resultados, sem ele baixar PDF: `skills/ler-exames-pelo-chrome` no Claude in Chrome,
+  `skills/ler-exames-pelo-n8n` no Tijolão (n8n). As linhas de cada leito vão como estão para `laboratorio`. Série de
+  72 h da ficha: `python3 gerador/labs_72h.py --valores <JSON do painel ou resposta do n8n>` (ou `<pasta dos labs>`,
+  com PDF).
 - **Prescrição da ficha**: conferir item a item contra a prescrição lida, antes de entregar. Item faltando é erro grave.
   O que entra em cada coluna, com as pendências e o que ele ditar: `docs/formato-entrega.md`, "Ficha-cola".
 - **Conferir curto**: só o que depende dele, no máximo 5 itens por leito. Nota de processo e aviso que o motor já dá
@@ -62,6 +63,10 @@ data: `docs/DECISOES.md`.
    rodada entregue, sai do rascunho; plantão novo traz todos de novo.
 
 Admissão: `python3 gerador/gerar_admissao.py nota.txt saida/`.
+
+Conferência com o dado real: `python3 gerador/conferir_real.py <pasta do plantão>` confere o leitor e o motor contra as
+evoluções reais dele. Os Word ficam na pasta do plantão, fora do repositório. O que ele confere e os códigos de saída:
+`docs/formato-entrega.md`, "Conferência com as evoluções reais".
 
 ## Git
 

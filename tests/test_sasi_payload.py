@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Skill sasi-ingest-export: os exemplos seguem o contrato do banco e a conta deles é a do motor; regra de formato e
+"""Skill gravar-no-banco-sasi: os exemplos seguem o contrato do banco e a conta deles é a do motor; regra de formato e
 limiar ficam no BRIEFING, citado pela seção. Conversão de unidade, P/F e conferência da PAM saem de
 gerador/motor/conversoes.py, e o eco vai no mesmo contrato, sem o código `custom`.
 
@@ -16,7 +16,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "gerador"))
 import motor  # noqa: E402
 
-SKILL = RAIZ / "skills" / "sasi-ingest-export"
+SKILL = RAIZ / "skills" / "gravar-no-banco-sasi"
 
 
 # seções de docs/BRIEFING.md que uma skill cita
@@ -38,13 +38,13 @@ def exemplo_json(texto):
 
 def vocabulario():
     """Códigos de `tipo` escritos na seção Vocabulário da referência do banco."""
-    texto = secao(referencia("08-p0-banco-10ago.md"), "Vocabulário")
+    texto = secao(referencia("tabelas-do-banco-e-codigos-de-tipo.md"), "Vocabulário")
     return set(re.findall(r"`([a-z0-9_]+)`", texto.split("Fora do vocabulário")[0]))
 
 
 class Payload(unittest.TestCase):
     def setUp(self):
-        self.payload = json.loads((SKILL / "assets" / "payload-example.json").read_text(encoding="utf-8"))
+        self.payload = json.loads((SKILL / "assets" / "exemplo-do-json-de-ingestao.json").read_text(encoding="utf-8"))
         self.eventos = {e["tipo"]: e for e in self.payload["eventos_clinicos"]}
 
     def test_cada_evento_tem_tipo_do_vocabulario(self):
@@ -83,7 +83,7 @@ class CulturaELaudo(unittest.TestCase):
     """Laudo de cultura ou de imagem, sozinho, cabe no JSON com chave própria."""
 
     def setUp(self):
-        self.contrato = referencia("01-schema-eventos-clinicos.md")
+        self.contrato = referencia("contrato-do-banco-e-do-json.md")
         self.payload = exemplo_json(secao(self.contrato, "Só cultura ou laudo de imagem"))
 
     def test_chaves_do_exemplo_estao_na_tabela_do_contrato(self):
@@ -95,7 +95,7 @@ class CulturaELaudo(unittest.TestCase):
         self.assertIsNone(self.payload["evolucao_snapshot"])
 
     def test_colunas_da_cultura_sao_as_do_banco(self):
-        culturas, antibiograma = secao(referencia("08-p0-banco-10ago.md"), "`culturas` e").split("- `antibiograma`:")
+        culturas, antibiograma = secao(referencia("tabelas-do-banco-e-codigos-de-tipo.md"), "`culturas` e").split("- `antibiograma`:")
         colunas = set(re.findall(r"`([a-z_]+)`", culturas.split("- `culturas`:")[1]))
         do_antibiograma = set(re.findall(r"`([a-z_]+)`", antibiograma))
         for c in self.payload["culturas"]:
@@ -105,7 +105,7 @@ class CulturaELaudo(unittest.TestCase):
                 self.assertIn(a["resultado"], ("S", "I", "R"))
 
     def test_quem_extrai_e_quem_grava_usa_as_mesmas_chaves(self):
-        extrair = referencia("02-extraction-dictionary.md")
+        extrair = referencia("o-que-extrair-de-cada-documento.md")
         gravar = secao((SKILL / "SKILL.md").read_text(encoding="utf-8"), "Gravação")
         for chave, tipo in (("`culturas`", "`lab_cultura`"), ("`laudos_imagem`", "`laudo_imagem`")):
             with self.subTest(chave):
@@ -115,7 +115,7 @@ class CulturaELaudo(unittest.TestCase):
 
 class RegraNoBriefing(unittest.TestCase):
     def test_janela_aponta_o_limiar_sem_escrever_numero(self):
-        self.assertNotRegex(secao(referencia("08-p0-banco-10ago.md"), "`janelas_24h`"),
+        self.assertNotRegex(secao(referencia("tabelas-do-banco-e-codigos-de-tipo.md"), "`janelas_24h`"),
                             r"(?i)(?:\b(?:acima|abaixo|maior|menor) (?:de|que)|[<>])\s*\d")
 
     def test_briefing_e_citado_pela_secao(self):
@@ -127,14 +127,14 @@ class RegraNoBriefing(unittest.TestCase):
                     self.assertIn(m and m.group(1), SECOES_DO_BRIEFING, trecho[:60])
 
     def test_exportacoes_apontam_os_sinais_e_nao_repetem(self):
-        for nome in ("05-export-passagem-turno.md", "07-export-prescricao-ordenada.md"):
+        for nome in ("passagem-de-turno.md", "prescricao-ordenada-por-sistema.md"):
             with self.subTest(nome):
                 texto = " ".join(referencia(nome).split())
                 self.assertIn('`docs/BRIEFING.md`, seção "Sinais"', texto)
                 self.assertNotRegex(texto, r"(?i)com vírgula|para série|entre itens")
 
     def test_dias_da_passagem_saem_do_motor(self):
-        saida, _ = motor.build(exemplo_json(referencia("05-export-passagem-turno.md")))
+        saida, _ = motor.build(exemplo_json(referencia("passagem-de-turno.md")))
         self.assertIn("em 3º dia de internação em UTI", saida)
         self.assertIn("Tazocin (D2, I: 30/12/25 - Atual)", saida)
 
@@ -147,22 +147,22 @@ class RegraEscritaOndeSeUsa(unittest.TestCase):
         self.assertRegex(ingestao, r'`impressao` e `conduta`[^.]*`docs/BRIEFING\.md`, seção "As doze partes"')
 
     def test_qsofa_no_cabecalho_da_passagem_com_a_fonte(self):
-        passagem = referencia("05-export-passagem-turno.md")
+        passagem = referencia("passagem-de-turno.md")
         modelo = re.search(r"```text\n(.*?)```", passagem, re.S).group(1)
         self.assertRegex(modelo, r"(?m)^SOFA .*\| qSOFA <n> \| Gravidade")
         self.assertRegex(passagem.replace(modelo, ""), r"(?m)^- \*\*qSOFA:\*\*.*fonte")
 
     def test_passagem_diz_o_formato_das_datas_do_motor(self):
-        texto = " ".join(secao(referencia("05-export-passagem-turno.md"), "Dias pelo motor").split())
+        texto = " ".join(secao(referencia("passagem-de-turno.md"), "Dias pelo motor").split())
         self.assertRegex(texto, r"`meta\.data` e `admissao_uti` em `dd/mm/aaaa`")
         self.assertRegex(texto, r"`inicio` em `dd/mm/aa`")
 
     def test_droga_triturada_fica_sem_a_marca_da_sonda(self):
-        texto = " ".join(secao(referencia("03-clinical-sanity-checks.md"), "Coerência entre valores").split())
+        texto = " ".join(secao(referencia("auditoria-dos-valores-extraidos.md"), "Coerência entre valores").split())
         self.assertRegex(texto, r"Sem marca[^.:]*: paracetamol, dipirona, metformina, captopril e omeprazol em comprimido")
 
     def test_conferir_fica_fora_do_bloco_da_prescricao(self):
-        saida = secao(referencia("07-export-prescricao-ordenada.md"), "Saída")
+        saida = secao(referencia("prescricao-ordenada-por-sistema.md"), "Saída")
         bloco = re.search(r"```text\n(.*?)```", saida, re.S).group(1)
         self.assertNotIn("CONFERIR", bloco)
         self.assertRegex(" ".join(saida.replace(bloco, "").split()), r"`CONFERIR`.*Sem nada a conferir")
@@ -264,7 +264,7 @@ class Conversoes(unittest.TestCase):
         self.confere({"leuco": "14,5"}, {"leuco": 14.5})
         self.confere('{"leuco": 14.52}', {"leuco": 14.52})
         self.confere({"plaq": "180000", "plaq_unidade": "/mm3"}, {"plaq": 180})
-        texto = " ".join(secao(referencia("02-extraction-dictionary.md"), "Conversões, P/F e PAM").split())
+        texto = " ".join(secao(referencia("o-que-extrair-de-cada-documento.md"), "Conversões, P/F e PAM").split())
         self.assertRegex(texto, r"sem o separador de milhar: \"180\.000\" vai como `180000`")
 
     def test_decimal_de_tres_casas_e_lido_onde_nao_cabe_milhar(self):
@@ -300,19 +300,19 @@ class Conversoes(unittest.TestCase):
         self.confere({"cr": "1,200", "cr_unidade": "mg/dl"}, {"cr": 1.2})
 
     def test_p_f_do_exemplo_e_o_do_script(self):
-        payload = json.loads((SKILL / "assets" / "payload-example.json").read_text(encoding="utf-8"))
+        payload = json.loads((SKILL / "assets" / "exemplo-do-json-de-ingestao.json").read_text(encoding="utf-8"))
         resp = payload["evolucao_snapshot"]["resp"]
         evento = next(e for e in payload["eventos_clinicos"] if e["tipo"] == "pf_ratio")
         saida = converter({"po2": resp["pao2"], "fio2": resp["vmFio2"], "gaso": "arterial"})
         self.assertEqual(saida["pf_ratio"], evento["valor_num"])
 
     def test_referencias_mandam_rodar_e_nao_ensinam_a_conta(self):
-        for nome in ("02-extraction-dictionary.md", "03-clinical-sanity-checks.md"):
+        for nome in ("o-que-extrair-de-cada-documento.md", "auditoria-dos-valores-extraidos.md"):
             texto = " ".join(referencia(nome).split())
             with self.subTest(nome):
                 self.assertIn("gerador/motor/conversoes.py", texto)
                 self.assertNotRegex(texto, r"(?i)\bdivida|multiplique|vezes 60|0,111|88,4|pO2 / FiO2|2 × PAD")
-        extrair = referencia("02-extraction-dictionary.md")
+        extrair = referencia("o-que-extrair-de-cada-documento.md")
         entradas = set(exemplo_json(extrair))
         self.assertTrue(entradas)
         converter({k: v for k, v in exemplo_json(extrair).items()})  # o exemplo escrito roda
@@ -321,17 +321,17 @@ class Conversoes(unittest.TestCase):
 class Eco(unittest.TestCase):
     """O eco segue o contrato do banco: sem o código `custom`, gravado pelo MCP."""
 
-    ECO = RAIZ / "skills" / "hemodinamica-calculada" / "references" / "04-schema-supabase.md"
-    NOTA = RAIZ / "skills" / "analise-ecott" / "references" / "modelo-da-nota.md"
+    ECO = RAIZ / "skills" / "calcular-hemodinamica" / "references" / "eco-no-json-do-sasi.md"
+    NOTA = RAIZ / "skills" / "interpretar-ecocardiograma" / "references" / "modelo-da-nota.md"
 
     def test_vocabulario_diz_que_custom_esta_fora(self):
         self.assertNotIn("custom", vocabulario())
-        self.assertRegex(" ".join(secao(referencia("08-p0-banco-10ago.md"), "Vocabulário").split()),
+        self.assertRegex(" ".join(secao(referencia("tabelas-do-banco-e-codigos-de-tipo.md"), "Vocabulário").split()),
                          r"`custom` está fora do vocabulário")
 
     def test_payload_do_eco_segue_o_contrato(self):
         payload = exemplo_json(self.ECO.read_text(encoding="utf-8"))
-        contrato = referencia("01-schema-eventos-clinicos.md")
+        contrato = referencia("contrato-do-banco-e-do-json.md")
         campos = set(re.findall(r"^\| `([^`]+)` \|", secao(contrato, "JSON `sasi-ocr-ingest/v1`"), re.M))
         self.assertEqual(set(payload) - campos, set())
         self.assertEqual({e["tipo"] for e in payload["eventos_clinicos"]} - vocabulario(), set())
@@ -343,7 +343,7 @@ class Eco(unittest.TestCase):
                 self.assertTrue(any(achado in a for a in payload["source"]["warnings"]), achado)
 
     def test_exemplo_da_nota_manda_o_json_e_nao_eventos_de_eco(self):
-        exemplos = " ".join((self.NOTA.parent / "exemplos.md").read_text(encoding="utf-8").split())
+        exemplos = " ".join((self.NOTA.parent / "casos-resolvidos.md").read_text(encoding="utf-8").split())
         self.assertNotIn("eventos de eco", exemplos)
         self.assertRegex(exemplos, r'JSON do eco para o banco[^.]*modelo-da-nota\.md`, seção "Payload do banco"')
         self.assertIn("## Payload do banco", self.NOTA.read_text(encoding="utf-8"))

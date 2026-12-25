@@ -121,3 +121,23 @@ pendências e dos exames.
 | 4 | a conferência achou erro; com `--sem-ajuste`, também quando falta o LibreOffice para contar as folhas |
 
 Entrega = código 0 e todas as páginas de `saida/paginas/` olhadas.
+
+## Conferência com as evoluções reais
+
+`python3 gerador/conferir_real.py <pasta do plantão>` lê cada evolução e admissão da pasta (`.docx` ou `.txt`, também nas
+subpastas), leito a leito, e confere:
+
+- blocos fixos: o que o leitor lê cabe no contrato, e o motor escreve de volta as mesmas linhas;
+- conservação: toda linha com texto tem destino num campo lido, num aviso ou numa seção que se refaz a cada plantão;
+- sinais vitais + balanço e laboratório: cada linha na forma que o motor escreve.
+
+Ele também lista, sem reprovar, a linha de exame físico, eventos, impressão e plano escrita em outra forma e o que mudou
+nos blocos fixos entre duas evoluções do mesmo leito. A tela traz arquivo, leito, bloco e número da linha; `--texto`
+mostra as linhas.
+
+- `0`: nenhuma linha se perde e, nos documentos de 20/12/2026 em diante, os blocos fixos voltam iguais, dentro do
+  contrato, e as linhas do motor estão na forma. Documento de antes dessa data tem a diferença só listada.
+- `1`: o contrário, documento dessa data em diante sem bloco fixo, evolução ou admissão que o leitor não lê, ou nada para
+  conferir na pasta.
+
+O mesmo pelos testes: `PLANTAO_REAL=<pasta do plantão> python3 -m unittest tests.test_plantao_real`.

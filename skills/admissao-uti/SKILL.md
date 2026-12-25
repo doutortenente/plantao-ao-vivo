@@ -16,8 +16,8 @@ Entra o material do paciente recém-chegado; sai a nota de admissão em Word, pr
 | Modelo da nota, o que entra em cada parte e no plano, linha sem fonte, reinternação, vindo de outra UTI, pós-operatório | `docs/BRIEFING.md`, seção `## Admissão` (abrir antes de escrever) |
 | Leitura de manuscrito e fontes que divergem | `docs/BRIEFING.md`, seção `## Leitura` |
 | Página, fonte e nomes dos arquivos Word | `docs/formato-entrega.md` |
-| Folha de controle | `skills/controles-vitais-janela/SKILL.md` |
-| Laboratório pelo Banco de Resultados | `skills/exames-navegador/SKILL.md` (Chrome) ou `skills/exames-lab/SKILL.md` (n8n) |
+| Folha de controle | `skills/ler-folha-de-controle/SKILL.md` |
+| Laboratório pelo Banco de Resultados | `skills/ler-exames-pelo-chrome/SKILL.md` (Chrome) ou `skills/ler-exames-pelo-n8n/SKILL.md` (n8n) |
 
 ## Passos
 

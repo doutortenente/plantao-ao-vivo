@@ -95,7 +95,7 @@ class SoAInterfaceConheceOMotor(unittest.TestCase):
 
     def test_o_motor_inteiro_mora_em_gerador_motor(self):
         self.assertLessEqual({"evolucao", "fixos", "bic", "labs", "peso", "checagens"}, PARTES)
-        self.assertEqual(list((RAIZ / "skills" / "sasi-ingest-export").rglob("*.py")), [])
+        self.assertEqual(list((RAIZ / "skills" / "gravar-no-banco-sasi").rglob("*.py")), [])
 
     def test_a_interface_reexporta_os_nomes_do_motor(self):
         nomes = ("bic fixos labs peso AGREGADO ORDEM_VITAIS build chaves_fora_de_hora classify compactar compute_leito "

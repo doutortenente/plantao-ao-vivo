@@ -15,8 +15,8 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 README = RAIZ / "n8n" / "exames" / "README.md"
-NAVEGADOR = RAIZ / "skills" / "exames-navegador" / "SKILL.md"
-LAB = RAIZ / "skills" / "exames-lab" / "SKILL.md"
+NAVEGADOR = RAIZ / "skills" / "ler-exames-pelo-chrome" / "SKILL.md"
+LAB = RAIZ / "skills" / "ler-exames-pelo-n8n" / "SKILL.md"
 JS = {p.name: p.read_text(encoding="utf-8") for p in (RAIZ / "n8n" / "exames").glob("*.js")}
 
 
@@ -147,7 +147,22 @@ class ReadmeBateComOCodigo(unittest.TestCase):
                 texto = " ".join(ler(p).split())
                 self.assertIn("<plantão>/trabalho/labs-site.json", texto)
                 self.assertNotIn("labs_72h.py", texto)  # o comando mora no README
-        self.assertNotIn("exames-navegador", secao(ler(LAB), "O que volta"))
+        self.assertNotIn("ler-exames-pelo-chrome", secao(ler(LAB), "O que volta"))
+
+    def test_o_que_a_serie_traz_a_mais_e_a_menos_que_as_linhas(self):
+        """A série é a ORDEM do labs_72h.py; as linhas são a tabela de "O que volta"."""
+        sys.path.insert(0, str(RAIZ / "gerador"))
+        import labs_72h
+        nome = {"CA": "cálcio total", "ALB": "albumina", "SEG": "diferencial", "BAST": "diferencial"}
+        itens = re.findall(r"^\| (?:Hemograma|Leucograma|Função renal|Eletrólitos|Gasometria.*?|Outros) \| (.*) \|$",
+                           secao(ler(README), "O que volta"), re.M)
+        linhas = set(re.findall(r"[A-Za-z][\w-]*\d?", re.sub(r"\(.*?\)|com|da mesma coleta| e ", " ", " ".join(itens))))
+        serie = {sigla for sigla, _ in labs_72h.ORDEM}
+        self.assertLessEqual({"HB", "SEG", "pO2", "D-dímero", "TTPA"}, linhas)  # a leitura da tabela achou os itens
+        frase = " ".join(secao(ler(README), "Do leitor ao plantão").split())
+        a_mais, a_menos = re.search(r"A série traz também o (.+?); (.+?) ficam só nas linhas do Laboratório\.", frase).groups()
+        for texto, siglas in ((a_mais, serie - linhas), (a_menos, linhas - serie)):
+            self.assertEqual(set(re.split(r", | e (?:a )?", texto)), {nome.get(s, s) for s in siglas})
 
     def test_secao_do_briefing_citada_no_codigo_existe(self):
         titulos = set(re.findall(r"^#+ (.+)$", ler(RAIZ / "docs" / "BRIEFING.md"), re.M))

@@ -6,7 +6,9 @@ que o motor escreve casa com uma linha-padrão da parte dela, e cada linha-padr�
 outros testes conferem o modelo da admissão contra o gerador, os caminhos citados e o mapa do repositório.
 Rodar: python3 -m unittest discover -s tests -p test_documentos_nucleo.py
 """
+import contextlib
 import copy
+import io
 import json
 import re
 import sys
@@ -18,6 +20,7 @@ from unittest import mock
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(RAIZ / "gerador"), str(RAIZ / "tests")]
 import conferir  # noqa: E402
+import conferir_real  # noqa: E402
 import entrega  # noqa: E402
 import evolucao_anterior  # noqa: E402
 import ficha_cola  # noqa: E402
@@ -31,7 +34,7 @@ SECOES = ["Sinais", "As doze partes", "Limiares", "O que muda a cada plantão", 
 PARTES = ("cabecalho", "abertura", "antecedentes", "dispositivos", "uso", "exames_complementares", "vitais",
           "laboratorio", "exame_fisico", "evolucao", "impressao", "conduta")
 NUCLEO = ("CLAUDE.md", "README.md", "PROJECT_ANATOMY.md", "docs/BRIEFING.md", "docs/formato-entrega.md",
-          "docs/PENDENTE.md", "docs/instrucoes-projeto.md", "docs/superpowers/plans/2026-11-29-exames-navegador.md")
+          "docs/PENDENTE.md", "docs/instrucoes-projeto.md")
 
 N = r"\d+(?:\.\d{3})*(?:,\d+)?"
 MARCADORES = {"N": r"\d+", "n": r"\d+", "dd/mm/aa": r"\d\d/\d\d/\d\d", "dd-mm-aa": r"\d\d-\d\d-\d\d", "dd/mm": r"\d\d/\d\d",
@@ -399,6 +402,24 @@ class DocumentosDoNucleo(unittest.TestCase):
             with self.subTest(termo):
                 self.assertIn(termo, tabela[rodada.codigo])
 
+    def test_conferencia_com_as_evolucoes_reais(self):
+        """O comando está no CLAUDE.md, e os códigos de saída do formato-entrega são os do conferir_real.py."""
+        comando = "python3 gerador/conferir_real.py <pasta do plantão>"
+        self.assertIn(comando, " ".join((RAIZ / "CLAUDE.md").read_text(encoding="utf-8").split()))
+        texto = secao((RAIZ / "docs" / "formato-entrega.md").read_text(encoding="utf-8"), "Conferência com as evoluções reais")
+        self.assertIn(comando, " ".join(texto.split()))
+        codigos = dict(re.findall(r"^- `(\d)`: (.+?)(?=^- |^$)", texto, re.M | re.S))
+        self.assertEqual(sorted(codigos), ["0", "1"])
+        golden = (RAIZ / "tests" / "golden" / "evolucao-exemplo.txt").read_text(encoding="utf-8").replace(
+            "/26", "/27").replace("/25", "/26")  # a forma é cobrada do dia 20/12/2026 em diante
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            vazia = conferir_real.main([tmp])
+            (Path(tmp) / "evolucoes.txt").write_text(golden, encoding="utf-8")
+            certa = conferir_real.main([tmp])
+        self.assertEqual((vazia, certa), (1, 0))
+        self.assertIn("nada para conferir", " ".join(codigos["1"].split()))
+        self.assertIn(f"{conferir_real.FORMATO_DESDE:%d/%m/%Y}", texto)
+
     def test_anatomia_cita_cada_pasta_e_cada_arquivo_do_gerador(self):
         texto = (RAIZ / "PROJECT_ANATOMY.md").read_text(encoding="utf-8")
         itens = [p.relative_to(RAIZ).as_posix() for pasta in ("gerador", "gerador/motor", "gerador/contrato", "docs",
@@ -453,7 +474,7 @@ class DocumentosDoNucleo(unittest.TestCase):
         a linha diz a faixa para o resto, e é a do script."""
         from conversoes import converter
         self.assertTrue(converter({"plaq": 5000})["plaq_unit_ambiguous"])
-        texto = (RAIZ / "skills" / "sasi-ingest-export" / "references" / "03-clinical-sanity-checks.md").read_text(
+        texto = (RAIZ / "skills" / "gravar-no-banco-sasi" / "references" / "auditoria-dos-valores-extraidos.md").read_text(
             encoding="utf-8")
         plaquetas, fio2 = (re.findall(rf"^\| {rotulo} \|.*$", texto, re.M) for rotulo in ("Plaquetas sem unidade", "FiO2"))
         self.assertEqual((len(plaquetas), len(fio2)), (1, 1))
@@ -484,10 +505,10 @@ class DocumentosDoNucleo(unittest.TestCase):
             self.assertIn(trecho, item)
 
     def test_rota_de_controles_labs_e_prescricao(self):
-        """Cada parte do pedido tem a sua skill; a controles-vitais-janela só lê a folha."""
+        """Cada parte do pedido tem a sua skill; a ler-folha-de-controle só lê a folha."""
         texto = (RAIZ / "docs" / "instrucoes-projeto.md").read_text(encoding="utf-8")
         rota = re.search(r"^3\. (.*?)(?=^4\. )", texto, re.M | re.S).group(1)
-        for skill in ("controles-vitais-janela", "exames-navegador", "exames-lab", "plantao"):
+        for skill in ("ler-folha-de-controle", "ler-exames-pelo-chrome", "ler-exames-pelo-n8n", "plantao"):
             with self.subTest(skill):
                 self.assertIn(f"skills/{skill}/SKILL.md", rota)
 

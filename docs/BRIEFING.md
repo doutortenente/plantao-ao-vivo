@@ -192,7 +192,8 @@ Outros: <exame> <série> <unidade> / ...
 CLCR (Cockcroft-Gault): <valor> ml/min
 ```
 
-- As linhas vêm prontas do leitor de exames (`skills/exames-navegador`, `skills/exames-lab`) e entram como estão.
+- As linhas vêm prontas do leitor de exames (`skills/ler-exames-pelo-chrome`, `skills/ler-exames-pelo-n8n`) e entram
+  como estão.
 - Item sem valor sai da linha; os outros mantêm a ordem.
 - Eletrólitos: só o valor atual, na linha de baixo de UR e CR.
 - Zero à direita: cortado em HB, HT, PLAQ, LEUCO, UR, CR e eletrólitos (42,0 => 42); CR, K e MG guardam uma casa (1,0).

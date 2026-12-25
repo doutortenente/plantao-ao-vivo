@@ -58,7 +58,7 @@ que diverge), F (regras do texto), G (formato de skill). Depois deste trabalho, 
 | `gerador/contrato/plantao.schema.json` | contrato: esquema único, versão 2 | novo |
 | `gerador/contrato.py` | carrega o esquema, valida a estrutura, gera a tabela de campos do guia | novo |
 | `gerador/validar.py` | fronteira: estrutura (contrato) + regras de conteúdo | reescrito em parte |
-| `gerador/motor/` | transformação: conta e texto (`evolucao.py`, `fixos.py`, `bic.py`, `labs.py`, `peso.py`, `checagens.py`, `__init__.py` = interface) | veio de `skills/sasi-ingest-export/scripts/`; `build_passagem.py` vira `evolucao.py`; `gerador/motor.py` vira `gerador/motor/__init__.py` |
+| `gerador/motor/` | transformação: conta e texto (`evolucao.py`, `fixos.py`, `bic.py`, `labs.py`, `peso.py`, `checagens.py`, `__init__.py` = interface) | veio de `skills/gravar-no-banco-sasi/scripts/`; `build_passagem.py` vira `evolucao.py`; `gerador/motor.py` vira `gerador/motor/__init__.py` |
 | `gerador/evolucao_anterior.py` | extração: blocos fixos da evolução ou da admissão anterior | ampliado |
 | `gerador/gerar_docx.py`, `ficha_cola.py`, `gerar_admissao.py`, `entrega.py`, `conferir.py` | produtos | ajustados |
 | `n8n/exames/`, `extracao-web/` | extração: laboratório e folha | linhas do laboratório e bloco alinhados ao motor |
@@ -66,12 +66,25 @@ que diverge), F (regras do texto), G (formato de skill). Depois deste trabalho, 
 | `.claude/skills/<nome>` | link simbólico para `../../skills/<nome>`: o Claude Code carrega as skills de projeto daqui | novo |
 | `docs/` | formato do texto (BRIEFING), Word (formato-entrega), decisões, pendências | reescritos |
 
-Skills que ficam (oito, com o mesmo nome: agentes de fora chamam pelo caminho): `plantao`, `admissao-uti`,
-`controles-vitais-janela`, `sasi-ingest-export`, `exames-navegador`, `exames-lab`, `analise-ecott`,
-`hemodinamica-calculada`. O que se divide: `controles-vitais-janela` perde os modelos de saída (Módulos A, B e C) e
-fica com a leitura da folha; `sasi-ingest-export` perde o motor (vai para `gerador/motor/`), o estilo de texto
-(`00`), o modelo de evolução (`04`) e o legado (`06`). Nenhuma se junta: `exames-navegador` e `exames-lab` são o
-mesmo leitor em dois meios, cada uma chamada por um agente; o que têm em comum mora em `n8n/exames/README.md`.
+Skills que ficam: oito, com o nome que diz o que cada uma faz (decisão dele de 25/12/2026). Este plano cita todas pelo
+nome novo, inclusive nos caminhos de antes da troca. Os arquivos de apoio também mudaram de nome: tabela em
+`docs/DECISOES.md`, "Nomes das skills e dos arquivos de apoio".
+
+| Nome antigo | Nome novo |
+|---|---|
+| `plantao` | `plantao`: fica, é a palavra do comando dele (`/plantao`, "novo plantão") |
+| `admissao-uti` | `admissao-uti`: fica, nome simples, diz o que faz |
+| `controles-vitais-janela` | `ler-folha-de-controle` |
+| `exames-navegador` | `ler-exames-pelo-chrome` |
+| `exames-lab` | `ler-exames-pelo-n8n` |
+| `analise-ecott` | `interpretar-ecocardiograma` |
+| `hemodinamica-calculada` | `calcular-hemodinamica` |
+| `sasi-ingest-export` | `gravar-no-banco-sasi` |
+
+O que se divide: `ler-folha-de-controle` perde os modelos de saída (Módulos A, B e C) e fica com a leitura da folha;
+`gravar-no-banco-sasi` perde o motor (vai para `gerador/motor/`), o estilo de texto (`00`), o modelo de evolução (`04`)
+e o legado (`06`). Nenhuma se junta: `ler-exames-pelo-chrome` e `ler-exames-pelo-n8n` são o mesmo leitor em dois meios,
+cada uma chamada por um agente; o que têm em comum mora em `n8n/exames/README.md`.
 
 ### 1.2 Onde mora cada regra (depois)
 
@@ -79,18 +92,18 @@ mesmo leitor em dois meios, cada uma chamada por um agente; o que têm em comum 
 |---|---|---|
 | Formato do texto clínico (evolução e admissão: ordem, formas, sinais, o que entra) | `docs/BRIEFING.md` | CLAUDE.md, skills, formato-entrega |
 | Limiares dos sinais vitais | código: `motor.LIMIARES`; texto: `docs/BRIEFING.md` | teste confere os dois |
-| Campos do JSON | `gerador/contrato/plantao.schema.json`; guia: `gerador/schema-plantao.md` (tabela gerada do esquema) | skills plantao e controles |
+| Campos do JSON | `gerador/contrato/plantao.schema.json`; guia: `gerador/schema-plantao.md` (tabela gerada do esquema) | skills plantao e ler-folha-de-controle |
 | Aparência do Word, nomes de arquivo, o que se entrega | `docs/formato-entrega.md` | CLAUDE.md, skill plantao |
 | Passo a passo do plantão | `skills/plantao/SKILL.md` | CLAUDE.md |
-| Leitura da folha de controle | `skills/controles-vitais-janela/SKILL.md` e `references/mapa-folha.md` | skill plantao |
-| Leitura dos exames | `n8n/exames/README.md`; uso em `skills/exames-navegador`, `skills/exames-lab` | skill plantao |
+| Leitura da folha de controle | `skills/ler-folha-de-controle/SKILL.md` e `references/mapa-folha.md` | skill plantao |
+| Leitura dos exames | `n8n/exames/README.md`; uso em `skills/ler-exames-pelo-chrome`, `skills/ler-exames-pelo-n8n` | skill plantao |
 | Decisões e datas | `docs/DECISOES.md` | ninguém repete |
 | Regras de processo do agente (janela, sync, entrega, git) | `CLAUDE.md` | - |
 
 ### 1.3 Matriz regra → arquivo, antes e depois
 
 Antes: caminho:linha na versão `f1994f8` (BR = docs/BRIEFING.md, FE = docs/formato-entrega.md, CL = CLAUDE.md, CTL =
-skills/controles-vitais-janela/SKILL.md, ADM = skills/admissao-uti/SKILL.md, R00/R04 = referências do sasi, M =
+skills/ler-folha-de-controle/SKILL.md, ADM = skills/admissao-uti/SKILL.md, R00/R04 = referências do sasi, M =
 build_passagem.py, GD = gerar_docx.py, EA = evolucao_anterior.py, LABS = labs.py, N8N = montar_resposta.js, WEB =
 página extracao-web). Depois: documento = `docs/BRIEFING.md` em todas as linhas; a coluna diz o código e o teste.
 
@@ -325,10 +338,11 @@ cópia isolada. O revisor confere contra este plano e a página antes do aceite.
 
 #### 0A. Motor em `gerador/motor/`
 
-**Arquivos:** `git mv skills/sasi-ingest-export/scripts/{build_passagem.py→evolucao.py,bic.py,labs.py,peso.py,checagens.py}`
-para `gerador/motor/`; `gerador/motor.py` → `gerador/motor/__init__.py`; `tests/*.py` (caminho do `sys.path` e nome
-do módulo); `tests/test_interface_motor.py` (pasta do motor); `tests/test_doutrina.py` (permitir
-`gerador/contrato/`); `.gitignore` (`.claude/worktrees/`); caminhos citados em `.md` e nos comentários.
+**Arquivos:**
+`git mv skills/gravar-no-banco-sasi/scripts/{build_passagem.py→evolucao.py,bic.py,labs.py,peso.py,checagens.py}` para
+`gerador/motor/`; `gerador/motor.py` → `gerador/motor/__init__.py`; `tests/*.py` (caminho do `sys.path` e nome do
+módulo); `tests/test_interface_motor.py` (pasta do motor); `tests/test_doutrina.py` (permitir `gerador/contrato/`);
+`.gitignore` (`.claude/worktrees/`); caminhos citados em `.md` e nos comentários.
 
 **Interface:** `import motor` continua valendo com `gerador/` no caminho. `gerador/motor/__init__.py` põe a própria
 pasta no `sys.path` e reexporta os nomes de hoje (`bic`, `labs`, `peso`, `AGREGADO`, `ORDEM_VITAIS`, `build`,
@@ -509,11 +523,11 @@ arquivo passam, e um agente novo, só com a skill, responde certo a três pergun
 |---|---|---|---|
 | 3C `plantao` | `skills/plantao/**` | roteiro do plantão: sync, preparar, evolução anterior (blocos fixos), exames, folha, prescrição, JSON, gerar, conferir, mensagem | regras de formato repetidas |
 | 3D `admissao-uti` | `skills/admissao-uti/**` | entradas, como montar a nota (formato no BRIEFING), comando, nome do arquivo; a nota chega preenchida | modelo próprio, exemplo real, rótulo vazio |
-| 3E `controles-vitais-janela` | `skills/controles-vitais-janela/**` (menos `references/amostras/`) | reconhecer a folha, janela, mapa de extração para os campos do contrato (`vitais`, `ganhos`, `perdas` com o nome da folha, `sup_o2`, `dieta`, `evacuacao`, `infusoes_continuas`) | modelos de saída (A, B, C), limiares, exemplo do modelo antigo |
-| 3F `sasi-ingest-export` | `skills/sasi-ingest-export/**` | ingestão no banco SASI, SÓ com pedido explícito; referências do banco (01, 02, 03, 08), passagem de turno (05) e prescrição ordenada (07) com os sinais do BRIEFING | `00`, `04`, `06`, a saída "exportar evolução" (é a skill plantao), a linha de SOFA na evolução, o caminho de outro repositório |
-| 3G exames | `skills/exames-navegador/**`, `skills/exames-lab/**`, `n8n/exames/README.md` | cada uma: quando usar, como chamar, o que volta (só os itens das linhas do Laboratório, com o período desde a internação atual) | o que as duas repetem vai para `n8n/exames/README.md` |
-| 3H `analise-ecott` | `skills/analise-ecott/**` | o mesmo conteúdo clínico, no formato | texto fora da seção F |
-| 3I `hemodinamica-calculada` | `skills/hemodinamica-calculada/**` (o script fica como está) | idem | idem |
+| 3E `ler-folha-de-controle` | `skills/ler-folha-de-controle/**` (menos `references/amostras/`) | reconhecer a folha, janela, mapa de extração para os campos do contrato (`vitais`, `ganhos`, `perdas` com o nome da folha, `sup_o2`, `dieta`, `evacuacao`, `infusoes_continuas`) | modelos de saída (A, B, C), limiares, exemplo do modelo antigo |
+| 3F `gravar-no-banco-sasi` | `skills/gravar-no-banco-sasi/**` | ingestão no banco SASI, SÓ com pedido explícito; referências do banco (contrato, o que extrair, auditoria, tabelas e códigos), passagem de turno e prescrição ordenada, com os sinais do BRIEFING | `00`, `04`, `06`, a saída "exportar evolução" (é a skill plantao), a linha de SOFA na evolução, o caminho de outro repositório |
+| 3G exames | `skills/ler-exames-pelo-chrome/**`, `skills/ler-exames-pelo-n8n/**`, `n8n/exames/README.md` | cada uma: quando usar, como chamar, o que volta (só os itens das linhas do Laboratório, com o período desde a internação atual) | o que as duas repetem vai para `n8n/exames/README.md` |
+| 3H `interpretar-ecocardiograma` | `skills/interpretar-ecocardiograma/**` | o mesmo conteúdo clínico, no formato | texto fora da seção F |
+| 3I `calcular-hemodinamica` | `skills/calcular-hemodinamica/**` (o script fica como está) | idem | idem |
 
 Arquivos de referência com nome pelo conteúdo (sem número na frente) quando a unidade renomear; o `SKILL.md` aponta
 cada um. O frontmatter da skill do sasi mantém o texto "SÓ com pedido explícito" (teste).

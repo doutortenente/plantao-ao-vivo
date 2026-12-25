@@ -60,7 +60,7 @@ class Doutrina(unittest.TestCase):
                              f"página de extração sem o limiar {op} {n} do motor")
 
     def test_sasi_so_com_pedido_explicito(self):
-        cab = ler(RAIZ / "skills" / "sasi-ingest-export" / "SKILL.md").split("---")[1]
+        cab = ler(RAIZ / "skills" / "gravar-no-banco-sasi" / "SKILL.md").split("---")[1]
         self.assertIn("SÓ com pedido explícito", cab)
 
     def test_versao_das_instrucoes_no_decisoes(self):
@@ -75,7 +75,7 @@ class Doutrina(unittest.TestCase):
             self.skipTest("sem git")
         # n8n/: definição de fluxo exportada (sem dado de paciente), não é plantão
         permitidos = ("gerador/exemplo/", "gerador/contrato/plantao.schema.json",
-                      "skills/sasi-ingest-export/assets/", "tests/fixtures/", "n8n/")
+                      "skills/gravar-no-banco-sasi/assets/", "tests/fixtures/", "n8n/")
         dados = [a for a in arquivos if re.search(r"\.(json|docx|pdf)$", a) and not a.startswith(permitidos)]
         self.assertEqual(dados, [], "JSON/Word/PDF de plantão versionado (só exemplos fictícios)")
 

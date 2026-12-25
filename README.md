@@ -20,8 +20,8 @@ material => JSON do plantão => validação => motor => Word => conferência
 ```
 
 1. **Extração.** `gerador/preparar.py` arruma a pasta de entrada; `gerador/evolucao_anterior.py` lê os blocos fixos da
-   evolução ou da admissão anterior; `skills/exames-navegador` e `skills/exames-lab` trazem o laboratório. O Claude lê
-   as folhas e a prescrição (`skills/controles-vitais-janela`).
+   evolução ou da admissão anterior; `skills/ler-exames-pelo-chrome` e `skills/ler-exames-pelo-n8n` trazem o
+   laboratório. O Claude lê as folhas e a prescrição (`skills/ler-folha-de-controle`).
 2. **Contrato.** O Claude monta o JSON com os números crus. Campos: `gerador/schema-plantao.md`; esquema:
    `gerador/contrato/plantao.schema.json`. `gerador/validar.py` recusa o que está fora.
 3. **Motor** (`gerador/motor/`): máximo e mínimo, contagem de limiar, balanço pela soma das células, dias, dose das
@@ -39,6 +39,7 @@ python3 gerador/validar.py plantao.json                              # só valid
 python3 gerador/gerar_docx.py plantao.json --saida saida/            # evolução + ficha-cola
 python3 gerador/gerar_admissao.py nota.txt saida/                    # admissão
 python3 gerador/motor/evolucao.py --demo                             # exemplo do motor, no terminal
+python3 gerador/conferir_real.py <pasta do plantão>                  # confere contra as evoluções reais
 python3 -m unittest discover -s tests                                # testes
 ```
 
@@ -69,5 +70,5 @@ As skills ficam em `skills/<nome>/`, com link em `.claude/skills/<nome>` para o 
   `extracao-web`. O teste sem a ferramenta dele é pulado.
 
 Os arquivos de cada plantão (`entrada/`, `saida/`, JSON e Word) ficam fora do repositório, pelo `.gitignore`. O exemplo
-versionado é fictício; as amostras de `skills/controles-vitais-janela/references/amostras/` são folhas reais de 2026,
+versionado é fictício; as amostras de `skills/ler-folha-de-controle/references/amostras/` são folhas reais de 2026,
 guardadas como referência de layout.

@@ -13,8 +13,8 @@ import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-SKILLS = ("plantao", "admissao-uti", "controles-vitais-janela", "sasi-ingest-export", "exames-navegador",
-          "exames-lab", "analise-ecott", "hemodinamica-calculada")
+SKILLS = ("plantao", "admissao-uti", "ler-folha-de-controle", "ler-exames-pelo-chrome", "ler-exames-pelo-n8n",
+          "interpretar-ecocardiograma", "calcular-hemodinamica", "gravar-no-banco-sasi")
 CHAVES = ("name", "description", "license", "compatibility", "metadata", "allowed-tools")  # envio ao claude.ai
 MAX_NOME, MAX_DESCRICAO, MAX_CORPO = 64, 1024, 150
 
@@ -168,6 +168,15 @@ def verificar_referencias_citadas(texto, caminho, raiz):
     return faltas
 
 
+def verificar_nomes_de_apoio(caminho):
+    """Arquivo de apoio com nome em minúsculas e hífen, sem acento e sem número na frente; as amostras ficam de fora."""
+    pasta = caminho.parent
+    return [f"{arq.relative_to(pasta).as_posix()} em {pasta}: dê o nome que diz o que o arquivo traz, em minúsculas com hífen"
+            for sub in DA_SKILL for arq in sorted((pasta / sub).rglob("*"))
+            if arq.is_file() and not arq.relative_to(pasta).as_posix().startswith(AMOSTRAS) and arq.suffix != ".pyc"
+            and not re.fullmatch(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.[a-z]+", arq.name)]
+
+
 def verificar_link_do_claude(nome, raiz):
     """.claude/skills/<nome> é um link simbólico relativo para skills/<nome>."""
     link, alvo = raiz / ".claude" / "skills" / nome, f"../../skills/{nome}"
@@ -307,6 +316,16 @@ class Verificadores(unittest.TestCase):
         o_arquivo = so_a_pasta + "8. `references/modelos/nota.md`: a nota pronta; abrir ao redigir.\n"
         self.assertEqual(verificar_referencias_citadas(o_arquivo, self.skill, self.raiz), [])
 
+    def test_nome_do_arquivo_de_apoio(self):
+        self.assertEqual(verificar_nomes_de_apoio(self.skill), [])
+        for nome in ("references/01-mapa.md", "references/Mapa.md", "scripts/soma_tudo.py", "assets/exemplo útil.json"):
+            with self.subTest(nome):
+                arq = self.skill.parent / nome
+                arq.parent.mkdir(exist_ok=True)
+                arq.write_text("", encoding="utf-8")
+                self.acusa(verificar_nomes_de_apoio(self.skill), nome)
+                arq.unlink()
+
     def test_link_do_claude(self):
         pasta = self.raiz / ".claude" / "skills"
         pasta.mkdir(parents=True)
@@ -349,6 +368,9 @@ class Skills(unittest.TestCase):
 
     def test_cada_referencia_e_citada_no_skill(self):
         self.conferir(lambda p: verificar_referencias_citadas(p.read_text(encoding="utf-8"), p, RAIZ))
+
+    def test_nomes_dos_arquivos_de_apoio(self):
+        self.conferir(verificar_nomes_de_apoio)
 
     def test_links_em_claude_skills(self):
         self.conferir(lambda p: verificar_link_do_claude(p.parent.name, RAIZ))

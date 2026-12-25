@@ -19,7 +19,7 @@ raiz do repositório.
 | Formato do texto da evolução: ordem, formas, sinais, o que entra | `docs/BRIEFING.md` |
 | Os dois Word, a ficha-cola e os nomes de arquivo | `docs/formato-entrega.md` |
 | Cada campo do JSON, com exemplo | `gerador/schema-plantao.md` e `gerador/exemplo/plantao-exemplo.json` |
-| Leitura da folha de controle | `skills/controles-vitais-janela/SKILL.md` |
+| Leitura da folha de controle | `skills/ler-folha-de-controle/SKILL.md` |
 
 ## 1. Trazer e arrumar o material
 
@@ -66,17 +66,17 @@ escaneado: ler as páginas e preencher os mesmos campos.
 ## 3. Laboratório
 
 1. Buscar no Banco de Resultados, com o nome completo e a admissão de cada paciente: no Claude in Chrome,
-   `skills/exames-navegador/SKILL.md`; no Tijolão, `skills/exames-lab/SKILL.md`.
+   `skills/ler-exames-pelo-chrome/SKILL.md`; no Tijolão, `skills/ler-exames-pelo-n8n/SKILL.md`.
 2. `laboratorio` do leito = as linhas que o leitor devolve, como vêm.
-3. Série de 72 h da ficha: gravar em `<plantão>/trabalho/labs-site.json` o JSON do painel do `exames-navegador` ou a
-   resposta do `exames-lab` e rodar `python3 gerador/labs_72h.py --valores <labs-site.json> --json`: saem
+3. Série de 72 h da ficha: gravar em `<plantão>/trabalho/labs-site.json` o JSON do painel do `ler-exames-pelo-chrome` ou
+   a resposta do `ler-exames-pelo-n8n` e rodar `python3 gerador/labs_72h.py --valores <labs-site.json> --json`: saem
    `ficha.lab_titulo` e `ficha.lab` de cada leito.
 4. Só com o laudo em PDF: a série e as linhas de `laboratorio` saem pelos comandos de `n8n/exames/README.md`, seção
    "Do leitor ao plantão".
 
 ## 4. Folha de controle
 
-Ler as imagens pela skill `skills/controles-vitais-janela/SKILL.md` e transcrever cada célula com a hora dela: `vitais`,
+Ler as imagens pela skill `skills/ler-folha-de-controle/SKILL.md` e transcrever cada célula com a hora dela: `vitais`,
 `ganhos`, `perdas`, `sup_o2`, `dieta` e `evacuacao`. O rodapé da folha vai em `conferencia_enfermagem`. A janela é a de
 24 h; recorte de turno, só quando ele pede, em `meta.recorte` e `meta.janela`.
 

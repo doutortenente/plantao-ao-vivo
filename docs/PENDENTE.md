@@ -36,12 +36,22 @@ se confirmaram. Cada uma ganhou um teste que falhou antes do conserto e passa de
 ## 4. Com o Dr. Nicolas (uma vez só)
 
 - ~~Mandar 1 PDF real de laboratório, para calibrar o `labs.py`~~: o laboratório do plantão sai do site pelo leitor
-  calibrado (exames-lab e exames-navegador). O `labs.py` só fica para PDF solto; calibrar se voltar a ser usado.
-- Apagar ou atualizar as skills da conta claude.ai com o mesmo nome das do repositório (`sasi-ingest-export`,
-  `admissao-uti`), que competem com elas.
+  calibrado (ler-exames-pelo-n8n e ler-exames-pelo-chrome). O `labs.py` só fica para PDF solto; calibrar se voltar a ser
+  usado.
+- Apagar ou atualizar as skills da conta claude.ai que competem com as do repositório (`sasi-ingest-export`, com o
+  nome antigo, e `admissao-uti`).
 - O arquivo de tokens do design system se regenera ao abrir a página do artefato.
 - Trocar o texto das instruções do projeto no claude.ai pelo de `docs/instrucoes-projeto.md`.
-- Decidir: o repositório é público e `skills/controles-vitais-janela/references/amostras/` traz, desde 11/10/2026, a
+- Nome novo das skills (25/12/2026), no que está fora do repositório: as skills da conta claude.ai, o texto das
+  instruções do projeto colado lá e os agentes de fora (Hermes, Grok, Gemini) que chamam uma skill pelo nome antigo
+  precisam do nome novo. Tabela em `docs/DECISOES.md`, "Nomes das skills e dos arquivos de apoio".
+- Decidir: lactato sérico e lactato da gasometria colhidos no mesmo minuto. Na série de 72 h, o painel do navegador fica
+  com o liberado por último e o n8n, com o sérico. Qual vale?
+- Decidir: leucócitos de 100 a 999 escritos em ×10³/µL passam sem aviso no script da ingestão do SASI
+  (`gerador/motor/conversoes.py`). Baixar o limite é decisão clínica.
+- Decidir: na ingestão do SASI, o script só confere a FiO2 (21 a 100%) na conta do P/F, com pO2 e gasometria arterial.
+  Sem isso, a FiO2 fora da faixa sai sem marca do script.
+- Decidir: o repositório é público e `skills/ler-folha-de-controle/references/amostras/` traz, desde 11/10/2026, a
   transcrição de folhas e de prescrição reais com campos de identificação. Tornar o repositório privado, ou trocar as
   amostras e limpar o histórico do git.
 
@@ -90,11 +100,12 @@ se confirmaram. Cada uma ganhou um teste que falhou antes do conserto e passa de
 Feito: o fluxo "Exames - Banco de Resultados" (detalhes em `n8n/exames/README.md`).
 - Está publicado; aceita chamada do PC e de fora.
 - Guarda tudo nas tabelas do n8n e lê só laudo novo.
-- O Hermes chama pela skill `skills/exames-lab/SKILL.md`.
+- O Hermes chama pela skill `skills/ler-exames-pelo-n8n/SKILL.md`.
 - O leitor foi calibrado em 227 laudos reais. O plano do resto está em `docs/PLANO-N8N.md`.
 
 - [x] Ligar o fluxo no passo a passo do plantão (29/11/2026): passo 3 da `skills/plantao`. Os exames vêm do site
-  (exames-navegador no Chrome, exames-lab no Tijolão); o `labs.py` continua para o PDF que chegar em `entrada/`.
+  (ler-exames-pelo-chrome no Chrome, ler-exames-pelo-n8n no Tijolão); o `labs.py` continua para o PDF que chegar em
+  `entrada/`.
 - [ ] Antibiograma por disco-difusão: a tabela S/I/R vem em colunas, e o texto do PDF perde a coluna. Hoje sai
   "ler no PDF". Para ler sozinho seria preciso usar a posição de cada palavra na página.
 - [ ] Há pedidos de semanas atrás ainda marcados como pendentes no site: perguntar a ele se o site marca exame
@@ -119,11 +130,11 @@ Feito: prescrição inteira na ficha, ACM na coluna 3, LAMG em PROFILAXIA, varia
 - [ ] A página `extracao-web` não conhece o ACM na coluna 3 nem a série de 72 h.
 - [ ] Ver no papel: o "denso" (menos ar entre as linhas) ainda é legível para ele?
 
-## 10. Exames no navegador (29/11/2026, branch `feat/exames-navegador`)
+## 10. Exames no navegador (29/11/2026)
 
-Feito: skill `skills/exames-navegador` e `n8n/exames/navegador.js`, o fluxo de exames do n8n rodando na aba do Chrome
-em que ele está logado (mesmo leitor e mesma resposta; sem senha, sem PDF baixado). `labs_72h.py --valores` monta a
-série da ficha a partir do painel. Testado no site real: 8 leitos, 29 laudos, nenhum aviso, 14 s. Docs errados
+Feito: skill `skills/ler-exames-pelo-chrome` e `n8n/exames/navegador.js`, o fluxo de exames do n8n rodando na aba do
+Chrome em que ele está logado (mesmo leitor e mesma resposta; sem senha, sem PDF baixado). `labs_72h.py --valores` monta
+a série da ficha a partir do painel. Testado no site real: 8 leitos, 29 laudos, nenhum aviso, 14 s. Docs errados
 corrigidos (vitais um item por linha, esteira desativada, PROJECT_ANATOMY, caminhos quebrados).
 
 - [ ] Salvar a skill na conta do claude.ai (cartão desta sessão), para o Claude in Chrome achar fora do projeto.

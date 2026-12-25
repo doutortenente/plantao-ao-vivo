@@ -83,7 +83,7 @@ class Serie72h(unittest.TestCase):
 
 
 class ValoresDoNavegador(unittest.TestCase):
-    """--valores: o JSON do painel da skill exames-navegador (PlantaoExames.json()), sem PDF (29/11/2026)."""
+    """--valores: o JSON do painel da skill ler-exames-pelo-chrome (PlantaoExames.json()), sem PDF (29/11/2026)."""
 
     def setUp(self):
         self._larg = L.largura_cm

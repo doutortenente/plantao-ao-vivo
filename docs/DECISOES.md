@@ -12,7 +12,7 @@
 | 11/10/2026 | Times New Roman 10, negrito mantido, visual limpo. |
 | 11/10/2026 | Repositório próprio `plantao-ao-vivo`, independente, sem symlinks. |
 | 11/10/2026 | Admissão com skill própria (`admissao-uti`), no padrão das evoluções reais dele: sem escore, sem rodapé, sem "Exame físico por sistemas"; entrega em Word Times New Roman 10. |
-| 12/10/2026 | O projeto do claude.ai sincroniza o `plantao-ao-vivo`; as instruções do projeto ficam versionadas em `docs/instrucoes-projeto.md` (v1.0; hoje v1.7, de 25/12/2026). |
+| 12/10/2026 | O projeto do claude.ai sincroniza o `plantao-ao-vivo`; as instruções do projeto ficam versionadas em `docs/instrucoes-projeto.md` (v1.0; hoje v1.8, de 25/12/2026). |
 | 19/10/2026 | Admissão em A4 (não Carta), margens 1,25 / 1,34 / 2,5 cm. Gerador em `gerador/gerar_admissao.py`. |
 | 19/10/2026 | ATB: dia de início = D0 (iniciou ontem: ontem D0, hoje D1). UTI: dia da admissão = D1. O motor calcula os dois (`preparar` em `gerador/motor/evolucao.py`). |
 | 19/10/2026 | Plantão roda no projeto do claude.ai (hooks do Claude Code não valem lá): as regras viram script, teste e CI. |
@@ -31,7 +31,7 @@
 | 22/11/2026 | Sincronização com o OneDrive pelo rclone (`sync/plantao_sync.py`), rodada pelo Claude no começo do plantão e depois da entrega. Sem timer: o de 2 min saiu no mesmo dia, a pedido dele. `000_PLANTÂO_AO_VIVO/` só com o plantão vigente, os anteriores em `Plantao-ao-vivo-historico/` (ideia dele). |
 | 12/10/2026 | Ficha-cola: modelo novo aprovado (`gerador/ficha_cola.py`) — hipóteses no cabeçalho (hoje rótulo **HD:** e JSON `hd`; na época imprimia como Dx), prescrição em 2 blocos (infusões/terapias + por sistemas), controles em grade, PDF junto. Profilaxia só TEV/LAMG. Folha que estoura no Word = erro grave. |
 | 29/11/2026 | Evolução: sinais vitais + balanço com um item por linha (ele desfez à mão a linha única nos leitos 02 e 03 de 28/11); o débito urinário fica na linha da diurese. |
-| 29/11/2026 | Laboratório do plantão direto do Banco de Resultados, sem ele baixar PDF: skill `exames-navegador` (Claude in Chrome, na sessão dele, com o leitor do fluxo n8n) ou `exames-lab` (n8n). Série de 72 h da ficha pelo `labs_72h.py --valores`. |
+| 29/11/2026 | Laboratório do plantão direto do Banco de Resultados, sem ele baixar PDF: skill `ler-exames-pelo-chrome` (Claude in Chrome, na sessão dele, com o leitor do fluxo n8n) ou `ler-exames-pelo-n8n` (n8n). Série de 72 h da ficha pelo `labs_72h.py --valores`. |
 | 28/11/2026 | Janela real: o motor rotula pelo que a folha cobre; sinais vitais e balanço com coberturas diferentes saem com janelas separadas. |
 | 28/11/2026 | "Conferir" curto: só o que depende dele, no máximo 5 itens por leito (naquele plantão saíram 207). |
 | 05/12/2026 | Gasometria só com pH, pCO2, pO2, HCO3, BE, SatO2 e lactato, com a data e a hora da coleta no rótulo. |
@@ -48,11 +48,52 @@
 | 24/12/2026 | Sigla com a grafia conferida (KDIGO); erro que vem do texto anterior é corrigido na passagem. |
 | 24/12/2026 | Formatação visual do Word (espaçamento e negrito) parada por ordem dele: fica para a rodada seguinte. |
 | 25/12/2026 | Contrato do JSON na versão 2 (`meta.contrato: 2`): esquema em `gerador/contrato/plantao.schema.json`, guia em `gerador/schema-plantao.md`, com a tabela de campos gerada do esquema. |
-| 25/12/2026 | Motor em `gerador/motor/` (estava em `skills/sasi-ingest-export/scripts/`); `build_passagem.py` virou `evolucao.py`. |
-| 25/12/2026 | Skills em `skills/<nome>/`, com link em `.claude/skills/<nome>` para o Claude Code carregar. São oito, com os mesmos nomes. |
+| 25/12/2026 | Motor em `gerador/motor/` (estava em `scripts/`, na skill do banco SASI); `build_passagem.py` virou `evolucao.py`. |
+| 25/12/2026 | Skills em `skills/<nome>/`, com link em `.claude/skills/<nome>` para o Claude Code carregar. São oito. |
+| 25/12/2026 | Nome de skill e de arquivo de apoio diz o que ele faz ou traz, em português, sem número na frente. A tabela nome antigo => nome novo está em "Nomes das skills e dos arquivos de apoio", abaixo. |
 | 25/12/2026 | Uma regra, um arquivo: texto no `docs/BRIEFING.md`, Word e ficha-cola no `docs/formato-entrega.md`, campos no `gerador/schema-plantao.md`, datas aqui. `tests/test_fonte_unica.py` confere. |
 | 25/12/2026 | Teste de referência com o dado real dele, lido de pasta fora do repositório, que é público. Os exemplos fictícios ficam só para o CI. |
 | 25/12/2026 | Linha de peso, de alergias ou do Uso em outra forma, que o leitor lê inteira numa linha só, sai como na anterior enquanto o valor for o mesmo; a forma do `docs/BRIEFING.md` é a do paciente novo e a de quando o valor muda. Vem da evolução real de 20/12/2026, editada por ele, que é a referência do formato. |
+
+## Nomes das skills e dos arquivos de apoio (25/12/2026)
+
+Decisão dele: o nome diz o que a skill faz. As linhas deste arquivo e do plano usam o nome novo, inclusive nas decisões
+de antes da troca.
+
+| Nome antigo | Nome novo |
+|---|---|
+| `plantao` | `plantao`: fica, é a palavra do comando dele (`/plantao`, "novo plantão") |
+| `admissao-uti` | `admissao-uti`: fica, nome simples, diz o que faz |
+| `controles-vitais-janela` | `ler-folha-de-controle` |
+| `exames-navegador` | `ler-exames-pelo-chrome` |
+| `exames-lab` | `ler-exames-pelo-n8n` |
+| `analise-ecott` | `interpretar-ecocardiograma` |
+| `hemodinamica-calculada` | `calcular-hemodinamica` |
+| `sasi-ingest-export` | `gravar-no-banco-sasi` |
+
+Arquivos de apoio, dentro de `skills/<nome novo>/`:
+
+| Skill | Arquivo antigo | Arquivo novo |
+|---|---|---|
+| `ler-folha-de-controle` | `references/exemplo-resolvido.md` | `references/exemplo-da-folha-ao-json.md` |
+| `interpretar-ecocardiograma` | `references/red-flags.md` | `references/emergencias-no-eco.md` |
+| `interpretar-ecocardiograma` | `references/exemplos.md` | `references/casos-resolvidos.md` |
+| `calcular-hemodinamica` | `references/01-formulas-cutoffs.md` | `references/formulas-e-cortes.md` |
+| `calcular-hemodinamica` | `references/02-estimativa-vsve.md` | `references/estimativa-do-diametro-da-vsve.md` |
+| `calcular-hemodinamica` | `references/03-perfis-choque-conduta.md` | `references/perfis-de-choque-e-conduta.md` |
+| `calcular-hemodinamica` | `references/04-schema-supabase.md` | `references/eco-no-json-do-sasi.md` |
+| `calcular-hemodinamica` | `scripts/calc_hemo.py` | `scripts/calcular-hemodinamica.py` |
+| `gravar-no-banco-sasi` | `references/01-schema-eventos-clinicos.md` | `references/contrato-do-banco-e-do-json.md` |
+| `gravar-no-banco-sasi` | `references/02-extraction-dictionary.md` | `references/o-que-extrair-de-cada-documento.md` |
+| `gravar-no-banco-sasi` | `references/03-clinical-sanity-checks.md` | `references/auditoria-dos-valores-extraidos.md` |
+| `gravar-no-banco-sasi` | `references/05-export-passagem-turno.md` | `references/passagem-de-turno.md` |
+| `gravar-no-banco-sasi` | `references/07-export-prescricao-ordenada.md` | `references/prescricao-ordenada-por-sistema.md` |
+| `gravar-no-banco-sasi` | `references/08-p0-banco-10ago.md` | `references/tabelas-do-banco-e-codigos-de-tipo.md` |
+| `gravar-no-banco-sasi` | `assets/payload-example.json` | `assets/exemplo-do-json-de-ingestao.json` |
+
+Ficam como estavam: `modelo-da-nota.md`, `laudo-formal.md`, `pocus.md` e `protocolos-e-choque.md`, do ecocardiograma;
+`mapa-folha.md` e `amostras/`, da folha de controle. O fluxo do n8n também fica: o endereço dele é
+`/webhook/exames-lab`, que não é nome de skill.
 
 ## Forma da evolução: o que o plano de 25/12/2026 fechou
 
@@ -88,9 +129,9 @@ O código faz hoje o que está escrito; cada ponto muda se ele disser.
 Origem: `doutortenente/claude-workspace`. O que estava desatualizado ou errado e como ficou aqui:
 
 1. **Symlinks.** `EXTRACAO-CLINICA-SASI/` era feita de 7 symlinks para `skills-que-prestam/`. Aqui tudo é arquivo real.
-2. **Balanço pelo rodapé × pelas células.** A skill `controles-vitais-janela` dizia "rodapés = verdade"; o BRIEFING
-   dizia "some as células, nunca o total escrito". Vale o BRIEFING. Corrigidos a skill, o `exemplo-resolvido.md`, a
-   skill `plantao` e a página `extracao-web` (diurese). Caso real que mostrou o erro: L10 de 11/10/2026, UF diurno
+2. **Balanço pelo rodapé × pelas células.** A skill `ler-folha-de-controle` dizia "rodapés = verdade"; o BRIEFING
+   dizia "some as células, nunca o total escrito". Vale o BRIEFING. Corrigidos a skill, o exemplo dela, a skill
+   `plantao` e a página `extracao-web` (diurese). Caso real que mostrou o erro: L10 de 11/10/2026, UF diurno
    920 ml pelas células, 960 ml no rodapé.
 3. **Separador do Máx - Mín.** Skill e motor usavam "–"; BRIEFING e exemplo usam " - ". Padronizado " - ".
 4. **Sup O2.** Skill: "na linha do SpO2 com ` | `". BRIEFING: AA/cateter entre parênteses; VM em linha própria.
@@ -182,7 +223,7 @@ Pedido do Dr. Nicolas no plantão de 01/11:
 5. Ficha-cola sem aferição de glicemia e sem escala de correção (`ficha_cola.sem_glicemia`; insulina em horário
    fixo ou em BIC fica).
 
-A página `extracao-web` acompanhou 1 a 4. O modelo próprio da skill `controles-vitais-janela` (pedido
+A página `extracao-web` acompanhou 1 a 4. O modelo próprio da skill `ler-folha-de-controle` (pedido
 "sinais-labs-prescrição") não mudou (retirado em 25/12/2026).
 
 ## Água pela sonda na ficha-cola (02/11/2026)

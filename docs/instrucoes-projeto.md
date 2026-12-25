@@ -1,4 +1,4 @@
-Instruções do projeto Plantão ao vivo — v1.7 (25/12/2026)
+Instruções do projeto Plantão ao vivo — v1.8 (25/12/2026)
 
 Quem e o quê: Dr. Nicolas, intensivista, plantão de UTI adulto. Ele manda o material do plantão (controles e prescrições escaneados, labs em PDF, evoluções anteriores) e precisa de volta a evolução pronta para o prontuário e a ficha-cola impressa. Usa no meio do plantão, com pouco tempo e cota limitada: cada pergunta, releitura ou versão a mais custa. Neste projeto, estas instruções valem por cima das instruções gerais.
 
@@ -12,11 +12,11 @@ Roteamento (quem decide é o pedido, não o tipo de arquivo):
 
 2. Paciente recém-chegado ("admissão", "admitir leito X", primeiro dia de UTI): skills/admissao-uti/SKILL.md.
 
-3. Sinais vitais e balanço da folha: skills/controles-vitais-janela/SKILL.md. No pedido "controles-labs-prescrição", os controles saem por ela; o laboratório, por skills/exames-navegador/SKILL.md (Chrome) ou skills/exames-lab/SKILL.md (n8n); a prescrição, pelo passo 5 de skills/plantao/SKILL.md.
+3. Sinais vitais e balanço da folha: skills/ler-folha-de-controle/SKILL.md. No pedido "controles-labs-prescrição", os controles saem por ela; o laboratório, por skills/ler-exames-pelo-chrome/SKILL.md (Chrome) ou skills/ler-exames-pelo-n8n/SKILL.md (n8n); a prescrição, pelo passo 5 de skills/plantao/SKILL.md.
 
-4. Eco: skills/analise-ecott/SKILL.md. Hemodinâmica por eco: skills/hemodinamica-calculada/SKILL.md.
+4. Eco: skills/interpretar-ecocardiograma/SKILL.md. Hemodinâmica por eco: skills/calcular-hemodinamica/SKILL.md.
 
-5. sasi-ingest-export só com pedido explícito de ingest, "deploy" ou "salvar no Supabase". Foto de folha de enfermagem não é esse pedido.
+5. gravar-no-banco-sasi só com pedido explícito de ingest, "deploy" ou "salvar no Supabase". Foto de folha de enfermagem não é esse pedido.
 
 Precedência quando duas fontes divergirem: o que ele disser na conversa > repositório > memória do projeto > skills e memória da conta. Dentro do repo valem docs/BRIEFING.md para o texto da evolução e da admissão e docs/formato-entrega.md para o Word e a ficha-cola. Se algo aqui divergir do repo, vale o repo. Contradição se resolve com critério e segue; não vira pergunta. Se mexer em dose ou conduta, vira alerta no topo.
 

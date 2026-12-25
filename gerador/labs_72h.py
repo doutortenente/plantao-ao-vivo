@@ -15,9 +15,9 @@ no dia que só teve gasometria. Para ver todas as coletas
 
 Leitura (labs.py) é BETA: conferir contra o PDF; divergência vale o PDF.
 
-Sem PDF (29/11/2026): `--valores` lê o JSON do painel da skill exames-navegador (`PlantaoExames.json()`, campo
-`valores`) ou a resposta do fluxo n8n da skill exames-lab (campo `exames`, de n8n/exames/montar_resposta.js). Os dois
-vêm do mesmo leitor (n8n/exames/ler_laudo.js). Mesma série, mesmas regras.
+Sem PDF (29/11/2026): `--valores` lê o JSON do painel da skill ler-exames-pelo-chrome (`PlantaoExames.json()`, campo
+`valores`) ou a resposta do fluxo n8n da skill ler-exames-pelo-n8n (campo `exames`, de
+n8n/exames/montar_resposta.js). Os dois vêm do mesmo leitor (n8n/exames/ler_laudo.js). Mesma série, mesmas regras.
 
 Uso:
   python3 gerador/labs_72h.py <pasta ou laudos...> [--leito 03] [--por-coleta] [--json]
@@ -184,8 +184,8 @@ def _hora_de_brasilia(iso):
 
 
 def ler_valores(dados):
-    """JSON do painel (exames-navegador) ou resposta do n8n (exames-lab) -> ({leito: [(datetime, {sigla: valor},
-    fonte)]}, avisos).
+    """JSON do painel (ler-exames-pelo-chrome) ou resposta do n8n (ler-exames-pelo-n8n) -> ({leito: [(datetime,
+    {sigla: valor}, fonte)]}, avisos).
 
     No painel, cada valor é [coleta ISO em UTC, sigla, valor, grupo do laudo]; na resposta do n8n, sai de `exames`.
     Uma coleta por (hora da coleta, grupo), com a hora de Brasília. Do grupo "GASOMETRIA …" só entram as siglas de
@@ -290,7 +290,8 @@ def bloco(coletas, por_coleta=False, ate=None):
 def main():
     ap = argparse.ArgumentParser(description="Laboratório seriado de 72 h para a ficha-cola (BETA)")
     ap.add_argument("entrada", nargs="*", help="pasta(s) ou laudos (PDF com texto / .txt), nome LL-...")
-    ap.add_argument("--valores", help="JSON do painel da skill exames-navegador ou resposta do n8n (exames-lab), sem PDF")
+    ap.add_argument("--valores", help="JSON do painel da skill ler-exames-pelo-chrome ou resposta do n8n "
+                                      "(ler-exames-pelo-n8n), sem PDF")
     ap.add_argument("--leito", action="append", help="só estes leitos (pode repetir)")
     ap.add_argument("--por-coleta", action="store_true", help="um ponto por coleta (com hora), não por dia")
     ap.add_argument("--json", action="store_true", help="saída JSON {leito: {lab_titulo, lab}}")

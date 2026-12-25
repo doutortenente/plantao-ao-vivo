@@ -6,8 +6,8 @@ linhas:
 
 | Meio | Skill | Código |
 |---|---|---|
-| Fluxo n8n "Exames - Banco de Resultados", no Tijolão | `skills/exames-lab` | `fluxo-exames-banco-de-resultados.json` |
-| Aba do Chrome em que o Dr. está logado | `skills/exames-navegador` | `navegador.js` |
+| Fluxo n8n "Exames - Banco de Resultados", no Tijolão | `skills/ler-exames-pelo-n8n` | `fluxo-exames-banco-de-resultados.json` |
+| Aba do Chrome em que o Dr. está logado | `skills/ler-exames-pelo-chrome` | `navegador.js` |
 
 Nos dois, `ler_laudo.js` lê o texto do laudo e `montar_resposta.js` monta a resposta. Este arquivo traz o que é comum;
 cada skill diz como chamar o seu.
@@ -73,8 +73,8 @@ Série de 72 h, com o JSON do painel do navegador ou a resposta do n8n, gravados
 python3 gerador/labs_72h.py --valores <plantão>/trabalho/labs-site.json --json
 ```
 
-O comando lê `valores` no painel e `exames` na resposta do n8n, e a série sai igual dos dois. Além dos itens das linhas
-do Laboratório, ela traz o cálcio total e a albumina.
+O comando lê `valores` no painel e `exames` na resposta do n8n, e a série sai igual dos dois. A série traz também o
+cálcio total e a albumina; HT, diferencial, pO2, BE, SatO2 e D-dímero ficam só nas linhas do Laboratório.
 
 Site fora do alcance e laudos em PDF no material do plantão: pôr os PDFs numa pasta, com o leito no começo do nome
 (`08-laudo.pdf`), e rodar:
@@ -168,4 +168,4 @@ guarda como caractere.
 3. Chamar uma vez com `"forcar": true`, para reler os laudos.
 4. Exportar o fluxo para `fluxo-exames-banco-de-resultados.json`.
 5. No navegador, a mudança vale quando entra na `main` (o jsDelivr guarda o `@main` por até 12 h). Trocar o commit de
-   reserva em `skills/exames-navegador/SKILL.md` por um que já tenha a mudança.
+   reserva em `skills/ler-exames-pelo-chrome/SKILL.md` por um que já tenha a mudança.
