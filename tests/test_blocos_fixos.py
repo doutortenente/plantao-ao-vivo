@@ -243,6 +243,15 @@ class Uso(unittest.TestCase):
                 avisos = motor.compute_leito(leito, META)["avisos"]
                 self.assertTrue(any("Tazocin" in a and "início" in a for a in avisos), avisos)
 
+    def test_inicio_sem_ano_ha_mais_de_60_dias_nao_tem_d(self):  # 20/10 num plantão de 19/10 daria D364, com o ano 25
+        for data, inicio, sai in (("19/10/2026", "20/10", "D?, I: 20/10"), ("01/03/2026", "31/12", "D60, I: 31/12/25"),
+                                  ("02/03/2026", "31/12", "D?, I: 31/12"), ("19/10/2026", "20/10/25", "D364, I: 20/10/25")):
+            with self.subTest(data=data, inicio=inicio):
+                leito = com(uso={"antibioticos": [{"nome": "Tazocin", "inicio": inicio}]})
+                self.assertEqual(F.uso(leito, data), [f"Antibióticos: Sim - Tazocin ({sai} - Atual)"])
+                avisos = motor.compute_leito(leito, dict(META, data=data))["avisos"]
+                self.assertEqual(any("ATB Tazocin" in a and "início" in a for a in avisos), "D60" not in sai, avisos)
+
     def test_curso_longo_avisa(self):
         leito = com(uso={"antibioticos": [{"nome": "Tazocin", "inicio": "01/10/25"}]})
         self.assertEqual(F.uso(leito, DATA), ["Antibióticos: Sim - Tazocin (D92, I: 01/10/25 - Atual)"])

@@ -49,11 +49,26 @@ class Gaso(unittest.TestCase):
     def test_o_tipo_do_laudo_vale(self):
         for rotulo, tipo in (("Gaso A", "arterial"), ("GasoA", "arterial"), ("gaso arterial", "arterial"),
                              ("Gasometria arterial", "arterial"), ("Gaso V", "venosa"), ("Gaso venosa", "venosa"),
-                             ("GASOMETRIA VENOSA", "venosa")):
+                             ("GASOMETRIA VENOSA", "venosa"), ("Gaso art", "arterial"), ("Gaso art.", "arterial"),
+                             ("Gaso ven", "venosa"), ("GASO VEN.", "venosa"), ("Gasometria venoso", "venosa"),
+                             ("Gaso - venosa", "venosa"), ("Gaso – arterial", "arterial"), ("Gaso — ven.", "venosa")):
             for po2 in ("pO2 40", "pO2 90", "HCO3 20"):  # com título, o pO2 não muda o tipo
                 with self.subTest(rotulo=rotulo, po2=po2):
                     self.assertEqual(lab(f"{rotulo} (05/12 00:34): pH 7,31 / {po2}"),
                                      ([f"Gaso {tipo} (05/12 00:34): pH 7,31 / {po2}"], []))
+
+    def test_tipo_fora_da_forma_nao_vira_o_do_po2(self):
+        for rotulo in ("Gaso cateter venoso (05/12 00:34)", "Gaso (venosa 05/12 00:34)", "Gaso amostra V (05/12 00:34)",
+                       "Gaso central, ven. (05/12 00:34)"):
+            with self.subTest(rotulo=rotulo):
+                linhas, avisos = lab(f"{rotulo}: pH 7,31 / pO2 70")
+                self.assertEqual(linhas, [f"{rotulo}: pH 7,31 / pO2 70"])
+                self.assertEqual(len(avisos), 1)
+                self.assertIn("conferir se é arterial ou venosa", avisos[0])
+
+    def test_texto_livre_sem_tipo_segue_pelo_po2(self):
+        self.assertEqual(lab("Gaso UTI 2 (05/12 00:34): pH 7,31 / pO2 70"),
+                         (["Gaso arterial UTI 2 (05/12 00:34): pH 7,31 / pO2 70"], []))
 
     def test_sem_o_tipo_decide_o_po2(self):
         self.assertEqual(lab("Gaso (05/12 00:34): pH 7,31 / pO2 60,1"),

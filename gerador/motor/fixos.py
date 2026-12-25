@@ -168,12 +168,16 @@ def disp_da_ficha(leito):
 
 # ── uso ──────────────────────────────────────────────────────────────────────
 def _dia_do_atb(inicio, data):
-    """(D, início escrito por inteiro) pela data do plantão (início = D0); sem conta possível -> (None, como veio)."""
+    """(D, início escrito por inteiro) pela data do plantão (início = D0); sem conta possível -> (None, como veio).
+    Início sem ano que daria mais de 60 dias também não tem conta: o ano seria inventado (a regra de `dias_atb`)."""
     plantao = ler_data(data)
     comeco = ler_data(inicio, plantao) if plantao else None
     if not comeco or comeco > plantao:
         return None, _curta(inicio)
-    return (plantao - comeco).days, f"{comeco:%d/%m/%y}"
+    n = (plantao - comeco).days
+    if n > 60 and not ler_data(inicio):  # ler_data sem ref só lê data com ano
+        return None, _curta(inicio)
+    return n, f"{comeco:%d/%m/%y}"
 
 
 def _antibioticos(atbs, data):
@@ -231,7 +235,8 @@ def avisos(leito, data):
     for a in (leito.get("uso") or {}).get("antibioticos") or []:
         n, inicio = _dia_do_atb(a.get("inicio"), data)
         if n is None:
-            out.append(f"ATB {a['nome']} com início ilegível ou depois do plantão ({inicio}): D não calculado")
+            out.append(f"ATB {a['nome']} com início ilegível, depois do plantão ou sem o ano há mais de 60 dias "
+                       f"({inicio}): D não calculado, conferir a data")
         elif n > 60:
             out.append(f"ATB {a['nome']} há {n} dias (I: {inicio}): conferir a data de início")
     return out

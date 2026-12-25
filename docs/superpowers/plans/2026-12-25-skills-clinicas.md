@@ -281,8 +281,12 @@ Plano terapêutico e Condutas:
 - ATB: Tazocin 4,5 g EV 6/6 h + Azitromicina 500 mg EV 1x/dia (D2, I: 30/12);
 - Colher hemoculturas 2 amostras;
    => Se nova febre ou piora clínica: escalonar conforme culturas.
-2. Hemodinâmico: Noradrenalina para meta PAM >= 65 mmHg; lactato de controle em 6 h.
-3. Renal: meta diurese >= 0,5 ml/kg/h; UR e CR amanhã.
+2. Hemodinâmico:
+- Noradrenalina para meta PAM >= 65 mmHg;
+- Lactato de controle em 6 h.
+3. Renal:
+- Meta diurese >= 0,5 ml/kg/h;
+- UR e CR amanhã.
 4. Profilaxias: TEV: Enoxaparina 40 mg/dia; LAMG: Pantoprazol 40 mg; cabeceira 30º.
 ```
 
@@ -306,6 +310,8 @@ Decisões de forma que a página deixa em aberto e este plano fecha:
   vazão na folha`. Os avisos de hoje continuam.
 - Eventos sem fonte: só o título, como hoje. Com fonte e sem evento: uma frase curta, escrita por quem monta o JSON.
 - Linha `Alergias:` sempre com este rótulo.
+- Plano: item com uma ordem fica na linha do sistema; com duas ou mais, uma por linha, `- <ação>;` (A16).
+  Profilaxias ficam numa linha só.
 
 ## 4. Unidades
 

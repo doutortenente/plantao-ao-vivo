@@ -350,15 +350,19 @@ _GASO = (("pH", r"ph"), ("pCO2", r"pco2"), ("pO2", r"po2"), ("HCO3", r"hco3-?"),
 _LAB_PADRAO = re.compile(r"^(HB|HT|PLAQ|LEUCO|UR|CR|NA|K|MG|CAI|P)\s*:", re.I)
 _UMA_CASA = {"CR", "K", "MG"}
 _ELETROLITO = re.compile(r"^(NA|K|MG|CAI|P)\s*:", re.I)
-# rótulo da gaso: o tipo do laudo ("Gaso A", "Gasometria venosa"), o que mais vier e a data com a hora da coleta
-_ROTULO_GASO = re.compile(r"(?i)^Gaso(?:metria)?\s*(arterial|venosa|a|v)?\b\s*((?:[^:(]|:(?=\d\d\b))*?)\s*(\([^)]*\))?\s*"
-                          r":(?!\d\d\b)\s*(.*)$")
+# rótulo da gaso: o tipo do laudo ("Gaso A", "Gaso ven.", "Gasometria - venosa"), o que mais vier e a data com a hora da
+# coleta
+_ROTULO_GASO = re.compile(r"(?i)^Gaso(?:metria)?(?:[\s–—-]*(arterial|venos[ao]|art|ven|a|v)\b\.?|\b)\s*"
+                          r"((?:[^:(]|:(?=\d\d\b))*?)\s*(\([^)]*\))?\s*:(?!\d\d\b)\s*(.*)$")
+# o tipo em outro ponto do rótulo ("Gaso cateter venoso", "Gaso (venosa 05/12 00:34)"): o pO2 não decide contra ele
+_TIPO_NO_ROTULO = re.compile(r"\b(?:(?i:art(?:eria\w*)?|ven(?:os\w*)?)|[AV])\b")
 PO2_ARTERIAL = 60  # mmHg: acima disso, a gaso sem o tipo no laudo é arterial
 
 
 def _gaso_limpa(linha):
     """(linha, aviso ou None): "Gaso arterial (05/12 00:34): pH … / Lactato …", com os 7 itens. A data e a hora da
-    coleta ficam sempre no rótulo. O tipo é o do laudo; sem ele, sai do pO2, e a venosa vira aviso."""
+    coleta ficam sempre no rótulo. O tipo é o do laudo; sem ele, sai do pO2, e a venosa vira aviso. Tipo escrito em
+    outro ponto do rótulo: o rótulo fica como veio, com aviso."""
     m = _ROTULO_GASO.match(linha)
     if not m:
         return linha, None
@@ -377,7 +381,9 @@ def _gaso_limpa(linha):
     if not tipo:
         onde = " ".join(x for x in ("Gaso", resto, coleta) if x)
         po2 = re.match(r"\d+(?:,\d+)?", achados.get("pO2", ""))
-        if not po2:
+        if _TIPO_NO_ROTULO.search(f"{resto} {coleta or ''}"):
+            aviso = f"{onde}: tipo fora do lugar no rótulo, que ficou como veio: conferir se é arterial ou venosa"
+        elif not po2:
             aviso = f"{onde}: sem o tipo no laudo e sem pO2 legível: conferir se é arterial ou venosa"
         elif float(po2.group(0).replace(",", ".")) > PO2_ARTERIAL:
             tipo = "arterial"
