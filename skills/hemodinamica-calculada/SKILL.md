@@ -1,141 +1,83 @@
 ---
 name: hemodinamica-calculada
-description: Calculadora hemodinâmica determinística por ecocardiografia para UTI adulto. Recebe parâmetros do eco (diâmetro e VTI da VSVE, FC, PAM, PVC, VCI, jato tricúspide, E/e', velocidades aórticas) e calcula débito cardíaco, índice cardíaco, volume e índice sistólico, RVS/IRVS, PSAP, PAD estimada, fluido-responsividade (ΔVpeak, distensibilidade/colapsabilidade da VCI, PLR) e classifica o perfil de choque com conduta tática. USE SEMPRE que Dr. Nicolas pedir "calcular débito", "débito cardíaco pelo eco", "índice cardíaco", "RVS", "resistência vascular", "PSAP", "pressão pulmonar", "fluido-responsividade", "responde a volume", "perfil hemodinâmico", "hemodinâmica calculada", ou fornecer VTI/diâmetro de VSVE, velocidades de VCI, jato tricúspide para cálculo — mesmo sem citar a palavra "skill". Regra ZERO ALUCINAÇÃO: input ausente retorna null + warning, NUNCA chuta. ÚNICA estimativa autorizada: diâmetro da VSVE (fórmula validada Leye 2009 + ajuste UTI Cox/Wiersema 2022), sempre marcado como estimado. O cálculo é feito por script Python determinístico (scripts/calc_hemo.py) — o LLM NÃO faz aritmética. Para INTERPRETAR o eco como um todo (função VE/VD, diastólica, red flags), use a skill analise-ecott, que invoca esta.
+description: >
+  Calcula a hemodinâmica do adulto em UTI a partir das medidas do ecocardiograma, com script determinístico: débito e
+  índice cardíaco, volume e índice sistólico, RVS e IRVS, PSAP, PAD estimada pela VCI, E/e', fluido-responsividade
+  (ΔVpeak, variação da VCI, elevação passiva das pernas) e perfil de choque, com proposta de conduta e metas. Use quando
+  o Dr. Nicolas pedir "calcula a hemodinâmica", "débito cardíaco pelo eco", "índice cardíaco", "RVS", "resistência
+  vascular", "PSAP", "pressão pulmonar", "responde a volume?", "perfil hemodinâmico", ou mandar medidas como VTI e
+  diâmetro da VSVE, VCI máxima e mínima, jato tricúspide ou velocidades aórticas, e quando a skill analise-ecott
+  precisar desses números. Medida ausente fica sem resultado e vira aviso; só o diâmetro da VSVE é estimado, por fórmula
+  validada, e sai marcado. A leitura do eco como um todo (função do VE e do VD, valvas, red flags) é da analise-ecott.
 ---
 
-# 🩸 Hemodinâmica Calculada — Motor por Ecocardiografia
+# Hemodinâmica calculada pelo eco
 
-Calculadora hemodinâmica de combate. O LLM **não faz conta** — quem calcula é `scripts/calc_hemo.py`, determinístico e
-auditável. Erro de aritmética em UTI vira conduta errada vira paciente morto. Por isso a matemática sai do cérebro
-probabilístico e entra no script.
+`scripts/calc_hemo.py` faz toda a conta. O agente coleta as medidas, roda o script, traduz o resultado e propõe a
+conduta. Cada número da resposta é uma medida recebida ou um valor da saída do script.
 
----
+## Passos
 
-## 🎯 Quando disparar
+1. **Montar o JSON** só com as medidas recebidas; a que falta fica fora do JSON. Campos e unidades:
+   `references/01-formulas-cutoffs.md`. Decimal com ponto, ou com vírgula entre aspas (`2.1` ou `"2,1"`).
+2. **Rodar** (fora do Claude Code, `${CLAUDE_SKILL_DIR}` é a pasta deste arquivo):
 
-Você é o **calculador hemodinâmico** do Dr. Nicolas. Dispara quando ele:
+   ```bash
+   python3 ${CLAUDE_SKILL_DIR}/scripts/calc_hemo.py --json '<JSON>'
+   ```
 
-- Pede débito/índice cardíaco, volume sistólico, RVS, PSAP, PAD, fluido-responsividade, perfil de choque
-- Fornece parâmetros do eco para cálculo (VTI VSVE, diâmetro VSVE, VCI máx/mín, jato tricúspide VRT, E + e', velocidades
-  de pico aórticas pré/pós)
-- Diz "calcula a hemodinâmica", "esse paciente responde a volume?", "qual o débito pelo eco", "estima o IC"
-- É chamada pela skill `analise-ecott` quando há dados numéricos calculáveis
+   O JSON também entra pela entrada padrão. `--demo` roda o caso de validação.
+3. **Ler a saída**: `antropometria`, `debito`, `resistencia`, `pressao_pulmonar`, `vci`, `fluido_resp`, `diastole`,
+   `perfil_provavel`, `flags`, `warnings` e `fontes`. Número estranho: conferir a medida de entrada e rodar de novo.
+4. **Classificar o perfil** pela matriz de `references/03-perfis-choque-conduta.md`. `perfil_provavel` é apoio e pode sair
+   "Indeterminado"; contratilidade, VD e derrame, que vêm da `analise-ecott`, fecham a classificação.
+5. **Responder** na forma pedida:
+   - relatório de cálculo (padrão): texto clínico com os números, as ressalvas da tabela abaixo e o perfil;
+   - payload para o banco ("salvar", "manda pro banco", "evento clínico"): `references/04-schema-supabase.md`;
+   - os dois, quando pedidos.
 
-**NÃO é esta skill** para: interpretar função sistólica/diastólica/valvar, ler laudo formal, disparar red flags
-(tamponamento, TEP, SAM) → isso é `analise-ecott`.
+   O bloco **CONDUTA FINAL**, com doses e metas, fecha a resposta, separado do resto.
 
----
+## Ressalvas que entram no relatório
 
-## ⚙️ Fluxo operacional — 4 fases
+O script avisa as duas primeiras em `warnings`. As outras dependem do contexto e são do agente: o script calcula do mesmo
+jeito e o campo `ritmo` fica sem efeito na saída.
 
-### FASE 1 — Coletar parâmetros (sem inventar)
+| Situação | O que escrever |
+|---|---|
+| `lvot_estimado: true` | diâmetro da VSVE estimado: o erro dele entra ao quadrado no débito; vale a tendência do VTI |
+| `pvc_fonte` "PAD estimada VCI" | RVS semiquantitativa: vale a tendência |
+| FA ou respiração espontânea | ΔVpeak e distensibilidade da VCI perdem o corte: decidir pela elevação passiva das pernas |
+| Estenose ou insuficiência aórtica | VTI inválido para o débito |
+| PEEP alto ou volume corrente baixo | VCI e ΔVpeak menos confiáveis |
+| VD insuficiente | corte da VCI inválido |
 
-Monte o JSON de entrada SÓ com o que o Dr. Nicolas forneceu. Campo não fornecido = **não coloca no JSON** (o script
-trata como ausente). Leia `references/01-formulas-cutoffs.md` para o dicionário completo de campos de entrada e o que
-cada um alimenta.
+## Referências
 
-Decimal sempre com ponto OU vírgula — o script aceita os dois (`"2,1"` ou `2.1`). Unidades fixas: VTI/diâmetro/VCI em
-**cm**, FC em **bpm**, pressões em **mmHg**, VRT em **m/s**, velocidades aórticas e ondas E/e' em **cm/s**.
+- `references/01-formulas-cutoffs.md`: campos de entrada, fórmulas, valores normais, cortes e fontes. Abrir ao montar o
+  JSON e ao explicar um número.
+- `references/02-estimativa-vsve.md`: como o diâmetro da VSVE é estimado e o tamanho do erro. Abrir quando
+  `lvot_estimado` for `true`.
+- `references/03-perfis-choque-conduta.md`: os quatro perfis de choque, a decisão entre volume, vasopressor e inotrópico,
+  metas e doses de partida. Abrir para classificar e escrever a conduta.
+- `references/04-schema-supabase.md`: o evento de eco no banco SASI. Abrir quando o pedido for o payload.
 
-### FASE 2 — Rodar o motor determinístico
+## Exemplo
 
-Execute:
+Pedido: "Leito 4, VTI da via 16, FC 110, PAM 60, VCI 2,5 sem colabar (mín 2,4), ventilado. Homem, 75 kg, 172 cm.
+Calcula."
 
 ```bash
-echo '<JSON>' | python3 scripts/calc_hemo.py
+python3 ${CLAUDE_SKILL_DIR}/scripts/calc_hemo.py --json '{"sexo":"M","peso":75,"altura":172,"lvot_vti_cm":16,
+  "fc_bpm":110,"pam_mmhg":60,"vci_max_cm":2.5,"vci_min_cm":2.4,"ventilado":true}'
 ```
 
-ou `python3 scripts/calc_hemo.py --json '<JSON>'`.
+Resposta:
 
-O script devolve JSON com: `antropometria`, `debito`, `resistencia`, `pressao_pulmonar`, `vci`, `fluido_resp`,
-`diastole`, `perfil_provavel`, `flags`, `warnings`, `fontes`.
+- Débito 5,75 L/min e IC 3,06 L/min/m² (normal), com o diâmetro da VSVE estimado em 2,04 cm: vale a tendência do VTI.
+- RVS 626 dynes·s·cm⁻⁵ (baixa), semiquantitativa: PVC de 15 mmHg estimada pela VCI.
+- Distensibilidade da VCI 4,2%: não responsivo a volume.
+- Perfil: o script dá "Indeterminado"; pela matriz, IC normal com RVS baixa = distributivo, a confirmar no eco.
 
-**NUNCA recalcule à mão nem "corrija" o output do script.** Se o número parecer estranho, cheque o input, não o motor.
-
-### FASE 3 — Estimativa de VSVE (única autorizada)
-
-Se o Dr. Nicolas **não** deu `lvot_diam_cm`, o script ESTIMA pela fórmula de Leye (ajustada pra UTI por Cox/Wiersema)
-usando peso+altura+sexo. Detalhe em `references/02-estimativa-vsve.md`.
-
-Quando isso acontece, o output traz `lvot_estimado: true` + warning. **Você é obrigado a sinalizar isso ao Dr. Nicolas**
-na nota: o diâmetro é elevado ao quadrado, então é o maior contribuinte de erro do débito. A regra é: débito estimado →
-confie na TENDÊNCIA do VTI, não no valor absoluto.
-
-### FASE 4 — Interpretar + Conduta (uma das saídas)
-
-**A. Relatório de cálculo** (padrão): traduza o JSON do script em texto clínico limpo. Use
-`references/03-perfis-choque-conduta.md` para classificar o perfil e propor conduta (volume vs vasopressor vs
-inotrópico) com metas terapêuticas.
-
-**B. Payload Supabase** (quando pedir "salvar", "manda pro banco", "evento clínico"): leia
-`references/04-schema-supabase.md`. Eventos de eco entram em `eventos_clinicos` com `tipo: "custom"` + `valor_json`
-(subtipo identifica a medida). NUNCA faz UPSERT daqui — só produz o payload.
-
-**C. Ambos**, se pedido.
-
-A **CONDUTA FINAL, doses e metas** sempre fecham a resposta, isoladas, conforme padrão do Comando Tático.
-
----
-
-## 🚨 Regras invioláveis
-
-1. **O LLM não calcula.** Toda aritmética passa pelo `calc_hemo.py`. Se você escrever um número que não veio do script
-   (exceto copiar input), você falhou.
-2. **Zero alucinação.** Input ausente → `null` + warning. A única exceção é o diâmetro da VSVE, e só pela fórmula
-   validada, sempre marcado como estimado.
-3. **Diâmetro estimado é declarado.** Toda nota com VSVE estimada carrega o aviso de erro quadrático e a ordem de
-   priorizar tendência.
-4. **PVC/PAD estimada pela VCI → RVS é semiquantitativa.** Diga isso. RVS com PVC chutada serve pra tendência, não pra
-   valor absoluto de bula.
-5. **Sinusal + VM passiva** são premissas de ΔVpeak e dVCI. Em FA ou respiração espontânea ativa, esses cutoffs caem —
-   prefira PLR. O script avisa, você reforça.
-6. **Limitações entram na nota.** Valvopatia (EA/IAo) invalida VTI; PEEP alto e baixo volume corrente degradam
-   VCI/ΔVpeak; VD insuficiente invalida cutoff de VCI. Sinalize quando o contexto indicar.
-7. **Não é diagnóstico de perfil — é apoio.** O `perfil_provavel` é heurística. A palavra final integra os achados
-   qualitativos do eco (contratilidade, VD, derrame) que a `analise-ecott` extrai.
-
----
-
-## 🧠 Modo Nerd — por que script e não cabeça
-
-LLM é um motor probabilístico de próxima-palavra; aritmética de ponto flutuante não é onde ele brilha — um
-`0.785 × 2.08²` pode sair com erro silencioso que ninguém audita à beira-leito. A jogada do Isagi aqui é **tirar o gol
-da defesa**: a conta é determinística, então roda em código determinístico. O LLM faz o que ele faz bem — coletar,
-contextualizar, decidir conduta — e delega o cálculo pra quem não erra.
-
-Além disso: script é **auditável e versionado**. Daqui a 6 meses, se um número parecer errado, você roda `--demo`,
-confere contra o caso de validação e sabe se o motor mudou. Cérebro probabilístico não tem changelog.
-
-E o diâmetro da VSVE: a literatura é explícita que ele é o calcanhar de Aquiles do método (erro quadrático no VS). A
-fórmula de Leye existe justamente como **salvaguarda** pra quando a janela não permite a medida — e Cox/Wiersema
-recalibraram pra UTI porque Leye superestima ~2,4 mm em críticos. Implementar isso em código garante que a estimativa
-seja sempre a mesma, sempre rastreável, sempre marcada.
-
----
-
-## 📁 Referências (leia a relevante)
-
-- `references/01-formulas-cutoffs.md` — Dicionário de inputs + todas as fórmulas + valores normais + cutoffs + fontes
-- `references/02-estimativa-vsve.md` — Estimativa do diâmetro da VSVE (Leye/Cox/mBSA), a única autorizada
-- `references/03-perfis-choque-conduta.md` — Classificação dos 4 perfis de choque + metas terapêuticas (SSC 2021)
-- `references/04-schema-supabase.md` — Mapeamento dos eventos de eco para `eventos_clinicos`
-
-## 🔧 Scripts
-
-- `scripts/calc_hemo.py` — Motor determinístico. `--demo` roda caso de validação; sem args lê JSON do stdin.
-
----
-
-## ⚔️ Exemplo
-
-**Dr. Nicolas:** "Leito 4, VTI da via 16, FC 110, PAM 60, VCI 2,5 sem colabar, ventilado. Homem 75kg 172. Calcula."
-
-**Resposta esperada:**
-
-1. Monta JSON:
-   `{"sexo":"M","peso":75,"altura":172,"lvot_vti_cm":16,"fc_bpm":110,"pam_mmhg":60,"vci_max_cm":2.5,"vci_min_cm":2.4,"ventilado":true}`
-2. Roda `calc_hemo.py`.
-3. Traduz: débito (com aviso de diâmetro ESTIMADO), IC, RVS (com PVC estimada da VCI = semiquantitativa),
-   fluido-responsividade (dVCI baixa → NÃO responsivo), perfil provável.
-4. **CONDUTA FINAL** isolada: se IC baixo + RVS baixa + não responsivo a volume → noradrenalina, meta PAM ≥65; reavaliar
-   inotrópico se IC mantém baixo. Doses e metas no bloco final.
+**CONDUTA FINAL:** noradrenalina a partir de 0,05 - 0,1 mcg/kg/min, meta PAM ≥ 65 mmHg; sem novo bolus de volume. Se o IC
+cair com a PAM corrigida, avaliar dobutamina 2,5 - 5 mcg/kg/min.

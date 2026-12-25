@@ -1,14 +1,9 @@
-# 🎯 Estimativa do Diâmetro da VSVE — A Única Estimativa Autorizada
+# Estimativa do diâmetro da VSVE
 
-A regra-mãe das skills clínicas é **zero alucinação**. O diâmetro da VSVE é a **única** exceção, porque a comunidade
-médica validou fórmulas de estimativa para exatamente este parâmetro, justamente porque ele é mensurável em apenas ~73%
-dos pacientes críticos enquanto o VTI sai em >90%.
+O diâmetro da VSVE é a única medida que o script estima: há fórmula validada, e ele é mensurável em apenas ~73% dos
+pacientes críticos, enquanto o VTI sai em >90%. A estimativa sai marcada (`lvot_estimado: true` + aviso em `warnings`).
 
-Toda estimativa é **sempre marcada** no output (`lvot_estimado: true` + warning). Nunca passa despercebida.
-
----
-
-## Por que o diâmetro é o calcanhar de Aquiles do débito
+## Peso do erro do diâmetro no débito
 
 O diâmetro entra **ao quadrado** na área:
 
@@ -21,10 +16,8 @@ Logo, o erro do diâmetro é amplificado:
 - erro de **5%** no diâmetro → ~**10%** de erro no VS
 - erro de **10%** no diâmetro → ~**21%** de erro no VS
 
-Por isso a doutrina: **débito com diâmetro estimado → confie na TENDÊNCIA do VTI, não no valor absoluto de DC.** O VTI
-medido seriadamente no mesmo paciente é muito mais confiável que o DC absoluto calculado com diâmetro chutado.
-
----
+Com diâmetro estimado, a decisão segue a **tendência do VTI**: o VTI seriado no mesmo paciente é muito mais confiável que
+o DC absoluto.
 
 ## Fórmula primária — Leye et al. 2009
 
@@ -39,23 +32,19 @@ D_VSVE (mm) = 5.7 × SC(m²) + 12.1
 
 **Fonte:** Leye M et al. Size-adjusted LVOT diameter reference values. J Am Soc Echocardiogr 2009;22 (5):445-451.
 
----
-
 ## Recalibração para UTI — Cox/Wiersema 2022
 
 Em 1177 pacientes críticos, a fórmula de Leye **superestimou** o diâmetro em média **+2,4 mm** (± 1,7; LoA −1,0 a +5,8
 mm). O ajuste do intercepto para a população de UTI eliminou o viés.
 
 ```
-D_VSVE_UTI (mm) = (5.7 × SC + 12.1) − 2.4        ← usado como PRIMÁRIO em UTI pelo motor
+D_VSVE_UTI (mm) = (5.7 × SC + 12.1) − 2.4        ← valor que o script usa
 ```
 
 Diâmetro médio real na UTI: **21 ± 2 mm** (homens 22 ± 2; mulheres 20 ± 2). Determinantes: altura, peso, sexo.
 
 **Fonte:** Cox EGM, Koeze J, van der Horst ICC, Wiersema R, et al. Calculated LVOT diameter for critically ill patients.
 J Intensive Care 2022;10:31.
-
----
 
 ## Referência cruzada — mBSA capping (Murthi / protocolo FREE)
 
@@ -67,34 +56,29 @@ SC ≤ 1.8       → D = 1.8 cm
 SC ≥ 2.2       → D = 2.2 cm
 ```
 
-O motor reporta este valor como **referência cruzada** (`mbsa_referencia_mm`), não como primário. Serve de sanity check
-rápido.
+O script traz este valor em `mbsa_referencia_mm`, para conferência rápida.
 
----
+## Erro percentual dos outros métodos
 
-## O que NÃO usar
+Limite aceito na comparação com termodiluição: 30%.
 
-- **SC crua como diâmetro** (sem capping nem regressão): erro percentual **91%** vs referência — proibido. Os autores
-  são explícitos: *"BSA não deve ser usada como substituto do diâmetro da VSVE."*
-- O modelo computacional SVR (ε-SVR, Aligholizadeh 2020) tem erro 33% — melhor que mBSA (58%) e SC crua (91%), mas ainda
-  acima do limiar de 30% aceito para comparação com termodiluição. Não implementado aqui por exigir features extras;
-  Leye-Cox é o padrão prático.
+| Método | Erro | Papel aqui |
+|---|---|---|
+| ε-SVR (Aligholizadeh 2020) | 33% | fora: exige variáveis extras |
+| mBSA | 58% | conferência |
+| SC crua como diâmetro | 91% | fora: os autores contraindicam a SC como substituta do diâmetro |
 
 **Fonte:** Aligholizadeh E, Teeter W, Murthi S, et al. Cardiovasc Ultrasound 2020;18:37.
 
----
+## O que o script faz
 
-## Comportamento do motor (resumo)
+1. Com `lvot_diam_cm`: usa a medida e marca `lvot_diam_fonte: "MEDIDO"`.
+2. Sem ele e com SC: estima por **Leye-Cox UTI**, marca `lvot_diam_fonte: "ESTIMADO (...)"` e `lvot_estimado: true`, e põe
+   em `warnings` os três valores (Leye bruto, ajustado de UTI, mBSA).
+3. Sem ele e sem SC: `lvot_diam_cm: null` e aviso; VS, DC e IC ficam sem valor.
 
-1. Se `lvot_diam_cm` (MEDIDO) é fornecido → usa, marca `fonte: MEDIDO`. Fim.
-2. Se ausente e há SC → estima por **Leye-Cox UTI**, marca `fonte: ESTIMADO`, `lvot_estimado: true`, e emite warning com
-   os três valores (Leye bruto, ajustado-UTI usado, mBSA referência).
-3. Se ausente e sem SC → **não estima**, retorna `null` + warning (VS/DC/IC bloqueados). Zero alucinação preservada.
-
----
-
-## Limitação geométrica fundamental
+## Limitação geométrica
 
 A VSVE é **ovoide**, não circular (demonstrado por TC). Todo método de diâmetro 2D subestima a área verdadeira. Isso
-vale tanto pra medida quanto pra estimativa — é mais um motivo para a **tendência do VTI** ser o parâmetro de confiança
-em UTI, e para qualquer DC absoluto ser lido como ordem de grandeza, não número exato.
+vale para a medida e para a estimativa: a **tendência do VTI** é o parâmetro de confiança em UTI, e o DC absoluto é
+ordem de grandeza.

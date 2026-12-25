@@ -1,15 +1,12 @@
-# 📊 Mapeamento Supabase — Eventos de Ecocardiograma
+# Eventos de eco no banco SASI
 
-Os eventos de eco entram na tabela `eventos_clinicos` do SASI. Como a constraint `tipo` **não** tem valores específicos
-de eco, usamos `tipo: "custom"` + `valor_json` carregando o subtipo. Mesmo contrato das outras skills clínicas. **Nunca
-faz UPSERT daqui** — só produz o payload; o Edge Function grava (mantém RLS honesta).
+O evento de eco entra na tabela `eventos_clinicos` com `tipo: "custom"` e o subtipo em `valor_json`. A saída desta skill
+é o payload; quem grava é a Edge Function.
 
-Schema completo de `eventos_clinicos` / `evolucoes` / `pacientes`: ver a referência `01-schema-eventos-clinicos.md` da
-skill `sasi-ingest-export` (fonte canônica). Aqui só o que é específico de eco.
+Schema das tabelas (`eventos_clinicos`, `evolucoes`, `pacientes`): `skills/sasi-ingest-export/SKILL.md`. Aqui fica só o
+que é próprio do eco.
 
----
-
-## Padrão do evento de eco
+## Evento
 
 ```json
 {
@@ -27,19 +24,17 @@ skill `sasi-ingest-export` (fonte canônica). Aqui só o que é específico de e
   "fonte": "claude_ocr",
   "confidence": 0.9,
   "source_text": "VTI 18, FC 92, diâmetro estimado",
-  "requires_review": false
+  "requires_review": true
 }
 ```
 
 - `valor_num`: o número principal do evento (ex: o IC, o DC, a PSAP).
 - `valor_json.subtipo`: identifica a medida (lista abaixo).
-- `valor_json.lvot_estimado`: **obrigatório** em eventos derivados de débito quando o diâmetro foi estimado → marca
+- `valor_json.lvot_estimado`: obrigatório nos eventos derivados do débito com diâmetro estimado, junto com
   `requires_review: true`.
 - `fonte`: `claude_ocr` quando extraído de imagem/laudo; `manual` quando digitado pelo Dr. Nicolas.
 
----
-
-## Subtipos de eco (valor_json.subtipo)
+## Subtipos (`valor_json.subtipo`)
 
 **Débito:**
 
@@ -59,22 +54,16 @@ skill `sasi-ingest-export` (fonte canônica). Aqui só o que é específico de e
 
 - `e_sobre_elinha` · `feve` (%) · `tapse` (mm) · `fac` (%)
 
----
+## Como montar o payload
 
-## Regras de geração do payload
-
-1. **Um evento por número relevante.** Não empacote tudo num só — facilita plotar tendência de 72h (ex: IC seriado).
-2. **Eventos com diâmetro estimado** carregam `lvot_estimado: true` e `requires_review: true`.
-3. **Flags clínicas do motor** (RVS baixa, PSAP alta, IC baixo) viram `requires_review: true` no evento correspondente,
-   para a auditoria humana enxergar.
-4. **`confidence`** reflete a qualidade do input: medida direta limpa ~0,95; estimativa/janela ruim ~0,7; valor
+1. **Um evento por número relevante**, para a tendência de 72 h sair do banco (ex.: IC seriado).
+2. **Flags clínicas do script** (RVS baixa, PSAP alta, IC baixo) viram `requires_review: true` no evento correspondente.
+3. **`confidence`** reflete a qualidade do input: medida direta limpa ~0,95; estimativa/janela ruim ~0,7; valor
    inferido <0,6.
-5. **Timestamp `ts`** = quando o eco foi feito (não quando digitado). Sem hora → `now()` America/Sao_Paulo + nota.
-6. **Leito/UTI** vêm do contexto da conversa; sem eles, não monta o `target` — pergunta uma vez.
+4. **`ts`** = hora em que o eco foi feito. Sem hora: a hora atual em America/Sao_Paulo e uma nota em `source.warnings`.
+5. **Leito e UTI** vêm da conversa; faltando um deles, perguntar antes de montar o `target`.
 
----
-
-## Shape do payload (envelope, espelha sasi-ocr-ingest/v1)
+## Payload completo (`sasi-ocr-ingest/v1`)
 
 ```json
 {
@@ -102,6 +91,6 @@ skill `sasi-ingest-export` (fonte canônica). Aqui só o que é específico de e
 }
 ```
 
-`evolucao_snapshot` é `null` quando o eco é evento isolado (vai só em `eventos_clinicos`, linka à evolução ativa do
-dia). Se o Dr. Nicolas quiser o eco dentro da evolução do plantão, a `analise-ecott` escreve a síntese no campo `hemo`
-do snapshot — mas isso é decisão dele, não automático.
+`evolucao_snapshot` é `null` quando o eco é evento isolado: os valores vão só em `eventos_clinicos`, ligados à evolução
+ativa do dia. Quando o Dr. Nicolas pedir o eco dentro da evolução, a `analise-ecott` escreve a síntese no campo `hemo` do
+snapshot.

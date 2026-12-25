@@ -1,26 +1,23 @@
-# 📐 Fórmulas, Cutoffs e Dicionário de Inputs
+# Campos de entrada, fórmulas e cortes
 
-Tudo que o motor `calc_hemo.py` calcula, com equação exata, valor normal, cutoff de decisão e fonte primária. **Zero
-alucinação**: o que não está aqui, o script não inventa.
+O que `scripts/calc_hemo.py` calcula: equação, valor normal, corte de decisão e fonte primária.
 
----
+## Campos de entrada (JSON)
 
-## Dicionário de inputs (JSON de entrada)
-
-Todos OPCIONAIS. Decimal com ponto ou vírgula. Campo ausente = não calcula o derivado correspondente.
+Todos opcionais. Campo ausente: o derivado dele fica sem valor. Decimal com ponto, ou com vírgula entre aspas.
 
 | Campo                                  | Unidade                | Alimenta                                                      |
 | -------------------------------------- | ---------------------- | ------------------------------------------------------------- |
 | `sexo`                                 | "M"/"F"                | nota da estimativa de VSVE                                    |
 | `peso`                                 | kg                     | SC (DuBois) → IC, IS, estimativa VSVE                         |
 | `altura`                               | cm                     | SC (DuBois)                                                   |
-| `idade`                                | anos                   | contexto                                                      |
+| `idade`                                | anos                   | só repetida na saída                                          |
 | `sc_informada`                         | m²                     | sobrepõe DuBois                                               |
 | `lvot_diam_cm`                         | cm                     | área VSVE → VS (MEDIDO tem prioridade)                        |
 | `lvot_vti_cm`                          | cm                     | VS (com área)                                                 |
 | `fc_bpm`                               | bpm                    | DC                                                            |
-| `pam_mmhg`                             | mmHg                   | RVS, PSAP indireto                                            |
-| `pvc_mmhg`                             | mmHg                   | RVS (se ausente, usa PAD)                                     |
+| `pam_mmhg`                             | mmHg                   | RVS                                                           |
+| `pvc_mmhg`                             | mmHg                   | RVS (se ausente, usa a PAD medida ou a estimada pela VCI)     |
 | `vrt_ms`                               | m/s                    | PSAP, gradiente VD-AD                                         |
 | `pad_mmhg`                             | mmHg                   | PSAP, RVS (se PVC ausente)                                    |
 | `vci_max_cm` / `vci_min_cm`            | cm                     | colapsabilidade, distensibilidade, PAD estimada               |
@@ -29,9 +26,7 @@ Todos OPCIONAIS. Decimal com ponto ou vírgula. Campo ausente = não calcula o d
 | `vti_pre_cm` / `vti_post_cm`           | cm                     | ΔVTI por PLR (fluido-resp)                                    |
 | `onda_e_cms`                           | cm/s                   | E/e'                                                          |
 | `e_linha_sept_cms` / `e_linha_lat_cms` | cm/s                   | E/e'                                                          |
-| `ritmo`                                | "sinusal"/"fa"/"outro" | avisos                                                        |
-
----
+| `ritmo`                                | "sinusal"/"fa"/"outro" | contexto para o relatório; sem efeito na saída do script      |
 
 ## 1. Superfície Corporal (SC / BSA)
 
@@ -40,8 +35,6 @@ Todos OPCIONAIS. Decimal com ponto ou vírgula. Campo ausente = não calcula o d
 ```
 SC (m²) = 0.007184 × peso(kg)^0.425 × altura(cm)^0.725
 ```
-
----
 
 ## 2. Débito Cardíaco pela VSVE (método VTI)
 
@@ -61,14 +54,12 @@ Débito Cardíaco DC (L/min)    = VS × FC / 1000
 - IC: **2,5–4,0 L/min/m²** (BAIXO <2,0 crítico; ALTO >4,0 hiperdinâmico)
 - IS: **35–65 mL/m²**
 
-**Como obter (resumo — detalhe na analise-ecott):** diâmetro em PLAX zoom, meio-sístole, inner-edge to inner-edge, 0,5–1
+**Como obter (resumo — detalhe na skill `analise-ecott`):** diâmetro em PLAX zoom, meio-sístole, inner-edge to inner-edge, 0,5–1
 cm proximal ao ânulo aórtico. VTI em apical 5C, Doppler pulsado, amostra no MESMO nível do diâmetro, ângulo <20°. FA →
 média de 3–5 ciclos.
 
 **Fonte:** Quiñones MA et al. ASE Doppler Quantification. J Am Soc Echocardiogr 2002;15:167-184. Lang/Mitchell et al.
 ASE Chamber Quantification 2015;28:1-39.
-
----
 
 ## 3. Resistência Vascular Sistêmica (RVS)
 
@@ -79,11 +70,9 @@ IRVS (dynes·s·cm⁻⁵·m²)  = (PAM − PVC) / IC × 80
 
 - Normal RVS: **800–1200** (BAIXA <800 = vasoplegia/distributivo; ALTA >1200 = vasoconstrição)
 - Conversão: 1 unidade Wood = 80 dynes·s·cm⁻⁵
-- PVC: se medida, usa; senão usa PAD medida; senão PAD estimada da VCI → **RVS semiquantitativa** (tendência, não bula)
+- PVC: se medida, usa; senão usa PAD medida; senão PAD estimada da VCI → **RVS semiquantitativa** (vale a tendência)
 
 **Fonte:** convenção fisiológica padrão; estimativa de PVC pela VCI per Rudski 2010.
-
----
 
 ## 4. Pressão Sistólica da Artéria Pulmonar (PSAP)
 
@@ -92,12 +81,10 @@ Gradiente VD-AD (mmHg) = 4 × (VRT)²              [VRT = pico do jato de regurg
 PSAP (mmHg)            = 4 × (VRT)² + PAD         [Bernoulli simplificada]
 ```
 
-- Normal PSAP: **≤35 mmHg** (elevada >35)
+- Normal PSAP: **≤35 mmHg** (>35 elevada: hipertensão pulmonar provável)
 - PAD: medida, ou estimada pela VCI (ver item 5)
 
 **Fonte:** Rudski LG et al. ASE Right Heart. J Am Soc Echocardiogr 2010;23:685-713.
-
----
 
 ## 5. PAD estimada pela VCI (Rudski 2010)
 
@@ -111,8 +98,6 @@ PSAP (mmHg)            = 4 × (VRT)² + PAD         [Bernoulli simplificada]
 Colapsabilidade cVCI (%)  = (VCImáx − VCImín) / VCImáx × 100
 Distensibilidade dVCI (%) = (VCImáx − VCImín) / VCImín × 100
 ```
-
----
 
 ## 6. Fluido-responsividade
 
@@ -128,7 +113,7 @@ Distensibilidade dVCI (%) = (VCImáx − VCImín) / VCImín × 100
 ### 6b. VCI
 
 - **Ventilado (passivo):** distensibilidade **dVCI >18% = responsivo** (Barbier 2004: S 90% / E 90%)
-- **Espontâneo:** colapsabilidade **cVCI >40–50% = responsivo**
+- **Espontâneo:** colapsabilidade **cVCI >40–50% = responsivo** (o script corta em 42%)
 
 ### 6c. Elevação passiva das pernas (PLR) / pós-expansão — válido em FA e espontânea
 
@@ -138,13 +123,11 @@ Distensibilidade dVCI (%) = (VCImáx − VCImín) / VCImín × 100
 
 - **Cutoff ≥10% = responsivo** (Monnet 2005). Equivale a autotransfusão reversível ~300 mL.
 
-**Limitações (o motor avisa, a nota reforça):** ΔVpeak e dVCI exigem VM controlada + sinusal + volume corrente ≥8 mL/kg;
-PEEP alto, pressão intra-abdominal alta e VD insuficiente degradam a VCI. Em dúvida → PLR.
+**Limitações (o relatório diz quando o contexto indicar):** ΔVpeak e dVCI exigem VM controlada + sinusal +
+volume corrente ≥8 mL/kg; PEEP alto, pressão intra-abdominal alta e VD insuficiente degradam a VCI. Em dúvida → PLR.
 
 **Fontes:** Feissel M et al. Chest 2001;119:867-873. Barbier C et al. Intensive Care Med 2004;30:1740-1746. Monnet X et
 al. Intensive Care Med 2005;31:1195-1201.
-
----
 
 ## 7. Função diastólica — E/e'
 
@@ -157,19 +140,3 @@ e' base = média septal+lateral (ou o disponível)
 - <8 → normal; 8–14 → zona cinzenta (integrar VAEi >34 mL/m², VRT >2,8 m/s, e' sept <7 / lat <10 cm/s)
 
 **Fonte:** Nagueh SF et al. ASE/EACVI Diastolic Function. J Am Soc Echocardiogr 2016;29:277-314.
-
----
-
-## Resumo dos cutoffs de decisão (cola rápida)
-
-| Parâmetro  | Normal           | Decisão                               |
-| ---------- | ---------------- | ------------------------------------- |
-| IC         | 2,5–4,0 L/min/m² | <2,0 baixo débito; >4,0 hiperdinâmico |
-| RVS        | 800–1200         | <800 vasoplegia; >1200 vasoconstrição |
-| PSAP       | ≤35 mmHg         | >35 HP provável                       |
-| ΔVpeak     | —                | >12% responsivo (VM/sinusal)          |
-| dVCI       | —                | >18% responsivo (VM)                  |
-| cVCI       | —                | >40–50% responsivo (espontâneo)       |
-| ΔVTI PLR   | —                | ≥10% responsivo (universal)           |
-| E/e' médio | <8               | >14 enchimento elevado                |
-| PAD (VCI)  | 3 / 8 / 15       | conforme diâmetro+colapso             |
