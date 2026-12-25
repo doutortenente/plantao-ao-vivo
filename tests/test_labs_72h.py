@@ -256,6 +256,22 @@ class RespostaDoN8n(unittest.TestCase):
         self.assertEqual([por_leito, len(avisos)], [{}, 1])
         self.assertIn("referencia", avisos[0])
 
+    def test_arquivo_sem_pacientes_vira_aviso(self):
+        """O corpo de erro do n8n (HTTP 500) gravado no lugar da resposta."""
+        for dados in ({"message": "Error"}, {"pacientes": []}, {"pacientes": None}, [], None):
+            with self.subTest(dados=dados):
+                por_leito, avisos = L.ler_valores(dados)
+                self.assertEqual([por_leito, len(avisos)], [{}, 1])
+                self.assertIn("`pacientes`", avisos[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            arquivo = Path(tmp) / "labs-site.json"
+            arquivo.write_text('{"message":"Error"}', encoding="utf-8")
+            r = subprocess.run([sys.executable, "gerador/labs_72h.py", "--valores", str(arquivo), "--json"],
+                               capture_output=True, text=True, timeout=60, cwd=RAIZ)
+        self.assertEqual(json.loads(r.stdout), {})
+        self.assertIn("aviso: ", r.stderr)
+        self.assertIn('{"message": "Error"}', r.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

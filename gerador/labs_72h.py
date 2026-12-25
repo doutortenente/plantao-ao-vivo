@@ -188,7 +188,10 @@ def ler_valores(dados):
     Uma coleta por (hora da coleta, grupo), com a hora de Brasília. Do grupo "GASOMETRIA …" só entram as siglas de
     labs.GASO (o leitor do n8n já filtra; aqui é a trava)."""
     por_leito, avisos = {}, []
-    for p in dados.get("pacientes") or []:
+    pacientes = dados.get("pacientes") if isinstance(dados, dict) else None
+    if not pacientes:  # corpo de erro do n8n gravado no lugar da resposta, por exemplo
+        avisos.append(f"--valores: arquivo sem `pacientes`, sem série: {json.dumps(dados, ensure_ascii=False)}"[:200])
+    for p in pacientes or []:
         leito = str(p.get("leito") or "").strip()
         if not leito:
             avisos.append(f"{p.get('nome') or '?'}: sem leito no pedido: ignorado")
