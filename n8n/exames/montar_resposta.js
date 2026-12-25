@@ -1,7 +1,8 @@
 'use strict';
 /*
  * montar_resposta.js — a partir das linhas do banco (tabela exames_valores do n8n), monta por paciente:
- *   - laboratorio: seção "Laboratório:" no formato do docs/BRIEFING.md (anterior => atual; eletrólitos só o atual);
+ *   - laboratorio: seção "Laboratório:" no formato do docs/BRIEFING.md (anterior => atual; eletrólitos só o atual;
+ *     uma linha por gasometria, com o tipo, a data e a hora da coleta);
  *   - coletas: data/hora da coleta de cada valor usado nessas linhas (âncora = coleta, nunca a liberação);
  *   - culturas, pendentes, avisos e exames (série completa de cada exame da internação, com a data da coleta).
  * Mesmo código no nó "Montar resposta" do fluxo "Exames - Banco de Resultados" e nos testes.
@@ -10,7 +11,8 @@
 const UNIDADE_BRIEFING = { HB: 'g/dl', HT: '%', PLAQ: '/mm3', LEUCO: '/mm3', UR: 'mg/dl', CR: 'mg/dl' };
 const RE_GRUPO_CULTURA = /CULTURA|SWAB|URINA C\/|ANTIBIOGRAMA|INIBIT|DIFFICILE/i;
 const GASO = ['pH', 'pCO2', 'pO2', 'HCO3', 'BE', 'SatO2', 'Lactato'];
-const OUTROS = ['PCR', 'Troponina', 'D-dímero', 'INR', 'TTPA'];
+const PO2_ARTERIAL = 60; // mmHg: acima disso, a gasometria sem o tipo no título do laudo é arterial
+const OUTROS = ['PCR', 'Troponina', 'D-dímero', 'INR', 'TTPA', 'Lactato']; // Lactato aqui é o sérico, fora da gasometria
 // exame que o leitor deixa sem sigla, pela chave do nome (grupo|exame, chaveTexto). O TTPA vem com dois nomes:
 // um exame só, uma série pela hora da coleta
 const SIGLA_NOME = {
@@ -31,6 +33,7 @@ function chaveTexto(s) {
 }
 
 const daMaquina = (r) => /máquina/.test(String(r.obs || ''));
+const daGaso = (r) => chaveTexto(r.grupo).startsWith('GASOMETRIA');
 const sufixo = (r) => (String(r.chave || '').match(/#\d+$/) || [''])[0];
 const porNome = (r) => SIGLA_NOME[chaveTexto(r.grupo) + '|' + chaveTexto(r.exame)] || '';
 const siglaDe = (r) => r.sigla || porNome(r);
@@ -53,9 +56,46 @@ function semRepetir(linhas, chaveDe) {
   return [...m.values()].sort((a, b) => Date.parse(a.coleta) - Date.parse(b.coleta) || String(a.chave).localeCompare(String(b.chave)));
 }
 
-// mesmo desenho do montar() de gerador/motor/labs.py
+// {sigla: [linhas em ordem de coleta]}
+function porSigla(linhas) {
+  const S = {};
+  for (const r of semRepetir(linhas, siglaDe)) (S[siglaDe(r)] = S[siglaDe(r)] || []).push(r);
+  return S;
+}
+
+// {tipo, aviso} da gasometria: o título do laudo decide; sem ele, a pO2; sem pO2, a linha sai sem o tipo
+function tipoGaso(titulo, pO2, quando) {
+  const t = chaveTexto(titulo);
+  const arterial = t.includes('ARTERIAL');
+  if (arterial !== t.includes('VENOS')) return { tipo: arterial ? 'arterial' : 'venosa' };
+  const n = parseFloat(String(pO2 || '').replace(/[<>=\s]/g, '').replace(',', '.'));
+  if (isNaN(n)) return { tipo: '', aviso: 'gasometria de ' + quando + ' sem pO2 e sem o tipo no título do laudo: a linha sai sem "arterial" ou "venosa", ler no laudo' };
+  if (n > PO2_ARTERIAL) return { tipo: 'arterial' };
+  return { tipo: 'venosa', aviso: 'gasometria de ' + quando + ' sem o tipo no título do laudo e com pO2 ' + pO2 + ' (até ' + PO2_ARTERIAL + ' mmHg): saiu como venosa, conferir' };
+}
+
+// uma linha por gasometria (coleta + título do laudo) colhida a partir de janelaIni (ms), da mais velha para a mais nova
+function gasometrias(linhas, janelaIni) {
+  const chaveGaso = (r) => chaveTexto(r.grupo) + sufixo(r);
+  const grupos = new Map();
+  for (const r of semRepetir(linhas.filter((x) => Date.parse(x.coleta) >= janelaIni), (x) => siglaDe(x) + '|' + chaveGaso(x))) {
+    const k = r.coleta + '|' + chaveGaso(r);
+    if (!grupos.has(k)) grupos.set(k, { titulo: r.grupo, quando: dataBr(r.coleta), valores: {} }); // data e hora da coleta no rótulo, sempre
+    grupos.get(k).valores[siglaDe(r)] = r.valor;
+  }
+  const out = { linhas: [], avisos: [] };
+  for (const g of grupos.values()) {
+    const { tipo, aviso } = tipoGaso(g.titulo, g.valores.pO2, g.quando);
+    if (aviso) out.avisos.push(aviso);
+    out.linhas.push('Gaso ' + (tipo ? tipo + ' ' : '') + '(' + g.quando + '): '
+      + GASO.filter((k) => k in g.valores).map((k) => k + ' ' + g.valores[k]).join(' / '));
+  }
+  return out;
+}
+
+// mesmo desenho do montar() de gerador/motor/labs.py; S sem os valores da gasometria, que já vem em linhas (gaso)
 // "atual" só se colhido a partir de janelaIni (ms); valor mais velho fica fora das linhas (continua em exames)
-function laboratorio(S, janelaIni) {
+function laboratorio(S, janelaIni, gaso) {
   const ult = (k) => {
     const s = S[k] || [];
     const u = s[s.length - 1];
@@ -77,19 +117,17 @@ function laboratorio(S, janelaIni) {
     const mesma = (k) => (S[k] || []).filter((r) => r.coleta === leu.coleta).pop();
     const seg = mesma('SEG');
     const bast = mesma('BAST');
-    linhas.push(serie('LEUCO') + (seg && bast ? ' (seg ' + seg.valor + ' % / bast ' + bast.valor + ' %)' : ''));
+    linhas.push(serie('LEUCO') + (seg && bast ? ' (seg ' + seg.valor + '% / bast ' + bast.valor + '%)' : ''));
   }
-  g = [serie('UR'), serie('CR')].concat(['NA', 'K', 'MG', 'CAI', 'P'].map(atual)).filter(Boolean);
-  if (g.length) linhas.push(g.join(' | '));
-  const comGaso = GASO.filter((k) => ult(k));
-  if (comGaso.length) {
-    const t = comGaso.map((k) => ult(k).coleta).sort().pop();
-    const partes = GASO.map((k) => (S[k] || []).filter((r) => r.coleta === t).pop()).map((r, i) => (r ? GASO[i] + ' ' + r.valor : null));
-    linhas.push('Gaso (' + dataBr(t) + '): ' + partes.filter(Boolean).join(' / ')); // data e hora da coleta no rótulo, sempre (05/12/2026)
+  for (const grupo of [['UR', 'CR'].map(serie), ['NA', 'K', 'MG', 'CAI', 'P'].map(atual)]) {
+    g = grupo.filter(Boolean);
+    if (g.length) linhas.push(g.join(' | '));
   }
-  const o = OUTROS.filter((k) => ult(k)).map((k) => (k === 'TTPA'
-    ? k + ' ' + (ant(k) ? semZero(ant(k).valor) + ' => ' : '') + semZero(ult(k).valor) + ' s'
-    : k + ' ' + ult(k).valor));
+  linhas.push(...(gaso || []));
+  const o = OUTROS.filter((k) => ult(k)).map((k) => {
+    const v = (r) => (k === 'TTPA' ? semZero(r.valor) : r.valor);
+    return k + ' ' + (ant(k) ? v(ant(k)) + ' => ' : '') + v(ult(k)) + (k === 'TTPA' ? ' s' : '');
+  });
   if (o.length) linhas.push('Outros: ' + o.join(' / '));
   return linhas;
 }
@@ -102,8 +140,10 @@ function montarPaciente(p, linhasBrutas, extras) {
   const janelaIni = refMs - JANELA_H * 3600e3;
   const linhas = linhasBrutas.map((r) => Object.assign({}, r, { coleta: isoTxt(r.coleta), liberado: r.liberado ? isoTxt(r.liberado) : null }))
     .filter((r) => Date.parse(r.coleta) <= refMs);
-  const S = {};
-  for (const r of semRepetir(linhas.filter((x) => siglaDe(x) && !daMaquina(x)), siglaDe)) (S[siglaDe(r)] = S[siglaDe(r)] || []).push(r);
+  const comSigla = linhas.filter((x) => siglaDe(x) && !daMaquina(x));
+  const S = porSigla(comSigla);
+  const gaso = gasometrias(comSigla.filter(daGaso), janelaIni);
+  avisos.push(...gaso.avisos);
   const coletas = {};
   for (const k of Object.keys(S)) {
     const s = S[k];
@@ -150,7 +190,7 @@ function montarPaciente(p, linhasBrutas, extras) {
     }
   }
   return {
-    leito: p.leito, nome: p.nome, desde: p.desde, laboratorio: laboratorio(S, janelaIni), coletas, culturas,
+    leito: p.leito, nome: p.nome, desde: p.desde, laboratorio: laboratorio(porSigla(comSigla.filter((x) => !daGaso(x))), janelaIni, gaso.linhas), coletas, culturas,
     pendentes: ex.pendentes || [], avisos, exames: [...series.values()].map((s) => Object.assign({}, s, { serie: s.serie.join(' | ') })),
   };
 }

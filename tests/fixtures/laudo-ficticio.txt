@@ -20,8 +20,10 @@ Cálcio iônico               1,12 mmol/L        1,12 a 1,32
 GASOMETRIA ARTERIAL
 pH                          7,31               7,35 a 7,45
 pCO2                        34 mmHg            35 a 45
+pO2                         78 mmHg            80 a 100
 HCO3                        17 mEq/L           22 a 26
 BE                          -8                 -2 a +2
+SO2%                        94                 95 a 98
 Lactato                     3,1 mmol/L         0,5 a 2,2
 Data da Coleta: 01/01/2026 05:40:00
 
