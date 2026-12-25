@@ -31,9 +31,11 @@ Junte as duas páginas pelo nome e pelo leito do cabeçalho.
 
 ## Passos
 
-1. **Imagens.** `python3 gerador/preparar.py entrada/ --saida saida/preparo` gera, de cada página de controle, a
-   imagem inteira a 150 dpi e as metades de cima e de baixo a 300 dpi; `saida/preparo/manifest.json` lista os
-   pares de páginas. Foto solta: leia direto.
+1. **Imagens.** O nome do PDF da folha precisa ter `controle`, `sinais` ou `balan`: é por ele que o script reconhece
+   o scan sem texto. Renomeie antes (`scan0001.pdf` vira `controles-scan0001.pdf`) e rode
+   `python3 gerador/preparar.py entrada/ --saida saida/preparo`: de cada página de controle saem a imagem inteira a
+   150 dpi e as metades de cima e de baixo a 300 dpi; `saida/preparo/manifest.json` lista os pares de páginas. Foto
+   solta: leia direto.
 2. **Leitos.** Liste os leitos e as páginas de cada um. Página que falta vai para `avisos`.
 3. **Janela.** Defina as horas a transcrever (seção Janela).
 4. **Células.** Transcreva pelo mapa abaixo, uma coluna por vez, cada valor na hora da linha dele.
@@ -77,7 +79,8 @@ Junte as duas páginas pelo nome e pelo leito do cabeçalho.
   abreviada ganha a palavra que falta: "SNE" em Ganhos é `dieta SNE`, "Med" é `medicação`.
 - **Bomba:** as células dão a vazão em ml/h. Droga vasoativa, sedativo e bloqueador entram também em
   `infusoes_continuas`, com ampolas e diluente da prescrição (guia do contrato, seção Bombas). Sem prescrição, a bomba
-  fica só em `ganhos`, e `infusoes_continuas` fica fora do JSON.
+  fica em `ganhos`, e `infusoes_continuas` fica fora do JSON. Droga vasoativa sem prescrição vai também para
+  `avisos`, com a hora em que começa na folha: `Noradrenalina em bomba desde 13 h, sem prescrição`.
 - **Dreno/SVD:** o motor soma na diurese todo nome com "SVD"; por isso o nome do dreno leva só o tipo. Rótulo em branco
   ou ilegível: `dreno`, com a dúvida em `avisos`.
 - **Célula em branco:** a hora fica fora da série.
