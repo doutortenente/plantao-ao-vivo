@@ -1,16 +1,15 @@
 # Passagem de turno
 
-Uma folha A4 por paciente, ou um painel da UTI inteira. Os sinais (`=>` para série, `|` entre itens, decimal com
-vírgula) são os de `docs/BRIEFING.md`, seção "Sinais".
+Uma folha A4 por paciente, ou um painel da UTI inteira. Sinais: `docs/BRIEFING.md`, seção "Sinais".
 
-De onde sai cada número: sinais vitais, diurese, BH e dose das bombas, do motor; SOFA, do banco; tarefas, do array
-`pendencias`. Campo sem fonte: a linha fica de fora.
+De onde sai cada número: sinais vitais, diurese, BH, dose das bombas, dia de UTI e D do antibiótico, do motor; SOFA,
+do banco; tarefas, do array `pendencias`. Campo sem fonte: a linha fica de fora.
 
 ## Um paciente ("passar turno leito 7")
 
 ```text
 PASSAGEM - Leito <LL> UTI <n> - <dd/mm/aa> <TURNO>
-<NOME>, <idade> anos, <peso> kg | DH <N>º | HD: <hipóteses>
+<NOME>, <idade> anos, <peso> kg | UTI <N>º dia | DH <N>º | HD: <hipóteses>
 Alergias: <agentes | Nega>
 SOFA <total> (<+n | -n> em 24 h) | Gravidade: <gravidade>
 
@@ -35,10 +34,30 @@ SE PIORAR
 - **Pior valor:** PAM e SpO2, o menor; FC e creatinina, o maior; dose de droga vasoativa, a atual.
 - **Droga vasoativa:** `Nora 0,20 em desmame`, `Vaso 0,04 em escalada`. Dose em mcg/kg/min (vasopressina, UI/min), sem
   escrever a unidade. Tendência em palavra.
-- **Dias:** DH conta a admissão como 1º; antibiótico conta o dia de início como D0.
+- **Dias:** dia de UTI e D do antibiótico são os que o motor escreve (seção "Dias pelo motor"). DH é o dia de
+  hospital: entra só quando a fonte o traz escrito.
 - **Atenção:** até 3 itens.
 - **Tarefas:** uma linha por item de `pendencias`, na ordem de `prioridade`. Tarefa nova entra primeiro no array.
 - **Se piorar:** só o que a evolução ou ele definiu. Exemplo: `PAM < 60: retomar Nora 0,25 e SF 500 ml`.
+
+## Dias pelo motor
+
+`python3 gerador/motor/evolucao.py --file leito.json`, com a data do plantão, a admissão na UTI (`data_adm` no banco)
+e o início de cada antibiótico:
+
+```json
+{
+  "meta": {"data": "01/01/2026"},
+  "leitos": [{
+    "leito": "07", "nome": "PACIENTE FICTÍCIO", "idade_sexo": "60M", "admissao_uti": "30/12/2025",
+    "problemas": ["Choque séptico"],
+    "uso": {"antibioticos": [{"nome": "Tazocin", "inicio": "30/12/25"}]}
+  }]
+}
+```
+
+A abertura traz o dia de UTI (`em 3º dia`) e a linha de antibióticos traz o D (`D2`). Antibiótico citado em texto, como
+em `conduta`, leva `(I: dd/mm)`, e o motor escreve o D ali. Os sinais vitais do leito entram no mesmo arquivo.
 
 ## Painel ("passar turno UTI", "passagem geral")
 

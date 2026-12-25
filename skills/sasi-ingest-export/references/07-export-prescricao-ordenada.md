@@ -1,13 +1,14 @@
 # Prescrição ordenada por sistema
 
 Lê a prescrição, põe cada droga em um dos 7 blocos e confere a segurança. A saída é texto, para ele revisar.
+Sinais e forma dos números: `docs/BRIEFING.md`, seção "Sinais".
 
 ## Passos
 
 1. **Cabeçalho:** diagnóstico, dieta e hidratação contínua, quando constam.
 2. **Uma linha por droga:** `<nome> - <dose> - <via> - <frequência ou horário>`. Nome comercial leva o genérico entre
    parênteses.
-   - Vias: `VO`, `EV`, `SNE`, `SNG`, `SC`, `IM`, `VR`. Unidades: `mg`, `mcg`, `g`, `ml`, `UI`, `gts`. Decimal com vírgula.
+   - Vias: `VO`, `EV`, `SNE`, `SNG`, `SC`, `IM`, `VR`. Unidades: `mg`, `mcg`, `g`, `ml`, `UI`, `gts`.
    - Anotação à mão vale: "modificado para" troca a linha; droga suspensa ou riscada vai em `Suspensos`.
    - `ACM` e `SN` ficam escritos na linha.
 3. **Bloco** de cada droga, pela tabela.

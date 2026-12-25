@@ -52,7 +52,8 @@ Exportação sem dado no chat: peça o JSON do painel ou a folha do leito.
 5. **Calcular** com o motor (seção abaixo).
 6. **Auditar** cada valor pelas faixas de `references/03-clinical-sanity-checks.md`.
 7. **Montar o JSON** pelo contrato de `references/01-schema-eventos-clinicos.md`; exemplo inteiro em
-   `assets/payload-example.json`. Conferir que o arquivo abre: `python3 -m json.tool payload.json`.
+   `assets/payload-example.json`. Cultura vai em `culturas` e laudo de imagem, em `laudos_imagem`; o exemplo de
+   documento só com eles está no contrato. Conferir que o arquivo abre: `python3 -m json.tool payload.json`.
 
 Tarefa do próximo turno vai uma vez só, em `pendencias: [{tarefa, prioridade}]`; a passagem lê desse campo.
 
@@ -83,10 +84,12 @@ Tarefa do próximo turno vai uma vez só, em `pendencias: [{tarefa, prioridade}]
 
 Com "deploy" ou "salvar no Supabase", abra `references/08-p0-banco-10ago.md` e grave pelo MCP:
 
-1. `sasi_deploy_ingest` recebe o JSON e grava `eventos_clinicos`, `evolucoes` e `pendencias`.
+1. `sasi_deploy_ingest` recebe o JSON sem `culturas` e `laudos_imagem` e grava `eventos_clinicos`, `evolucoes` e
+   `pendencias`. JSON só com cultura ou laudo de imagem pula este passo; o paciente é o ativo da UTI e do leito.
 2. Pelo MCP do Supabase entram as outras tabelas: `janelas_24h` (sinais vitais do período), `atbs`, `culturas` e
-   `antibiograma`, `dispositivo_episodios`.
-3. Responda com o que foi gravado por tabela e com os avisos.
+   `antibiograma` (da chave `culturas`), `dispositivo_episodios`.
+3. `laudos_imagem` fica no JSON: o contrato não tem tabela para laudo de imagem.
+4. Responda com o que foi gravado por tabela, o que ficou só no JSON e os avisos.
 
 Sem esse pedido, a entrega é o JSON.
 

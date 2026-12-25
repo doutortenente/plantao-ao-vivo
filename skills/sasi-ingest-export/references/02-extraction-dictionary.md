@@ -47,7 +47,7 @@ Hb, Ht, leucócitos com segmentados e bastões, plaquetas. Eventos: `hb`, `plaq`
 ## `lab_gasometria`
 
 pH, pCO2, pO2, HCO3, BE, SatO2, lactato e a FiO2, quando o laudo traz. O tipo (arterial ou venosa) vem do título do
-laudo; laudo sem título segue a regra do Laboratório em `docs/BRIEFING.md`.
+laudo; laudo sem título segue a parte do laboratório de `docs/BRIEFING.md`, seção "As doze partes".
 
 - Eventos: `po2`, `pf_ratio`, `lactato`.
 - P/F = pO2 / FiO2 em fração (FiO2 40% = 0,4), só na arterial. Sem FiO2 no laudo, busque na folha ou no ventilador; sem
@@ -62,12 +62,16 @@ laudo; laudo sem título segue a regra do Laboratório em `docs/BRIEFING.md`.
 ## `lab_cultura`
 
 Material, hora da coleta, crescimento, agente, UFC/ml e **todo** antibiótico do antibiograma, com S, I ou R
-("sensível", "intermediário", "resistente"). Vai em `culturas` e `antibiograma`.
+("sensível", "intermediário", "resistente"). Vai na chave `culturas` do JSON, com o antibiograma dentro; modelo em
+`references/01-schema-eventos-clinicos.md`.
+
+- `coleta_ts` é a da fonte: sem hora, só a data; sem data, `null`. Os dois casos levam aviso.
+- Cultura sem crescimento: `crescimento: false`, `agente: null` e `antibiograma: []`.
 
 ## `laudo_imagem`
 
-Tipo do exame, data, achados e a conclusão copiada do laudo, com as palavras dele. O laudo fica em `source.warnings`:
-o vocabulário de `tipo` é de valores.
+Tipo do exame, data, achados e a conclusão copiada do laudo, com as palavras dele. Vai na chave `laudos_imagem` do
+JSON, um item por exame.
 
 ## `prescricao`
 

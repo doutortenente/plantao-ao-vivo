@@ -1,7 +1,7 @@
 # Auditoria dos valores extraídos
 
 A auditoria marca; o valor fica como foi lido. Cada desvio põe `requires_review: true` no evento e um aviso em
-`source.warnings` com o código da tabela. O JSON segue inteiro.
+`source.warnings` com o código da tabela; em `culturas` e `laudos_imagem`, só o aviso. O JSON segue inteiro.
 
 As faixas são de erro de leitura. Os limiares que contam aferição fora do alvo estão em `docs/BRIEFING.md`, seção
 "Limiares".

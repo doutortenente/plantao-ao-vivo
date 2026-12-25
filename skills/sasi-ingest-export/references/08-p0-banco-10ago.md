@@ -23,8 +23,8 @@ Uma linha por sinal e por janela.
 | `limiar_baixo`, `limiar_alto` | `docs/BRIEFING.md`, seção "Limiares" |
 | `fonte`, `confidence`, `source_text` | como em `eventos_clinicos` |
 
-A chave é paciente, `tipo` e `janela_fim`: a mesma folha gravada de novo fica em uma linha só. PAM alta (acima de 110)
-entra em `limiar_alto` quando a folha mostra hipertensão. Leitura pronta: `vw_janelas_24h_render`.
+A chave é paciente, `tipo` e `janela_fim`: a mesma folha gravada de novo fica em uma linha só. Lado sem
+limiar no BRIEFING: `limiar` e contagem `null`. Leitura pronta: `vw_janelas_24h_render`.
 
 ## `atbs`: um curso por linha
 
@@ -35,6 +35,8 @@ de "D7/7"), `foco`, `intencao` (`empirica`, `dirigida` ou `profilatica`).
 - Curso encerrado, lido em nota antiga, também entra.
 
 ## `culturas` e `antibiograma`
+
+Saem da chave `culturas` do JSON: grave a cultura, pegue o `id` e grave o `antibiograma` dela.
 
 - `culturas`: `material`, `coleta_ts`, `laudo_ts` (`null` = sem laudo final), `crescimento`, `agente`, `ufc_por_ml`,
   `observacoes`. Parcial: `laudo_ts` nulo e `observacoes: "parcial 72h negativa"`.

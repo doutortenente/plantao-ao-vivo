@@ -84,11 +84,44 @@ Exemplo inteiro: `assets/payload-example.json`.
 | `target` | `uti`, `leito` e `paciente_id` |
 | `paciente_upsert` | paciente novo ou dado de cadastro mudado; senão `null` |
 | `evolucao_snapshot` | as colunas de `evolucoes` |
-| `eventos_clinicos` | lista, com 1 ou mais |
+| `eventos_clinicos` | lista; `[]` quando o documento só traz cultura ou laudo de imagem |
+| `culturas` | lista, uma por amostra; só quando há cultura |
+| `laudos_imagem` | lista, um por exame; só quando há laudo de imagem |
 | `pendencias` | lista de `{tarefa, prioridade}` (1, 2 ou 3; padrão 2) |
 
 1. `target.paciente_id` nulo: `sasi_deploy_ingest` procura o paciente ativo por UTI e leito. Leito sem paciente ativo
    precisa de `paciente_upsert`.
-2. Só exame ou laudo: `evolucao_snapshot` é `null`, e os valores vão em `eventos_clinicos`, ligados à evolução do dia.
+2. Só exame de laboratório: `evolucao_snapshot` é `null`, e os valores vão em `eventos_clinicos`, ligados à
+   evolução do dia.
 3. Dose de droga vasoativa: um evento por droga, na unidade do motor.
 4. Cada pendência vira uma linha na tabela `pendencias`; `impressao` e `conduta` ficam sem ela.
+
+## Só cultura ou laudo de imagem
+
+`culturas` leva as colunas de `culturas` e `antibiograma` de `references/08-p0-banco-10ago.md`, com o antibiograma
+dentro da cultura. `laudos_imagem` leva `tipo_exame`, `data`, `achados` (lista) e `conclusao`. Exemplo com
+uma urocultura; o documento só com laudo de imagem tem a mesma forma, com `culturas` vazia:
+
+```json
+{
+  "$schema": "sasi-ocr-ingest/v1",
+  "extracted_at": "2026-04-24T14:32:18-03:00",
+  "source": {"type": "lab_cultura", "fonte": "claude_ocr", "confidence_overall": 0.95, "warnings": []},
+  "target": {"uti": "UTI3", "leito": "5", "paciente_id": null},
+  "paciente_upsert": null,
+  "evolucao_snapshot": null,
+  "eventos_clinicos": [],
+  "culturas": [
+    {
+      "material": "urocultura", "coleta_ts": "2026-04-21T06:00:00-03:00", "laudo_ts": "2026-04-24T10:00:00-03:00",
+      "crescimento": true, "agente": "Escherichia coli", "ufc_por_ml": 100000, "observacoes": null,
+      "antibiograma": [
+        {"antibiotico": "Ceftriaxona", "resultado": "R", "cim": null},
+        {"antibiotico": "Meropenem", "resultado": "S", "cim": null}
+      ]
+    }
+  ],
+  "laudos_imagem": [],
+  "pendencias": []
+}
+```

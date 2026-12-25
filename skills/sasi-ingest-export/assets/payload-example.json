@@ -246,7 +246,5 @@
       "requires_review": false
     }
   ],
-  "pendencias": [
-    { "tarefa": "Confirmar a unidade das plaquetas com o laboratório", "prioridade": 2 }
-  ]
+  "pendencias": []
 }
