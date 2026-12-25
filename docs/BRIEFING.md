@@ -32,8 +32,9 @@ frase fica em minúsculas. O `=>` vale só nos usos da tabela; na prosa, as idei
 
 Todo leito tem as doze, nesta ordem. Linha sem fonte fica de fora; valor ilegível sai `?`. As partes 2 a 6 são os blocos
 fixos: vêm da evolução anterior. As linhas-padrão delas são a forma do paciente novo e a de quando o valor muda: linha de
-peso, de alergias ou do Uso que a evolução anterior escreve em outra forma sai como na anterior enquanto o valor for o
-mesmo.
+peso, de alergias ou do Uso em outra forma, que o leitor lê inteira numa linha só, sai como na anterior enquanto o valor
+for o mesmo. Fonte entre parênteses, IMC e peso predito saem da linha do peso, que vai para a linha-padrão. Linha do Uso
+que o leitor não lê vira aviso, e se passa para `uso` na mão.
 
 ### 1. Linha do paciente e título
 

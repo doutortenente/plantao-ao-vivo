@@ -182,12 +182,32 @@ class Briefing(unittest.TestCase):
                          ["Drogas Vasoativas: Noradrenalina", "Sedação: Não."])
         self.assertEqual(blocos("Uso:", "Antibióticos: Sim - Tazocin (30/12/25 - Atual)"),
                          ["Antibióticos: Sim - Tazocin (D3, I: 30/12/25 - Atual)"])
+        # onde a regra acaba: o que sai da linha do peso, a lista embaixo do rótulo e a linha do Uso que o leitor não lê
+        for linhas, sai in ((("Peso estimado: 70 kg (balança).",), ["Peso: 70 kg"]),
+                            (("Peso aprox.: 70kg | IMC 24",), ["Peso: 70 kg"]),
+                            (("Peso aprox.: 70kg | Peso predito: 66 kg",), ["Peso: 70 kg"]),
+                            (("ALERGIAS:", "Dipirona", "AAS"), ["Alergias: Dipirona; AAS"])):
+            with self.subTest(linhas[0]):
+                self.assertEqual(blocos(*linhas), sai)
+        for linha in ("Antibióticos: Ceftriaxona (28/12/25 a 30/12/25)",
+                      "Antibióticos: Ceftriaxona (28/12/25 a 30/12/25) // Tazocin (30/12/25 - Atual)"):
+            with self.subTest(linha):
+                self.assertEqual(blocos("Uso:", linha), [])
+                lidos, avisos = evolucao_anterior.ler(["99 - PACIENTE FICTÍCIO DE EXEMPLO",
+                                                       "EVOLUÇÃO DIURNA UTI 2 01/01/26", "", "Uso:", linha])
+                self.assertEqual(lidos["99"]["uso_nao_lido"], [linha])
+                self.assertTrue(any("passar para `uso` na mão" in a and linha in a for a in avisos))
 
         texto = " ".join(BRIEFING.split())
         partes = secao(BRIEFING, "As doze partes")
         self.assertEqual(texto.count("sai como na anterior enquanto o valor for o mesmo"), 1)
-        self.assertIn("são a forma do paciente novo e a de quando o valor muda: linha de peso, de alergias ou do Uso que a "
-                      "evolução anterior escreve em outra forma sai como na anterior", " ".join(partes.split("### 1.")[0].split()))
+        abertura = " ".join(partes.split("### 1.")[0].split())
+        for regra in ("são a forma do paciente novo e a de quando o valor muda: linha de peso, de alergias ou do Uso em outra "
+                      "forma, que o leitor lê inteira numa linha só, sai como na anterior",
+                      "Fonte entre parênteses, IMC e peso predito saem da linha do peso, que vai para a linha-padrão.",
+                      "Linha do Uso que o leitor não lê vira aviso, e se passa para `uso` na mão."):
+            with self.subTest(regra):
+                self.assertIn(regra, abertura)
         for antiga in ("sai sempre com este rótulo", "Um item por linha, só nome e datas"):
             self.assertNotIn(antiga, texto)
         for titulo, regra in (
@@ -425,22 +445,30 @@ class DocumentosDoNucleo(unittest.TestCase):
         for onde, texto in (("DECISOES", linha), ("plano, seção 3", forma), ("plano, ponto 4", ponto)):
             with self.subTest(onde):
                 texto = " ".join(texto.split())
-                self.assertIn("enquanto o valor for o mesmo", texto)
+                self.assertIn("que o leitor lê inteira numa linha só, sai como na anterior enquanto o valor for o mesmo", texto)
                 self.assertIn("evolução real de 20/12", texto)
 
     def test_auditoria_do_sasi_aponta_o_limiar_do_script(self):
-        """Plaquetas sem unidade e faixa de FiO2 moram em gerador/motor/conversoes.py."""
+        """Plaquetas sem unidade: o limiar mora em gerador/motor/conversoes.py. A FiO2 o script só confere na conta do P/F:
+        a linha diz a faixa para o resto, e é a do script."""
         from conversoes import converter
         self.assertTrue(converter({"plaq": 5000})["plaq_unit_ambiguous"])
-        self.assertEqual(converter({"po2": 80, "fio2": 10, "gaso": "arterial"})["requires_review"], ["fio2"])
         texto = (RAIZ / "skills" / "sasi-ingest-export" / "references" / "03-clinical-sanity-checks.md").read_text(
             encoding="utf-8")
-        for rotulo, campo in (("Plaquetas sem unidade", "plaq_unit_ambiguous"), ("FiO2", "requires_review")):
-            with self.subTest(rotulo):
-                (linha,) = re.findall(rf"^\| {rotulo} \|.*$", texto, re.M)
-                self.assertIn("`gerador/motor/conversoes.py`", linha)
-                self.assertIn(f"`{campo}`", linha)
-                self.assertNotRegex(linha.replace("FiO2", ""), r"\d")
+        plaquetas, fio2 = (re.findall(rf"^\| {rotulo} \|.*$", texto, re.M) for rotulo in ("Plaquetas sem unidade", "FiO2"))
+        self.assertEqual((len(plaquetas), len(fio2)), (1, 1))
+        self.assertRegex(plaquetas[0], r"`gerador/motor/conversoes\.py`.*`plaq_unit_ambiguous`")
+        self.assertNotRegex(plaquetas[0], r"\d")
+
+        self.assertRegex(fio2[0], r"com ou sem gasometria.*`gerador/motor/conversoes\.py` só a confere na conta do P/F.*"
+                                  r"`physiological_error`")
+        minimo, maximo = map(int, re.search(r"fora de (\d+) a (\d+)%", fio2[0]).groups())
+        fracoes = re.search(r"\((\d,\d+) a (\d) em fração\)", fio2[0]).groups()
+        self.assertEqual([float(f.replace(",", ".")) for f in fracoes], [minimo / 100, maximo / 100])
+        for valor, marca in ((minimo, False), (maximo, False), (*fracoes[:1], False), (minimo - 1, True), (maximo + 1, True)):
+            with self.subTest(valor):
+                saida = converter({"po2": 80, "fio2": valor, "gaso": "arterial"})
+                self.assertEqual("fio2" in saida.get("requires_review", []), marca)
 
     def test_plano_do_n8n_testa_com_o_dado_real(self):
         texto = " ".join((RAIZ / "docs" / "PLANO-N8N.md").read_text(encoding="utf-8").split())

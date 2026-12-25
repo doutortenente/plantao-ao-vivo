@@ -52,7 +52,7 @@
 | 25/12/2026 | Skills em `skills/<nome>/`, com link em `.claude/skills/<nome>` para o Claude Code carregar. São oito, com os mesmos nomes. |
 | 25/12/2026 | Uma regra, um arquivo: texto no `docs/BRIEFING.md`, Word e ficha-cola no `docs/formato-entrega.md`, campos no `gerador/schema-plantao.md`, datas aqui. `tests/test_fonte_unica.py` confere. |
 | 25/12/2026 | Teste de referência com o dado real dele, lido de pasta fora do repositório, que é público. Os exemplos fictícios ficam só para o CI. |
-| 25/12/2026 | Linha de peso, de alergias ou do Uso que a evolução anterior escreve em outra forma sai como na anterior enquanto o valor for o mesmo; a forma do `docs/BRIEFING.md` é a do paciente novo e a de quando o valor muda. Vem da evolução real de 20/12/2026, editada por ele, que é a referência do formato. |
+| 25/12/2026 | Linha de peso, de alergias ou do Uso em outra forma, que o leitor lê inteira numa linha só, sai como na anterior enquanto o valor for o mesmo; a forma do `docs/BRIEFING.md` é a do paciente novo e a de quando o valor muda. Vem da evolução real de 20/12/2026, editada por ele, que é a referência do formato. |
 
 ## Forma da evolução: o que o plano de 25/12/2026 fechou
 

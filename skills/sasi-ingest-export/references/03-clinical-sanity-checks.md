@@ -13,7 +13,7 @@ As faixas são de erro de leitura. Os limiares que contam aferição fora do alv
 | SpO2 | acima de 100% | `physiological_error` |
 | SpO2 | abaixo de 40% | `review` |
 | FR | abaixo de 4 ou acima de 60 | `review` |
-| FiO2 | fora da faixa de `gerador/motor/conversoes.py`, que a lista em `requires_review` na conta do P/F | `physiological_error` |
+| FiO2 | fora de 21 a 100% (0,21 a 1 em fração), com ou sem gasometria; `gerador/motor/conversoes.py` só a confere na conta do P/F | `physiological_error` |
 | pO2 | acima de 600 mmHg | `review` |
 | P/F | acima de 500 | `review` |
 | pH | fora de 6,80 a 7,80 | `physiological_error` |
