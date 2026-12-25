@@ -84,8 +84,8 @@ EVENTOS_COM_JANELA = re.compile(r"\beventos\b(?:[^a-z]|\b(?:[dn]as|ultimas)\b)*\
 ROTULO_DO_LABORATORIO = re.compile(r"(?:laboratorio|exames laboratoriais)\b"
                                    r"(?:\([^)]*\)|[^:.(]|(?<=\d):(?=\d)){0,40}:(?!\d)")
 # título do laboratório com mais que data, hora e turno
-LABORATORIO_COM_TEXTO = re.compile(r"\D*\d(?!(?:[\W\d_]|\b(?:h|hs|horas|e|a|as|às|de|do|dia|plant[aã]o|diurno|noturno|manh[aã]"
-                                   r"|tarde|noite|coleta|colhido)\b)*$)", re.I)
+LABORATORIO_COM_TEXTO = re.compile(r"\D*\d(?!(?:[\W\d_]|(?<=\d)hs?\b|\bD\d+\b|\b(?:h|hs|horas|e|a|as|às|de|do|dia|plant[aã]o"
+                                   r"|diurno|noturno|manh[aã]|tarde|noite|coleta|colhido)\b)*$)", re.I)
 # rótulos dos blocos de texto que ele mantém de um dia para o outro
 ADMISSAO = re.compile(r"^admissao\b[^:\d(]{0,30}(\([^)]*\))?\s*(:(?!\d)|$)")
 RETRATO_DA_CHEGADA = re.compile(r"^admissao\s*(\((\?|[^)]*\d)[^)]*\)\s*:|:?$)")  # "Admissão (<data>): ..."

@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import conferir
+import contrato
 import estilo as E
 import ficha_cola
 import motor
@@ -152,13 +153,10 @@ def _recusada(erros, relatorio_de_erro):
 def entregar_plantao(plantao, saida, ajuste=True):
     """Produz a entrega do plantão cru na pasta `saida`. Sem `ajuste`, a ficha-cola não é encolhida para caber em 1
     folha, só medida; e sem LibreOffice os Word saem, mas a rodada é reprovada."""
-    sem_ficha = [l.get("leito", "?") for l in plantao["leitos"] if "ficha" not in l]
-    if sem_ficha:
-        erro = ("leito(s) " + ", ".join(sem_ficha) + " sem o bloco `ficha` (gerador/schema-plantao.md). "
-                "A ficha-cola antiga foi aposentada; monte o bloco e gere de novo.")
-        return _recusada([erro], "ERRO: " + erro)
-    plantao, _ = motor.preparar(plantao)  # dias de ATB (início = D0) e de UTI (admissão = D1)
-    erros, avisos_da_validacao = validar.validar(plantao)
+    erros, avisos_da_validacao = contrato.validar_estrutura(plantao), []  # antes de tudo: o motor supõe os tipos certos
+    if not erros:
+        plantao, _ = motor.preparar(plantao)  # dias de ATB (início = D0) e de UTI (admissão = D1)
+        erros, avisos_da_validacao = validar.validar(plantao)
     if erros:
         return _recusada(erros, "\n- ".join(["ERRO: o JSON não passou na validação (gerador/validar.py):"] + erros))
     soffice = shutil.which("soffice")

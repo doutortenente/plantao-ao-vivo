@@ -49,7 +49,7 @@ Um arquivo por plantão. É o que a leitura das fontes entrega e o que o motor (
 | `turno` | "diurno" ou "noturno" |  | Turno deste leito, quando é outro que o de `meta`. |
 | `hd` | texto |  | Hipóteses diagnósticas na ficha-cola (rótulo HD:). Obrigatório aqui ou em `ficha.hd`. |
 | `internacao` | texto preenchido |  | Frase da abertura ("re-internação em UTI"). Padrão: "internação em UTI". |
-| `problemas` | lista de textos | sim | Problemas da abertura, sem número: o motor numera. Linha que começa com "=>" é subitem do problema de cima. |
+| `problemas` | lista de textos | sim | Problemas da abertura, sem número: o motor numera. O primeiro item é um problema; linha que começa com "=>" é subitem do problema de cima. |
 | `historia` | lista de textos | sim | Linhas da história com o rótulo da fonte ("HMA: …"). [] quando a fonte não traz. |
 | `antecedentes` | lista de textos | sim | Linhas dos antecedentes com o rótulo da fonte ("AP: …"). [] quando a fonte não traz. |
 | `muc` | lista de textos | sim | Linhas das medicações de uso domiciliar com o rótulo da fonte ("MUC: …"). [] quando a fonte não traz. |
@@ -131,7 +131,7 @@ Um arquivo por plantão. É o que a leitura das fontes entrega e o que o motor (
 | `avisos` | lista de textos |  | Dúvidas de leitura: vão para o Conferir. |
 | `alertas` | lista de textos |  | Até 3 frases curtas para o chat. |
 | `prescricao_lida` | objeto {sistema: linhas} |  | O que a página de extração leu da prescrição, para montar a ficha-cola. |
-| `ficha` | objeto | sim | Bloco da ficha-cola (tabela abaixo). |
+| `ficha` | objeto | sim | Bloco da ficha-cola (tabela própria em gerador/schema-plantao.md). |
 
 ### Bloco da ficha-cola (`leitos[].ficha`)
 

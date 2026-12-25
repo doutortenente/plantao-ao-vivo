@@ -104,6 +104,18 @@ class Estrutura(unittest.TestCase):
                 self.assertEqual(len(erros), 1, erros)
                 self.assertIn(trecho, erros[0])
 
+    def test_problema_vazio_ou_subitem_sem_problema_e_erro(self):
+        for problemas, item, forma in (([""], 0, "texto preenchido"), (["HAS", " "], 1, "texto preenchido"),
+                                       (["=> só subitem"], 0, "sem \"=>\""), (["  => foco", "HAS"], 0, "sem \"=>\"")):
+            with self.subTest(problemas):
+                dados = com(poe("problemas", valor=problemas))
+                [erro] = C.validar_estrutura(dados)
+                self.assertIn(f"L99: `problemas[{item}]` tem de ser ", erro)
+                self.assertIn(forma, erro)
+                if Draft202012Validator:
+                    self.assertFalse(Draft202012Validator(C.carregar()).is_valid(dados))
+        self.assertEqual(C.validar_estrutura(com(poe("problemas", valor=["PCR 180 => 90", "=> foco", "=> E. coli"]))), [])
+
     def test_contrato_antigo_diz_o_que_mudar(self):
         def antigo(l, d):
             del d["meta"]["contrato"]

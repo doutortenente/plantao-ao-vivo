@@ -215,13 +215,27 @@ class ContratoVersao2(unittest.TestCase):
                  ("antecedentes", "Composição corporal: Altura 170 cm | Peso 80 kg", "`peso_kg` e `altura_cm`"),
                  ("antecedentes", "AP: HAS | Altura: 172 cm", "`peso_kg` e `altura_cm`"),
                  ("muc", "Alergias: Dipirona", "`alergia`"), ("muc", "MUC: AAS. // ALERGIAS: Nega", "`alergia`"),
-                 ("historia", "- Alergia: nega", "`alergia`"))
+                 ("historia", "- Alergia: nega", "`alergia`"),
+                 # com qualificador antes dos dois-pontos
+                 ("antecedentes", "Alergias medicamentosas: Nega", "`alergia`"),
+                 ("muc", "Alergias conhecidas: Nega", "`alergia`"),
+                 ("historia", "Alergia medicamentosa: Dipirona", "`alergia`"),
+                 ("antecedentes", "AP: HAS | Alergias (medicamentosas): Nega", "`alergia`"),
+                 ("antecedentes", "Alergia a dipirona: urticária", "`alergia`"),
+                 ("historia", "Peso estimado: 70 kg", "`peso_kg` e `altura_cm`"),
+                 ("antecedentes", "Peso atual: 70 kg", "`peso_kg` e `altura_cm`"),
+                 ("muc", "Peso (aprox.): 70kg", "`peso_kg` e `altura_cm`"),
+                 ("muc", "Peso atual (estimado): 70 kg", "`peso_kg` e `altura_cm`"),
+                 ("antecedentes", "AP: HAS // Altura referida: 1,70 m", "`peso_kg` e `altura_cm`"))
         for campo, linha, destino in casos:
             with self.subTest(linha):
                 [erro] = self.erros(lambda l, d: l[campo].append(linha))
                 self.assertIn(f"`{campo}` com linha de ", erro)
                 self.assertIn(f"em {destino}", erro)
-        for linha in ("HMA: perda de peso há 3 meses; nega alergias.", "Peso habitual: 80 kg há 3 meses"):
+        for linha in ("HMA: perda de peso há 3 meses; nega alergias.", "Peso habitual: 80 kg há 3 meses",
+                      "Peso (habitual): 80 kg", "Altura da queda: 2 m.",
+                      "Alergia respiratória na infância. Internação em 2019: pneumonia.",
+                      "Alergia respiratória na infância // Internação em 2019: pneumonia."):
             with self.subTest(linha):
                 self.assertEqual(com(lambda l, d: l["historia"].append(linha)), ([], []))
 

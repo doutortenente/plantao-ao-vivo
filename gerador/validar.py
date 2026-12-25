@@ -32,6 +32,7 @@ import unicodedata
 from pathlib import Path
 
 import contrato
+import evolucao_anterior
 import motor
 from motor import bic
 
@@ -62,9 +63,12 @@ DISPOSITIVOS_DE_BASE = (("IOT", r"IOT"), ("CVC", r"CVC"), ("Cateter arterial", r
 DOSE = re.compile(r"\d\s*(?:mg|mcg|µg|ug|g|gr|gramas?|ml|ui|u|meq|gts?)\b|\b\d{1,2}(?:/|\s+em\s+)\d{1,2}\s*h"
                   r"|\b(?:a\s+cada|q)\s*\d{1,2}\s*h|\b\d+\s*(?:x|vez(?:es)?)\s*(?:/|ao|por)\s*dia"
                   r"|\b(?:EV|IV|VO|SC|IM)\b", re.I)
-# linha do peso ou da alergia, no começo ou depois de "|" ou "//" (texto sem acento e minúsculo)
-ROTULO_DO_PESO = re.compile(r"(?:^|\||//)\s*(?:[-–•]\s*)?(?:composicao corporal|peso(?:\s+aprox\w*\.?)?|altura)\s*:")
-ROTULO_DA_ALERGIA = re.compile(r"(?:^|\||//)\s*(?:[-–•]\s*)?alergias?\s*:")
+# linha do peso ou da alergia, no começo ou depois de "|" ou "//" (texto sem acento e minúsculo). O peso aceita o
+# qualificador do leitor ("estimado", "(aprox.)"): "Peso habitual: …" é história. Na alergia, o que vier antes dos
+# dois-pontos, na mesma frase, é do rótulo ("medicamentosas", "a dipirona")
+ROTULO_DO_PESO = re.compile(r"(?:^|\||//)\s*(?:[-–•]\s*)?(?:composicao corporal|peso|altura)"
+                            rf"(?:{evolucao_anterior.QUALIFICADOR}){{2}}\s*:")
+ROTULO_DA_ALERGIA = re.compile(r"(?:^|\||//)\s*(?:[-–•]\s*)?alergias?\b(?:(?!//)[^:|.;]){0,60}:")
 # Siglas com a grafia conferida. Só as de 5 letras ou mais: nas curtas, uma letra de diferença é outra sigla (TEV, TEP)
 SIGLAS = ("KDIGO", "APACHE", "NIHSS", "RIFLE")
 PALAVRAS_PARECIDAS = {"digo", "apaches", "rifles"}  # português a uma letra de uma sigla

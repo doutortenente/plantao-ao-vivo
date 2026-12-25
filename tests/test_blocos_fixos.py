@@ -143,7 +143,11 @@ class Abertura(unittest.TestCase):
                              ("10º DH, 3º dia UTI", "3"), ("10º dia de internação, 3º dia UTI", "3"),
                              ("10º DH | D3", "?"), ("10º DH na UTI", "?"), ("10º dia hospitalar", "?"),
                              ("10º DIH na UTI", "?"), ("5º PO na UTI", "?"), ("5º POi na UTI", "?"),
-                             ("10º DIH, 3º dia UTI", "3"),
+                             ("5º DPO na UTI", "?"), ("5º P.O. na UTI", "?"), ("5º D.P.O. na UTI", "?"),
+                             ("5º pós-operatório na UTI", "?"), ("5º dia de pós operatório na UTI", "?"),
+                             ("5º PÓS-OP na UTI", "?"), ("10º D.I.H. na UTI", "?"), ("10º D.H. na UTI", "?"),
+                             ("10º DIH, 3º dia UTI", "3"), ("5º DPO, 3º dia UTI", "3"),
+                             ("10º D.I.H. / 3º dia de UTI", "3"),
                              ("?3º dia UTI", "?")):
             with self.subTest(escrito=escrito):
                 leito = com(dia_uti=escrito)

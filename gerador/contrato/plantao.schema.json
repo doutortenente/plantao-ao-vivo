@@ -39,7 +39,7 @@
         "turno": {"$ref": "#/$defs/turno", "description": "Turno deste leito, quando é outro que o de `meta`."},
         "hd": {"type": "string", "description": "Hipóteses diagnósticas na ficha-cola (rótulo HD:). Obrigatório aqui ou em `ficha.hd`."},
         "internacao": {"$ref": "#/$defs/preenchido", "description": "Frase da abertura (\"re-internação em UTI\"). Padrão: \"internação em UTI\"."},
-        "problemas": {"$ref": "#/$defs/textos", "minItems": 1, "description": "Problemas da abertura, sem número: o motor numera. Linha que começa com \"=>\" é subitem do problema de cima."},
+        "problemas": {"type": "array", "title": "lista de textos", "minItems": 1, "prefixItems": [{"$ref": "#/$defs/problema"}], "items": {"$ref": "#/$defs/preenchido"}, "description": "Problemas da abertura, sem número: o motor numera. O primeiro item é um problema; linha que começa com \"=>\" é subitem do problema de cima."},
         "historia": {"$ref": "#/$defs/textos", "description": "Linhas da história com o rótulo da fonte (\"HMA: …\"). [] quando a fonte não traz."},
         "antecedentes": {"$ref": "#/$defs/textos", "description": "Linhas dos antecedentes com o rótulo da fonte (\"AP: …\"). [] quando a fonte não traz."},
         "muc": {"$ref": "#/$defs/textos", "description": "Linhas das medicações de uso domiciliar com o rótulo da fonte (\"MUC: …\"). [] quando a fonte não traz."},
@@ -72,7 +72,7 @@
         "avisos": {"$ref": "#/$defs/textos", "description": "Dúvidas de leitura: vão para o Conferir."},
         "alertas": {"$ref": "#/$defs/textos", "description": "Até 3 frases curtas para o chat."},
         "prescricao_lida": {"type": "object", "title": "objeto {sistema: linhas}", "description": "O que a página de extração leu da prescrição, para montar a ficha-cola."},
-        "ficha": {"$ref": "#/$defs/ficha", "description": "Bloco da ficha-cola (tabela abaixo)."}
+        "ficha": {"$ref": "#/$defs/ficha", "description": "Bloco da ficha-cola (tabela própria em gerador/schema-plantao.md)."}
       }
     },
     "ficha": {
@@ -230,6 +230,7 @@
     "horas": {"type": "number", "minimum": 1, "maximum": 24, "title": "número de 1 a 24"},
     "turno": {"enum": ["diurno", "noturno"]},
     "preenchido": {"type": "string", "pattern": "\\S", "title": "texto preenchido"},
+    "problema": {"type": "string", "pattern": "^(?!\\s*=>)\\s*\\S", "title": "texto preenchido, sem \"=>\" na frente"},
     "textos": {"type": "array", "items": {"type": "string"}, "title": "lista de textos"},
     "nomes": {"type": "array", "items": {"$ref": "#/$defs/preenchido"}, "title": "lista de nomes"},
     "linhas": {"anyOf": [{"$ref": "#/$defs/textos"}, {"type": "string"}], "title": "lista de textos"},

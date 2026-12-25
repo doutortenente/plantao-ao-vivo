@@ -783,6 +783,17 @@ class Conservacao(unittest.TestCase):
         l, _ = ler("Exames Complementares:", "- a", "Sinais vitais admissão", "FR: 20 rpm", titulo="ADMISSÃO UTI 2 - 01/01/26")
         self.assertEqual(l["exames_complementares"], ["- a"])
 
+    def test_titulo_do_laboratorio_com_data_hora_ou_dia_nao_avisa(self):
+        for titulo in ("Laboratório 24h:", "Laboratório 24 hs:", "Laboratório (30/12 6h):", "Laboratório (30/12 06h):",
+                       "Laboratório (30/12/25 - 05h):", "Laboratório (30/12/25 - D3):"):
+            with self.subTest(titulo):
+                l, avisos = ler("Dispositivos:", "IOT - Não.", titulo, "HB: 10 g/dl", "Exame físico:", "BEG")
+                self.assertEqual((l["laboratorio_anterior"], avisos), (["HB: 10 g/dl"], []))
+        for titulo in ("Laboratório 30/12 com potássio 6,8:", "Laboratório 24h com K 6,8:", "Laboratório 30/12 D-dímero 3:"):
+            with self.subTest(titulo):
+                _, avisos = ler("Dispositivos:", "IOT - Não.", titulo, "HB: 10 g/dl", "Exame físico:", "BEG")
+                self.assertTrue(any(titulo in a for a in avisos), avisos)
+
     def test_prosa_com_laboratorio_nos_eventos_nao_avisa(self):
         for secao in ("Evolução / Eventos 24 h:", "Sinais vitais + balanço 24 h:"):
             for frase in ("Laboratório com melhora da função renal.", "Laboratório coletado às 06:00, sem piora."):

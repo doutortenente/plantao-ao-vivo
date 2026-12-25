@@ -33,7 +33,7 @@ class FichaObrigatoria(unittest.TestCase):
         del dados["leitos"][0]["ficha"]
         r, saidas = rodar(dados, "--sem-ajuste")
         self.assertEqual(r.returncode, 2)
-        self.assertIn("leito(s) 99 sem o bloco `ficha`", r.stderr)
+        self.assertIn("L99: falta `ficha`", r.stderr)
         self.assertEqual(saidas, [])  # nada sai no modelo rejeitado
 
     def test_sem_ajuste_gera_os_dois(self):

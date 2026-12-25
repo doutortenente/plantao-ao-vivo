@@ -4,6 +4,7 @@ import copy
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -104,8 +105,31 @@ class RodadaDoPlantao(unittest.TestCase):
         del self.plantao["leitos"][0]["ficha"]
         rodada = entrega.entregar_plantao(self.plantao, self.saida)
         self.assertEqual((rodada.codigo, rodada.arquivos, rodada.relatorio), (2, (), ""))
-        self.assertIn("ERRO: leito(s) 99 sem o bloco `ficha`", rodada.relatorio_de_erro)
+        self.assertIn("\n- L99: falta `ficha`", rodada.relatorio_de_erro)
         self.assertFalse(self.saida.exists())
+
+    def test_estrutura_errada_sai_com_a_mensagem_do_contrato_e_sem_traceback(self):
+        def leito(**campos):
+            return {**EXEMPLO, "leitos": [{**EXEMPLO["leitos"][0], **campos}]}
+        for nome, dados, trecho in (
+                ("meta como lista", {**EXEMPLO, "meta": []}, "meta` tem de ser objeto (veio uma lista)"),
+                ("leito como texto", {**EXEMPLO, "leitos": ["99"]}, "leitos[0]: tem de ser objeto (veio \"99\")"),
+                ("ficha.infusoes numérico", leito(ficha={**EXEMPLO["leitos"][0]["ficha"], "infusoes": 5}),
+                 "L99: `ficha.infusoes` tem de ser lista"),
+                ("ficha como texto", leito(ficha="x"), "L99: `ficha` tem de ser objeto"),
+                ("leitos como objeto", {**EXEMPLO, "leitos": {}}, "`leitos` tem de ser lista de leitos"),
+                ("sem leitos", {"meta": EXEMPLO["meta"]}, "falta `leitos`"),
+                ("lista no lugar do plantão", [], "plantão: tem de ser JSON do plantão, contrato versão 2 (veio uma lista)")):
+            with self.subTest(nome):
+                arq = self.saida.parent / "plantao.json"
+                arq.write_text(json.dumps(dados), encoding="utf-8")
+                r = subprocess.run([sys.executable, str(RAIZ / "gerador" / "gerar_docx.py"), str(arq), "--saida",
+                                    str(self.saida)], capture_output=True, text=True)
+                self.assertNotIn("Traceback", r.stderr)
+                self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
+                self.assertTrue(r.stderr.startswith("ERRO: o JSON não passou na validação"), r.stderr)
+                self.assertIn(trecho, r.stderr)
+                self.assertFalse(self.saida.exists())
 
     def test_plantao_que_nao_passa_na_validacao_e_recusado(self):
         self.plantao["leitos"][0]["impressao"] = ["1. Choque séptico (revisar)"]
