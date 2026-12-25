@@ -37,7 +37,10 @@ Cada página lida gasta o limite de uso do Claude de quem usa.
    - a janela do título é a que a folha cobre;
    - o balanço é a soma das células, pelo nome do item no dicionário do motor; o rodapé só confere;
    - o suporte de O2 é o último da janela; a troca vai para as pendências;
-   - volume em linha sem hora legível entra no total das 24 h; sinal vital sem hora vai para as pendências;
+   - volume em linha sem hora legível entra no total das 24 h; sinal vital sem hora vai para as
+     pendências e, nas 24 h, conta nos flags críticos com a marca "hora ilegível";
+   - segmentados e bastões acompanham o LEUCO da mesma coleta (sem data, contam como da atual); os de outra coleta vão
+     para as pendências;
    - a gasometria sem tipo na folha é classificada pelo pO2, e a venosa vai para as pendências.
 
 ## JSON do plantão

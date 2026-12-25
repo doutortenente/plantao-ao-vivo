@@ -758,12 +758,20 @@ function labKey(nome){
   return LAB_ALIAS[k] || k;
 }
 /* ordem da coleta: "dd/mm" sem o ano é o dia mais recente que não passa da data do plantão (ref); "hh:mm" desempata */
+var DATA_COLETA = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?:\D+(\d{1,2})(?:\s*[h:]\s*(\d{2}))?)?/;
 function dataOrd(d, ref){
-  var m = String(d || "").match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?:\D+(\d{1,2})(?:\s*[h:]\s*(\d{2}))?)?/);
+  var m = String(d || "").match(DATA_COLETA);
   if (!m) return null;
   var dia = Number(m[1]), mes = Number(m[2]), ano = m[3] ? Number(m[3]) + (m[3].length === 2 ? 2000 : 0) : ref.getUTCFullYear();
   if (!m[3] && mes * 100 + dia > (ref.getUTCMonth() + 1) * 100 + ref.getUTCDate()) ano--;
   return Date.UTC(ano, mes - 1, dia, Number(m[4] || 0), Number(m[5] || 0));
+}
+/* a mesma coleta escrita de dois jeitos: o ano pode faltar; se falta a hora em uma delas, vale o dia */
+function mesmaColeta(a, b, ref){
+  var oa = dataOrd(a, ref), ob = dataOrd(b, ref);
+  if (oa === null || ob === null) return a === b;
+  var comHora = [a, b].every(function(d){ return String(d).match(DATA_COLETA)[4]; });
+  return comHora ? oa === ob : Math.floor(oa / 86400000) === Math.floor(ob / 86400000);
 }
 /* valor como o motor escreve: vírgula decimal, sem zero à direita (CR, K e MG guardam uma casa), milhar com ponto */
 function labValor(k, v){
@@ -837,8 +845,15 @@ function montaLabs(exList, gasoList, ref, pend){
   linha(["HB","HT","PLAQ"].filter(tem).map(comUnidade));
   if (tem("LEUCO")){
     var dif = [["SEG","seg"],["BAST","bast"]].map(function(d){
-      var mesma = tem(d[0]) ? map[d[0]].serie.filter(function(x){ return x.data === ultimo("LEUCO").data; }) : [];
-      return mesma.length ? d[1] + " " + mesma[mesma.length - 1].valor + "%" : "";
+      if (!tem(d[0])) return "";
+      /* o da coleta do último LEUCO; na falta dele, o que veio sem data. O resto vai para as pendências */
+      var s = map[d[0]].serie, mesma = s.filter(function(x){ return mesmaColeta(x.data, ultimo("LEUCO").data, ref); });
+      if (!mesma.length) mesma = s.filter(function(x){ return !x.data; });
+      var vai = mesma[mesma.length - 1];
+      s.forEach(function(x){
+        if (x !== vai) pend.push(d[0] + " " + x.valor + "% (" + (x.data || "sem data") + ") fora da linha do LEUCO, que leva só o da coleta atual (" + (ultimo("LEUCO").data || "sem data") + "): conferir.");
+      });
+      return vai ? d[1] + " " + vai.valor + "%" : "";
     }).filter(Boolean);
     linhas.push(comUnidade("LEUCO") + (dif.length ? " (" + dif.join(" / ") + ")" : ""));
   }
@@ -1055,21 +1070,30 @@ function buildBed(P, jan, janTxt, ref){
 
   while (L.length && L[L.length - 1] === "") L.pop();
 
-  /* flags críticos (fora do bloco) */
-  var pamLeg = vit.pam;
-  var pam65 = pamLeg.filter(function(x){ return x.n.v < 65; }).length;
-  var pam55 = pamLeg.filter(function(x){ return x.n.v <= 55; });
-  if (pam65 >= 3) flags.push("PAM < 65 em " + pam65 + "x");
-  if (pam55.length){ var mnp = Math.min.apply(null, pam55.map(function(x){ return x.n.v; })); flags.push("PAM ≤ 55 (mín " + fmtNum(mnp) + ")"); }
-  var fc100 = vit.fc.filter(function(x){ return x.n.v > 100; }).length;
-  if (fc100 >= 3 && pam65 >= 1) flags.push("FC > 100 em " + fc100 + "x com PAM < 65");
-  var spo2O2 = vit.spo2.filter(function(x){
+  /* flags críticos (fora do bloco). Nas 24 h contam também a aferição sem hora legível, com a marca; no recorte de
+     12 h não dá para saber se ela é do turno, e fica só na pendência */
+  function leituras(k){
+    return vit[k].concat(jan === "24" ? coleta(semHora, k).filter(function(x){ return x.n.ok; }) : []);
+  }
+  function semHoraLegivel(x){ return horaNum(x.hora) === null; }
+  function marca(list){ var n = list.filter(semHoraLegivel).length; return n ? " (" + n + " com hora ilegível)" : ""; }
+  var pamBaixa = leituras("pam").filter(function(x){ return x.n.v < 65; });
+  var pam55 = pamBaixa.filter(function(x){ return x.n.v <= 55; });
+  if (pamBaixa.length >= 3) flags.push("PAM < 65 em " + pamBaixa.length + "x" + marca(pamBaixa));
+  if (pam55.length){
+    var mnp = Math.min.apply(null, pam55.map(function(x){ return x.n.v; }));
+    var noMin = pam55.filter(function(x){ return x.n.v === mnp; });
+    flags.push("PAM ≤ 55 (mín " + fmtNum(mnp) + (noMin.every(semHoraLegivel) ? ", hora ilegível" : "") + ")");
+  }
+  var fcAlta = leituras("fc").filter(function(x){ return x.n.v > 100; });
+  if (fcAlta.length >= 3 && pamBaixa.length) flags.push("FC > 100 em " + fcAlta.length + "x" + marca(fcAlta) + " com PAM < 65" + (pamBaixa.every(semHoraLegivel) ? " (hora ilegível)" : ""));
+  var spo2O2 = leituras("spo2").filter(function(x){
     var sup = x.a && x.a.suporte ? String(x.a.suporte).trim().toUpperCase() : "";
     return x.n.v < 92 && sup && sup !== "AA" && sup !== "?";
-  }).length;
-  if (spo2O2 >= 2) flags.push("SpO2 < 92 em " + spo2O2 + "x com O2");
-  var dxCnt250 = vit.dx.filter(function(x){ return x.n.v > 250; }).length;
-  if (dxCnt250 >= 2) flags.push("Dx > 250 em " + dxCnt250 + "x");
+  });
+  if (spo2O2.length >= 2) flags.push("SpO2 < 92 em " + spo2O2.length + "x com O2" + marca(spo2O2));
+  var dxAlto = leituras("dx").filter(function(x){ return x.n.v > 250; });
+  if (dxAlto.length >= 2) flags.push("Dx > 250 em " + dxAlto.length + "x" + marca(dxAlto));
   uniq(dvaNomes).forEach(function(n){ flags.push("BIC compatível com vasoativa: " + n); });
 
   /* o resto do JSON do leito, no contrato gerador/schema-plantao.md */

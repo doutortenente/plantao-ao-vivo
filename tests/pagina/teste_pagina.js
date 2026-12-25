@@ -56,6 +56,10 @@ const labs = Object.assign({}, ident, {
   ],
 });
 
+// LEUCO e diferencial escritos de jeitos diferentes: [data, valor] de cada coleta
+const leuco = (l, seg, bast) => [pagina("labs", Object.assign({}, labs, { gasometrias: [], exames: [["LEUCO", l], ["SEG", seg], ["BAST", bast]]
+  .map(([nome, serie]) => ({ nome, unidade: null, serie: serie.map(([data, valor]) => ({ data, valor })) })) }))];
+
 const pagina = (tipo, paciente) => ({ label: tipo, status: "ok", data: { tipo, pacientes: [paciente] } });
 const afericao = (hora, resto) => Object.assign({ hora, t: "36,5", fr: "18", fc: "88", pa: [{ pas: "120", pad: "70", pam: "87" }], dx: null, spo2: "96", suporte: null }, resto);
 const svCom = (afericoes) => pagina("sv", Object.assign({}, sv, { afericoes }));
@@ -63,6 +67,9 @@ const balCom = (balanco, resto) => pagina("balanco", Object.assign({}, bal, { ba
 const cel = (hs, ml) => hs.map((hora) => ({ hora, ml }));
 const ate19 = horas.slice(0, 7);
 const base = [pagina("sv", sv), pagina("balanco", bal), pagina("prescricao", rx)];
+
+const semHora = [svCom([afericao("7", { pa: [{ pas: "120", pad: "70", pam: "80" }] })]
+  .concat(["40", "41", "42"].map((pam) => afericao("?", { pa: [{ pas: "120", pad: "70", pam }] }))))];
 
 // cada cenário: [páginas lidas, janela marcada]
 const CENARIOS = {
@@ -90,6 +97,15 @@ const CENARIOS = {
     ].concat(horas.slice(2).map((h) => afericao(h, { pa: [{ pas: "120", pad: "?", pam: "80" }], spo2: "?", suporte: "PCV PEEP 8 FiO2 40%" })))),
     pagina("prescricao", rx),
   ], "24"],
+  sem_hora: [semHora, "24"],
+  sem_hora_recorte: [semHora, "d"],
+  sem_hora_fc_spo2_dx: [[svCom([afericao("7", { fc: "110", spo2: "90", suporte: "2L", dx: "260", pa: [{ pas: "120", pad: "70", pam: "80" }] })]
+    .concat([1, 2].map(() => afericao("?", { fc: "120", spo2: "88", suporte: "2L", dx: "300", pa: [{ pas: "90", pad: "50", pam: "60" }] }))))], "24"],
+  dif_sem_data: [leuco([["01/01", "18400"]], [[null, "82"]], [[null, "6"]]), "24"],
+  dif_ano_so_no_leuco: [leuco([["01/01/2026", "18400"]], [["01/01", "82"]], [["01/01", "6"]]), "24"],
+  dif_hora_so_no_leuco: [leuco([["01/01/2026 05:40", "18400"]], [["01/01", "82"]], [["01/01 5h40", "6"]]), "24"],
+  dif_outra_coleta: [leuco([["31/12", "16200"], ["01/01", "18400"]], [["31/12", "80"], [null, "82"]], [["31/12", "9"]]), "24"],
+  dif_leuco_sem_data: [leuco([[null, "18400"]], [["01/01", "82"]], [[null, "6"]]), "24"],
   dx_ilegivel: [[svCom(horas.map((h) => afericao(h, { dx: "?", spo2: "?", suporte: "AA" })))], "24"],
 };
 

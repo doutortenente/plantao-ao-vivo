@@ -129,6 +129,37 @@ class Pagina(unittest.TestCase):
         self.assertIn("1 linha(s) sem hora legível", pend)
         self.assertIn("PAM 40", pend)
         self.assertIn('"PCV PEEP 8 FiO2 40%" saiu como VM', pend)
+        self.assertEqual(self.saida["so_vitais"]["beds"][0]["flags"], ["PAM ≤ 55 (mín 40, hora ilegível)"])
+
+    def test_afericao_sem_hora_conta_so_nos_flags_criticos(self):
+        bloco = self.bloco("sem_hora")
+        self.assertIn("PAM: 80 - 80 mmHg", bloco)
+        self.assertEqual(json.loads(self.saida["sem_hora"]["json"])["leitos"][0]["vitais"]["PAM"], {"07": 80})
+        self.assertEqual(self.saida["sem_hora"]["beds"][0]["flags"],
+                         ["PAM < 65 em 3x (3 com hora ilegível)", "PAM ≤ 55 (mín 40, hora ilegível)"])
+        # no recorte de 12 h não dá para saber se a linha é do turno: fica só na pendência
+        self.assertEqual(self.saida["sem_hora_recorte"]["beds"][0]["flags"], [])
+        self.assertIn("PAM 40", self.pendencias("sem_hora_recorte"))
+
+    def test_flags_de_fc_spo2_e_dx_contam_a_afericao_sem_hora(self):
+        self.assertEqual(self.saida["sem_hora_fc_spo2_dx"]["beds"][0]["flags"], [
+            "FC > 100 em 3x (2 com hora ilegível) com PAM < 65 (hora ilegível)",
+            "SpO2 < 92 em 3x com O2 (2 com hora ilegível)",
+            "Dx > 250 em 3x (2 com hora ilegível)"])
+
+    def test_diferencial_da_mesma_coleta_escrita_de_outro_jeito(self):
+        for cenario in ("dif_sem_data", "dif_ano_so_no_leuco", "dif_hora_so_no_leuco"):
+            with self.subTest(cenario):
+                self.assertIn("LEUCO: 18.400 /mm3 (seg 82% / bast 6%)", self.bloco(cenario))
+                self.assertNotIn("fora da linha do LEUCO", self.pendencias(cenario))
+
+    def test_diferencial_de_outra_coleta_vai_para_as_pendencias(self):
+        self.assertIn("LEUCO: 16.200 => 18.400 /mm3 (seg 82%)", self.bloco("dif_outra_coleta"))
+        pend = self.pendencias("dif_outra_coleta")
+        self.assertIn("SEG 80% (31/12) fora da linha do LEUCO", pend)
+        self.assertIn("BAST 9% (31/12) fora da linha do LEUCO", pend)
+        self.assertIn("LEUCO: 18.400 /mm3 (bast 6%)", self.bloco("dif_leuco_sem_data"))
+        self.assertIn("SEG 82% (01/01) fora da linha do LEUCO", self.pendencias("dif_leuco_sem_data"))
 
     def test_dx_e_spo2_ilegiveis(self):
         bloco = self.bloco("dx_ilegivel")
