@@ -5,8 +5,8 @@ Uma seção por `source.type`. Os códigos em crase são de `eventos_clinicos.ti
 
 ## Conversões, P/F e PAM
 
-Quem faz a conta é `gerador/motor/conversoes.py`. Um objeto por coleta ou por hora, só com o que a fonte traz, como
-está nela:
+Quem faz a conta é `gerador/motor/conversoes.py`. Um objeto por coleta ou por hora, só com o que a fonte traz. O número
+vai como está nela, sem o separador de milhar: "180.000" vai como `180000`, "12.500" como `12500`.
 
 ```json
 {"cr": 150, "plaq": 180000, "po2": 100, "fio2": 40, "gaso": "arterial", "lactato_mg_dl": 18}
@@ -20,6 +20,7 @@ python3 gerador/motor/conversoes.py --json '<JSON>'
   `plaq_unit_ambiguous` vão para o evento, e `warnings`, para `source.warnings`.
 - Unidade escrita na fonte vai junto, em `cr_unidade`, `plaq_unidade` ou `leuco_unidade`. Sem ela, o script decide pela
   grandeza do número.
+- Código 2 é entrada recusada: a mensagem cita o campo. Acertar pela fonte e rodar de novo.
 - `source_text` guarda o valor e a unidade da fonte. Os campos estão no começo do script.
 
 ## `folha_enfermagem`

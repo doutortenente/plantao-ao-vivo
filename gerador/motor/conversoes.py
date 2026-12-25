@@ -2,7 +2,8 @@
 """Converte as unidades da fonte para as do banco SASI, calcula o P/F e confere a PAM.
 
 Entrada: um objeto, ou uma lista deles (um por coleta ou por hora), só com o que a fonte traz. Número com ponto, ou com
-vírgula entre aspas ("1,8"), sem separador de milhar. Campo null fica de fora.
+vírgula entre aspas ("1,8"), sem separador de milhar: em plaq e leuco, "180.000" é recusado, porque seria lido como 180.
+Campo null fica de fora.
 
   gotas_min | microgotas_min                bomba ou equipo em gotas: sai `ml_h`
   cr, cr_unidade                            creatinina: sai `cr` em mg/dl (sem unidade, acima de 50 é µmol/L)
@@ -14,8 +15,7 @@ vírgula entre aspas ("1,8"), sem separador de milhar. Campo null fica de fora.
 Unidades: cr "mg/dl" ou "µmol/L"; plaq e leuco "/µL", "/mm3" ou "×10³/µL".
 
 Saída: os valores, mais `requires_review` (os campos a marcar), `missing`, `plaq_unit_ambiguous` e `warnings` (para
-source.warnings). Sem `--json`, lê a entrada padrão. Código 2: entrada fora da
-forma; a mensagem cita o campo.
+source.warnings). Sem `--json`, lê a entrada padrão. Código 2: entrada fora da forma; a mensagem cita o campo.
 
 Uso: python3 gerador/motor/conversoes.py --json '{"cr": 150, "po2": 100, "fio2": 40, "gaso": "arterial"}'
 """
@@ -42,6 +42,8 @@ def _numero(campo, v):
     texto = str(v).strip().replace(",", ".")
     if isinstance(v, bool) or not re.fullmatch(r"\d+(\.\d+)?", texto):
         raise Recusada(f"`{campo}`: {v!r} não é número (use 1.8 ou \"1,8\", sem separador de milhar)")
+    if campo in ("plaq", "leuco") and re.fullmatch(r"\d{1,3}\.\d{3}", texto):
+        raise Recusada(f"`{campo}`: {v} parece milhar; escreva sem o separador de milhar ({texto.replace('.', '')})")
     return Decimal(texto)
 
 
@@ -141,7 +143,8 @@ def main():
     ap.add_argument("--json", help="os valores da fonte; sem isto, lê a entrada padrão")
     a = ap.parse_args()
     try:
-        dados = json.loads(a.json if a.json is not None else sys.stdin.read())
+        # parse_float=str guarda o número como escrito: 180.000 sem aspas também é visto como milhar
+        dados = json.loads(a.json if a.json is not None else sys.stdin.read(), parse_float=str)
         saida = [converter(d) for d in dados] if isinstance(dados, list) else converter(dados)
     except (Recusada, json.JSONDecodeError) as e:
         print(f"ERRO: {e}", file=sys.stderr)

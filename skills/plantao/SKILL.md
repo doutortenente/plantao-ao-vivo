@@ -47,7 +47,7 @@ escaneado: ler as páginas e preencher os mesmos campos.
 |---|---|
 | `nome` | a mesma chave, depois de conferir que é o paciente de hoje no leito; nome ausente ou que bate só em parte: confirmar com ele antes de copiar |
 | `problemas`, `historia`, `antecedentes`, `muc`, `alergia`, `peso_kg`, `altura_cm` | a mesma chave |
-| `dispositivos`, `uso`, `exames_complementares`, `internacao`, `admissao_uti`, `ordem_antecedentes` | a mesma chave |
+| `dispositivos`, `uso`, `exames_complementares`, `internacao`, `admissao_uti` | a mesma chave |
 | `exame_fisico`, `plano_anterior` | a mesma chave |
 | `documento`, `data` | `fontes.blocos_fixos` |
 | `uso_nao_lido` | cada linha passa para o item dela em `uso`, na mão |
@@ -56,6 +56,7 @@ escaneado: ler as páginas e preencher os mesmos campos.
 
 - **Lido do documento, na mão**: `idade_sexo`. `admissao_uti` vem do leitor; quando falta na saída, escrever a data
   pela abertura do documento.
+- **Ordem dos blocos**: `ordem_antecedentes` só vem quando o documento usa outra ordem; copiar com a mesma chave.
 - **O que muda e o que segue igual**: `docs/BRIEFING.md`, "O que muda a cada plantão". O motor conta o dia de UTI por
   `admissao_uti` e o D do antibiótico pelo `inicio`.
 - **Atualizar com as fontes de hoje**: dispositivo posto, retirado (`fim`) ou trocado (`troca`); droga iniciada ou

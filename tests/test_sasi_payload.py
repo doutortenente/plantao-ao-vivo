@@ -169,8 +169,9 @@ class RegraEscritaOndeSeUsa(unittest.TestCase):
 
 
 def converter(dados, codigo=0):
-    """O que gerador/motor/conversoes.py responde; com `codigo` diferente de 0, a mensagem de erro."""
-    r = subprocess.run([sys.executable, str(RAIZ / "gerador" / "motor" / "conversoes.py"), "--json", json.dumps(dados)],
+    """O que gerador/motor/conversoes.py responde a um objeto ou ao texto JSON; com `codigo` diferente de 0, a mensagem de erro."""
+    texto = dados if isinstance(dados, str) else json.dumps(dados)
+    r = subprocess.run([sys.executable, str(RAIZ / "gerador" / "motor" / "conversoes.py"), "--json", texto],
                        capture_output=True, text=True, timeout=30)
     if r.returncode != codigo:
         raise AssertionError(f"código {r.returncode}: {r.stderr[-1000:]}")
@@ -235,6 +236,22 @@ class Conversoes(unittest.TestCase):
                               ({"gotas_min": 1, "microgotas_min": 1}, "gotas_min"), ({"gaso": "mista", "po2": 9}, "gaso")):
             with self.subTest(trecho):
                 self.assertIn(f"`{trecho}`", converter(dados, codigo=2))
+
+    def test_milhar_com_separador_e_recusado(self):
+        """"180.000" seria lido como 180: com a unidade /mm3, sairia 0,18."""
+        for dados, trecho in (({"plaq": "180.000", "plaq_unidade": "/mm3"}, "plaq"), ({"plaq": "180.000"}, "plaq"),
+                              ({"leuco": "12.500", "leuco_unidade": "/µL"}, "leuco"), ({"leuco": "12,500"}, "leuco"),
+                              ({"plaq": "1.234.000"}, "plaq"), ('{"plaq": 180.000, "plaq_unidade": "/mm3"}', "plaq"),
+                              ('[{"leuco": 12.500, "leuco_unidade": "/µL"}]', "leuco")):
+            with self.subTest(dados):
+                erro = converter(dados, codigo=2)
+                self.assertIn(f"`{trecho}`", erro)
+                self.assertIn("separador de milhar", erro)
+        self.confere({"leuco": "14,5"}, {"leuco": 14.5})
+        self.confere('{"leuco": 14.52}', {"leuco": 14.52})
+        self.confere({"plaq": "180000", "plaq_unidade": "/mm3"}, {"plaq": 180})
+        texto = " ".join(secao(referencia("02-extraction-dictionary.md"), "Conversões, P/F e PAM").split())
+        self.assertRegex(texto, r"sem o separador de milhar: \"180\.000\" vai como `180000`")
 
     def test_p_f_do_exemplo_e_o_do_script(self):
         payload = json.loads((SKILL / "assets" / "payload-example.json").read_text(encoding="utf-8"))
