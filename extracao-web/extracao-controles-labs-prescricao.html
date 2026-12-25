@@ -688,7 +688,7 @@ function numeros(serie){ return valores(serie).filter(function(v){ return typeof
    As expressões leem o texto sem acento e em minúsculas. */
 var SUP_ESPONTANEA = /\b(?:ventila|respira)\w*\s+espontane\w*/g;
 var SUP_AUSENTE = /\b(?:sem\s+(?:(?:indicacao|criterios?|necessidade)\s+(?:de|para)\s+)?|risco\s+de\s+)(?:nova\s+)?(?:vmi?|vni|vmni|bipap|cpap|cnaf|[it]ot|ventilacao\s+mecanica)\b/g;
-var SUP_TUBO = /\bvmi?\b|\b[it]ot\b|\bintubad[oa]\b|\btubo\s+orotraqueal\b/;
+var SUP_TUBO = /\bvmi?\b|\b[it]ot\b|\b[ie]ntubad[oa]\b|\btubo\s+orotraqueal\b/;
 var SUP_NAO_INVASIVA = /\b(?:vni|vmni|bipap|cpap)\b|nao[\s-]+invasiva/;
 var SUP_MODALIDADE = /\b(?:pcv|vcv|psv|simv|aprv|prvc)\b/;
 var SUP_ALTO_FLUXO = /\b(?:cnaf|caf|hfnc)\b|alto[\s-]*fluxo/;

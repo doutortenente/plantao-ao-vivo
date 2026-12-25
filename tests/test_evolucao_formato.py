@@ -380,7 +380,13 @@ class Bloco(unittest.TestCase):
                     "extubado 27/12 em VNI, passou para PSV", "extubado 27/12 em VNI, hoje TQT em PSV",
                     "extubado 27/12 em cateter, foi necessário reintubar", "extubado 27/12 em VNI, houve necessidade de intubar",
                     "extubado 27/12 em VNI, decidido por reintubar", "extubado 27/12 em VNI, se fez necessário intubar",
-                    "extubado 27/12 em VNI, não melhorou e optou-se por reintubar"):
+                    "extubado 27/12 em VNI, não melhorou e optou-se por reintubar",
+                    # a modalidade que substituiu a VNI: advérbio sem pontuação, data depois, verbo com destino
+                    "extubado 27/12 em VNI agora em PCV", "extubado 27/12 em VNI, em PCV desde 28/12",
+                    "extubado 27/12 em VNI, PCV desde ontem", "extubado 27/12 em VNI, PCV PEEP 8 desde 28/12",
+                    "extubado 27/12 em VNI, evoluiu com piora para PCV", "extubado 27/12 em VNI, passou p/ PSV",
+                    "extubado 27/12 em VNI, trocada por PCV", "extubado 27/12 em VNI, evoluiu com necessidade de PCV",
+                    "extubado 27/12 em VNI, passou para TQT em PSV"):
             with self.subTest(sup):
                 r = M.compute_leito(dict(self.LEITO, sup_o2=sup, **self.CORPO))
                 self.assertEqual(secao(r, "vitais")[-1], f"Sup O2: {sup}")
@@ -460,6 +466,15 @@ class Bloco(unittest.TestCase):
                     # a modalidade que é da VNI
                     "VNI, hoje com PSV 8", "VNI intermitente, agora PSV 8 PEEP 6", "extubado 27/12 em VNI, hoje PSV 6",
                     "extubado 27/12 em VNI, PSV 8, PEEP 6", "extubado 27/12 em VNI PEEP 6, PCV 14",
+                    "VNI, evoluiu bem, PSV 8", "VNI, passou a noite bem, PSV 8", "VNI, piorou, PSV 12",
+                    "VNI, passou a noite em PSV 8", "VNI, evoluiu bem, PCV 14", "VNI em PCV desde ontem",
+                    "VNI desde ontem, PCV 14", "VNI hoje, PCV 14", "VNI, TQT ocluída, PSV 8",
+                    # o plano condicional com verbo antes de "à" ou "em"
+                    "cateter 2 L/min, se piora passar à VM", "CNAF, se piora proceder à IOT",
+                    "extubado 27/12 em cateter, se piora proceder à IOT", "CNAF, caso piora passar à VM",
+                    "CNAF. Se piora evoluir em VM", "CNAF, se apresenta piora, IOT", "CNAF, se adapta mal, IOT",
+                    "CNAF, se mostra cansaço ir à IOT", "CNAF, se mantiver esforço, IOT", "CNAF, IOT se mantiver esforço",
+                    "CNAF, se beneficia de VM", "CNAF, se piora clínica franca proceder à IOT",
                     "IOT, autoextubação 27/12 em tentativa de mobilização, cateter 2 L/min",
                     "extubado 27/12 em VNI, IOT 28/12 se falha da VNI", "CNAF, IOT se piora",
                     "extubado 27/12 em cateter, ventilação adequada 28/12, máscara 5 L/min"):
@@ -474,7 +489,9 @@ class Bloco(unittest.TestCase):
                     # o "se" reflexivo
                     "se adapta bem à VM", "paciente se apresenta em VM", "paciente se mantém em VM", "se acopla bem à VM",
                     "paciente se agita em VM", "se adaptando bem à VM", "segue se adaptando à VM", "se mostra adaptado à VM",
-                    "se beneficiando da VM", "se beneficia da VM", "se sente bem em VM"):
+                    "se beneficiando da VM", "se beneficia da VM", "se sente bem em VM",
+                    "se comporta bem em VM", "se mantém intubado, PEEP 8", "se encontra em VM", "se mantém em uso de VM",
+                    "VNI se necessário durante o dia, VM à noite"):
             with self.subTest(sup):
                 self.assertTrue(M.suporte.eh_vm(sup))
 

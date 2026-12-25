@@ -12,6 +12,8 @@
   {"texto": "TOT, PCV", "vm": true, "linha_propria": true},
   {"texto": "TOT, PCV, PEEP 8, FiO2 40%", "vm": true, "linha_propria": true},
   {"texto": "intubado, PEEP 8", "vm": true, "linha_propria": true},
+  {"texto": "entubado", "vm": true, "linha_propria": true},
+  {"texto": "entubado, PEEP 8", "vm": true, "linha_propria": true},
   {"texto": "tubo orotraqueal, PSV 10", "vm": true, "linha_propria": true},
   {"texto": "PSV por TQT", "vm": true, "linha_propria": true},
   {"texto": "PCV por TQT", "vm": true, "linha_propria": true},

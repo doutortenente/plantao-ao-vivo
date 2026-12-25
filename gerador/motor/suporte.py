@@ -35,11 +35,17 @@ _MODALIDADE = r"\b(?:PCV|VCV|PSV|SIMV|APRV|PRVC)\b"
 _INVASIVO = rf"(?:{_TUBO}|{_VENTILADOR})"
 _SEM_TUBO = r"(?:VNI|VMNI|BiPAP|CPAP|CNAF|ventila[çc][ãa]o\s+n[ãa]o[\s-]+invasiva)\b"
 # o ventilador que substituiu a VNI: "VNI, evoluiu para PCV", "VNI, hoje TQT em PSV" e, menos na PSV, que a VNI também
-# usa, só com o advérbio ou a data: "VNI, agora em PCV", "VNI e hoje em VCV"
-_TROCA = r"(?:[,;.]\s|\be\s)[^,;.]*\bTQT\b|\b(?:passou|passad[oa]|evolu\w+|convert\w+|trocad[oa]|piorou)\b"
+# usa, só com o advérbio ou a data: "VNI, agora em PCV", "VNI agora em PCV", "VNI, em PCV desde 28/12". O verbo só conta
+# com o destino: "VNI, evoluiu bem, PSV 8" e "VNI, passou a noite em PSV 8" são VNI
+_TROCA = (r"(?:[,;.]\s|\be\s)[^,;.]*\bTQT,?\s+(?:em\s+|com\s+)?$"
+          r"|\b(?:passou|passad[oa]|evolu\w+|convert\w+|trocad[oa]|piorou)\b[^,;.]*"
+          r"\b(?:para|pra|p/|por|necessidade\s+de)\s*(?:o\s+|modo\s+)?$"
+          r"|\b(?:convert\w+\s+em|passou\s+[aà])\s+$")
+_AGORA = r"\b(?:agora|atualmente|no\s+momento|hoje)"
 _TROCA_DA_VNI = re.compile(_TROCA, re.I)
-_NO_LUGAR_DA_VNI = re.compile(rf"{_TROCA}|(?:[,;.]\s|\be\s)[^,;.]*\b(?:agora|atualmente|no\s+momento|hoje|ontem|{_DATA})",
-                              re.I)
+_NO_LUGAR_DA_VNI = re.compile(rf"{_TROCA}|(?:[,;.]\s|\be\s)[^,;.]*(?:{_AGORA}|\b(?:ontem|{_DATA}))"
+                              rf"|{_AGORA}\s+(?:em\s+|com\s+)?$", re.I)
+_DESDE = re.compile(rf"[^,;.]*\bdesde\s+(?:{_DATA}|hoje|ontem|anteontem)", re.I)
 _CITA_VM = re.compile(rf"{_INVASIVO}|{_MODALIDADE}", re.I)
 # o suporte sem tubo; o cateter com nome de dispositivo (PiCCO, aspiração, venoso) não é suporte
 _DISPOSITIVO = (r"(?:de\s+)?(?:venos|arterial|central|vesical|umbilical|pulmonar|peridural|epidural|duplo|triplo|picco"
@@ -60,11 +66,14 @@ _FORA_DE_USO = re.compile(
     rf"(?:{_INVASIVO}|{_SEM_TUBO})"
     rf"|(?:{_INVASIVO}|\b{_SEM_TUBO})\s+(?:pr[ée]vi[oa]\b|\(?at[ée]\s+(?:ontem|{_DATA})"
     rf"|\(?(?:de\s+)?{_DATA}\s*(?:a|at[ée]|-)\s*{_DATA})", re.I)
-# "paciente se adapta bem à VM", "segue se adaptando": o "se" do verbo reflexivo não é condição
-_SE = (r"(?<!-)(?<!paciente )(?<!pcte )(?<!pct )(?:se|caso)"
-       r"(?!\s+(?:\w+ndo\b|fez\b|mant|encontr|(?:adapt|apresent|acopl|sincroniz)(?:am?|ou|aram)\b))")
-# com a preposição junto do tubo, o verbo no indicativo é reflexivo: "se mostra adaptado à VM", "se beneficia da VM"
-_REFLEXIVO = r"\w*(?:a|am|ou|aram|e|em|eu|iu)\s(?:[^,;.]*\s)?(?:à|ao|d[ao]|n[ao]|em)\s+$"
+# "paciente se adapta bem à VM", "segue se adaptando", "se mostra adaptado à VM": o "se" destes verbos é reflexivo, a não
+# ser que abra um plano, com a vírgula ou o infinitivo antes do tubo ("se adapta mal, IOT", "se mostra cansaço ir à IOT")
+_VERBO_REFLEXIVO = (r"(?:\w+ndo|fez|mant(?:[ée]m|[êe]m|eve|iveram)|sent(?:e|em|iu|iram)"
+                    r"|(?:adapt|apresent|acopl|sincroniz|encontr|mostr|agit|comport)(?:am?|ou|aram)"
+                    r"|benefici(?:am?|ou|aram)(?!\s+de\b))\b")
+_SE_ABRE = r"(?<!-)(?<!paciente )(?<!pcte )(?<!pct )(?:se|caso)"
+_SE = rf"{_SE_ABRE}(?!\s+{_VERBO_REFLEXIVO})"
+_SE_PLANO = rf"{_SE_ABRE}(?!\s+{_VERBO_REFLEXIVO}(?:\s+(?!\w*[aei]r\b)\w+)*\s*$)"
 # o que vem antes do tubo que não foi posto: "não necessitou de IOT", "risco de reintubação", "se piora, IOT"
 _TUBO_NAO_POSTO = re.compile(
     r"\b(?:n[ãa]o\s+(?:(?:necessit|precis|requer|tem|h[áa]|foi|ser[áa]|est[áa]\s+mais|mais)\w*\s+)?"
@@ -72,7 +81,7 @@ _TUBO_NAO_POSTO = re.compile(
     r"|(?:risco|imin[êe]ncia|possibilidade|previs[ãa]o)\s+"
     r"|(?:avaliar|considerar|discutir|evitar|programar)\s+(?:a\s+)?(?:necessidade\s+)?"
     r"|quase\s+|limiar\s+(?:(?:muito\s+)?baixo\s+)?|(?:poss[íi]vel|prov[áa]vel|eventual|crit[ée]rios?)\s+"
-    rf"|{_SE}\s+(?!{_REFLEXIVO})\w+(?:\s+\w+){{0,2}},?\s+)"
+    rf"|{_SE_PLANO}\s+\w+(?:(?:\s+\w+){{0,2}},?|(?:\s+\w+){{3}})\s+(?:(?:à|ao|a|na|no)\s+)?)"
     r"(?:de\s+|em\s+|com\s+|para\s+)?(?:nova\s+)?$", re.I)
 # "material pronto para intubação" é preparo; "evoluiu para intubação", "levado para intubação" são o tubo posto
 _PARA_INTUBAR = re.compile(r"\bpara\s+(?:a\s+)?(?:nova\s+)?$", re.I)
@@ -174,8 +183,12 @@ def _oracao(m):
 def _vni_trocada(m):
     """O ventilador ou a modalidade que `m` achou veio no lugar da VNI citada antes. None sem VNI antes."""
     vni = list(NAO_INVASIVA.finditer(m.string[:m.start()]))
-    troca = _TROCA_DA_VNI if m.group(0).upper() == "PSV" else _NO_LUGAR_DA_VNI
-    return bool(troca.search(m.string[vni[-1].end():m.start()])) if vni else None
+    if not vni:
+        return None
+    entre = m.string[vni[-1].end():m.start()]
+    if m.group(0).upper() == "PSV":
+        return bool(_TROCA_DA_VNI.search(entre))
+    return bool(_NO_LUGAR_DA_VNI.search(entre) or re.search(r"[,;.]\s|\be\s", entre) and _DESDE.match(m.string[m.end():]))
 
 
 def _invasivos(txt):
