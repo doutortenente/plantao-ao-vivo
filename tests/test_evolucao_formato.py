@@ -292,6 +292,13 @@ class Bloco(unittest.TestCase):
             with self.subTest(sup):
                 self.assertFalse(M.suporte.eh_vm(sup))
 
+    def test_condicao_de_outra_conduta_nao_tira_o_tubo(self):  # o outro lado do plano escrito depois do tubo
+        for sup in ("VNI, se necessário durante o dia, VM à noite", "aguardando em VM", "desmame programado em VM",
+                    "VNI de dia, VM, se piora, prona", "VNI de dia, VM, se dessaturar aumentar PEEP",
+                    "VNI de dia, VM, se TRE ok", "se mantém bem acoplado e confortável, VM"):
+            with self.subTest(sup):
+                self.assertTrue(M.suporte.eh_vm(sup))
+
     def test_so_ar_ambiente_sai_aa(self):
         for sup in ("Ar ambiente", "ar ambiente.", "em ar ambiente", "AA", "ventilação espontânea em ar ambiente",
                     "ventilando espontaneamente em ar ambiente (AA)", "respirando em AA"):

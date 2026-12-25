@@ -81,6 +81,8 @@ _TUBO_NAO_POSTO = re.compile(
     r"|(?:risco|imin[êe]ncia|possibilidade|previs[ãa]o)\s+"
     r"|(?:avaliar|considerar|discutir|evitar|programar)\s+(?:a\s+)?(?:necessidade\s+)?"
     r"|quase\s+|limiar\s+(?:(?:muito\s+)?baixo\s+)?|(?:poss[íi]vel|prov[áa]vel|eventual|crit[ée]rios?)\s+"
+    r"|(?:aguard\w+|(?<!\w )contra-?indicad[oa]|contra-?indica[çc][ãa]o)\s+(?:(?:à|ao|a|por)\s+)?(?!em\s|com\s)"
+    rf"|{_SE}\s+(?!necess|precis|poss|toler)\w+(?:\s+(?!durante|dia|noite|sono)\w+){{3,5}},\s+"
     rf"|{_SE_PLANO}\s+\w+(?:(?:\s+\w+){{0,2}},?|(?:\s+\w+){{3}})\s+(?:(?:à|ao|a|na|no)\s+)?)"
     r"(?:de\s+|em\s+|com\s+|para\s+)?(?:nova\s+)?$", re.I)
 # "material pronto para intubação" é preparo; "evoluiu para intubação", "levado para intubação" são o tubo posto
@@ -95,8 +97,12 @@ _FEZ_INTUBAR = re.compile(
     r"|(?:houve|com)\s+necessidade|(?<=[,;.] )necessidade|foi\s+preciso|t(?:eve|ive|ivemos|endo)\s+(?:de|que))\b"
     r"(?:-se)?(?:,(?:\s+(?!(?:n[ãa]o|sem|se|caso|quando)\b)\w+){1,3},)?"  # "optou-se, então, por"
     r"(?:\s+(?!(?:n[ãa]o|sem|antes|evitar|adiar|aguardar|pensar|considerar|discutir|avaliar)\b)\w+){0,2}\s+$", re.I)
-# o tubo condicional, em quem usa outro suporte: "CNAF, IOT se piora", "VNI, IOT 28/12 se falha"
-_TUBO_SE = re.compile(rf"\s*(?:{_DATA}|hoje)?\s+{_SE}\s+(?!TRE\b|[^,;.]*extub)", re.I)
+# o tubo condicional ou programado, em quem usa outro suporte: "CNAF, IOT se piora", "VNI, IOT 28/12 se falha", "AA, IOT,
+# se necessário". Depois da vírgula a condição fecha a oração: em "VM, se piora, prona" ela é de outra conduta
+_CONDICAO = rf"(?:{_SE}|em\s+caso\s+de)\s+(?!TRE\b|[^,;.]*extub)"
+_TUBO_SE = re.compile(rf"\s*(?:{_DATA}|hoje)?(?:\s+{_CONDICAO}|,\s+{_CONDICAO}\w+(?:\s+(?!\w*[aei]r\b)\w+){{0,4}}\s*(?:[;.]|$)"
+                      r"|\s+programad[oa]\b(?![^,;.]*extub))", re.I)
+_TUBO_DESCARTADO = re.compile(r"\s+(?:contra-?indicad|descartad)[oa]\b(?![^,;.]*extub)", re.I)
 
 _SAIDA = re.compile(rf"\b(?:auto-?)?extubad[oa]\b(?:\s+d[aeo]\s+{_INVASIVO})?"
                     rf"|\b(?:saiu|retirad[oa]|desmamad[oa]|desconectad[oa])\s+d[aeo]\s+{_INVASIVO}"
@@ -288,7 +294,8 @@ def _nao_posto(m):
     antes, depois = m.string[:m.start()], m.string[m.end():]
     if _INFINITIVO.search(m.group(0)) and not _FEZ_INTUBAR.search(antes):
         return True
-    if _TUBO_NAO_POSTO.search(antes) or _O2.search(antes) and _TUBO_SE.match(depois):
+    if (_TUBO_NAO_POSTO.search(antes) or _TUBO_DESCARTADO.match(depois)
+            or _O2.search(antes) and _TUBO_SE.match(depois)):
         return True
     return bool("ntuba" in m.group(0).lower() and _PARA_INTUBAR.search(antes) and not _FOI_INTUBAR.search(antes))
 

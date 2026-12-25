@@ -173,7 +173,9 @@ class Validar(unittest.TestCase):
     def test_tubo_em_uso_nao_e_plano(self):
         for sup in ("não colaborativo em IOT", "sem sedação em IOT", "se adapta bem à VM", "paciente se mantém em VM",
                     "segue se adaptando à VM", "VM se adaptando bem", "VNI se necessário durante o dia, VM à noite",
-                    "ventilação mecânica não invasiva se necessário"):
+                    "ventilação mecânica não invasiva se necessário", "VNI, se necessário durante o dia, VM à noite",
+                    "aguardando em VM", "desmame programado em VM", "VM, se piora, prona", "IOT, se TRE ok",
+                    "VM, se dessaturar aumentar PEEP", "se mantém bem acoplado e confortável, VM"):
             with self.subTest(sup):
                 self.assertEqual(com(lambda l, d: l.__setitem__("sup_o2", sup)), ([], []))
 

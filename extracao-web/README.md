@@ -75,8 +75,9 @@ três formas ainda dão resultado diferente:
 
 - texto com história: a página julga a VM pelo tubo citado e escreve tudo em `Sup O2:`, com o aviso; o motor segue a
   ordem dos fatos e pode pôr o texto no parêntese do SpO2;
-- "desmame de VM" ao lado do cateter, sem mais nada: VM na página, cateter no motor;
-- "ventilação não invasiva sem IOT", sem vírgula: VNI na página, VM no motor, com o aviso.
+- "desmame de VM" ao lado de outro suporte (AA, cateter, máscara, CNAF, VNI ou BiPAP), sem mais nada: VM na página, o outro
+  suporte no motor, sem aviso;
+- "ventilação não invasiva sem IOT" ou "sem indicação de IOT", sem vírgula: VNI na página, VM no motor, com o aviso.
 
 O teste precisa de node, playwright e Chromium; sem eles, é pulado. Página com erro reprova.
 

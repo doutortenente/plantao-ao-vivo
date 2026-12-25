@@ -94,22 +94,27 @@ HISTORIA_DO_SUPORTE = re.compile(
 PRESSAO_DO_SUPORTE = re.compile(
     r"\b((?:vni|vmni|bipap|cpap|ipap|epap|psv?|pc)\b(?:[ :=/+(-]|\b(?:com|de|ipap|epap|peep|psv?|pc|pressao|pressoes|fio2)\b|\b\d+ ?%)*)"
     r"\b\d\d/\d\d\b", re.A)
-# plano ou negação de tubo: "se piora, IOT", "IOT se piora", "não necessita de IOT", "possível IOT". O "se" reflexivo é o do
-# motor (motor/suporte.py): "se adapta bem à VM" é o suporte em uso
+# plano ou negação de tubo: "se piora, IOT", "IOT, se piora", "não necessita de IOT", "possível IOT", "IOT programada". O "se"
+# reflexivo é o do motor (motor/suporte.py): "se adapta bem à VM" é o suporte em uso. A condição que abre outra conduta
+# ("VM, se piora, prona") ou o rodízio ("VNI, se necessário durante o dia, VM à noite") também não é plano de tubo
 _TUBO = (r"(?:re[ -]?)?(?:[it]ot|[ie]ntub(?:ad[oa]|acao|ou|amos|aram|ei)|vmi?|ventilador|ventilacao mecanica(?! nao)"
          r"|tubo orotraqueal)\b")
 _REFLEXIVO = (r"(?:\w+ndo|fez|mant(?:em|eve|iveram)|sent(?:e|em|iu|iram)"
               r"|(?:adapt|apresent|acopl|sincroniz|encontr|mostr|agit|comport)(?:am?|ou|aram)"
               r"|benefici(?:am?|ou|aram)(?! de\b))\b")
 _SE = r"(?<!-)(?<!paciente )(?<!pcte )(?<!pct )\b(?:se|caso)"
+_CONDICAO = rf"(?:{_SE}|em caso de) (?!{_REFLEXIVO}|tre\b|[^,;.]*extub)\w+"
 PLANO_DO_SUPORTE = re.compile(
     r"(?:\b(?:nao (?:(?:necessit|precis|requer|tem|ha|foi|sera|esta mais|mais)\w* )?(?:(?:indicacao|necessidade) )?"
     r"|sem (?:(?:indicacao|criterios?|necessidade) )?|quase "
     r"|(?:risco|iminencia|possibilidade|previsao|criterios?|possivel|provavel|eventual) |limiar (?:(?:muito )?baixo )?"
-    r"|(?:avaliar|considerar|discutir|evitar|programar) (?:a )?(?:necessidade )?)"
+    r"|(?:avaliar|considerar|discutir|evitar|programar) (?:a )?(?:necessidade )?"
+    r"|(?:aguard\w+|(?<!\w )contra-?indicad[oa]|contra-?indicacao) (?:ao? |por )?(?!em |com ))"
+    rf"|{_SE} (?!{_REFLEXIVO}|necess|precis|poss|toler)\w+(?: (?!durante|dia|noite|sono)\w+){{3,5}}, "
     rf"|{_SE}(?! {_REFLEXIVO}(?: (?!\w*[aei]r\b)\w+)* {_TUBO}) \w+(?:(?: \w+){{0,2}},?|(?: \w+){{3}}) (?:(?:ao?|n[ao]) )?)"
     rf"(?:de |em |com |para )?(?:nova )?{_TUBO}"
-    rf"|\b{_TUBO} {_SE} (?!{_REFLEXIVO}|tre\b|[^,;.]*extub)\w+", re.A)
+    rf"|\b{_TUBO}(?: {_CONDICAO}|, {_CONDICAO}(?: (?!\w*[aei]r\b)\w+){{0,4}}(?= *(?:[;.]|$))"
+    r"| (?:programad|contra-?indicad|descartad)[oa]\b(?![^,;.]*extub))", re.A)
 
 FORA_DO_BLOCO = ("avisos", "alertas")  # rodapé e chat: aqui "(revisar)" não faz mal
 # faixas do app calculadoras-uti (FX e VF em docs/index.html): fora delas o app também recusa a conta
