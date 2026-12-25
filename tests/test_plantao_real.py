@@ -69,6 +69,17 @@ class Pasta(NaPasta):
         self.assertIn("19-12-26-uti2/evolucoes.docx: não abre", tela)
         self.assertIn("20-12-26-uti2-prescricao.docx: não abre", tela)
 
+    def test_evolucao_que_nao_abre_reprova_de_20_12_em_diante(self):
+        for pasta, codigo in (("19-12-26-x", 0), ("20-12-26-x", 1)):
+            with self.subTest(pasta):
+                arquivo = self.pasta / pasta / "evolucoes.docx"
+                arquivo.parent.mkdir()
+                arquivo.touch()
+                saiu, tela = rodar(self.pasta)
+                self.assertEqual(saiu, codigo)
+                self.assertIn(f"{pasta}/evolucoes.docx: não abre", tela)
+                arquivo.unlink()
+
     def test_evolucao_sem_leitura_reprova_de_20_12_em_diante(self):
         for pasta, codigo in (("19-12-26-uti2", 0), ("20-12-26-uti2", 1), ("uti2", 1)):
             for nome in ("evolucoes.txt", "admissao.txt"):
@@ -137,6 +148,12 @@ class Acervo(unittest.TestCase):
     def test_nenhuma_linha_se_perde(self):
         for r in self.cada():
             self.assertEqual([n for n, _ in r.perdidas], [])
+
+    def test_internacao_e_itens_do_uso_saem_inteiros(self):
+        """Em qualquer data: a internação lida da abertura traz o nome dela, e item do Uso sem ler tem texto."""
+        lidos = [((r.arquivo, r.leito), r.lido) for r in acervo.leitos()]
+        self.assertEqual([onde for onde, x in lidos if re.match(r"em\b", x.get("internacao", ""), re.I)], [])
+        self.assertEqual([onde for onde, x in lidos if not all(i.strip() for i in x["uso_nao_lido"])], [])
 
     def test_blocos_fixos_no_contrato_de_20_12_em_diante(self):
         for r in self.cada(exigidos=True):
