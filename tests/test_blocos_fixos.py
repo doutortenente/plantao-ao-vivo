@@ -142,6 +142,8 @@ class Abertura(unittest.TestCase):
                              # o primeiro ordinal é o dia hospitalar
                              ("10º DH, 3º dia UTI", "3"), ("10º dia de internação, 3º dia UTI", "3"),
                              ("10º DH | D3", "?"), ("10º DH na UTI", "?"), ("10º dia hospitalar", "?"),
+                             ("10º DIH na UTI", "?"), ("5º PO na UTI", "?"), ("5º POi na UTI", "?"),
+                             ("10º DIH, 3º dia UTI", "3"),
                              ("?3º dia UTI", "?")):
             with self.subTest(escrito=escrito):
                 leito = com(dia_uti=escrito)

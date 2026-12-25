@@ -165,6 +165,10 @@ class Plano(unittest.TestCase):
         self.assertEqual(M.conduta_limpa(["2. Neuropsíquico: medidas para delirium; estímulo à sedestação."]),
                          ["2. Neuropsíquico:", "- Medidas para delirium;", "- Estímulo à sedestação."])
 
+    def test_ponto_e_virgula_entre_parenteses_no_tema(self):
+        self.assertEqual(M.conduta_limpa(["3. Resp (VM; PSV): desmamar; gasometria."]),
+                         ["3. Resp (VM; PSV):", "- Desmamar;", "- Gasometria."])
+
     def test_uma_ordem_fica_na_linha(self):
         self.assertEqual(M.conduta_limpa(["3. Infeccioso: mantido Rocefin (D10; I: 25/11)."]),
                          ["3. Infeccioso: mantido Rocefin (D10; I: 25/11)."])

@@ -498,7 +498,8 @@ def conduta_limpa(linhas):
                 continue
             out += _topicos(partes, "." if l.endswith(".") else ";")
             continue
-        m = re.match(r"^(\d+\.\s[^:;]{1,40}:)\s*(.+)$", l)  # com ";" antes dos dois-pontos não é tema
+        # com ";" antes dos dois-pontos não é tema, salvo entre parênteses: "3. Resp (VM; PSV): …"
+        m = re.match(r"^(\d+\.\s(?:\([^)]*\)|[^:;(]){1,40}:)\s*(.+)$", l)
         partes = _partes_fora_de_parenteses(m.group(2)) if m else []
         if not m or len(partes) < 2 or re.match(r"^\d+\.\s*Profilaxia", l, re.I):
             out.append(l)
