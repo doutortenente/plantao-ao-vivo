@@ -77,8 +77,14 @@ laudo, a nota aponta a limitação e fica sem o valor do débito.
 
 ## 6. RVS e perfil (laudo mais dado invasivo)
 
-RVS = (PAM − PVC) / DC × 80, normal de 800 a 1200 dynes·s·cm⁻⁵. Com DC por VTI confiável no laudo, o `calc_hemo.py`
-fecha a RVS e o perfil. PVC invasiva com cateter; sem cateter, estimada pela VCI (semiquantitativa).
+RVS = (PAM − PVC) / DC × 80, normal de 800 a 1200 dynes·s·cm⁻⁵. O `calc_hemo.py` calcula a partir das medidas:
+
+- VTI, diâmetro da VSVE e FC do laudo: DC.
+- Mais PAM e PVC: RVS. PVC invasiva com cateter; sem cateter, o script a estima pela VCI máxima e mínima
+  (semiquantitativa).
+- Mais peso e altura: IC, que entra no perfil junto com a RVS.
+
+O DC pronto do laudo não é campo do script: sem o VTI, a nota cita o DC com a fonte e fica sem a RVS.
 
 ## O que o laudo formal entrega
 
