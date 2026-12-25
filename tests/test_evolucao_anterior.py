@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Leitor da evolução anterior. Rodar: python3 -m unittest discover -s tests"""
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -544,6 +545,181 @@ class BlocosFixos(unittest.TestCase):
     def test_linha_solta_antes_de_qualquer_bloco_avisa(self):
         _, avisos = ler("Convênio fictício")
         self.assertTrue(any("Convênio fictício" in a for a in avisos), avisos)
+
+
+# títulos que só abrem um bloco, e as linhas que viram nome, documento, data e internação
+TITULOS = {"Dispositivos:", "Uso:", "Exames Complementares:", "Laboratório:", "Exame físico:", "Exame Físico Geral:",
+           "Impressão / Problemas ativos:", "Plano terapêutico e Condutas:", "Condutas:", "Alergias:"}
+ESTRUTURA = re.compile(r"\d{1,2} - (FULANO|PACIENTE|SEGUNDO)|EVOLUÇÃO (DIURNA|NOTURNA)|ADMISSÃO UTI|Paciente de \d+ anos, em")
+# o que o leitor larga de propósito (muda a cada plantão), do título até a linha em branco
+SECOES_LARGADAS = {"Sinais vitais + balanço 24 h:", "Sinais vitais 07 - 21 h + balanço 07 - 19 h:",
+                   "Evolução / Eventos 24 h:", "Sinais Vitais admissão:"}
+LINHAS_LARGADAS = re.compile(r"Admissão \(01/01/26\): chegou do PS|CLCR \(Cockcroft-Gault\): 46 ml/min$")
+# linhas que viram campo ou objeto: compara as palavras e os números, sem o que é só forma
+CHAVES_DO_USO = {"Drogas Vasoativas:": "dva", "Sedação:": "sedacao", "Antibióticos:": "antibioticos",
+                 "=> Prévios:": "antibioticos_previos", "NPT:": "npt", "TNE:": "tne", "Hemocomponentes:": "hemocomponentes"}
+COM_CAMPO = re.compile(r"(Peso|Altura|Composição corporal)\b|" + "|".join(CHAVES_DO_USO) + r"|.+ - (Sim|Não)\b")
+SO_FORMA = {"sim", "não", "atual", "apenas", "a", "e", "i", "kg", "cm", "m", "aprox", "peso", "altura"}
+
+
+def _palavras(txt):
+    for rotulo, chave in CHAVES_DO_USO.items():
+        txt = txt.replace(rotulo, chave)
+    txt = re.sub(r"\bD\d+, ", "", re.sub(r"\b1,(\d\d) ?m\b", r"1\1 cm", txt))
+    return {x.lower() for x in re.findall(r"\d+(?:[/,]\d+)*|[^\W\d]+", txt)} - SO_FORMA
+
+
+def sem_destino(linhas):
+    """As linhas que não estão em bloco nenhum da saída, nem em aviso, nem numa seção largada de propósito."""
+    leitos, avisos = EA.ler(linhas)
+    textos, campos = list(avisos), set()
+    for l in leitos.values():
+        textos += [x for v in l.values() if isinstance(v, list) for x in v if isinstance(x, str)]
+        textos += [l.get("alergia", ""), l["nome"]]
+        campos |= _palavras(json.dumps([l["dispositivos"], l["uso"], l.get("peso_kg"), l.get("altura_cm")],
+                                       ensure_ascii=False))
+    perdidas, largando = [], False
+    for linha in (x.strip() for x in linhas):
+        largando = bool(linha) and (largando or linha in SECOES_LARGADAS)
+        if not linha or largando or linha in TITULOS or ESTRUTURA.match(linha) or LINHAS_LARGADAS.match(linha):
+            continue
+        for item in linha.split(" || "):  # itens do Uso na mesma linha
+            conteudo = re.sub(r"^(\d{1,2}\s*[.)-]\s+|- )", "", item)
+            conteudo = re.sub(r"^(Dispositivos|Exames Complementares|Alergias|ALERGIAS): ", "", conteudo)
+            if not any(conteudo in t for t in textos) and not (COM_CAMPO.match(item) and _palavras(item) <= campos):
+                perdidas.append(item)
+    return perdidas
+
+
+SUBTITULOS = ("Evolução:", "Evolução na enfermaria:", "Evolução / Eventos:", "Eventos:", "Intercorrências:",
+              "Terapias vigentes:", "Sinais vitais:", "Sinais vitais na chegada ao PS:", "Hipóteses:")
+
+
+class Conservacao(unittest.TestCase):
+    """Toda linha não vazia tem destino: um bloco, um aviso que a cita, ou uma seção que muda a cada plantão."""
+
+    def documentos(self):
+        arquivos = sorted(x for x in FIXTURES.iterdir() if re.search("evolucao|admissao", x.name))
+        self.assertGreaterEqual(len(arquivos), 2)
+        return {x.name: EA.linhas_do_arquivo(x) for x in arquivos}
+
+    def test_nas_fixtures(self):
+        for nome, linhas in self.documentos().items():
+            with self.subTest(nome):
+                self.assertEqual(sem_destino(linhas), [])
+
+    def test_com_subtitulo_ou_frase_solta_em_qualquer_ponto_dos_blocos_fixos(self):
+        for nome, linhas in self.documentos().items():
+            fim = next(i for i, x in enumerate(linhas) if x.strip() in SECOES_LARGADAS)
+            for solta in [["Frase solta fictícia."], ["", "Frase solta fictícia."], ["1 - Frase solta fictícia."],
+                          ["Sinais vitais estáveis na frase fictícia."], ["Laboratório normal na frase fictícia."],
+                          *([x, "Frase solta fictícia."] for x in SUBTITULOS)]:
+                for i in range(2, fim):
+                    with self.subTest(nome, solta=solta, antes_de=linhas[i]):
+                        self.assertEqual(sem_destino(linhas[:i] + solta + linhas[i:]), [])
+
+    def test_nos_casos_curtos(self):
+        evolucao, admissao = "EVOLUÇÃO DIURNA UTI 2 01/01/26", "ADMISSÃO UTI 2 - 01/01/26"
+        abertura = "Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:"
+        historia, fim = ["HMA: tosse.", "AP: HAS."], ["Dispositivos:", "IOT - Não.", "Uso:", "NPT: Não."]
+        vitais = ["Sinais vitais + balanço 24 h:", "PAS: 132 - 88 mmHg", ""]
+        casos = {
+            "duas seções soltas na história": [*historia, "Evolução:", "Choque em 20/12.", "", "Intercorrências:",
+                                               "Intubado em 21/12.", *fim],
+            "subtítulo com notícia dentro": ["HMA: tosse.", "Evolução para choque em 20/12:", "Noradrenalina.", *fim],
+            "sinais vitais da chegada com dado": ["HMA: tosse.", "Sinais vitais na chegada ao PS:", "PA 80 x 40", *fim],
+            "sem Dispositivos nem Uso": ["HMA: tosse.", "Evolução:", "Choque em 20/12."],
+            "evolução logo depois do título": ["Evolução:", "Choque em 20/12.", "Condutas:", "- Dieta"],
+            "história depois do Uso": [*fim, "HMA: tosse.", "Evolução:", "Choque.", "Eventos:", "Intubado.",
+                                       "Exame físico:", "BEG"],
+            "bloco fixo depois dos eventos": [*fim, "Exame físico:", "BEG", "Evolução:", "Choque.", "AP: HAS."],
+            "subtítulo dentro dos exames": [*fim, "Exames Complementares:", "- TC (01/01/26): AVC.",
+                                            "Evolução tomográfica:", "- TC (02/01/26): estável."],
+            "frase nos exames": [*fim, "Exames Complementares:", "- a", "Sinais vitais estáveis durante a TC.",
+                                 "Sinais vitais 2 h depois da TC estáveis.", "- TC (01/01/26): AVC."],
+            "frase nos dispositivos e no uso": ["Dispositivos:", "Sinais vitais estáveis na passagem.", "IOT - Não.",
+                                                "Uso:", "Sinais vitais estáveis sem droga.", "NPT: Não."],
+            "lista numerada com hífen": [abertura, "1 - DPOC", "2 - HAS", "10-12 dias de febre", *fim, "Condutas:",
+                                         "1 - Dieta"],
+            "seção desconhecida depois dos vitais": [*fim, *vitais, "Hipóteses:", "Sepse", "Embolia"],
+            "laboratório numa linha depois dos vitais": [*fim, *vitais, "Laboratório: HB: 10 g/dl", "CR: 1,2 mg/dl"],
+            "seções numa linha depois dos vitais": [*fim, *vitais, "Exame físico: BEG", "Impressão: sepse",
+                                                    "Condutas: dieta"],
+            "título sem dois-pontos depois dos vitais": [*fim, *vitais, "Exame físico", "BEG, corado", "Condutas",
+                                                         "Manter dieta"],
+            "exames numa linha depois dos vitais": [*fim, *vitais, "Exames Complementares: - RX (01/01/26): normal."],
+            "linha sem rótulo": ["Convênio fictício", "Chegou de ambulância.", *fim],
+            "medida sem valor": ["AP: HAS.", "Composição corporal:", *fim],
+        }
+        for nome, linhas in casos.items():
+            for titulo in (evolucao, admissao):
+                with self.subTest(nome, titulo=titulo):
+                    self.assertEqual(sem_destino(["05 - FULANO", titulo, *linhas]), [])
+        for nome, linhas in {
+                "antes do primeiro leito": ["Passagem fictícia", "05 - FULANO", evolucao, *historia],
+                "leito repetido": ["05 - FULANO", evolucao, "HMA: tosse.", *fim, "05 - FULANO", evolucao, "HMA: febre."],
+                "nenhum leito": ["Passagem fictícia"],
+                "texto a mais no cabeçalho": ["05 - FULANO - alérgico a dipirona", evolucao + " em isolamento"],
+                "admissão que não é o retrato": ["05 - FULANO", admissao, "Admissão na enfermaria: pneumonia.",
+                                                 "Admissão (01/01/26): chegou do PS.", "Admissão (10/11/25): IAM."]}.items():
+            with self.subTest(nome):
+                perdidas = sem_destino(linhas)
+                self.assertEqual(perdidas, [])
+        # a linha que casa com o cabeçalho e o título não é conferida acima
+        avisos = " ".join(EA.ler(["05 - FULANO - alérgico a dipirona", evolucao + " em isolamento"])[1])
+        self.assertIn("alérgico a dipirona", avisos)
+        self.assertIn("em isolamento", avisos)
+
+    def test_subtitulo_solto_na_historia_avisa_com_o_texto(self):
+        for titulo in SUBTITULOS[:-1]:
+            with self.subTest(titulo):
+                l, avisos = ler("HMA: tosse.", titulo, "Evoluiu com choque séptico em 20/12.", "Intubado em 21/12.",
+                                "Dispositivos:", "IOT - Não.")
+                self.assertEqual((l["historia"], l["dispositivos"]), (["HMA: tosse."], [{"nome": "IOT"}]))
+                self.assertEqual(len(avisos), 1, avisos)
+                for trecho in (titulo, "Evoluiu com choque séptico em 20/12.", "Intubado em 21/12."):
+                    self.assertIn(f"'{trecho}'", avisos[0])
+
+    def test_o_que_muda_a_cada_plantao_sai_sem_aviso_depois_dos_blocos_fixos(self):
+        for vitais in ("Sinais vitais + balanço 24 h:", "Sinais vitais 07 - 19 h:", "Sinais Vitais + Balanço (07 - 19 h):"):
+            for eventos in ("Evolução / Eventos 24 h:", "Evolução:", "Eventos nas últimas 24 h:", "Intercorrências do plantão:"):
+                with self.subTest(vitais, eventos=eventos):
+                    _, avisos = ler("HMA: tosse.", "Dispositivos:", "IOT - Não.", "Uso:", "NPT: Não.", vitais,
+                                    "FC: 90 - 80 bpm", "Laboratório:", "HB: 10 g/dl", "Terapias vigentes:", "Dieta oral",
+                                    "Exame físico:", "BEG", eventos, "Sem intercorrências.")
+                    self.assertEqual(avisos, [])
+
+    def test_frase_com_sinais_vitais_nao_fecha_o_bloco(self):
+        exames = ["- a", "Sinais vitais estáveis durante a TC.", "Sinais vitais 2 h depois da TC estáveis.",
+                  "- TC (01/01/26): AVC."]
+        l, avisos = ler("Exames Complementares:", *exames)
+        self.assertEqual((l["exames_complementares"], avisos), (exames, []))
+        l, _ = ler("Uso:", "Sinais vitais estáveis sem droga.", "NPT: Não.")
+        self.assertEqual((l["uso"], l["uso_nao_lido"]), ({"npt": False}, ["Sinais vitais estáveis sem droga."]))
+
+    def test_titulo_dos_sinais_vitais_sem_dois_pontos_no_fim_fecha_o_bloco(self):
+        for titulo in ("Sinais vitais", "Sinais vitais + balanço", "Sinais vitais e balanço 24 h", "Sinais vitais 07 - 19 h",
+                       "Sinais vitais 07 - 21 h + balanço 07 - 19 h", "Sinais vitais: FC 90 bpm",
+                       "SINAIS VITAIS 24 H - PAS: 132 - 88 mmHg"):
+            with self.subTest(titulo):
+                l, avisos = ler("Exames Complementares:", "- a", titulo, "FR: 20 rpm", "Exame físico:", "BEG")
+                self.assertEqual((l["exames_complementares"], l["exame_fisico"]), (["- a"], ["BEG"]))
+                self.assertIn(titulo, avisos[0])
+        l, _ = ler("Exames Complementares:", "- a", "Sinais vitais admissão", "FR: 20 rpm", titulo="ADMISSÃO UTI 2 - 01/01/26")
+        self.assertEqual(l["exames_complementares"], ["- a"])
+
+    def test_prosa_com_laboratorio_nos_eventos_nao_avisa(self):
+        for secao in ("Evolução / Eventos 24 h:", "Sinais vitais + balanço 24 h:"):
+            for frase in ("Laboratório com melhora da função renal.", "Laboratório coletado às 06:00, sem piora."):
+                with self.subTest(secao, frase=frase):
+                    self.assertEqual(ler("Dispositivos:", "IOT - Não.", secao, frase)[1], [])
+        for titulo in ("Laboratório: HB: 10 g/dl", "Laboratório (01/01 05:40): HB: 10 g/dl", "Laboratório do dia:",
+                       "Exames laboratoriais: HB: 10 g/dl"):
+            with self.subTest(titulo):
+                _, avisos = ler("Dispositivos:", "IOT - Não.", "Sinais vitais + balanço 24 h:", titulo, "CR: 1,2 mg/dl")
+                self.assertEqual(len(avisos), 1, avisos)
+                self.assertIn(titulo, avisos[0])
+                self.assertIn("CR: 1,2 mg/dl", avisos[0])
 
 
 class LeitoDeUmDigito(unittest.TestCase):
