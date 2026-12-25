@@ -79,6 +79,20 @@ class BlocoCompacto(unittest.TestCase):
         self.assertEqual(peso.creatinina(["CR: 1,3 -> 1,7 mg/dl"]), (1.7, 1.3))  # evolução antiga
 
 
+class RotuloNoWord(unittest.TestCase):
+    def test_ate_onde_vai_o_negrito(self):
+        from docx import Document
+        for linha, rotulo in (("- Pele e mucosas:corado", "- Pele e mucosas:"), ("- Geral: corado.", "- Geral:"),
+                              ("PCR:12 mg/dl", "PCR:"),
+                              ("Gaso arterial (01/01 05:40): pH 7,31", "Gaso arterial (01/01 05:40):"),
+                              ("TC de crânio às 10:30 sem sangramento", "")):
+            with self.subTest(linha=linha):
+                p = Document().add_paragraph()
+                gerar_docx.rotulo_valor(p, linha)
+                self.assertEqual("".join(r.text for r in p.runs if r.bold), rotulo)
+                self.assertEqual(p.text, linha)
+
+
 class FichaSemGlicemia(unittest.TestCase):
     def test_tira_aferição_e_correção(self):
         linhas = [["ENDÓCRINO", ["Synthroid (levotiroxina) 50 mcg => 05 · Humalog conforme Dx",

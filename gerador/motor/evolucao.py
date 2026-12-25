@@ -338,7 +338,7 @@ def _eh_vm(sup):
 def _sup_linha_propria(sup):
     """'Sup O2:' em linha própria depois do Dx: VM, VNI, BiPAP, CPAP e alto fluxo. AA, cateter e máscara ficam entre
     parênteses no SpO2. O peso predito e o VC alvo seguem só para VM (`_eh_vm`)."""
-    return _eh_vm(sup) or bool(re.search(r"\b(VNI|BiPAP|CPAP|CNAF|CAF|HFNC)\b|alto\s+fluxo", sup or "", re.I))
+    return _eh_vm(sup) or bool(re.search(r"\b(VNI|BiPAP|CPAP|CNAF|CAF|HFNC)\b|alto[\s-]*fluxo", sup or "", re.I))
 
 
 # ── texto do laboratório e do exame físico (05/12/2026: "melhore a formatação … qualidade do texto") ─────────────
@@ -351,8 +351,9 @@ _LAB_PADRAO = re.compile(r"^(HB|HT|PLAQ|LEUCO|UR|CR|NA|K|MG|CAI|P)\s*:", re.I)
 _UMA_CASA = {"CR", "K", "MG"}
 _ELETROLITO = re.compile(r"^(NA|K|MG|CAI|P)\s*:", re.I)
 # rótulo da gaso: o tipo do laudo ("Gaso A", "Gaso ven.", "Gasometria - venosa"), o que mais vier e a data com a hora da
-# coleta
-_ROTULO_GASO = re.compile(r"(?i)^Gaso(?:metria)?(?:[\s–—-]*(arterial|venos[ao]|art|ven|a|v)\b\.?|\b)\s*"
+# coleta. Dois tipos com barra ("Gaso A/V") não são tipo: ficam no "o que mais vier"
+_ROTULO_GASO = re.compile(r"(?i)^Gaso(?:metria)?(?:[\s–—-]*(arterial|venos[ao]|art|ven|a|v)\b(?!\.?\s*/)\.?"
+                          r"|\b|(?=[av]\s*/))\s*"
                           r"((?:[^:(]|:(?=\d\d\b))*?)\s*(\([^)]*\))?\s*:(?!\d\d\b)\s*(.*)$")
 # o tipo em outro ponto do rótulo ("Gaso cateter venoso", "Gaso (venosa 05/12 00:34)"): o pO2 não decide contra ele
 _TIPO_NO_ROTULO = re.compile(r"\b(?:(?i:art(?:eria\w*)?|ven(?:os\w*)?)|[AV])\b")
@@ -497,7 +498,7 @@ def conduta_limpa(linhas):
                 continue
             out += _topicos(partes, "." if l.endswith(".") else ";")
             continue
-        m = re.match(r"^(\d+\.\s[^:]{1,40}:)\s*(.+)$", l)
+        m = re.match(r"^(\d+\.\s[^:;]{1,40}:)\s*(.+)$", l)  # com ";" antes dos dois-pontos não é tema
         partes = _partes_fora_de_parenteses(m.group(2)) if m else []
         if not m or len(partes) < 2 or re.match(r"^\d+\.\s*Profilaxia", l, re.I):
             out.append(l)

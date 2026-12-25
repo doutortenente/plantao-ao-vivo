@@ -19,8 +19,10 @@ import re
 import peso as PESO
 
 TURNOS = {"diurno": "DIURNA", "noturno": "NOTURNA"}
+# "D3 UTI", "D3", "3º dia UTI" e "3º dia". O ordinal do dia hospitalar ("10º DH, 3º dia UTI") não é o dia de UTI.
 DIA_UTI = (re.compile(r"\bD\s*(\d+)\s*UTI\b", re.I), re.compile(r"^\s*D\s*(\d+)\s*$", re.I),
-           re.compile(r"^\s*(\d+)\s*º"))
+           re.compile(r"(?<![\d?])(\d+)\s*º(?:(?!\bDH\b|\bhosp)[^\d,;|/()])*\bUTI\b", re.I),
+           re.compile(r"^\s*(\d+)\s*º(?:\s*dia)?\s*$", re.I))
 DATA_COM_ANO = re.compile(r"^\s*(\d{1,2})/(\d{1,2})/(?:\d{2})?(\d{2})\s*$")
 
 

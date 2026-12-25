@@ -137,7 +137,12 @@ class Abertura(unittest.TestCase):
         self.assertTrue(F.abertura(com(idade_sexo="60 anos"))[0].startswith("Paciente de 60 anos,"))
 
     def test_o_dia_de_uti_em_cada_forma(self):
-        for escrito, dia in (("D12 UTI", "12"), ("D10 DH / D3 UTI", "3"), ("4º dia UTI (DH 10)", "4"), ("D? UTI", "?")):
+        for escrito, dia in (("D12 UTI", "12"), ("D10 DH / D3 UTI", "3"), ("4º dia UTI (DH 10)", "4"), ("D? UTI", "?"),
+                             ("4º", "4"), ("4º dia", "4"), ("4º dia de internação em UTI", "4"),
+                             # o primeiro ordinal é o dia hospitalar
+                             ("10º DH, 3º dia UTI", "3"), ("10º dia de internação, 3º dia UTI", "3"),
+                             ("10º DH | D3", "?"), ("10º DH na UTI", "?"), ("10º dia hospitalar", "?"),
+                             ("?3º dia UTI", "?")):
             with self.subTest(escrito=escrito):
                 leito = com(dia_uti=escrito)
                 self.assertIn(f", em {dia}º dia de internação em UTI", F.abertura(leito)[0])

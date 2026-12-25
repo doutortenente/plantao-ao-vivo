@@ -94,8 +94,8 @@ def rotulos_compactos(p, linha, tam=None):
 
 def rotulo_valor(p, linha, tam=None):
     # O rótulo pode ter hora entre parênteses: "Gaso arterial (05/12 00:34):". Hora no meio da frase ("às 10:30") não é
-    # fim de rótulo: depois dos dois-pontos vem espaço ou o fim da linha.
-    m = re.match(r"^(-\s)?((?:[^:(]|\([^)]*\)){1,40}):(?=\s|$)(.*)$", linha)
+    # fim de rótulo: são dois-pontos entre dígitos.
+    m = re.match(r"^(-\s)?((?:[^:(]|\([^)]*\)){1,40})(?:(?<!\d):|:(?!\d))(.*)$", linha)
     if m:
         T(p, (m.group(1) or "") + m.group(2) + ":", True, tam)
         com_flags(p, m.group(3), tam)

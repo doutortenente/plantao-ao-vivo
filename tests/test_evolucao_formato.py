@@ -66,6 +66,15 @@ class Gaso(unittest.TestCase):
                 self.assertEqual(len(avisos), 1)
                 self.assertIn("conferir se é arterial ou venosa", avisos[0])
 
+    def test_dois_tipos_com_barra_ficam_como_vieram(self):  # saía "Gaso arterial /V (05/12 00:34)", sem aviso
+        for rotulo, sai in (("Gaso A/V", "Gaso A/V"), ("Gaso V / A", "Gaso V / A"), ("Gaso art./ven.", "Gaso art./ven."),
+                            ("Gasometria arterial/venosa", "Gaso arterial/venosa"), ("GasoA/V", "Gaso A/V")):
+            with self.subTest(rotulo=rotulo):
+                linhas, avisos = lab(f"{rotulo} (05/12 00:34): pH 7,31 / pO2 90 / Na 126")
+                self.assertEqual(linhas, [f"{sai} (05/12 00:34): pH 7,31 / pO2 90"])
+                self.assertEqual(len(avisos), 1)
+                self.assertIn("conferir se é arterial ou venosa", avisos[0])
+
     def test_texto_livre_sem_tipo_segue_pelo_po2(self):
         self.assertEqual(lab("Gaso UTI 2 (05/12 00:34): pH 7,31 / pO2 70"),
                          (["Gaso arterial UTI 2 (05/12 00:34): pH 7,31 / pO2 70"], []))
@@ -198,6 +207,10 @@ class Subitem(unittest.TestCase):
         self.assertEqual(M.conduta_limpa(["2. Infecto: colher culturas; => se febre: trocar ATB."]), sai)
         self.assertEqual(M.conduta_limpa(sai), sai)
 
+    def test_item_sem_tema_nao_parte_na_contingencia(self):  # "se febre:" virava o tema do item
+        l = "2. Colher culturas; => se febre: trocar ATB; TC."
+        self.assertEqual(M.conduta_limpa([l]), [l])
+
     def test_linha_vazia_nao_ganha_numero(self):
         r = M.compute_leito({"leito": "1", "nome": "X", "impressao": "Sepse.\n\nHAS.\n"})
         self.assertEqual(secao(r, "impressao"), ["1. Sepse.", "2. HAS."])
@@ -218,7 +231,8 @@ class Bloco(unittest.TestCase):
         self.assertFalse(any(l.startswith("SpO2") and "(" in l for l in bloco))
 
     def test_alto_fluxo_em_linha_propria(self):
-        for sup in ("CNAF 50 L/min FiO2 40%", "cateter nasal de alto fluxo 40 L/min, FiO2 35%", "HFNC 30 L/min"):
+        for sup in ("CNAF 50 L/min FiO2 40%", "cateter nasal de alto fluxo 40 L/min, FiO2 35%", "HFNC 30 L/min",
+                    "Alto-fluxo 40 L/min FiO2 40%"):
             for vitais in (self.LEITO["vitais"], {"SpO2": [98, 90]}):  # com e sem Dx
                 with self.subTest(sup=sup):
                     bloco = secao(M.compute_leito(dict(self.LEITO, vitais=vitais, sup_o2=sup)), "vitais")
