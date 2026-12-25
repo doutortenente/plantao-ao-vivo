@@ -76,7 +76,8 @@ mesma droga em duas doses pode dividir a linha. Nome da droga em negrito; droga,
 
 ### Coluna 3
 
-- PENDÊNCIAS com □: tiradas do plano e das condutas das evoluções anteriores dele e do que ele ditar no plantão.
+- PENDÊNCIAS com □: tiradas do plano e das condutas das evoluções anteriores dele e do que ele ditar no plantão. O que
+  ele ditar entra também na PRESCRIÇÃO (coluna 2).
 - ACM, com o título "ACM · a princípio suspenso": "a critério médico" é item suspenso até ele decidir, e fica fora da
   conta de drogas em uso. SUSPENSOS logo abaixo.
 - SE NECESSÁRIO, quando a coluna 2 enche.

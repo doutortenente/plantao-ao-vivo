@@ -40,7 +40,7 @@ se confirmaram. Cada uma ganhou um teste que falhou antes do conserto e passa de
 - Apagar ou atualizar as skills da conta claude.ai com o mesmo nome das do repositório (`sasi-ingest-export`,
   `admissao-uti`), que competem com elas.
 - O arquivo de tokens do design system se regenera ao abrir a página do artefato.
-- Trocar o texto das instruções do projeto no claude.ai pelo de `docs/instrucoes-projeto.md` (v1.5).
+- Trocar o texto das instruções do projeto no claude.ai pelo de `docs/instrucoes-projeto.md`.
 
 ## 5. Peso e bombas (PR `claude/peso-doses-por-kg`, 01/11/2026)
 
@@ -81,7 +81,6 @@ se confirmaram. Cada uma ganhou um teste que falhou antes do conserto e passa de
 
 - O JSON da página `extracao-web` não monta o bloco `ficha`: quem monta é o Claude no chat, a partir de
   `prescricao_lida`.
-- O teste da página precisa de node e playwright e é pulado no CI.
 
 ## 8. Exames pelo n8n (12/11/2026, branch `feat/exames-n8n`)
 

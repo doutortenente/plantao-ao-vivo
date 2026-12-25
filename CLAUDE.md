@@ -19,20 +19,16 @@ data: `docs/DECISOES.md`.
 
 - **Janela 24 h** (07 h do dia anterior até 05 h) é o padrão, inclusive na evolução diurna. Recorte de turno só quando
   ele pede.
-- **Janela real**: o motor rotula pelo que a folha cobre. Transcrever só as horas escritas; horário em branco fica em
-  branco.
-- **Evolução completa**: as doze partes do BRIEFING. Os blocos fixos vêm da evolução ou da admissão anterior
-  (`python3 gerador/evolucao_anterior.py <arquivo>`); o exame físico é cópia, e ele atualiza à mão.
-- **Conta é do motor** (`gerador/motor/`): balanço pela soma das células, dose das bombas, débito, CLCR, dia de UTI e D
-  do antibiótico. Transcrever o número cru.
-- **Só o que está na fonte**: ilegível vira `?` (na admissão, fica de fora) e vai para o "Conferir"; dose só com fonte
-  legível.
+- **Folha**: transcrever só as horas escritas, com o número cru; horário em branco fica em branco. A conta e o título
+  da janela são do motor (`gerador/motor/`).
+- **Evolução completa**: as doze partes do `docs/BRIEFING.md`. Os blocos fixos saem da evolução ou da admissão anterior,
+  com `python3 gerador/evolucao_anterior.py <arquivo>`.
+- **Fonte ilegível, inferência ou divergência**: seguir a seção "Leitura" do `docs/BRIEFING.md`.
 - **Laboratório** vem do Banco de Resultados, sem ele baixar PDF: `skills/exames-navegador` no Claude in Chrome,
   `skills/exames-lab` no Tijolão (n8n). As linhas de cada leito vão como estão para `laboratorio`. Série de 72 h da
   ficha: `python3 gerador/labs_72h.py --valores <JSON do painel>` (ou `<pasta dos labs>`, com PDF).
-- **Prescrição da ficha = toda a prescrição**, um item por linha. Item faltando é erro grave.
-- **Pendências da ficha** saem do plano e das condutas das evoluções anteriores dele, mais o que ele ditar no plantão;
-  o que ele ditar entra também na prescrição da ficha.
+- **Prescrição da ficha**: conferir item a item contra a prescrição lida, antes de entregar. Item faltando é erro grave.
+  O que entra em cada coluna, com as pendências e o que ele ditar: `docs/formato-entrega.md`, "Ficha-cola".
 - **Conferir curto**: só o que depende dele, no máximo 5 itens por leito. Nota de processo e aviso que o motor já dá
   ficam de fora.
 - **O Claude executa**: comando, conversão e envio são dele, nunca do médico.

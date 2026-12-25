@@ -65,6 +65,8 @@ Alergias: <Nega | agentes>
 
 - Texto e rótulo são os da evolução anterior: `HMA:`, `HPMA:`, `HAP:` ou `História da Moléstia Atual (HMA):`; `AP:` ou
   `Antecedentes:`; `MUC:` ou `Medicações de uso domiciliar:`.
+- A ordem dos blocos é a da evolução anterior (campo `ordem_antecedentes`, que o leitor devolve). Sem anterior, a de
+  cima; bloco que a anterior não tinha entra depois do que vem antes dele na ordem de cima.
 - Peso e altura aparecem uma vez na evolução: aqui. Quando só um tem fonte, a linha traz só ele.
 - `Alergias:` sai sempre com este rótulo.
 
@@ -154,11 +156,15 @@ Infusões:
 
 - Título: a janela que a folha cobre, `24 h` ou `07 - 19 h`. Sinais vitais e balanço com janelas diferentes: a segunda
   forma. Sem folha de sinais vitais: a terceira. O motor escolhe pelas horas das células.
+- Recorte de turno que ele pediu: a janela sai como está escrita no JSON, `12 h noturno (19 - 05 h)`.
 - Um item por linha.
 - Dx: todos os valores, do maior para o menor.
 - Oxigênio: ar ambiente, cateter e máscara entre parênteses no SpO2. VM, VNI, BiPAP, CPAP e alto fluxo na linha
   `Sup O2:`, depois do Dx, só com o suporte atual e os parâmetros.
-- Débito urinário: na linha da Diurese, quando há peso. O colchete do KDIGO sai quando o débito cruza o limiar.
+- Débito urinário: na linha da Diurese, quando há peso. Com diurese 0 ou célula ilegível, a linha traz só a diurese, e o
+  motor avisa.
+- Colchete do KDIGO: aparece quando o débito cruza o limiar. Em terapia renal substitutiva (UF, CVVHDF, diálise), o
+  débito sai sem ele.
 - Outras perdas (resíduo gástrico, dreno, UF): entre a Diurese e o BH.
 - Outra medida da folha (PVC): linha livre de `outros_balanco`, depois das perdas e antes do BH. Sai como está no JSON e
   fica fora da soma.
@@ -181,7 +187,8 @@ CLCR (Cockcroft-Gault): <valor> ml/min
 - As linhas vêm prontas do leitor de exames (`skills/exames-navegador`, `skills/exames-lab`) e entram como estão.
 - Item sem valor sai da linha; os outros mantêm a ordem.
 - Eletrólitos: só o valor atual, na linha de baixo de UR e CR.
-- Zero à direita sai (42,0 => 42), menos em CR, K e MG, que ficam com uma casa (1,0).
+- Zero à direita: nas linhas de HB, LEUCO, UR e CR e eletrólitos, é cortado (42,0 => 42); CR, K e MG guardam uma casa
+  (1,0). Gaso e Outros ficam com as casas que o leitor entrega (pH 7,310).
 - Gasometria: só os sete itens, nesta ordem, com o tipo, a data e a hora da coleta no rótulo. O resto que o gasômetro
   imprime (Na, K, Hb, Hct, glicose) fica fora da evolução e da ficha-cola, sem comparação com o sérico e sem aviso. Hora
   que o laudo não traz: `(<dd/mm> ?)`.

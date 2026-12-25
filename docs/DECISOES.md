@@ -61,7 +61,8 @@ A especificação dele deixava estes pontos sem regra. A forma completa está no
   diferentes, cada um leva o seu. Prévios unidos por ` // `; curso de um dia, `Apenas`. Hemocomponentes por último.
 - **Dispositivos**: sem sítio, só a data; o retirado fica com o período; a troca vai no fim da linha.
 - **Subitem `=>`**: três espaços no texto, recuo de parágrafo no Word.
-- **Peso**: depois dos antecedentes e antes das medicações. Peso predito e VC, só na ficha-cola.
+- **Peso**: no lugar em que a evolução anterior o traz (`ordem_antecedentes`); sem anterior, depois dos antecedentes e
+  antes das medicações. Peso predito e VC, só na ficha-cola.
 - **Gasometria**: o tipo é o do título do laudo; sem título, vale o pO2; sem pO2, a linha sai sem o tipo. Os dois
   últimos casos dão aviso.
 - **Eventos**: sem fonte, só o título; com fonte e sem evento, uma frase curta.
