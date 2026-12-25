@@ -33,7 +33,8 @@ _O2 = re.compile(rf"{AR_AMBIENTE}|\bcateter\b(?!\s+(?:venoso|arterial|central|ve
 _FORA_DE_USO = re.compile(
     rf"\b(?:saiu|retirad[oa]|desmamad[oa]|desconectad[oa])\s+d[aeo]\s+{_SEM_TUBO}"
     rf"|\bap[óo]s\s+\d+\s*(?:dias?|d|horas?|h)\s+d[aeo]\s+(?:{_INVASIVO}|{_SEM_TUBO})"
-    rf"|\bsem\s+(?:(?:indica[çc][ãa]o|crit[ée]rios?|necessidade)\s+(?:de|para)\s+)?(?:nova\s+)?(?:{_INVASIVO}|{_SEM_TUBO})"
+    rf"|\bsem\s+(?:(?:indica[çc][ãa]o|crit[ée]rios?|necessidade)\s+(?:de|para)\s+)?(?:nova\s+)?"
+    rf"(?:{_INVASIVO}|{_SEM_TUBO})"
     rf"|(?:{_INVASIVO}|\b{_SEM_TUBO})\s+(?:pr[ée]vi[oa]\b|\(?at[ée]\s+(?:ontem|{_DATA})"
     rf"|\(?(?:de\s+)?{_DATA}\s*(?:a|at[ée]|-)\s*{_DATA})", re.I)
 # o que vem antes do tubo que não foi posto: "não necessitou de IOT", "risco de reintubação", "se piora, IOT"

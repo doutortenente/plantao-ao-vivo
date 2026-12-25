@@ -97,7 +97,7 @@ class Vazao(unittest.TestCase):
 
 
 class LinhaPorPeso(unittest.TestCase):
-    """Paciente fictício de 66 kg. Doses conferidas à mão."""
+    """66 kg. Doses conferidas à mão."""
 
     def test_noradrenalina_3_para_2_ml_h(self):
         r = bic.linha({"droga": "noradrenalina", "ampolas": 4, "diluente_ml": 234,

@@ -2,7 +2,7 @@
 """Peso no plantão de ponta a ponta: motor (evolução), ficha-cola, validar e checagens.
 Rodar: python3 -m unittest discover -s tests
 
-Caso-base fictício: leito 98, noturno. Valores esperados feitos à mão: noradrenalina 4 amp + 234 ml = 64 mcg/ml;
+Caso-base: leito 98, noturno. Valores esperados feitos à mão: noradrenalina 4 amp + 234 ml = 64 mcg/ml;
 3 e 2 ml/h em 66 kg = 0,048 e 0,032 mcg/kg/min;
 dobutamina 4 amp + 170 ml = 4.000 mcg/ml, 5 ml/h = 5,05 mcg/kg/min; diurese 300 ml em 12 h = 0,38 ml/kg/h (KDIGO 2);
 Cockcroft-Gault (140 - 90) x 66 / (72 x 1,5) x 0,85 = 26 ml/min; peso predito 45,5 + 0,91 x 0,6 = 46 kg,
