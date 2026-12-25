@@ -61,9 +61,10 @@ ANOTACAO = re.compile(r"`[A-Za-z_][\w.]*\([^()`\n]*\) -> [A-Za-z_][\w.\[\], |]*`
 
 def verificar_formato_antigo(texto, caminho):
     """Formas que saíram da evolução."""
-    terapias = r"(?i:^[ \t>]*(?:[-*]|\d+\.)\s+[*`]*Terapias vigentes|" \
+    # sem aspas: no começo da linha ou da célula (depois de marcador, número, caixa ou ênfase), no título, ou com
+    # dois-pontos ou "por sistema" depois
+    terapias = r"(?i:(?:^|\|)(?:[ \t>#*+_`-]|[0-9a-z]{1,2}[.)]|\[[ x]\])*Terapias vigentes|" \
                r"^[ \t>]*#[^\n]*(?<![\"“])\bTerapias vigentes|" \
-               r"^[ \t>]*[*`]*Terapias vigentes[*`]*[ \t]*$|" \
                r"Terapias vigentes[*`]*(?::|[\s(—–-]+por sistema))"
     faltas = achados([
         (terapias, 'a evolução não tem a seção Terapias vigentes: tire; para dizer que fica de fora, o nome vai entre '
@@ -156,6 +157,12 @@ Caixa `LEITO XX` da ficha. Flag em negrito: `[<N>x < <limite>]`. <!-- nota -->
 PAM < 650 e VCI > 20 mm não são limiar.
 
 ## O que fica fora: "Terapias vigentes"
+
+| Fora | Onde fica |
+|---|---|
+| "Terapias vigentes" | ficha-cola |
+
+- [ ] "Terapias vigentes" fora do texto
 """
 DOC = Path("docs/ficticio.md")
 
@@ -197,6 +204,11 @@ class Verificadores(unittest.TestCase):
                             ("LEITO 02: Terapias vigentes por sistema", "Terapias vigentes"),
                             ("TERAPIAS VIGENTES:", "Terapias vigentes"), ("Terapias vigentes", "aspas"),
                             ("## MÓDULO B — TERAPIAS VIGENTES POR SISTEMA", "Terapias vigentes"),
+                            ("**Terapias vigentes** (só o delta)", "aspas"), ("| Terapias vigentes | x |", "aspas"),
+                            ("| 4 | **Terapias vigentes** | x |", "aspas"), ("3) Terapias vigentes", "aspas"),
+                            ("**3. Terapias vigentes** do dia", "aspas"), ("- [ ] Terapias vigentes", "aspas"),
+                            ("> - [x] Terapias vigentes", "aspas"), ("a) Terapias vigentes", "aspas"),
+                            ("+ Terapias vigentes", "aspas"), ("Terapias vigentes, uma por linha", "aspas"),
                             ("CR 1,3 (10/12) -> 1,7 (11/12)", "=>"), ("`CR(10/12) -> 1,7`", "=>"),
                             ("`Uso (dose) -> nome`", "=>"), ("UR: 44 -> 50 mg/dl", "=>"),
                             ("séries separadas por ` -> `", "=>"),

@@ -21,6 +21,7 @@ MAX_NOME, MAX_DESCRICAO, MAX_CORPO = 64, 1024, 150
 EXTENSOES = r"\.(?:md|py|js|ts|tsx|html|sh|ya?ml|json|txt|docx|pdf)$"
 CODIGO_OU_DOC = r"[^.].*\.(?:md|py|js|ts|html|sh|ya?ml)$"  # nome solto: json, txt, docx e pdf são dado do plantão
 DA_SKILL = ("references", "scripts", "assets")
+AMOSTRAS = "references/amostras/"  # folhas convertidas de PDF
 DA_RODADA = ("saida", "entrada")  # pastas que o gerador cria
 GERADOS = ("mensagem.md",)  # nome solto que a rodada cria (gerador/entrega.py); manifest.json já sai pela extensão
 
@@ -157,14 +158,13 @@ def verificar_caminhos(texto, caminho, raiz):
 
 
 def verificar_referencias_citadas(texto, caminho, raiz):
-    """Cada arquivo de references/ é citado no SKILL.md, pelo caminho dele ou pelo da subpasta."""
+    """Cada arquivo de references/ é citado no SKILL.md pelo caminho dele; as amostras, também pelo da pasta."""
     pasta = caminho.parent
     faltas = []
     for arq in sorted(p for p in (pasta / "references").rglob("*") if p.is_file()):
-        rel = arq.relative_to(pasta)
-        subpastas = [f"{p.as_posix()}/" for p in rel.parents if len(p.parts) > 1]
-        if not any(c in texto for c in (rel.as_posix(), *subpastas)):
-            faltas.append(f"{caminho}: cite {rel.as_posix()}: diga o que traz e quando abrir (ou apague o arquivo)")
+        rel = arq.relative_to(pasta).as_posix()
+        if rel not in texto and not (rel.startswith(AMOSTRAS) and AMOSTRAS in texto):
+            faltas.append(f"{caminho}: cite {rel}: diga o que traz e quando abrir (ou apague o arquivo)")
     return faltas
 
 
@@ -294,6 +294,15 @@ class Verificadores(unittest.TestCase):
     def test_referencia_que_o_skill_nao_cita(self):
         self.acusa(verificar_referencias_citadas(CERTA.replace("references/mapa.md", "o mapa"), self.skill, self.raiz),
                    "SKILL.md", "references/mapa.md")
+
+    def test_citar_a_pasta_so_vale_para_as_amostras(self):
+        nota = self.skill.parent / "references" / "modelos" / "nota.md"
+        nota.parent.mkdir()
+        nota.write_text("", encoding="utf-8")
+        so_a_pasta = CERTA + "7. Modelos em `references/modelos/`.\n"
+        self.acusa(verificar_referencias_citadas(so_a_pasta, self.skill, self.raiz), "references/modelos/nota.md")
+        o_arquivo = so_a_pasta + "8. `references/modelos/nota.md`: a nota pronta; abrir ao redigir.\n"
+        self.assertEqual(verificar_referencias_citadas(o_arquivo, self.skill, self.raiz), [])
 
     def test_link_do_claude(self):
         pasta = self.raiz / ".claude" / "skills"
