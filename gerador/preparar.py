@@ -10,7 +10,8 @@ Para cada arquivo de <entrada>:
     ler o manuscrito); as páginas vão em pares (2 por leito: sinais vitais + balanço). Número ímpar = aviso;
   - prescrição: PNG de cada página a 200 dpi;
   - labs: texto com `pdftotext -layout` (entrada do labs.py) e os leitos citados no laudo;
-  - evolução anterior (.docx/.txt): leitos, exame físico, plano e labs (evolucao_anterior.py).
+  - evolução ou admissão anterior (.docx/.txt): por leito, os blocos fixos, o exame físico, o plano, a impressão e os
+    labs (evolucao_anterior.py).
 Escreve <saida>/manifest.json com o inventário leito × documentos e os avisos (leito sem lab, sem controles…).
 
 Uso: python3 gerador/preparar.py entrada/ --saida saida/preparo
