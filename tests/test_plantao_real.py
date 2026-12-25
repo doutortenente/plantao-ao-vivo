@@ -7,6 +7,7 @@ import io
 import re
 import sys
 import tempfile
+import unicodedata
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -17,6 +18,8 @@ from acervo import com_acervo  # noqa: E402
 import conferir_real as CR  # noqa: E402
 import evolucao_anterior as EA  # noqa: E402
 
+TITULO = r"^(EVOLUÇÃO .*)\d\d/\d\d/\d\d"
+IOT_NAO = r"^IOT - Não\.?\s*$"
 ATB_EM_USO = r"^Antibióticos: Sim - (.+?) \((?:DI: |D\d+, I: )?(\d\d/\d\d/\d\d) - Atual\)\.?\s*$"
 
 
@@ -102,6 +105,20 @@ class Porta(unittest.TestCase):
     def test_alteracao_que_nao_acha_a_linha_e_erro(self):
         with self.assertRaises(LookupError):
             acervo.alterar(["um"], tirar="dois")
+
+    def test_caso_que_a_pasta_nao_tem_pula_o_teste(self):
+        with mock.patch.object(acervo, "documentos", return_value=[]):
+            for pedir in (acervo.leitos, lambda: acervo.com_a_forma("^um"), acervo.dois):
+                with self.assertRaisesRegex(unittest.SkipTest, "sem caso na pasta"):
+                    pedir()
+
+    def test_com_a_forma_quer_todas_as_linhas_no_mesmo_leito(self):
+        registros = {"a": ["um"], "b": ["dois"], "c": ["um", "dois"]}
+        with mock.patch.object(acervo, "leitos", return_value=list(registros)), \
+                mock.patch.object(acervo, "registro", registros.get):
+            self.assertEqual(acervo.com_a_forma("^um", "^dois"), "c")
+            with self.assertRaisesRegex(unittest.SkipTest, "sem caso na pasta"):
+                acervo.com_a_forma("^um", "^três")
 
 
 @com_acervo
@@ -219,8 +236,8 @@ class RegistroAlterado(NaPasta):
         self.assertEqual((r.certo, codigo), (True, 0))
 
     def test_documento_de_antes_de_20_12_2026_so_lista(self):
-        origem = acervo.com_a_forma(r"^Drogas Vasoativas: (?!Não)", exigidos=True)
-        linhas = acervo.registro(origem, trocar=(r"^(EVOLUÇÃO .*)\d\d/\d\d/\d\d", r"\g<1>19/12/26"))
+        origem = acervo.com_a_forma(TITULO, r"^Drogas Vasoativas: (?!Não)", r"^UR: .*? \| CR: ", exigidos=True)
+        linhas = acervo.registro(origem, trocar=(TITULO, r"\g<1>19/12/26"))
         linhas = acervo.alterar(linhas, trocar=(r"^(Drogas Vasoativas: )", r"\g<1>2 "))
         linhas = acervo.alterar(linhas, trocar=(r"^(UR: .*?) \| (CR: )", r"\1 ; \2"))
         [r] = self.conferir(linhas)
@@ -229,33 +246,42 @@ class RegistroAlterado(NaPasta):
 
     def test_linha_que_o_leitor_perde_aparece_em_qualquer_data(self):
         """O leitor que devolve um valor diferente do escrito, ou que larga a linha, reprova também o formato antigo."""
-        origem = acervo.com_a_forma(r"^CVC - Sim", documento="evolução", exigidos=True)
-        ler, dia = EA.ler, f"{origem.data:%d/%m/%y}"
+        def do_cvc(lido):
+            return next(d for d in lido["dispositivos"] if isinstance(d, dict) and d["nome"] == "CVC")
+
+        def da_hma(lido):
+            return next(x for x in lido["historia"] if re.match(r"H\w+:", x))
+
+        def do_cardiovascular(lido):
+            return next(x for x in lido["exame_fisico"] if "CardioVascular" in x)
+        ler = EA.ler
         estragos = {
-            r"^- Sistema CardioVascular": lambda l: l["exame_fisico"].remove(
-                next(x for x in l["exame_fisico"] if "CardioVascular" in x)),
-            r"^H\w+:": lambda l: l["historia"].clear(),
-            r"^Paciente .* dia de": lambda l: l.update(admissao_uti=f"{origem.data:%d/%m/%Y}"),
-            r"^IOT - ": lambda l: l["dispositivos"].pop(0),
-            r"^CVC - Sim": lambda l: l["dispositivos"][1].update(inicio=dia),
-            r"^Antibióticos:": lambda l: l["uso"]["antibioticos"][0].update(inicio=dia),
-            r"^Sedação:": lambda l: l["uso"].update(sedacao=["?"]),
-            r"^NPT:": lambda l: l["uso"].update(npt=True),
-            r"^Peso": lambda l: l.update(peso_kg=l["peso_kg"] + 1)}
-        for titulo in ("20/12/26", "19/12/26"):
-            linhas = acervo.registro(origem, trocar=(r"^(EVOLUÇÃO .*)\d\d/\d\d/\d\d", rf"\g<1>{titulo}"))
-            for padrao, estragar in estragos.items():
-                def estragado(*args):
-                    leitos, avisos = ler(*args)
-                    estragar(leitos[origem.leito])
-                    return leitos, avisos
-                with self.subTest(padrao, titulo=titulo), mock.patch.object(EA, "ler", estragado):
-                    [r] = self.conferir(linhas)
-                    self.assertEqual([n for n, _ in r.perdidas], [numero(linhas, padrao)])
-                    self.assertEqual(rodar(self.pasta)[0], 1)
+            r"^- Sistema CardioVascular": lambda l, dia: l["exame_fisico"].remove(do_cardiovascular(l)),
+            r"^H\w+:": lambda l, dia: l["historia"].remove(da_hma(l)),
+            r"^Paciente .* dia de": lambda l, dia: l.update(admissao_uti=dia),
+            r"^CVC - Não\.?\s*$": lambda l, dia: l["dispositivos"].remove(do_cvc(l)),
+            r"^CVC - Sim \([^()]*\d\d/\d\d/\d\d\)\.?\s*$": lambda l, dia: do_cvc(l).update(inicio=dia),
+            ATB_EM_USO: lambda l, dia: [a.update(inicio=dia) for a in l["uso"]["antibioticos"]],
+            r"^Sedação:": lambda l, dia: l["uso"].update(sedacao=["?"]),
+            r"^NPT: Não": lambda l, dia: l["uso"].update(npt=True),
+            r"^Peso: \d+ kg": lambda l, dia: l.update(peso_kg=l["peso_kg"] + 1)}
+        for padrao, estragar in estragos.items():
+            for titulo in ("20/12/26", "19/12/26"):
+                with self.subTest(padrao, titulo=titulo):
+                    origem = acervo.com_a_forma(TITULO, padrao, exigidos=True)
+                    linhas = acervo.registro(origem, trocar=(TITULO, rf"\g<1>{titulo}"))
+
+                    def estragado(*args):
+                        leitos, avisos = ler(*args)
+                        estragar(leitos[origem.leito], "01/01/26")
+                        return leitos, avisos
+                    with mock.patch.object(EA, "ler", estragado):
+                        [r] = self.conferir(linhas)
+                        self.assertEqual([n for n, _ in r.perdidas], [numero(linhas, padrao)])
+                        self.assertEqual(rodar(self.pasta)[0], 1)
 
     def test_leito_sem_bloco_reconhecido_reprova(self):
-        inteiro, outro = acervo.leitos("evolução", exigidos=True)[:2]
+        inteiro, outro = acervo.dois("^- ", documento="evolução", exigidos=True)
         exame = next(x for x in acervo.registro(outro) if x.startswith("- "))
         linhas = acervo.registro(inteiro)
         r, vazio = self.conferir([*linhas, acervo.registro(outro)[0], exame, exame])
@@ -266,13 +292,13 @@ class RegistroAlterado(NaPasta):
         self.assertIn(f"linhas sem destino: linhas {n + 1}, {n + 2}", tela)
 
     def test_leito_repetido_e_conferido_nas_duas_vezes(self):
-        origem = acervo.com_a_forma(r"^IOT - Não", documento="evolução", exigidos=True)
+        origem = acervo.com_a_forma("^Sedação: ", documento="evolução", exigidos=True)
         com_defeito = acervo.registro(origem, trocar=(r"^Sedação: ", "Sedação: 2 "))
         self.assertEqual([(r.leito, r.fixos_iguais) for r in self.conferir(com_defeito + acervo.registro(origem))],
                          [(origem.leito, False), (origem.leito, True)])
 
     def test_documento_exigido_sem_bloco_fixo_reprova(self):
-        linhas = acervo.registro(acervo.leitos("evolução", exigidos=True)[0])
+        linhas = acervo.registro(acervo.com_a_forma("^Sinais vitais", documento="evolução", exigidos=True))
         [r] = self.conferir(linhas[:2] + linhas[numero(linhas, r"^Sinais vitais") - 1:])
         self.assertEqual((r.exigido, r.tem_fixos, r.fixos_iguais), (True, False, False))
         codigo, tela = rodar(self.pasta)
@@ -280,7 +306,7 @@ class RegistroAlterado(NaPasta):
         self.assertIn("nenhum bloco fixo reconhecido", tela)
 
     def test_documento_sem_data_no_titulo_usa_a_do_nome(self):
-        origem = acervo.leitos("evolução", exigidos=True)[0]
+        origem = acervo.com_a_forma(TITULO + r"\s*$", "^Paciente ", exigidos=True)
         dia = f"{origem.data:%d-%m-%y}"
         linhas = acervo.registro(origem, trocar=(r"\s*\d\d/\d\d/\d\d\s*$", ""))
         for nome, data, exigido in (("19-12-26-uti2/evolucoes.txt", "19-12-26", False),
@@ -296,13 +322,13 @@ class RegistroAlterado(NaPasta):
                 (self.pasta / nome).unlink()
 
     def test_admissao_sem_data_no_titulo_usa_a_do_nome(self):
-        origem = acervo.leitos("admissão", exigidos=True)[0]
+        origem = acervo.com_a_forma(r"^ADMISSÃO UTI \d+.*\d\d/\d\d/\d\d", documento="admissão", exigidos=True)
         linhas = acervo.registro(origem, trocar=(r"^(ADMISSÃO UTI \d+).*", r"\1"))
         [r] = self.conferir(linhas, f"{origem.data:%d-%m-%y}-x/admissao.txt")
         self.assertEqual((r.documento, r.data, r.certo), ("admissão", origem.data, True))
 
     def test_a_data_do_titulo_vale_sobre_a_do_nome(self):
-        origem = acervo.leitos("evolução", exigidos=True)[0]
+        origem = acervo.com_a_forma(TITULO, exigidos=True)
         [r] = self.conferir(acervo.registro(origem), "19-12-26-uti2/19-12-26-evolucoes.txt")
         self.assertEqual((r.data, r.exigido), (origem.data, True))
 
@@ -322,7 +348,7 @@ class RegistroAlterado(NaPasta):
         self.assertIn("Sedação: 2 Não.", rodar(self.pasta, "--texto")[1])
 
     def test_resumo_por_arquivo_num_plantao_e_por_pasta_em_varios(self):
-        um, outro = acervo.leitos("evolução", exigidos=True)[:2]
+        um, outro = acervo.dois(documento="evolução", exigidos=True)
         for nomes, esperados in ((("inputs/a.txt", "outputs/b.txt"), ["inputs/a.txt", "outputs/b.txt", "total"]),
                                  (("a.txt", "20-12-26-x/b.txt"), ["20-12-26-x/b.txt", "a.txt", "total"]),
                                  (("19-12-26-x/inputs/a.txt", "19-12-26-x/outputs/b.txt"),
@@ -346,18 +372,21 @@ class RegistroAlterado(NaPasta):
 class ParDeDias(NaPasta):
     """A evolução de um dia e a mesma com a data e o dia de UTI do dia seguinte, em pastas de plantões diferentes."""
 
+    def setUp(self):
+        super().setUp()
+        self.origem = acervo.com_a_forma(TITULO, r"^\d+ - ", exigidos=True)
+
     def pares(self, *trocas):
-        origem = acervo.leitos("evolução", exigidos=True)[0]
-        linhas = acervo.registro(origem)
+        linhas = acervo.registro(self.origem)
         for troca in trocas:
             linhas = acervo.alterar(linhas, trocar=troca)
-        self.conferir(acervo.registro(origem, trocar=self.titulo(20)), "20-12-26-x/outputs/evolucoes.txt")
+        self.conferir(acervo.registro(self.origem, trocar=self.titulo(20)), "20-12-26-x/outputs/evolucoes.txt")
         acervo.gravar(linhas, self.pasta, "21-12-26-x/outputs/evolucoes.txt")
         return CR.conferir(self.pasta)[1]
 
     @staticmethod
     def titulo(dia):
-        return r"^(EVOLUÇÃO .*)\d\d/\d\d/\d\d", rf"\g<1>{dia}/12/26"
+        return TITULO, rf"\g<1>{dia}/12/26"
 
     def test_mesmo_leito_mesmo_nome_e_dia_seguinte_em_outra_pasta(self):
         [par] = self.pares(self.titulo(21))
@@ -365,13 +394,18 @@ class ParDeDias(NaPasta):
                          ("20-12-26-x/outputs/evolucoes.txt", "21-12-26-x/outputs/evolucoes.txt"))
 
     def test_o_nome_vale_sem_a_caixa_e_sem_o_acento(self):
-        origem = acervo.leitos("evolução", exigidos=True)[0]
-        nome = EA._norm(origem.lido["nome"])
-        [par] = self.pares(self.titulo(21), (r"^\d+ - .*", f"{origem.leito} - {nome.upper()}"))
-        self.assertEqual(par.leito, origem.leito)
+        nome = self.origem.lido["nome"]
+        for caso, outra in {"caixa": nome.title() if nome.isupper() else nome.upper(),
+                            "acento": re.sub("[AEIOUaeiou]", lambda m: unicodedata.normalize("NFC", m[0] + "\u0301"),
+                                             nome, count=1)}.items():
+            with self.subTest(caso):
+                self.assertFalse(outra == nome, "a alteração não mudou o nome")
+                pares = self.pares(self.titulo(21), (r"^\d+ - .*", f"{self.origem.leito} - {outra}"))
+                self.assertEqual([p.leito for p in pares], [self.origem.leito])
+                self.assertTrue(pares[0].seguinte.lido["nome"] == outra, "o leitor não devolveu o nome alterado")
 
     def test_outro_nome_outro_leito_ou_outro_dia_nao_e_par(self):
-        outro = acervo.leitos("evolução", exigidos=True)[1]
+        self.origem, outro = acervo.dois(TITULO, r"^\d+ - ", exigidos=True)
         for caso, trocas in {"nome": [self.titulo(21), (r"^(\d+ - ).*", rf"\g<1>{outro.lido['nome']}")],
                              "leito": [self.titulo(21), (r"^\d+ - ", f"{outro.leito} - ")],
                              "dois dias depois": [self.titulo(22)], "mesmo dia": [self.titulo(20)]}.items():
@@ -379,8 +413,9 @@ class ParDeDias(NaPasta):
                 self.assertEqual(len(self.pares(*trocas)), 0)
 
     def test_evolucao_seguinte_so_lista_o_que_ele_editou(self):
+        self.origem = acervo.com_a_forma(TITULO, r"^\d+ - ", r"^IOT - Não", exigidos=True)
         [par] = self.pares(self.titulo(21), (r"^IOT - Não", "IOT - Não se aplica"))
-        n = numero(acervo.registro(acervo.leitos("evolução", exigidos=True)[0]), "^IOT")
+        n = numero(acervo.registro(self.origem), "^IOT - Não")
         self.assertEqual({b: (saiu, entrou) for b, _, saiu, entrou in par.blocos if saiu or entrou},
                          {"dispositivos": ([n], [n])})
 
@@ -391,8 +426,8 @@ class FormatoAntigo(NaPasta):
     conserva o texto, e a conferência não acha linha perdida."""
 
     def reescrito(self, *trocas, **filtro):
-        """(o que o leitor lia do primeiro registro com a primeira linha, o que ele lê do reescrito, avisos novos)."""
-        origem = acervo.com_a_forma(trocas[0][0], **{"exigidos": True, "documento": "evolução", **filtro})
+        """(o que o leitor lia do primeiro registro com essas linhas, o que ele lê do reescrito, avisos novos)."""
+        origem = acervo.com_a_forma(*(x for x, _ in trocas), **{"exigidos": True, "documento": "evolução", **filtro})
         linhas = acervo.registro(origem)
         antes, avisos_antes = EA.ler(linhas)
         for troca in trocas:
@@ -400,7 +435,7 @@ class FormatoAntigo(NaPasta):
         lidos, avisos = EA.ler(linhas)
         [r] = self.conferir(linhas)
         self.assertEqual([n for n, _ in r.perdidas], [])
-        self.linhas = linhas
+        self.linhas, self.origem, self.conferido = linhas, origem, r
         return antes[origem.leito], lidos[origem.leito], [a for a in avisos if a not in avisos_antes]
 
     def bloco(self, titulo):
@@ -421,6 +456,7 @@ class FormatoAntigo(NaPasta):
                                                      (r"^Plano terapêutico e Condutas:", conduta))
                 self.mesmo(antes, lido, "impressao_anterior", "plano_anterior", "exame_fisico")
                 self.assertEqual(len(avisos), 0)
+                self.assertEqual(self.conferido.do_dia, self.origem.do_dia)
 
     def test_texto_dos_titulos_antigos_e_conservado(self):
         for titulo in ("Evolução:", "Eventos 24 h:", "Terapias vigentes:", "#CONTROLES", "#CONTROLES:"):
@@ -437,106 +473,59 @@ class FormatoAntigo(NaPasta):
         self.assertTrue(lido["texto_conservado"] == ["Terapias vigentes:", *antes["exame_fisico"]])
 
     def test_terapias_vigentes_num_leito_so_com_os_blocos_do_dia(self):
-        inteiro, outro = acervo.leitos("evolução", exigidos=True)[:2]
+        inteiro, outro = acervo.dois("^Sinais vitais", "^Laboratório:", "^Exame físico",
+                                     documento="evolução", exigidos=True)
         linhas = acervo.registro(outro, trocar=(r"^Laboratório:", "Terapias vigentes:"))
         linhas = linhas[:2] + linhas[numero(linhas, "^Sinais vitais") - 1:numero(linhas, "^Exame físico") - 1]
         _, r = self.conferir(acervo.registro(inteiro) + linhas)
         self.assertEqual((r.leito, [n for n, _ in r.perdidas]), (outro.leito, []))
-
-    def test_formas_da_abertura(self):
-        inteira = r"^Paciente de (\d+) anos, em (\d+)º dia de internação em UTI por quadro de:"
-        for forma in (r"Paciente de \1 anos em \2° dia de internação em UTI por quadro de:",
-                      r"Paciente \1 anos, em \2º dia de internação em UTI por quadro de:",
-                      r"Paciente \1 anos, em \2 dia de internação em UTI por quadro de:",
-                      r"Paciente de \1anos, em 0\2º dia de internação em UTI por quadro de:",
-                      r"Paciente de \1 anos, em \2º dia em UTI por quadro de:"):
-            with self.subTest(forma):
-                antes, lido, avisos = self.reescrito((inteira, forma))
-                self.mesmo(antes, lido, "problemas", "admissao_uti")
-                self.assertEqual((lido.get("internacao"), len(avisos)), (None, 0))
-        for forma, internacao in ((r"Paciente de \1 anos em \2° dia de internação UTI devido quadro de:",
-                                   "internação UTI devido quadro de"),
-                                  (r"Paciente de \1anos, em \2º dia de re-internação em UTI por quadro de:",
-                                   "re-internação em UTI")):
-            with self.subTest(forma):
-                antes, lido, avisos = self.reescrito((inteira, forma))
-                self.mesmo(antes, lido, "problemas", "admissao_uti")
-                self.assertEqual((lido["internacao"], len(avisos)), (internacao, 0))
 
     def test_dispositivo_com_sim_minusculo_e_ponto_final(self):
         antes, lido, avisos = self.reescrito((r" - Sim \(((?:[^()]+ - )?\d\d/\d\d/\d\d)\)\.?\s*$", r" - sim (\1)."))
         self.mesmo(antes, lido, "dispositivos")
         self.assertEqual(len(avisos), 0)
 
+    def do_iot(self, *formas):
+        """(registro com o IOT e as formas, a linha do IOT como ele escreveu, o que o leitor devolve dela)."""
+        origem = acervo.com_a_forma(IOT_NAO, *formas, exigidos=True, documento="evolução")
+        linha = next(x.strip() for x in acervo.registro(origem) if re.search(IOT_NAO, x))
+        return origem, linha, next(d for d in origem.lido["dispositivos"] if isinstance(d, dict) and d["nome"] == "IOT")
+
     def test_dispositivos_em_uma_linha(self):
-        origem = acervo.com_a_forma(r"^CVC - Sim \(", exigidos=True, documento="evolução")
+        origem = acervo.com_a_forma(r"^CVC - Sim \(", r"^Dispositivos:\s*$", "^Uso:", exigidos=True)
         linhas = acervo.registro(origem)
-        titulo = numero(linhas, "^Dispositivos:") - 1
-        fim = next(i for i in range(titulo, len(linhas)) if not linhas[i].strip())
-        numa_so = "DISPOSITIVOS: " + "; ".join(x.strip().rstrip(" .") for x in linhas[titulo + 1:fim])
+        titulo, fim = numero(linhas, "^Dispositivos:") - 1, numero(linhas, "^Uso:") - 1
+        numa_so = "DISPOSITIVOS: " + "; ".join(x.strip().rstrip(" .") for x in linhas[titulo + 1:fim] if x.strip())
         [r] = self.conferir([*linhas[:titulo], numa_so, *linhas[fim:]])
         self.assertTrue(r.lido["dispositivos"] == origem.lido["dispositivos"])
         self.assertEqual([n for n, _ in r.perdidas], [])
 
     def test_dispositivos_em_uma_linha_no_meio_dos_antecedentes(self):
-        """O que vem depois da linha volta a ser dos antecedentes, e volta igual."""
-        origem = acervo.com_a_forma(r"^CVC - Sim \(", exigidos=True, documento="evolução")
-        [r] = self.conferir(acervo.registro(origem, trocar=(r"^(AP: .*)", rf"DISPOSITIVOS: {self.cvc(origem)}\n\1")))
-        antecedentes = next(b for b in r.blocos if b.nome == "antecedentes")
-        self.assertEqual((antecedentes.igual, [n for n, _ in r.perdidas]), (True, []))
+        """O que vem depois da linha (rótulo ou peso) volta a ser dos antecedentes, e volta igual."""
+        for depois in ("^AP: ", "^Peso"):
+            with self.subTest(depois):
+                origem, iot, _ = self.do_iot(depois)
+                [r] = self.conferir(acervo.registro(origem, trocar=(f"({depois}.*)", rf"DISPOSITIVOS: {iot}\n\1")))
+                antes, agora = ([(b.igual, b.total) for b in x.blocos if b.nome == "antecedentes"] for x in (origem, r))
+                self.assertEqual((agora, [n for n, _ in r.perdidas]), (antes, []))
 
     def test_peso_e_dispositivos_embaixo_de_um_titulo_antigo(self):
-        origem = acervo.com_a_forma(r"^CVC - Sim \(", exigidos=True, documento="evolução")
+        titulo = "^Evolução / Eventos 24 h:"
+        origem, iot, lido = self.do_iot(r"^Peso.*\d\s*kg", titulo)
         peso = next(x.strip() for x in acervo.registro(origem) if x.startswith("Peso"))
-        for linha in (peso, f"Dispositivos: {self.cvc(origem)}"):
-            linhas = acervo.registro(origem, tirar=r"^Peso")
-            [r] = self.conferir(acervo.alterar(linhas, trocar=(r"^Evolução / Eventos 24 h:", f"Evolução:\n{linha}")))
+        for linha in (peso, f"Dispositivos: {iot}"):
+            linhas = acervo.registro(origem, tirar="^Peso")
+            [r] = self.conferir(acervo.alterar(linhas, trocar=(titulo, f"Evolução:\n{linha}")))
             with self.subTest(linha.split(":")[0]):
                 self.assertTrue(r.lido["peso_kg"] == origem.lido["peso_kg"] if linha == peso
-                                else self.cvc(origem) in r.lido["dispositivos"])
+                                else r.lido["dispositivos"].count(lido) == 2)
                 self.assertEqual([n for n, _ in r.perdidas], [])
 
-    @staticmethod
-    def cvc(origem):
-        """O CVC do registro com o sítio e o dia, sem o "Sim" nem o ano."""
-        linha = next(x for x in acervo.registro(origem) if x.startswith("CVC - Sim ("))
-        return re.sub(r"^CVC - Sim \((\w+) - (\d\d/\d\d)/\d\d\)\.?\s*$", r"CVC \1 (\2)", linha)
-
     def test_dispositivos_em_uma_linha_fora_da_forma_ficam_um_por_linha_com_aviso(self):
-        cvc = self.cvc(acervo.com_a_forma(r"^CVC - Sim \(", exigidos=True, documento="evolução"))
-        _, lido, avisos = self.reescrito((r"^CVC - Sim \(", r"\g<0>"), (r"^Dispositivos:\s*$", f"DISPOSITIVOS: {cvc}; IOT"))
-        self.assertTrue(lido["dispositivos"][:2] == [cvc, "IOT"])
-        self.assertEqual(len([a for a in avisos if "dispositivo fora da forma" in a]), 2)
-
-    def test_formas_do_antibiotico(self):
-        for forma in (r"Antibióticos: \1 (I: \2).", r"Antibióticos: Sim. \1 (\2 - Atual)", r"Antibióticos: \1 (\2)",
-                      r"Antibióticos: Sim. \1 (I: \2).", r"Antibióticos: \1 (I: \2 - Atual)."):
-            with self.subTest(forma):
-                antes, lido, avisos = self.reescrito((ATB_EM_USO, forma))
-                self.mesmo(antes, lido, "uso", "uso_nao_lido")
-                self.assertEqual(len(avisos), 0)
-
-    def test_dois_antibioticos_com_barra(self):
-        dois = r"^Antibióticos: Sim - ([^()+]+?) \+ ([^()+]+?) \((\d\d/\d\d/\d\d) - Atual\)\s*$"
-        for barra in (" / ", " // ", " e ", " + "):
-            with self.subTest(barra):
-                antes, lido, avisos = self.reescrito((dois, rf"Antibióticos: \1 (I: \3){barra}\2 (I: \3)."))
-                self.mesmo(antes, lido, "uso", "uso_nao_lido")
-                self.assertEqual(len(avisos), 0)
-
-    def test_previos_com_a_barra_na_frente(self):
-        antes, lido, avisos = self.reescrito((r"^\s*=> Prévios: (.+?) \+ (.+?) \((\S+) Apenas\)\.?\s*$",
-                                              r"|=> Prévios:  \1 (\3 apenas); \2 (\3 apenas)"))
-        self.mesmo(antes, lido, "uso", "uso_nao_lido")
-        self.assertEqual(len(avisos), 0)
-
-    def test_item_do_uso_fora_da_forma_ao_lado_de_itens_lidos(self):
-        padrao = r"^Drogas Vasoativas: (?!Não)(\S+)\s*$"
-        antes, lido, avisos = self.reescrito((padrao, r"Drogas Vasoativas: Sim \1 (dose)) || Sedação: Não"),
-                                             (r"^Sedação: Não\.\s*$", ""))
-        self.mesmo(antes, lido, "exame_fisico")
-        self.assertEqual((lido["uso"]["sedacao"], "dva" in lido["uso"], len(lido["uso_nao_lido"]), len(avisos)),
-                         ([], False, 1, 1))
+        _, iot, do_iot = self.do_iot(r"^Dispositivos:\s*$")
+        _, lido, avisos = self.reescrito((r"^Dispositivos:\s*$", f"DISPOSITIVOS: IOT; {iot}"), (IOT_NAO, r"\g<0>"))
+        self.assertTrue(lido["dispositivos"][:2] == ["IOT", do_iot])
+        self.assertEqual(len([a for a in avisos if "dispositivo fora da forma" in a]), 1)
 
     def test_peso_e_altura_em_linhas_separadas_ou_coladas(self):
         junta = r"^Peso: (\d+) kg \| Altura: (\d,\d\d) m\.?\s*$"

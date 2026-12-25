@@ -15,13 +15,18 @@ plantão ou a pasta com vários). A leitura é uma só por rodada; cada função
                                         as linhas do leito, do cabeçalho até o próximo leito, com uma alteração
   alterar(linhas, tirar=None, trocar=None) -> [str]
                                         cópia das linhas com uma alteração. `tirar`: expressão da linha que sai.
-                                        `trocar`: (expressão, novo), na forma do `re.sub`; o "\\n" do novo quebra a linha.
-                                        Vale a primeira linha que casa; nenhuma linha casa = LookupError
-  com_a_forma(expressao, **filtro) -> Leito
-                                        o primeiro leito (filtros de `leitos`) com uma linha que casa a expressão
+                                        `trocar`: (expressão, novo), na forma do `re.sub`; o "\\n" do novo quebra a
+                                        linha. Vale a primeira linha que casa; nenhuma linha casa = LookupError
+  com_a_forma(*expressoes, **filtro) -> Leito
+                                        o primeiro leito (filtros de `leitos`) que tem, para cada expressão, uma linha
+                                        que casa
+  dois(*expressoes, **filtro) -> (Leito, Leito)
+                                        dois leitos assim, de número e nome diferentes
   gravar(linhas, pasta, nome="evolucoes.txt") -> Path
                                         escreve as linhas num .txt de uma pasta temporária, para rodar os comandos
 
+Caso que a pasta não tem (`leitos`, `com_a_forma`, `dois`) pula o teste com "sem caso na pasta: ...": a pasta pode ser
+a de um plantão só. Peça em `com_a_forma` todas as linhas que o teste altera.
 O caso de erro é um registro real com uma alteração. A mensagem do teste cita arquivo, leito e número da linha.
 """
 import os
@@ -67,7 +72,8 @@ def leitos(documento=None, exigidos=False):
     achados = [r for d in documentos() for r in d.leitos
                if documento in (None, r.documento) and (r.exigido or not exigidos)]
     if not achados:
-        raise LookupError(f"nenhum leito em {PASTA} (documento={documento}, exigidos={exigidos})")
+        raise unittest.SkipTest(f"sem caso na pasta: leito de {documento or 'evolução ou admissão'}"
+                                + (" de 20/12/2026 em diante" if exigidos else ""))
     return achados
 
 
@@ -94,11 +100,24 @@ def registro(leito, tirar=None, trocar=None):
     return alterar(do_leito, tirar, trocar) if tirar or trocar else do_leito
 
 
-def com_a_forma(expressao, **filtro):
-    for leito in leitos(**filtro):
-        if any(re.search(expressao, x) for x in registro(leito)):
-            return leito
-    raise LookupError(f"nenhum leito com {expressao!r}")
+def _com_as_formas(expressoes, filtro):
+    return [leito for leito in leitos(**filtro)
+            if all(any(re.search(e, x) for x in registro(leito)) for e in expressoes)]
+
+
+def com_a_forma(*expressoes, **filtro):
+    for leito in _com_as_formas(expressoes, filtro):
+        return leito
+    raise unittest.SkipTest("sem caso na pasta: leito com " + ", ".join(map(repr, expressoes)))
+
+
+def dois(*expressoes, **filtro):
+    um, *outros = _com_as_formas(expressoes, filtro) or [None]
+    for outro in outros:
+        if outro.leito != um.leito and outro.lido["nome"] != um.lido["nome"]:
+            return um, outro
+    raise unittest.SkipTest("sem caso na pasta: dois leitos com "
+                            + ", ".join(["nome diferente", *map(repr, expressoes)]))
 
 
 def gravar(linhas, pasta, nome="evolucoes.txt"):
