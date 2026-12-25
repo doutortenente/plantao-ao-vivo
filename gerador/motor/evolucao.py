@@ -345,10 +345,24 @@ _FORA_DE_USO = re.compile(
     rf"|\b{_SUPORTE}\s+(?:pr[ée]vi[oa]\b|\(?(?:de\s+)?\d\d/\d\d(?:/\d+)?\s*(?:a|at[ée]|-)\s*\d\d/\d\d)", re.I)
 
 
+# a saída que não aconteceu: "ainda não foi extubado", "sem condições de ser desmamado", "será extubado amanhã"
+_NAO_SAIU = re.compile(r"\b(?:n[ãa]o\s+(?:\w+\s+){0,2}|ser[áa]?\s+)$", re.I)
+_O2_SEM_TUBO = re.compile(rf"{_AR_AMBIENTE}|\b(?:cateter|m[áa]scara|venturi|macro\w*|VNI|VMNI|BiPAP|CPAP|CNAF)\b", re.I)
+_TUBO_DE_VOLTA = re.compile(r"\bre-?[ei]ntub|\bnova\s+(?:IOT|intuba)|\bintubad[oa]\s+novamente|\bfalh"
+                            r"|\b(?:voltou|retornou)\s+(?:para|[àa]o?)\s+[IT]OT\b|\b[IT]OT\s+(?:novamente|de\s+novo)\b", re.I)
+
+
 def _suporte_em_uso(sup):
-    """O texto do suporte sem o que já saiu. Extubado: o tubo citado é o de antes, a não ser que tenha voltado."""
-    sup = _FORA_DE_USO.sub(" ", sup or "")
-    if re.search(r"\bextubad", sup, re.I) and not re.search(r"\bre-?intub|\bnova\s+IOT|\bn[ãa]o\s+extubad", sup, re.I):
+    """O texto do suporte sem o que já saiu. O tubo citado junto de "extubado" só sai quando o texto traz o suporte
+    novo (cateter, máscara, VNI, ar ambiente) e o tubo não voltou; na dúvida, fica VM."""
+    sup = sup or ""
+
+    def saiu(m):
+        return not _NAO_SAIU.search(m.string[:m.start()])
+
+    sup = _FORA_DE_USO.sub(lambda m: " " if saiu(m) else m.group(0), sup)
+    if (any(saiu(m) for m in re.finditer(r"\bextubad", sup, re.I)) and _O2_SEM_TUBO.search(sup)
+            and not _TUBO_DE_VOLTA.search(sup)):
         sup = re.sub(r"\b[IT]OT\b", " ", sup, flags=re.I)
     return sup
 

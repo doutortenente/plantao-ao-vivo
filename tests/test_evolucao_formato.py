@@ -304,6 +304,27 @@ class Bloco(unittest.TestCase):
                 self.assertEqual(secao(r, "vitais")[-1], f"Sup O2: {sup}")
                 self.assertIsNotNone(r["vc"])
 
+    def test_extubacao_negada_futura_ou_desfeita_continua_vm(self):
+        for sup in ("IOT, sem condições de ser extubado", "IOT FiO2 30%, ainda não foi extubado",
+                    "TOT, aguardando ser extubado", "IOT PEEP 8, será extubado amanhã",
+                    "TOT, será extubado amanhã para cateter", "IOT, não foi extubado para VNI",
+                    "extubado 28/12; IOT novamente hoje", "extubado 28/12, voltou para IOT",
+                    "extubado dia 28, nova intubação, IOT", "extubado 28/12 em cateter, voltou para IOT",
+                    "extubado 28/12, falha da VNI, IOT PEEP 8", "extubado ontem em VNI, reentubado, TOT",
+                    "não desmamado do ventilador", "TQT, não retirado da ventilação mecânica", "ainda não saiu da VM",
+                    "não foi desconectado do ventilador", "sem condições de ser desmamado da VM"):
+            with self.subTest(sup):
+                r = M.compute_leito(dict(self.LEITO, sup_o2=sup, **self.CORPO))
+                self.assertEqual(secao(r, "vitais")[-1], f"Sup O2: {sup}")
+                self.assertIsNotNone(r["vc"])
+
+    def test_extubado_com_o_suporte_novo_nao_e_vm(self):
+        for sup in ("extubado hoje, IOT por 5 dias, máscara de Venturi 50%", "IOT 28/12, extubado 30/12, cateter 2 L/min",
+                    "TOT até ontem, extubado, macronebulização 5 L/min", "extubado, IOT por 3 dias, AA",
+                    "não tolerou VNI, extubado de IOT, cateter 3 L/min"):
+            with self.subTest(sup):
+                self.assertFalse(M._eh_vm(sup))
+
     def test_suporte_sem_spo2_nao_some(self):  # o parêntese do SpO2 era o único lugar dele
         for sup in ("AA", "máscara de Venturi 50%"):
             for vitais, linhas in (({"PAS": [120, 110]}, ["PAS: 120 - 110 mmHg", f"Sup O2: {sup}"]),
