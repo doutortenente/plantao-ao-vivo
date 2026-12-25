@@ -33,7 +33,11 @@ Sem conexão ou com erro na resposta: seguir por `skills/exames-navegador`. O mo
 ## O que volta
 
 Um JSON com um item por paciente. `laboratorio` traz só os itens das linhas do Laboratório, do período desde a
-internação atual: vai como está para `leito.laboratorio`.
+internação atual: vai como está para `leito.laboratorio`. Ao lado de `pacientes` vem um `avisos` geral, da
+busca inteira.
+
+A resposta não traz a série de 72 h da ficha-cola: ela sai pela `skills/exames-navegador` (JSON do painel) ou, com
+laudos em PDF no material do plantão, por `gerador/labs_72h.py`.
 
 `n8n/exames/README.md` diz o resto: os itens de cada linha e os outros campos ("O que volta"), o destino de cada um no
-JSON do plantão e a série de 72 h da ficha-cola ("Do leitor ao plantão") e o que fazer com cada aviso ("Avisos").
+JSON do plantão e o comando da série de 72 h ("Do leitor ao plantão") e o que fazer com cada aviso ("Avisos").

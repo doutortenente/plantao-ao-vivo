@@ -52,8 +52,9 @@ Na aba, o trabalho é rodar esse trecho e ler o painel ou um laudo.
 ## O que volta
 
 Por leito, o painel traz só os itens das linhas do Laboratório, do período desde a internação atual, prontos para
-`leito.laboratorio`. Embaixo de cada leito vêm Coletas, Culturas, Pendentes e Avisos. A última linha do painel é o JSON
-da série de 72 h: gravar em `<plantão>/trabalho/labs-site.json`.
+`leito.laboratorio`. Embaixo de cada leito vêm Coletas, Culturas, Pendentes e Avisos; no topo,
+"Avisos gerais" quando a busca veio incompleta. A última linha do painel é o JSON da série de 72 h: gravar em
+`<plantão>/trabalho/labs-site.json`.
 
 `n8n/exames/README.md` diz o resto: os itens de cada linha ("O que volta"), o destino de cada parte no JSON do plantão e
 o comando da série de 72 h ("Do leitor ao plantão") e o que fazer com cada aviso ("Avisos").

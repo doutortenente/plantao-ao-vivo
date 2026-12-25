@@ -38,6 +38,21 @@ def rodar_js(codigo):
     return json.loads(r.stdout)
 
 
+def avisos_do_codigo():
+    """Cada aviso que o leitor e a resposta emitem, com "~" no lugar do que varia."""
+    inicio = r"avisos\.push\((?=[^;\n]*')|\baviso: (?=')|const semHora = |avisos: \[(?=')"
+    achados = []
+    for nome in ("ler_laudo.js", "montar_resposta.js"):
+        codigo = JS[nome]
+        for const in ("JANELA_H", "PENDENTE_DIAS"):  # número fixo: entra no texto do aviso
+            valor = re.search(rf"const {const} = (\d+)", JS["montar_resposta.js"]).group(1)
+            codigo = codigo.replace(f"' + {const} + '", valor)
+        for m in re.finditer(rf"(?:{inicio})(.*?)(?:;\n|;? \}})", codigo, re.S):
+            if "l.aviso" not in m.group(1):  # o invólucro "laudo colhido em ...": test_onde_cada_aviso_aparece
+                achados.append("~".join(re.findall(r"'([^']*)'", m.group(1))))
+    return achados
+
+
 class FonteUnicaDosExames(unittest.TestCase):
     def test_as_duas_skills_apontam_o_readme(self):
         for p in (NAVEGADOR, LAB):
@@ -81,6 +96,37 @@ class ReadmeBateComOCodigo(unittest.TestCase):
             with self.subTest(campo):
                 self.assertIn(f"`{campo}`", volta)
         self.assertIn("`valores`", volta)
+
+    def test_tabela_cobre_cada_aviso_do_codigo(self):
+        avisos = avisos_do_codigo()
+        for trecho in ("PDF não lido", "página(s) da busca", "sem Data da Coleta", "sem pO2", "ficou o primeiro",
+                       "sem a hora", "há mais de"):  # a leitura do código achou os avisos
+            self.assertTrue(any(trecho in a for a in avisos), trecho)
+        linhas = [ln.split("|")[1] for ln in secao(ler(README), "Avisos").splitlines() if ln.startswith("| `")]
+        formas = [".*".join(re.escape(x.strip()) for x in c.split("…")) for ln in linhas
+                  for c in re.findall(r"`([^`]+)`", ln)]
+        for aviso in avisos:
+            with self.subTest(aviso):
+                self.assertTrue(any(re.search(f, aviso) for f in formas))
+        for forma in formas:
+            with self.subTest(forma=forma):
+                self.assertTrue(any(re.search(forma, a) for a in avisos))
+
+    def test_onde_cada_aviso_aparece(self):
+        self.assertIn("'laudo colhido em '", JS["montar_resposta.js"])
+        self.assertIn("`laudo colhido em …:`", secao(ler(README), "Avisos"))
+        self.assertIn("'Avisos gerais: '", JS["navegador.js"])
+        volta = secao(ler(README), "O que volta")
+        self.assertIn("Avisos gerais", volta)
+        self.assertIn("ao lado de `pacientes`", volta)
+
+    def test_serie_de_72_h_sem_pdf_vai_pelo_navegador(self):
+        resposta = re.search(r"return \{\s+leito: p\.leito.*?\};", JS["montar_resposta.js"], re.S).group()
+        self.assertNotIn("valores", resposta)
+        serie = secao(ler(README), "Do leitor ao plantão")
+        self.assertIn("material do plantão", serie)
+        self.assertIn("skills/exames-navegador", serie)
+        self.assertIn("skills/exames-navegador", secao(ler(LAB), "O que volta"))
 
     def test_janelas_e_versao(self):
         texto = ler(README)

@@ -50,9 +50,12 @@ Junto vêm:
 | `coletas` | Data e hora da coleta do valor atual e do anterior de cada item. |
 | `culturas` | Culturas e antibiogramas, com a coleta, a liberação e o resultado. |
 | `pendentes` | Exames sem resultado, de coletas dos últimos 7 dias. Os mais velhos viram uma contagem em `avisos`. |
-| `avisos` | O que conferir (seção "Avisos"). |
+| `avisos` | O que conferir naquele paciente (seção "Avisos"). |
 | `exames` | Série completa de cada exame da internação, com a data da coleta. No n8n, na resposta; no navegador, em `PlantaoExames.ultima`. |
 | `valores` | Só no navegador: valores crus dos últimos 4 dias, para a série de 72 h. |
+
+A resposta tem também um `avisos` geral, ao lado de `pacientes`: vale para a busca inteira. No painel do navegador, é a
+linha "Avisos gerais", no topo.
 
 ## Do leitor ao plantão
 
@@ -70,8 +73,13 @@ Série de 72 h com o JSON do painel do navegador:
 python3 gerador/labs_72h.py --valores <plantão>/trabalho/labs-site.json --json
 ```
 
-A resposta do n8n vem sem `valores`, e com ela esse comando devolve `{}`. Com o n8n, a série sai dos laudos em PDF, com o
-leito no começo do nome do arquivo (`08-laudo.pdf`):
+A resposta do n8n vem sem `valores`, e com ela esse comando devolve `{}`; o fluxo lê o PDF e guarda só os valores. Com o
+n8n, a série sai por um destes caminhos:
+
+- **sem PDF no material do plantão (o normal):** rodar `skills/exames-navegador` e usar o comando de cima com o JSON do
+  painel;
+- **com laudos em PDF no material do plantão:** pôr numa pasta os PDFs, com o leito no começo do nome (`08-laudo.pdf`),
+  e rodar:
 
 ```bash
 python3 gerador/labs_72h.py <pasta dos laudos> --json
@@ -87,14 +95,23 @@ vale o PDF.
 
 ## Avisos
 
+O aviso da leitura de um laudo vem com a data na frente, `laudo colhido em …:`. No n8n ele sai só na chamada que leu o
+laudo; `"forcar": true` relê e traz de novo.
+
 | Aviso | O que fazer |
 |---|---|
 | `nenhum laudo com o nome exato …` | Conferir a grafia na lista do site ou com ele e pedir de novo com o nome certo. |
+| `… página(s) da busca não vieram em JSON` (aviso geral) | Busca incompleta, pode faltar laudo: rodar de novo. |
+| `nenhum valor de laboratório desde …` | Conferir a data de admissão (`desde`) e pedir de novo se estiver errada. |
 | `nome no PDF diferente do pedido: laudo descartado` | Abrir o laudo no site e conferir de quem é. |
 | `PDF não lido: …` | Rodar de novo; se repetir, ler o laudo na tela. |
+| `trecho sem Data da Coleta ignorado: …` | O valor desse trecho ficou de fora: ler no PDF, com a data da coleta. |
+| `bloco sem valor lido: …` | O exame ficou de fora: ler no PDF. |
 | `nenhuma coleta nas 36 h …` | `laboratorio` fica vazio. O último valor, com a data, está em `exames`. |
 | `gasometria sem a hora da coleta …` | O rótulo sai `(dd/mm ?)`: ler a hora no PDF e completar. |
 | `gasometria de … sem pO2 …` ou `… saiu como venosa, conferir` | O laudo veio sem o tipo no título: ler no PDF e acertar o rótulo. |
+| `gasometria de … aparece com … e … no laudo, ficou o primeiro` | Ler no PDF qual valor vale e acertar a linha. |
+| `… pedido(s) colhido(s) há mais de 7 dias ainda com exame sem resultado no site` | Exame antigo que segue sem resultado: ver no site qual é, se ele importar no caso. |
 | `antibiograma em colunas: ler S/I/R no PDF` | Ler no PDF. |
 
 ## Leitor (`ler_laudo.js`)
