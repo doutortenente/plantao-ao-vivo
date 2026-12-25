@@ -45,8 +45,9 @@ se confirmaram. Cada uma ganhou um teste que falhou antes do conserto e passa de
 - Nome novo das skills (25/12/2026), no que está fora do repositório: as skills da conta claude.ai, o texto das
   instruções do projeto colado lá e os agentes de fora (Hermes, Grok, Gemini) que chamam uma skill pelo nome antigo
   precisam do nome novo. Tabela em `docs/DECISOES.md`, "Nomes das skills e dos arquivos de apoio".
-- Decidir: lactato sérico e lactato da gasometria colhidos no mesmo minuto. Na série de 72 h, o painel do navegador fica
-  com o liberado por último e o n8n, com o sérico. Qual vale?
+- Decidir: lactato sérico e lactato da gasometria colhidos no mesmo minuto. Na série de 72 h, o painel do navegador
+  entrega só um (o liberado por último); pela resposta do n8n chegam os dois, e a série por coleta mostra os dois. Qual
+  vale na ficha?
 - Decidir: leucócitos de 100 a 999 escritos em ×10³/µL passam sem aviso no script da ingestão do SASI
   (`gerador/motor/conversoes.py`). Baixar o limite é decisão clínica.
 - Decidir: na ingestão do SASI, o script só confere a FiO2 (21 a 100%) na conta do P/F, com pO2 e gasometria arterial.

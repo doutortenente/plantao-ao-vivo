@@ -422,8 +422,8 @@ class DocumentosDoNucleo(unittest.TestCase):
             (Path(tmp) / "evolucoes.txt").rename(Path(tmp) / "19-12-26-evolucoes.txt")
             antiga = conferir_real.main([tmp])
         self.assertEqual((vazia, certa, cobrada, antiga), (1, 0, 1, 0))
-        self.assertIn("Sem data no título, vale a do nome do arquivo ou da pasta; sem nenhuma, o documento é cobrado como "
-                      "novo.", " ".join(texto.split()))
+        self.assertIn("Sem data no título, vale a do começo do nome (`dd-mm-aa`) do arquivo ou da pasta; sem nenhuma, o "
+                      "documento é cobrado como novo.", " ".join(texto.split()))
         self.assertIn("nada para conferir", " ".join(codigos["1"].split()))
         self.assertIn(f"{conferir_real.FORMATO_DESDE:%d/%m/%Y}", texto)
 
