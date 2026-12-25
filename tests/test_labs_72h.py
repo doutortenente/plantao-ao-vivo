@@ -113,6 +113,13 @@ class ColetasDoMesmoMinuto(unittest.TestCase):
         self.assertEqual(self.pontos({"K": "1"}, {"K": "2"}, {"UR": "3"}, {"UR": "4"}),
                          [{"K": "1", "UR": "3"}, {"K": "2", "UR": "4"}])
 
+    def test_valor_que_chegou_depois_nao_volta_para_ponto_anterior(self):
+        grupos = {"CAI": "1"}, {"CAI": "2", "K": "3"}, {"K": "4"}
+        self.assertEqual(self.pontos(*grupos), list(grupos))
+
+    def test_valor_que_volta_ao_primeiro_abre_o_terceiro_ponto(self):
+        self.assertEqual(self.pontos({"K": "1"}, {"K": "2"}, {"K": "1"}), [{"K": "1"}, {"K": "2"}, {"K": "1"}])
+
     def test_laudos_sem_data_da_coleta_mostram_os_dois_valores(self):  # hora 00:00, pelo dd-mm-aa do nome
         with tempfile.TemporaryDirectory() as tmp:
             for nome, valor in (("labs", "3,0"), ("labs2", "5,9")):

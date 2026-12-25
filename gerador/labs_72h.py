@@ -235,7 +235,9 @@ def _pontos_do_minuto(grupos):
     """Grupos do mesmo minuto num ponto só; sigla repetida com valor diferente abre outro, na ordem de chegada."""
     out = []
     for valores in grupos:
-        ponto = next((p for p in out if _cabe(valores, p)), None)
+        # do último ponto com alguma sigla do grupo em diante: antes dele, a série da sigla sairia fora de ordem
+        ini = max((i for i, p in enumerate(out) if valores.keys() & p.keys()), default=0)
+        ponto = next((p for p in out[ini:] if _cabe(valores, p)), None)
         if ponto is None:
             out.append(dict(valores))
         else:
