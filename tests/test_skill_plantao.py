@@ -2,13 +2,12 @@
 """O roteiro da skill plantao diz para onde vai cada campo que o leitor da evolução anterior devolve.
 
 A tabela do passo "Blocos fixos" é conferida contra o leitor (as chaves que ele devolve) e contra o contrato (as
-chaves que o leito aceita). O passo do laboratório leva cada leitor de exames à série da ficha: a forma escrita para a
-resposta do n8n é lida pelo labs_72h.py. Rodar: python3 -m unittest discover -s tests -p test_skill_plantao.py
+chaves que o leito aceita). A série de 72 h da ficha sai do painel do navegador; os outros caminhos moram em
+n8n/exames/README.md (conferidos em test_docs_exames.py). Regra de formato fica no BRIEFING: as skills do plantão só
+apontam. Rodar: python3 -m unittest discover -s tests -p test_skill_plantao.py
 """
 import json
 import re
-import shutil
-import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -17,10 +16,16 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "gerador"))
 import contrato  # noqa: E402
 import evolucao_anterior  # noqa: E402
-import labs_72h  # noqa: E402
 import validar  # noqa: E402
 
-SKILL = (RAIZ / "skills" / "plantao" / "SKILL.md").read_text(encoding="utf-8")
+FIXTURES = RAIZ / "tests" / "fixtures"
+
+
+def skill(nome):
+    return (RAIZ / "skills" / nome / "SKILL.md").read_text(encoding="utf-8")
+
+
+SKILL = skill("plantao")
 MESMA_CHAVE = "a mesma chave"
 
 
@@ -37,11 +42,24 @@ class BlocosFixos(unittest.TestCase):
 
     def test_cada_campo_do_leitor_tem_destino(self):
         campos = set()
-        for arq in ("evolucao-anterior-ficticia.txt", "admissao-ficticia.txt"):
-            leitos, _ = evolucao_anterior.ler(evolucao_anterior.linhas_do_arquivo(RAIZ / "tests" / "fixtures" / arq))
+        evolucao, admissao = (evolucao_anterior.linhas_do_arquivo(FIXTURES / arq)
+                              for arq in ("evolucao-anterior-ficticia.txt", "admissao-ficticia.txt"))
+        muc = next(i for i, linha in enumerate(evolucao) if linha.startswith("MUC:"))
+        outra_ordem = [*evolucao[:muc], evolucao[muc + 1], evolucao[muc], *evolucao[muc + 2:]]  # alergias antes da MUC
+        for linhas in (evolucao, admissao, outra_ordem):
+            leitos, _ = evolucao_anterior.ler(linhas)
             for dados in leitos.values():
                 campos |= set(dados)
+        self.assertIn("ordem_antecedentes", campos)
         self.assertEqual(set(self.destinos), campos)
+
+    def test_admissao_uti_vem_do_leitor_e_a_falta_tem_aviso(self):
+        texto = (FIXTURES / "evolucao-anterior-ficticia.txt").read_text(encoding="utf-8")
+        self.assertIn("em 3º dia", texto)
+        leitos, avisos = evolucao_anterior.ler(texto.replace("em 3º dia", "em ?º dia").splitlines())
+        self.assertNotIn("admissao_uti", leitos["99"])
+        self.assertTrue(any("`admissao_uti` na mão" in a for a in avisos), avisos)
+        self.assertRegex(" ".join(SKILL.split()), r"`admissao_uti` vem do leitor; quando falta, o aviso dele pede")
 
     def test_so_vai_com_a_mesma_chave_o_que_o_contrato_aceita(self):
         aceitos = set(contrato.carregar()["$defs"]["leito"]["properties"])
@@ -56,61 +74,42 @@ def itens(titulo):
     return [" ".join(i.split()) for i in re.split(r"^\d+\. ", passo, flags=re.M)[1:]]
 
 
-# resposta do n8n (montar_resposta.js) para um leito fictício com soro em dois dias e uma gasometria com K
-RESPOSTA_N8N = """
-const { montarPaciente } = require(process.argv[1]);
-const l = (coleta, grupo, exame, sigla, valor) => ({
-  coleta, liberado: coleta, grupo, exame, sigla, valor, chave: exame });
-console.log(JSON.stringify(montarPaciente({ leito: '09', nome: 'PACIENTE FICTICIO', desde: '2030-01-08' }, [
-  l('2030-01-09T03:20:00.000Z', 'CREATININA', 'CREATININA', 'CR', '1,3'),
-  l('2030-01-10T02:30:00.000Z', 'CREATININA', 'CREATININA', 'CR', '1,5'),
-  l('2030-01-10T08:40:00.000Z', 'CREATININA', 'CREATININA', 'CR', '1,7'),
-  l('2030-01-10T08:40:00.000Z', 'POTASSIO', 'POTASSIO', 'K', '4,1'),
-  l('2030-01-10T08:45:00.000Z', 'GASOMETRIA ARTERIAL', 'pH', 'pH', '7,31'),
-  l('2030-01-10T08:45:00.000Z', 'GASOMETRIA ARTERIAL', 'Potássio', 'K', '9,9'),
-], { ref: '2030-01-10T15:00:00.000Z' })));
-"""
-
-
 class SerieDaFicha(unittest.TestCase):
-    """Passo 3: `ficha.lab` e `ficha.lab_titulo` saem do labs_72h.py pelos dois leitores de exames."""
+    """Passo 3: um caminho por fonte, com a conta no labs_72h.py."""
 
-    def setUp(self):
+    def test_o_painel_do_navegador_vai_direto_ao_comando(self):
         com_valores = [i for i in itens("3. Laboratório") if "--valores" in i]
-        self.navegador = [i for i in com_valores if "exames-navegador" in i]
-        self.n8n = [i for i in com_valores if "exames-lab" in i]
+        self.assertEqual(len(com_valores), 1, com_valores)
+        self.assertIn("`exames-navegador`", com_valores[0])
+        self.assertNotIn("exames-lab", com_valores[0])
 
-    def test_um_item_para_cada_leitor(self):
-        self.assertEqual((len(self.navegador), len(self.n8n)), (1, 1))
-        self.assertNotEqual(self.navegador, self.n8n)
+    def test_n8n_e_pdf_vao_pelo_readme_dos_exames(self):
+        apontam = [i for i in itens("3. Laboratório") if "`exames-lab`" in i and "série" in i]
+        self.assertEqual(len(apontam), 1, apontam)
+        self.assertIn("PDF", apontam[0])
+        self.assertIn('`n8n/exames/README.md`, seção "Do leitor ao plantão"', apontam[0])
 
-    def test_a_forma_escrita_para_o_n8n_e_lida(self):
-        self.assertTrue(self.n8n, "falta o item do exames-lab")
-        forma = re.search(r'`(\{"pacientes".*?\})`', self.n8n[0])
-        self.assertTrue(forma, "falta a forma do JSON")
-        leitos, avisos = labs_72h.ler_valores(json.loads(forma.group(1)))
-        self.assertEqual(avisos, [])
-        self.assertEqual([(q.strftime("%d/%m %H:%M"), v) for c in leitos.values() for q, v, _ in c],
-                         [("25/12 05:40", {"CR": "1,7"})])
 
-    @unittest.skipUnless(shutil.which("node"), "sem node")
-    def test_a_resposta_do_n8n_vira_a_serie(self):
-        r = subprocess.run(["node", "-e", RESPOSTA_N8N, str(RAIZ / "n8n" / "exames" / "montar_resposta.js")],
-                           capture_output=True, text=True, check=True)
-        p = json.loads(r.stdout)
-        self.assertNotIn("valores", p)
-        valores = []
-        for e in p["exames"]:  # a conversão que o item descreve
-            self.assertTrue(e["sigla"])
-            grupo = (re.search(r"\((.+)\)$", e["nome"]) or [None, e["nome"]])[1]
-            for ponto in e["serie"].split(" | "):
-                v, dia, mes, hora = re.fullmatch(r"(.+) \((\d\d)/(\d\d) (\d\d:\d\d)\)", ponto).groups()
-                valores.append([f"2030-{mes}-{dia}T{hora}-03:00", e["sigla"], v, grupo])
-        leitos, avisos = labs_72h.ler_valores({"pacientes": [{"leito": "09", "valores": valores}]})
-        self.assertEqual(avisos, [])
-        self.assertEqual(labs_72h.bloco(leitos["09"]),
-                         {"lab_titulo": "LABORATÓRIO 09/01 => 10/01",
-                          "lab": ["Cr 1,5 => 1,7", "K — => 4,1", "pH — => 7,31"]})
+class RegraNoBriefing(unittest.TestCase):
+    """A skill diz o campo do JSON ou a ação; a regra de formato está na seção citada do BRIEFING."""
+
+    def test_o_que_muda_nos_blocos_fixos(self):
+        passo = " ".join(SKILL.split("\n## 2. Blocos fixos")[1].split("\n## ")[0].split())
+        self.assertIn('`docs/BRIEFING.md`, "O que muda a cada plantão"', passo)
+        self.assertNotRegex(passo, r"deixou de valer|droga iniciada|problema novo|laudo novo")
+        for campo in ("`fim`", "`troca`", "`antibioticos_previos`"):
+            self.assertIn(campo, passo)
+
+    def test_celula_ilegivel_da_folha(self):
+        (item,) = [x for x in skill("controles-vitais-janela").split("\n- ") if x.startswith("Célula ilegível")]
+        self.assertIn('`"?"`', item)
+        self.assertIn('`docs/BRIEFING.md`, "Leitura"', " ".join(item.split()))
+        self.assertNotIn("tira da conta", item)
+
+    def test_valor_ilegivel_na_admissao(self):
+        texto = " ".join(skill("admissao-uti").split())
+        self.assertNotRegex(texto, r"recusa `\?`|conta como dado sem fonte")
+        self.assertRegex(texto, r"Valor ilegível: seção `## Admissão`")
 
 
 class Peso(unittest.TestCase):

@@ -86,7 +86,7 @@ Junte as duas páginas pelo nome e pelo leito do cabeçalho.
 
 ## Leitura segura
 
-- Célula ilegível: `"?"`. O motor tira da conta e avisa. Cada valor transcrito tem uma célula legível na folha.
+- Célula ilegível: `"?"` no lugar do valor (`docs/BRIEFING.md`, "Leitura").
 - FR e FC trocadas pela caligrafia: decida pela fisiologia (60 a 140 é FC; 8 a 35 é FR).
 - PA com sistólica ou diastólica duvidosa: a PAM entre parênteses vale; o duvidoso é `"?"`.
 - Valor digitado vale sobre o manuscrito; a diferença vai para `avisos`.

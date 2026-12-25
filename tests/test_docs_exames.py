@@ -9,6 +9,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -141,6 +142,41 @@ class ReadmeBateComOCodigo(unittest.TestCase):
         self.assertIn("material do plantão", serie)
         self.assertIn("skills/exames-navegador", serie)
         self.assertIn("skills/exames-navegador", secao(ler(LAB), "O que volta"))
+
+    def test_nenhum_documento_manda_montar_valores_a_mao(self):
+        for p in (README, NAVEGADOR, LAB, RAIZ / "skills" / "plantao" / "SKILL.md"):
+            with self.subTest(p.relative_to(RAIZ).as_posix()):
+                self.assertNotRegex(ler(p), r'"valores"|item de `valores`|com o campo `exames`')
+
+    @unittest.skipUnless(shutil.which("node"), "node não instalado")
+    def test_resposta_do_n8n_nao_da_a_serie(self):
+        """O README diz que o comando devolve `{}` com a resposta do n8n: a do código, com um valor na janela."""
+        resposta = rodar_js(
+            "const {montarPaciente} = require('./n8n/exames/montar_resposta.js');"
+            "const coleta = '2030-01-10T08:40:00.000Z';"
+            "console.log(JSON.stringify({pacientes: [montarPaciente({leito: '09', nome: 'X', desde: '2030-01-08'}, "
+            "[{coleta, liberado: coleta, grupo: 'CREATININA', exame: 'CREATININA', sigla: 'CR', valor: '1,7', "
+            "chave: 'CREATININA'}], {ref: '2030-01-10T15:00:00.000Z'})]}));")
+        self.assertEqual(resposta["pacientes"][0]["laboratorio"], ["CR: 1,7 mg/dl"])
+        with tempfile.TemporaryDirectory() as tmp:
+            arquivo = Path(tmp) / "n8n.json"
+            arquivo.write_text(json.dumps(resposta), encoding="utf-8")
+            self.assertEqual(self.serie("--valores", arquivo), {})
+        self.assertIn("A resposta do n8n vem sem `valores`, e com ela esse comando devolve `{}`",
+                      " ".join(secao(ler(README), "Do leitor ao plantão").split()))
+
+    def test_serie_pela_pasta_dos_laudos(self):
+        self.assertIn("python3 gerador/labs_72h.py <pasta dos laudos> --json", secao(ler(README), "Do leitor ao plantão"))
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copy(RAIZ / "tests" / "fixtures" / "laudo-ficticio.txt", Path(tmp) / "08-laudo.txt")
+            saida = self.serie(tmp)
+        self.assertEqual(set(saida), {"08"})
+        self.assertTrue(saida["08"]["lab"])
+
+    def serie(self, *args):
+        r = subprocess.run([sys.executable, "gerador/labs_72h.py", *map(str, args), "--json"], capture_output=True,
+                           text=True, timeout=60, cwd=RAIZ, check=True)
+        return json.loads(r.stdout)
 
     def test_laboratorio_anterior_vai_uma_linha_por_argumento(self):
         """O comando do README, com linhas no lugar dos marcadores, traz o anterior de todas elas."""

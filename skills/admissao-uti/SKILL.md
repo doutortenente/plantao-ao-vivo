@@ -34,8 +34,7 @@ Entra o material do paciente recém-chegado; sai a nota de admissão em Word, pr
    `python3 gerador/motor/evolucao.py --file saida/contas.json`. Os `ALERTA:` da saída (alergia, TEV, duplicidade) vão
    para o chat.
 4. **Escrever** a nota em `saida/nota.txt`, no modelo do BRIEFING. O título de seção fica sozinho na linha, com a
-   grafia de lá: é por ele que o gerador reconhece a seção. Na admissão o gerador recusa `?`: valor ilegível conta como
-   dado sem fonte e segue a seção `## Admissão`.
+   grafia de lá: é por ele que o gerador reconhece a seção. Valor ilegível: seção `## Admissão`.
 5. **Conferir a leitura.** `python3 gerador/evolucao_anterior.py saida/nota.txt` lê a nota como o plantão de amanhã vai
    ler. Certo: `"avisos": []`, cada bloco no seu campo e `alergia`, `dispositivos` e `uso` completos, como
    `gerador/schema-plantao.md` exige; o que falta nesses três sai sem aviso. Aviso cita a linha fora da forma: acertar

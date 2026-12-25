@@ -47,21 +47,18 @@ escaneado: ler as páginas e preencher os mesmos campos.
 |---|---|
 | `nome` | a mesma chave, depois de conferir que é o paciente de hoje no leito; nome ausente ou que bate só em parte: confirmar com ele antes de copiar |
 | `problemas`, `historia`, `antecedentes`, `muc`, `alergia`, `peso_kg`, `altura_cm` | a mesma chave |
-| `dispositivos`, `uso`, `exames_complementares`, `internacao`, `admissao_uti` | a mesma chave |
+| `dispositivos`, `uso`, `exames_complementares`, `internacao`, `admissao_uti`, `ordem_antecedentes` | a mesma chave |
 | `exame_fisico`, `plano_anterior` | a mesma chave |
 | `documento`, `data` | `fontes.blocos_fixos` |
 | `uso_nao_lido` | cada linha passa para o item dela em `uso`, na mão |
 | `laboratorio_anterior` | fora do JSON: é o `--anterior` do passo 3 |
 | `impressao_anterior` | fora do JSON: é a base da `impressao` de hoje |
 
-- **Lido do documento, na mão**: `idade_sexo`. `admissao_uti` vem do leitor; quando falta na saída, escrever a data
-  pela abertura do documento.
-- **Ordem dos blocos**: `ordem_antecedentes` só vem quando o documento usa outra ordem; copiar com a mesma chave.
-- **O que muda e o que segue igual**: `docs/BRIEFING.md`, "O que muda a cada plantão". O motor conta o dia de UTI por
-  `admissao_uti` e o D do antibiótico pelo `inicio`.
-- **Atualizar com as fontes de hoje**: dispositivo posto, retirado (`fim`) ou trocado (`troca`); droga iniciada ou
-  suspensa; antibiótico encerrado, que passa para `antibioticos_previos` com o `fim`; hemocomponente; laudo novo;
-  problema novo ou resolvido; no exame físico, o achado que deixou de valer.
+- **Lido do documento, na mão**: `idade_sexo`. `admissao_uti` vem do leitor; quando falta, o aviso dele pede a data, que
+  se escreve na mão.
+- **Atualizar com as fontes de hoje** o que lista o `docs/BRIEFING.md`, "O que muda a cada plantão". No JSON: dispositivo
+  retirado ganha `fim`, e trocado, `troca`; antibiótico encerrado passa para `antibioticos_previos`, com o `fim`. O motor
+  conta o dia de UTI por `admissao_uti` e o D do antibiótico pelo `inicio`.
 - **Avisos do leitor** (no `manifest.json` ou na saída do comando): cada um cita a linha que ficou fora da forma. Abrir
   o documento e pôr a linha no campo dela.
 
@@ -89,7 +86,7 @@ Ler as imagens pela skill `skills/controles-vitais-janela/SKILL.md` e transcreve
 3. Droga em bomba da tabela do motor (`gerador/schema-plantao.md`, "Bombas"): só em `infusoes_continuas`, com a diluição
    da prescrição; a vazão vem da folha e o motor escreve a linha da ficha. Droga em bomba fora da tabela: na linha manual
    da ficha, em `ficha.infusoes`, com a diluição e a vazão.
-4. Pôr `uso` de acordo com a prescrição de hoje: nomes e datas.
+4. Pôr `uso` de acordo com a prescrição de hoje, na forma do `docs/BRIEFING.md`, parte 5.
 5. Peso e altura vêm só das fontes, sem perguntar a ele: folha, prescrição, evolução anterior, admissão e laudo de eco.
    Sem fonte, o leito sai sem as contas por peso, com um item no Conferir.
 6. Alergia que cruza com droga prescrita: avisar no chat na hora, antes de gerar.
@@ -98,8 +95,8 @@ Ler as imagens pela skill `skills/controles-vitais-janela/SKILL.md` e transcreve
 
 Montar `<plantão>/trabalho/plantao.json` no contrato, com `meta.contrato: 2`. Além dos passos 2 a 5:
 
-- `evolucao`, `impressao` e `conduta` na forma do `docs/BRIEFING.md`: os eventos do período, a leitura com os números de
-  hoje e o plano, que parte do `plano_anterior` e das condutas que ele ditar;
+- `evolucao`, `impressao` e `conduta` na forma do `docs/BRIEFING.md`, partes 10 a 12; a `conduta` parte do
+  `plano_anterior` e das condutas que ele ditar;
 - `hd` e `ficha.vigiar`: hipóteses e pendências, tiradas do plano anterior e do que ele ditar;
 - `alertas`: frases curtas para o chat; `avisos`: dúvida de leitura. Ilegível é `"?"` no campo;
 - `fontes`: documento, data e hora de cada bloco.
