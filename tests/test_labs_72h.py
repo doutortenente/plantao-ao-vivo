@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 from copy import deepcopy
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -80,6 +80,48 @@ class Serie72h(unittest.TestCase):
         self.assertEqual(L._valor("pH", "7,297"), "7,30")
         self.assertEqual(L._valor("PLAQ", "205.000"), "205")
         self.assertEqual(L._valor("CAI", "1,00"), "1,00")
+
+
+class ColetasDoMesmoMinuto(unittest.TestCase):
+    """pontos() com por_coleta: grupos do mesmo minuto num ponto só, salvo sigla repetida com valor diferente."""
+
+    QUANDO = datetime(2030, 1, 10)
+
+    def pontos(self, *grupos, nomes=None):
+        coletas = [(self.QUANDO, v, n) for v, n in zip(grupos, nomes or "ABCDEF")]
+        pts = L.pontos(coletas, por_coleta=True)
+        self.assertEqual({q for q, _ in pts}, {self.QUANDO})
+        return [v for _, v in pts]
+
+    def test_sem_sigla_repetida_e_um_ponto(self):
+        self.assertEqual(self.pontos({"HB": "1"}, {"UR": "2"}, {"CR": "3"}), [{"HB": "1", "UR": "2", "CR": "3"}])
+
+    def test_sigla_repetida_com_o_mesmo_valor_e_um_ponto(self):
+        self.assertEqual(self.pontos({"K": "1", "UR": "2"}, {"K": "1", "CR": "3"}), [{"K": "1", "UR": "2", "CR": "3"}])
+
+    def test_valor_igual_na_ficha_e_um_ponto(self):  # "1,50" e "1,5" saem os dois "1,5"
+        self.assertEqual(len(self.pontos({"HB": "1,50"}, {"HB": "1,5"})), 1)
+
+    def test_valor_diferente_abre_outro_ponto_na_ordem_de_chegada(self):
+        self.assertEqual(self.pontos({"K": "2"}, {"K": "1"}, {"K": "3"}), [{"K": "2"}, {"K": "1"}, {"K": "3"}])
+
+    def test_gasometria_tambem_segue_a_ordem_de_chegada(self):
+        self.assertEqual(self.pontos({"Lactato": "2"}, {"Lactato": "1"}, nomes=["LACTATO", "GASOMETRIA"]),
+                         [{"Lactato": "2"}, {"Lactato": "1"}])
+
+    def test_cada_grupo_entra_no_primeiro_ponto_em_que_cabe(self):
+        self.assertEqual(self.pontos({"K": "1"}, {"K": "2"}, {"UR": "3"}, {"UR": "4"}),
+                         [{"K": "1", "UR": "3"}, {"K": "2", "UR": "4"}])
+
+    def test_laudos_sem_data_da_coleta_mostram_os_dois_valores(self):  # hora 00:00, pelo dd-mm-aa do nome
+        with tempfile.TemporaryDirectory() as tmp:
+            for nome, valor in (("labs", "3,0"), ("labs2", "5,9")):
+                texto = laudo("", K=valor).split("Data da Coleta")[0]
+                (Path(tmp) / f"03-teste-{nome}-10-01-30.txt").write_text(texto, encoding="utf-8")
+            por_leito, avisos = L.ler(sorted(Path(tmp).iterdir()))
+        self.assertEqual(avisos, [])
+        self.assertEqual(L.bloco(por_leito["03"], por_coleta=True)["lab"],
+                         ["Coletas 10/01 00 h · 10/01 00 h", "K 3,0 => 5,9"])
 
 
 class ValoresDoNavegador(unittest.TestCase):

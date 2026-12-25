@@ -226,6 +226,23 @@ def ler_valores(dados):
     return por_leito, avisos
 
 
+def _cabe(valores, ponto):
+    """Nenhuma sigla de `valores` está em `ponto` com outro valor, na forma em que a ficha escreve."""
+    return all(s not in ponto or _valor(s, ponto[s]) == _valor(s, v) for s, v in valores.items())
+
+
+def _pontos_do_minuto(grupos):
+    """Grupos do mesmo minuto num ponto só; sigla repetida com valor diferente abre outro, na ordem de chegada."""
+    out = []
+    for valores in grupos:
+        ponto = next((p for p in out if _cabe(valores, p)), None)
+        if ponto is None:
+            out.append(dict(valores))
+        else:
+            ponto.update(valores)
+    return out
+
+
 def pontos(coletas, por_coleta=False, dias=3, ate=None):
     """Lista ordenada de (ponto, {sigla: valor}) das coletas dos `dias` dias até `ate` (72 h: ate - 2 dias … ate)."""
     coletas = sorted(coletas, key=lambda x: x[0])
@@ -237,6 +254,9 @@ def pontos(coletas, por_coleta=False, dias=3, ate=None):
             por_ponto.setdefault(ponto, []).append((q, v, n))
     out = []
     for ponto, juntas in por_ponto.items():
+        if por_coleta:
+            out += [(ponto, valores) for valores in _pontos_do_minuto(v for _, v, _ in juntas)]
+            continue
         valores = {}
         # gasometria primeiro, depois a última coleta (a gaso só traz as siglas de labs.GASO: não disputa com o sérico)
         for _, v, _ in sorted(juntas, key=lambda x: ("gaso" not in x[2].lower(), x[0])):
