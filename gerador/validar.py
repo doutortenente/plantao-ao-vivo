@@ -51,15 +51,16 @@ PROFILAXIA_TEV_LAMG = re.compile(
 SETAS = re.compile(r"[↑↓→]|(?<![<>=!])=(?![=>])")
 DUVIDA = re.compile(r"(?<![\w])\?(?![\w])|\d\?|\?\d|\bD\?")  # "?" sozinho, colado a número, ou "D?"
 # Linha Gaso: o rótulo leva o tipo, a data e a hora da coleta; o que o laudo não traz sai "?" (labs.py, montar_resposta.js)
-GASO_LINHA = re.compile(r"(?i)\s*gaso(metria)?\b")
+# Toda linha que começa com "gaso" é gasometria, como no motor: "GasoA", "GasoV", "Gasometria"; e com marcador, "- Gaso"
+GASO_LINHA = re.compile(r"(?i)\s*(?:[-–—•]\s*)?gaso")
 GASO_FORMA = re.compile(r"Gaso (?:(arterial|venosa) )?\((?:\d{2}/\d{2} (?:\d{2}:\d{2}|\?)|\?)\): ")
 
 # Os cinco dispositivos de base da evolução: (como o erro chama, forma do nome)
 DISPOSITIVOS_DE_BASE = (("IOT", r"IOT"), ("CVC", r"CVC"), ("Cateter arterial", r"cateter arterial"), ("SVD", r"SVD"),
                         ("SNE, SNG ou SNE/SNG", r"SNE/SNG|SNE|SNG"))
 # dose, via ou intervalo dentro de um nome do Uso
-DOSE = re.compile(r"\d\s*(?:mg|mcg|µg|ug|g|ml|ui|u|meq|gts?)\b|\b\d{1,2}/\d{1,2}\s*h|\b\d+\s*x\s*/\s*dia"
-                  r"|\b(?-i:EV|IV|VO|SC|IM)\b", re.I)
+DOSE = re.compile(r"\d\s*(?:mg|mcg|µg|ug|g|gramas?|ml|ui|u|meq|gts?)\b|\b\d{1,2}(?:/|\s+em\s+)\d{1,2}\s*h"
+                  r"|\b\d+\s*x\s*/\s*dia|\b(?:EV|IV|VO|SC|IM)\b", re.I)
 # linha do peso ou da alergia, no começo ou depois de "|" ou "//" (texto sem acento e minúsculo)
 ROTULO_DO_PESO = re.compile(r"(?:^|\||//)\s*(?:[-–•]\s*)?(?:composicao corporal|peso(?:\s+aprox\w*\.?)?|altura)\s*:")
 ROTULO_DA_ALERGIA = re.compile(r"(?:^|\||//)\s*(?:[-–•]\s*)?alergias?\s*:")

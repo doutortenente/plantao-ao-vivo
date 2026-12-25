@@ -54,7 +54,7 @@
         "recorte": {"type": "string", "description": "Como em `meta`, só para este leito."},
         "horas_balanco": {"$ref": "#/$defs/horas", "description": "Como em `meta`, só para este leito."},
         "vitais": {"type": "object", "title": "objeto {sinal: série}", "additionalProperties": {"$ref": "#/$defs/serie"}, "description": "Sinais PAS, PAD, PAM, FC, FR, SpO2, TAX e Dx (glicemia)."},
-        "sup_o2": {"type": "string", "description": "Suporte atual com os parâmetros. VM, VNI, BiPAP, CPAP e alto fluxo saem em linha própria; ar ambiente (\"AA\"), cateter e máscara, no SpO2."},
+        "sup_o2": {"type": "string", "description": "Suporte atual com os parâmetros."},
         "dieta": {"type": "string", "description": "Tipo, via e vazão."},
         "evacuacao": {"type": "string", "description": "Texto da folha."},
         "ganhos": {"$ref": "#/$defs/itensDoBalanco", "description": "Entradas do balanço."},

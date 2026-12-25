@@ -87,7 +87,8 @@ class Validar(unittest.TestCase):
     def test_gaso_fora_da_forma_e_erro(self):  # 05/12/2026: a hora da coleta não sai da linha Gaso
         for rotulo in ("Gaso:", "Gaso A:", "Gaso (arterial):", "Gasometria arterial:", "GASO:", "Gaso arterial:",
                        "Gaso arterial (01/01):", "Gaso A (01/01 05:40):", "Gasometria arterial (01/01 05:40):",
-                       "Gaso arterial 01/01 05:40:", "Gaso mista (01/01 05:40):"):
+                       "Gaso arterial 01/01 05:40:", "Gaso mista (01/01 05:40):", "GasoA:", "GasoV (01/01):", "- Gaso:",
+                       "- Gaso arterial (01/01 05:40):", "Gasoarterial (01/01 05:40):"):
             with self.subTest(rotulo):
                 erros, _ = self.gaso(rotulo)
                 self.assertEqual(len(erros), 1, erros)
@@ -186,7 +187,8 @@ class ContratoVersao2(unittest.TestCase):
 
     def test_dose_no_uso_e_erro(self):
         for nome in ("Tazocin 4,5 g", "Tazocin EV", "Tazocin 6/6 h", "Tazocin 8/8h", "Tazocin 1x/dia", "Tazocin VO",
-                     "Tazocin SC", "Tazocin 500.000 UI"):
+                     "Tazocin SC", "Tazocin 500.000 UI", "Meronem 1 grama", "Meronem 2 gramas", "Tazocin ev", "Tazocin vo",
+                     "Tazocin iv", "Tazocin de 12 em 12 h", "Tazocin 12 em 12h"):
             with self.subTest(nome):
                 [erro] = self.erros(lambda l, d: l["uso"]["antibioticos"][0].__setitem__("nome", nome))
                 self.assertIn(f"`uso.antibioticos` com dose, via ou intervalo (\"{nome}\")", erro)

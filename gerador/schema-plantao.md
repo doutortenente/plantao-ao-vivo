@@ -100,7 +100,7 @@ Um arquivo por plantão. É o que a leitura das fontes entrega e o que o motor (
 | `recorte` | texto |  | Como em `meta`, só para este leito. |
 | `horas_balanco` | número de 1 a 24 |  | Como em `meta`, só para este leito. |
 | `vitais` | objeto {sinal: série} |  | Sinais PAS, PAD, PAM, FC, FR, SpO2, TAX e Dx (glicemia). |
-| `sup_o2` | texto |  | Suporte atual com os parâmetros. VM, VNI, BiPAP, CPAP e alto fluxo saem em linha própria; ar ambiente ("AA"), cateter e máscara, no SpO2. |
+| `sup_o2` | texto |  | Suporte atual com os parâmetros. |
 | `dieta` | texto |  | Tipo, via e vazão. |
 | `evacuacao` | texto |  | Texto da folha. |
 | `ganhos` | lista de itens do balanço |  | Entradas do balanço. |
@@ -274,9 +274,9 @@ dois itens) e droga suspensa em `plano_anterior` que continua prescrita. Droga n
 
 ## Bloco `ficha` (ficha-cola)
 
-Um por leito. O que a ficha imprime e como: `docs/formato-entrega.md`. O cabeçalho sai do leito (dia de UTI, idade,
-sexo, peso, altura, `hd`, alergia) e a linha `Disp.` sai dos dispositivos presentes; `ficha.hd` e `ficha.disp` servem
-para um texto mais curto.
+Um por leito. O que vai em cada bloco e como a ficha imprime: `docs/formato-entrega.md`. O cabeçalho sai do leito (dia
+de UTI, idade, sexo, peso, altura, `hd`, alergia) e a linha `Disp.` sai dos dispositivos presentes; `ficha.hd` e
+`ficha.disp` servem para um texto mais curto.
 
 ```jsonc
 "ficha": {
@@ -293,8 +293,5 @@ para um texto mais curto.
 }
 ```
 
-- Item da prescrição: `Nome (genérico) dose via frequência`, um por linha. O nome sai em negrito sozinho; `**…**` marca
-  alerta (dose divergente, valor crítico).
-- PROFILAXIA leva TEV e LAMG; o IBP escrito em outro sistema vai para lá sozinho.
-- Em dieta por sonda, a linha DIETA leva a água, com volume e frequência.
+- Item da prescrição: `Nome (genérico) dose via frequência`. `**…**` marca alerta (dose divergente, valor crítico).
 - `lab` e `lab_titulo` saem de `gerador/labs_72h.py --json`. O valor atual de cada série tem de estar em `laboratorio`.
