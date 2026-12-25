@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JSON do plantão, contrato versão 2",
+  "description": "Um arquivo por plantão. Guia: gerador/schema-plantao.md.",
+  "type": "object",
+  "required": ["meta", "leitos"],
+  "properties": {
+    "meta": {"$ref": "#/$defs/meta", "description": "Dados do plantão."},
+    "leitos": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/leito"}, "title": "lista de leitos", "description": "Um objeto por leito."}
+  },
+  "$defs": {
+    "meta": {
+      "type": "object",
+      "required": ["contrato", "unidade", "data", "turno", "data_prescricao"],
+      "additionalProperties": false,
+      "properties": {
+        "contrato": {"const": 2, "description": "Versão deste contrato."},
+        "unidade": {"$ref": "#/$defs/preenchido", "description": "\"UTI 2\": título da evolução e nome do arquivo (uti2)."},
+        "data": {"type": "string", "pattern": "^(0[1-9]|[12]\\d|3[01])/(0[1-9]|1[0-2])/\\d{4}$", "title": "dd/mm/aaaa", "description": "Data do plantão. Os dias de UTI e de antibiótico saem dela."},
+        "turno": {"$ref": "#/$defs/turno", "description": "Título da evolução e nome do arquivo."},
+        "data_prescricao": {"$ref": "#/$defs/preenchido", "description": "\"dd/mm\", no título PRESCRIÇÃO da ficha-cola."},
+        "janela": {"type": "string", "description": "Janela pedida. Padrão: \"24 h\"."},
+        "recorte": {"type": "string", "description": "Recorte de turno pedido por ele (\"noturno\"): a `janela` sai como está escrita."},
+        "horas_balanco": {"$ref": "#/$defs/horas", "description": "Horas que o balanço cobre. Sem o campo, o motor conta pelas células."}
+      }
+    },
+    "leito": {
+      "type": "object",
+      "required": ["leito", "nome", "idade_sexo", "alergia", "problemas", "historia", "antecedentes", "muc", "dispositivos", "uso", "exames_complementares", "fontes", "ficha"],
+      "anyOf": [{"required": ["dia_uti"]}, {"required": ["admissao_uti"]}],
+      "additionalProperties": false,
+      "properties": {
+        "leito": {"$ref": "#/$defs/preenchido", "description": "Número com dois dígitos: \"07\"."},
+        "nome": {"$ref": "#/$defs/preenchido", "description": "Nome completo, em maiúsculas."},
+        "iniciais": {"type": "string", "description": "Iniciais do nome."},
+        "idade_sexo": {"$ref": "#/$defs/preenchido", "description": "\"60M\"."},
+        "admissao_uti": {"$ref": "#/$defs/preenchido", "description": "Dia da admissão na UTI, dd/mm/aaaa = D1. O motor escreve o `dia_uti`."},
+        "dia_uti": {"$ref": "#/$defs/preenchido", "description": "\"D3 UTI\". Obrigatório sem `admissao_uti`; com os dois, vale a conta."},
+        "turno": {"$ref": "#/$defs/turno", "description": "Turno deste leito, quando é outro que o de `meta`."},
+        "hd": {"type": "string", "description": "Hipóteses diagnósticas na ficha-cola (rótulo HD:). Obrigatório aqui ou em `ficha.hd`."},
+        "internacao": {"$ref": "#/$defs/preenchido", "description": "Frase da abertura (\"re-internação em UTI\"). Padrão: \"internação em UTI\"."},
+        "problemas": {"$ref": "#/$defs/textos", "minItems": 1, "description": "Problemas da abertura, sem número: o motor numera. Linha que começa com \"=>\" é subitem do problema de cima."},
+        "historia": {"$ref": "#/$defs/textos", "description": "Linhas da história com o rótulo da fonte (\"HMA: …\"). [] quando a fonte não traz."},
+        "antecedentes": {"$ref": "#/$defs/textos", "description": "Linhas dos antecedentes com o rótulo da fonte (\"AP: …\"). [] quando a fonte não traz."},
+        "muc": {"$ref": "#/$defs/textos", "description": "Linhas das medicações de uso domiciliar com o rótulo da fonte (\"MUC: …\"). [] quando a fonte não traz."},
+        "alergia": {"$ref": "#/$defs/preenchido", "description": "Só os agentes, sem rótulo. Paciente sem alergia: \"Nega\"; sem saber: \"?\"."},
+        "peso_kg": {"$ref": "#/$defs/numero", "description": "30 a 250. Ilegível: \"?\"."},
+        "altura_cm": {"$ref": "#/$defs/numero", "description": "120 a 230."},
+        "dispositivos": {"type": "array", "title": "lista de dispositivos", "items": {"$ref": "#/$defs/dispositivo"}, "description": "Os cinco de base, nesta ordem (IOT, CVC, Cateter arterial, SVD e a sonda: SNE, SNG ou SNE/SNG), e depois os do paciente. Texto em vez de objeto: linha livre, sai como está."},
+        "uso": {"$ref": "#/$defs/uso", "description": "Bloco Uso: só nome e datas."},
+        "exames_complementares": {"$ref": "#/$defs/textos", "description": "Uma linha por exame, \"- <exame> (dd/mm/aa): <laudo>\". \"=>\" é subitem; linha terminada em \":\" é título de grupo. [] quando não há."},
+        "fontes": {"$ref": "#/$defs/fontes", "description": "De que documento, dia e hora veio cada bloco."},
+        "janela": {"type": "string", "description": "Janela deste leito, quando é outra que a de `meta`."},
+        "recorte": {"type": "string", "description": "Como em `meta`, só para este leito."},
+        "horas_balanco": {"$ref": "#/$defs/horas", "description": "Como em `meta`, só para este leito."},
+        "vitais": {"type": "object", "title": "objeto {sinal: série}", "additionalProperties": {"$ref": "#/$defs/serie"}, "description": "Sinais PAS, PAD, PAM, FC, FR, SpO2, TAX e Dx (glicemia)."},
+        "sup_o2": {"type": "string", "description": "Suporte atual com os parâmetros. VM, VNI, BiPAP, CPAP e alto fluxo saem em linha própria; ar ambiente (\"AA\"), cateter e máscara, no SpO2."},
+        "dieta": {"type": "string", "description": "Tipo, via e vazão."},
+        "evacuacao": {"type": "string", "description": "Texto da folha."},
+        "ganhos": {"$ref": "#/$defs/itensDoBalanco", "description": "Entradas do balanço."},
+        "perdas": {"$ref": "#/$defs/itensDoBalanco", "description": "Saídas do balanço, com o nome da folha."},
+        "conferencia_enfermagem": {"type": "object", "title": "objeto {total: número}", "additionalProperties": {"$ref": "#/$defs/celula"}, "description": "Rodapé da folha (`ganhos`, `perdas`, `diurese`, `bh`): só confere."},
+        "outros_balanco": {"$ref": "#/$defs/linhas", "description": "Linhas livres entre as perdas e o BH."},
+        "infusoes_continuas": {"type": "array", "title": "lista de bombas", "items": {"$ref": "#/$defs/bomba"}, "description": "Droga vasoativa, sedação e bloqueador em bomba."},
+        "laboratorio": {"$ref": "#/$defs/linhas", "description": "Linhas do leitor de exames, como vêm."},
+        "exame_fisico": {"$ref": "#/$defs/linhas", "description": "Linhas do exame da evolução anterior, com os rótulos dela."},
+        "evolucao": {"$ref": "#/$defs/linhas", "description": "Eventos do período."},
+        "impressao": {"$ref": "#/$defs/linhas", "description": "\"<problema>: <leitura com os números do dia>\", sem número. \"=>\" é subitem."},
+        "conduta": {"$ref": "#/$defs/linhas", "description": "Plano numerado por sistema, uma ordem por linha (\"- …;\"). O último item é Profilaxias."},
+        "terapias": {"$ref": "#/$defs/linhas", "description": "Prescrição por sistema, para as checagens de segurança e o D do antibiótico. Fica fora da evolução."},
+        "plano_anterior": {"$ref": "#/$defs/linhas", "description": "Plano da evolução anterior: o motor alerta droga suspensa ali e ainda prescrita."},
+        "avisos": {"$ref": "#/$defs/textos", "description": "Dúvidas de leitura: vão para o Conferir."},
+        "alertas": {"$ref": "#/$defs/textos", "description": "Até 3 frases curtas para o chat."},
+        "prescricao_lida": {"type": "object", "title": "objeto {sistema: linhas}", "description": "O que a página de extração leu da prescrição, para montar a ficha-cola."},
+        "ficha": {"$ref": "#/$defs/ficha", "description": "Bloco da ficha-cola (tabela abaixo)."}
+      }
+    },
+    "ficha": {
+      "type": "object",
+      "required": ["infusoes", "sistemas", "vigiar", "lab"],
+      "properties": {
+        "infusoes": {"$ref": "#/$defs/blocosDaFicha", "description": "INFUSÕES E TERAPIAS: ATB, VM ou O2, DIETA ou NPT, TRS. As linhas DVA, SEDAÇÃO e BNM saem de `infusoes_continuas`."},
+        "sistemas": {"$ref": "#/$defs/blocosDaFicha", "description": "POR SISTEMAS: a prescrição inteira, um item por linha. ACM e SUSPENSOS têm bloco próprio."},
+        "vigiar": {"$ref": "#/$defs/textos", "description": "PENDÊNCIAS: 3 a 7, uma linha cada."},
+        "lab": {"$ref": "#/$defs/textos", "description": "Série de 72 h (`gerador/labs_72h.py`)."},
+        "lab_titulo": {"type": "string", "description": "Título do laboratório, com as datas da série."},
+        "exames": {"$ref": "#/$defs/textos", "description": "Exame relevante em uma linha."},
+        "hd": {"type": "string", "description": "Texto mais curto que o `hd` do leito."},
+        "disp": {"type": "string", "description": "Texto mais curto que os dispositivos presentes do leito."},
+        "alergia": {"type": "string", "description": "Igual à `alergia` do leito."},
+        "janela_controles": {"type": "string", "description": "Título de CONTROLES. Padrão: a data e a janela do leito."},
+        "janela_balanco": {"type": "string", "description": "Título de BALANÇO. Padrão: a janela do balanço."},
+        "lado_direito": {"$ref": "#/$defs/textos", "description": "Blocos que vão para a coluna 3. Padrão: ACM e SUSPENSOS."},
+        "denso": {"type": "boolean", "description": "Menos espaço entre as linhas. Padrão: o ajuste decide."}
+      }
+    },
+    "uso": {
+      "type": "object",
+      "required": ["dva", "sedacao", "antibioticos", "npt", "tne"],
+      "additionalProperties": false,
+      "properties": {
+        "dva": {"$ref": "#/$defs/nomes", "description": "Drogas vasoativas em uso. [] sai \"Não.\"."},
+        "sedacao": {"$ref": "#/$defs/nomes", "description": "Sedativos em uso. [] sai \"Não.\"."},
+        "antibioticos": {
+          "type": "array", "title": "lista de antibióticos", "description": "Antibióticos em uso: o motor conta o D (início = D0). [] sai \"Não.\".",
+          "items": {
+            "type": "object", "required": ["nome", "inicio"], "additionalProperties": false,
+            "properties": {
+              "nome": {"$ref": "#/$defs/preenchido", "description": "Só o nome."},
+              "inicio": {"$ref": "#/$defs/data", "description": "Primeiro dia."}
+            }
+          }
+        },
+        "antibioticos_previos": {
+          "type": "array", "title": "lista de antibióticos", "description": "Cursos encerrados.",
+          "items": {
+            "type": "object", "required": ["nome", "inicio", "fim"], "additionalProperties": false,
+            "properties": {
+              "nome": {"$ref": "#/$defs/preenchido", "description": "Só o nome."},
+              "inicio": {"$ref": "#/$defs/data", "description": "Primeiro dia."},
+              "fim": {"$ref": "#/$defs/data", "description": "Último dia. Igual ao início sai \"Apenas\"."}
+            }
+          }
+        },
+        "npt": {"type": "boolean", "description": "Nutrição parenteral."},
+        "tne": {"type": "boolean", "description": "Terapia nutricional enteral."},
+        "hemocomponentes": {
+          "type": "array", "title": "lista de hemocomponentes", "description": "Transfusões.",
+          "items": {
+            "type": "object", "required": ["item", "data"], "additionalProperties": false,
+            "properties": {
+              "item": {"$ref": "#/$defs/preenchido", "description": "Quantidade e sigla: \"02CH\"."},
+              "data": {"$ref": "#/$defs/data", "description": "Dia da transfusão."}
+            }
+          }
+        }
+      }
+    },
+    "dispositivo": {
+      "oneOf": [
+        {
+          "type": "object", "required": ["nome"], "additionalProperties": false,
+          "properties": {
+            "nome": {"$ref": "#/$defs/preenchido", "description": "Sem datas = ausente (\"Não.\")."},
+            "sitio": {"$ref": "#/$defs/preenchido", "description": "\"VJID\"."},
+            "inicio": {"$ref": "#/$defs/dataDeInicio", "description": "Com início e sem fim = presente. dd/mm só no retirado."},
+            "fim": {"$ref": "#/$defs/data", "description": "Com fim = retirado."},
+            "troca": {
+              "type": "object", "required": ["nome", "data"], "additionalProperties": false, "description": "O dispositivo que entrou no lugar.",
+              "properties": {
+                "nome": {"$ref": "#/$defs/preenchido", "description": "Nome do novo."},
+                "data": {"$ref": "#/$defs/data", "description": "Dia da troca."}
+              }
+            }
+          }
+        },
+        {"type": "string", "pattern": "\\S", "title": "linha livre"}
+      ]
+    },
+    "fontes": {
+      "type": "object",
+      "required": ["blocos_fixos"],
+      "additionalProperties": false,
+      "properties": {
+        "blocos_fixos": {
+          "type": "object", "required": ["documento", "data"], "additionalProperties": false, "description": "Problemas, história, antecedentes, dispositivos, uso e exames complementares.",
+          "properties": {
+            "documento": {"enum": ["evolução", "admissão"], "description": "Documento anterior de onde os blocos vieram."},
+            "data": {"$ref": "#/$defs/data", "description": "Data desse documento."}
+          }
+        },
+        "vitais": {"$ref": "#/$defs/fonte", "description": "Folha de controle."},
+        "laboratorio": {"$ref": "#/$defs/fonte", "description": "Laudos ou Banco de Resultados."},
+        "prescricao": {"$ref": "#/$defs/fonte", "description": "Prescrição lida."}
+      }
+    },
+    "fonte": {
+      "type": "object", "required": ["documento", "data"], "additionalProperties": false,
+      "properties": {
+        "documento": {"$ref": "#/$defs/preenchido", "description": "Nome do documento."},
+        "data": {"$ref": "#/$defs/data", "description": "Data do documento."},
+        "hora": {"type": "string", "pattern": "^(([01]\\d|2[0-3]):[0-5]\\d|\\?)$", "title": "hh:mm ou \"?\"", "description": "Hora da leitura ou da impressão."}
+      }
+    },
+    "itensDoBalanco": {
+      "type": "array", "title": "lista de itens do balanço",
+      "items": {
+        "type": "object", "required": ["nome"], "anyOf": [{"required": ["serie"]}, {"required": ["ml"]}],
+        "properties": {
+          "nome": {"$ref": "#/$defs/preenchido", "description": "Nome da folha, com uma palavra do dicionário do motor (seção Balanço)."},
+          "serie": {"$ref": "#/$defs/serie", "description": "Volume por hora."},
+          "ml": {"$ref": "#/$defs/celula", "description": "Volume total, quando a folha não dá por hora."}
+        }
+      }
+    },
+    "bomba": {
+      "type": "object", "required": ["droga"],
+      "properties": {
+        "droga": {"$ref": "#/$defs/preenchido", "description": "Genérico ou marca, da tabela do motor (seção Bombas)."},
+        "ampolas": {"$ref": "#/$defs/numero", "description": "Obrigatório: 0,1 a 50."},
+        "diluente_ml": {"$ref": "#/$defs/numero", "description": "Volume do diluente. Obrigatório este ou o `volume_final_ml`."},
+        "volume_final_ml": {"$ref": "#/$defs/numero", "description": "Volume da bolsa pronta; 0 = puro."},
+        "ml_h": {"anyOf": [{"$ref": "#/$defs/numero"}, {"$ref": "#/$defs/serie"}], "title": "número ou série por hora", "description": "Vazão. Sem o campo, vale a série do balanço com o nome da droga."},
+        "mg_por_ampola": {"$ref": "#/$defs/numero", "description": "Apresentação diferente da tabela."},
+        "ml_por_ampola": {"$ref": "#/$defs/numero", "description": "Apresentação diferente da tabela."}
+      }
+    },
+    "blocosDaFicha": {
+      "type": "array", "title": "lista de [\"RÓTULO\", [\"item\", …]]",
+      "items": {"type": "array", "title": "[\"RÓTULO\", [\"item\", …]]", "minItems": 2, "maxItems": 2, "prefixItems": [{"$ref": "#/$defs/preenchido"}, {"$ref": "#/$defs/textos"}]}
+    },
+    "serie": {
+      "title": "série por hora",
+      "description": "{\"07\": 146, \"09\": [120, 118], \"11\": \"?\"}, lista sem hora, ou {\"max\", \"min\", \"flag\"}.",
+      "anyOf": [
+        {"type": "array", "items": {"$ref": "#/$defs/celula"}},
+        {
+          "type": "object",
+          "properties": {
+            "max": {"$ref": "#/$defs/celula"},
+            "min": {"$ref": "#/$defs/celula"},
+            "flag": {"anyOf": [{"type": "integer"}, {"type": "object", "additionalProperties": {"type": "integer"}}], "title": "número de vezes"}
+          },
+          "additionalProperties": {"anyOf": [{"$ref": "#/$defs/celula"}, {"type": "array", "items": {"$ref": "#/$defs/celula"}}], "title": "número ou texto"}
+        }
+      ]
+    },
+    "celula": {"type": ["number", "string"], "title": "número ou texto"},
+    "numero": {"type": ["number", "string"], "title": "número"},
+    "horas": {"type": "number", "minimum": 1, "maximum": 24, "title": "número de 1 a 24"},
+    "turno": {"enum": ["diurno", "noturno"]},
+    "preenchido": {"type": "string", "pattern": "\\S", "title": "texto preenchido"},
+    "textos": {"type": "array", "items": {"type": "string"}, "title": "lista de textos"},
+    "nomes": {"type": "array", "items": {"$ref": "#/$defs/preenchido"}, "title": "lista de nomes"},
+    "linhas": {"anyOf": [{"$ref": "#/$defs/textos"}, {"type": "string"}], "title": "lista de textos"},
+    "data": {"type": "string", "pattern": "^((0[1-9]|[12]\\d|3[01])/(0[1-9]|1[0-2])/\\d{2}|\\?)$", "title": "dd/mm/aa ou \"?\""},
+    "dataDeInicio": {"type": "string", "pattern": "^((0[1-9]|[12]\\d|3[01])/(0[1-9]|1[0-2])(/\\d{2})?|\\?)$", "title": "dd/mm/aa, dd/mm ou \"?\""}
+  }
+}

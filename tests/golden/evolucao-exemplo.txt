@@ -1,0 +1,85 @@
+99 - PACIENTE FICTÍCIO DE EXEMPLO
+EVOLUÇÃO DIURNA UTI 2 01/01/26
+
+Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:
+1. Choque séptico de foco pulmonar
+   => Pneumonia comunitária grave
+2. LRA KDIGO I
+3. HAS
+
+HMA: Tosse produtiva e febre há 5 dias; admitido em 30/12/25 com hipotensão e hipoxemia.
+AP: HAS.
+Peso: 70 kg | Altura: 172 cm
+MUC: Losartana 50 mg 12/12 h.
+Alergias: Dipirona
+
+Dispositivos:
+IOT - Não.
+CVC - Sim (VJID - 01/01/26)
+Cateter arterial - Sim (radial E - 01/01/26)
+SVD - Sim (30/12/25)
+SNE - Sim (30/12/25)
+
+Uso:
+Drogas Vasoativas: Noradrenalina
+Sedação: Não.
+Antibióticos: Sim - Tazocin + Azitromicina (D2, I: 30/12/25 - Atual)
+NPT: Não.
+TNE: Sim.
+
+Exames Complementares:
+- RX de tórax (30/12/25): consolidação em base direita.
+
+Sinais vitais + balanço 24 h:
+PAS: 132 - 88 mmHg [1x < 90]
+PAD: 70 - 47 mmHg [2x < 50]
+PAM: 90 - 60 mmHg [2x < 65]
+FC: 112 - 88 bpm [5x > 100]
+FR: 24 - 18 rpm [4x > 20]
+SpO2: 96 - 91 % (cateter O2 3 L/min) [1x < 92]
+TAX: 38,2 - 36,4 ºC [2x > 37,8]
+Dx: 212 / 168 / 154 / 140 mg/dl [1x > 180]
+Dieta: enteral 50 ml/h
+Evacuação: ausente (última 30/12)
+Diurese: 1.450 ml | Débito urinário: 0,86 ml/kg/h em 24 h
+resíduo gástrico: 50 ml
+BH: + 400 ml
+Infusões:
+-- Noradrenalina: 0 => 0,08 => 0,05 mcg/kg/min
+
+Laboratório:
+HB: 11,2 => 10,8 g/dl | HT: 33 => 32 % | PLAQ: 210.000 => 180.000 /mm3
+LEUCO: 16.200 => 18.400 /mm3 (seg 82% / bast 6%)
+UR: 58 => 72 mg/dl | CR: 1,3 => 1,7 mg/dl
+NA: 138 | K: 4,8 | MG: 1,9 | CAI: 1,12
+Gaso arterial (01/01 05:40): pH 7,31 / pCO2 34 / pO2 78 / HCO3 17 / BE -8 / SatO2 94 / Lactato 3,1
+CLCR (Cockcroft-Gault): 46 ml/min
+
+Exame físico:
+- Pele e mucosas: corado, hidratado, anictérico, acianótico.
+- Sistema Nervoso Central: ECG 15, sem déficits focais.
+- Sistema CardioVascular: RCR 2T, BNF, TEC 3 s.
+- Sistema Respiratório: MV diminuído em base direita, crepitações em base direita.
+- Sistema Digestório: abdome flácido, indolor, RHA +.
+- MMSS | MMII: sem edema, panturrilhas livres.
+
+Evolução / Eventos 24 h:
+Febre de 38,2 ºC às 09 h; hipotensão às 15-17 h com início de noradrenalina às 13 h.
+Oligúria transitória à tarde; diurese recuperada à noite.
+
+Impressão / Problemas ativos:
+1. Choque séptico de foco pulmonar: em piora, PAM 90 - 60 mmHg, noradrenalina 0,05 mcg/kg/min, lactato 3,1.
+2. LRA KDIGO I: em piora, CR 1,3 => 1,7, diurese 1.450 ml, BH + 400 ml.
+
+Plano terapêutico e Condutas:
+1. Infeccioso:
+- ATB: Tazocin 4,5 g EV 6/6 h + Azitromicina 500 mg EV 1x/dia (D2, I: 30/12);
+- Colher hemoculturas 2 amostras;
+   => Se nova febre ou piora clínica: escalonar conforme culturas.
+2. Hemodinâmico:
+- Noradrenalina para meta PAM >= 65 mmHg;
+- Lactato de controle em 6 h.
+3. Renal:
+- Meta diurese >= 0,5 ml/kg/h;
+- UR e CR amanhã.
+4. Profilaxias: TEV: Enoxaparina 40 mg/dia; LAMG: Pantoprazol 40 mg; cabeceira 30º.

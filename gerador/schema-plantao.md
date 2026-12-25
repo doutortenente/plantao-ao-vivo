@@ -1,179 +1,300 @@
-# Contrato do JSON do plantão
+# Contrato do JSON do plantão (versão 2)
 
-Um arquivo por plantão. Lido pelo motor (`gerador/motor/evolucao.py`) e pelo gerador
-(`gerador/gerar_docx.py`). Exemplo completo: `gerador/exemplo/plantao-exemplo.json`.
+Um arquivo por plantão. É o que a leitura das fontes entrega e o que o motor (`gerador/motor/`) e o gerador
+(`gerador/gerar_docx.py`) recebem. Exemplo completo: `gerador/exemplo/plantao-exemplo.json`.
 
-Regra geral: o JSON leva números CRUS (células, séries). Quem soma, conta flag e formata é o motor.
-Séries por hora (`{"07": 146, "09": 126, …}`, horários da folha 07, 09 … 23, 01, 03, 05): com elas o motor confere a
-janela e rotula pela janela REAL (28/11/2026): folha até 19 h → "07 - 19 h" (aviso); faltou o começo, como só
-19–05 h → título "19 - 05 h" e ALERTA (erro de 11/10/2026); hora faltando no meio de 24 h → aviso. Vitais e balanço
-com coberturas diferentes saem separados, e as horas do débito saem das células do balanço (sem `horas_balanco`).
-Recorte de turno só com `meta.recorte` (ou `janela` do leito) quando ele pedir.
-Campo sem fonte → omitido. Ilegível → `"?"` dentro da série.
+- O contrato é o esquema `gerador/contrato/plantao.schema.json`. As tabelas abaixo saem dele: mudou o esquema, rode
+  `python3 gerador/contrato.py --doc`.
+- `gerador/validar.py` confere o JSON antes de gerar: primeiro a estrutura, depois o conteúdo. Erro para a geração;
+  aviso vai para o "Conferir".
+- O formato do texto que sai (ordem, formas, sinais) está em `docs/BRIEFING.md`.
+
+## Regras gerais
+
+- O JSON leva números crus (células, séries, datas). O motor soma, conta, numera e formata.
+- `meta.contrato` é 2. Chave fora da tabela em `meta`, no leito, em `uso`, em `dispositivos` e em `fontes` é erro.
+- Campo obrigatório sem fonte: lista vazia (`[]`) em `historia`, `antecedentes`, `muc` e `exames_complementares`.
+  Campo opcional sem fonte: omitido.
+- Ilegível: `"?"`, na célula, na data ou no texto. Vira aviso.
+- Datas dos blocos fixos: `dd/mm/aa`. Em dispositivo retirado, o `inicio` pode ser `dd/mm`.
+- Campo de linhas (`laboratorio`, `exame_fisico`, `evolucao`, `impressao`, `conduta`, `terapias`, `plano_anterior`,
+  `outros_balanco`) aceita também um texto só, com quebras de linha.
+
+## Campos
+
+<!-- campos:início -->
+### `meta`
+
+| Campo | Forma | Obrigatório | O que é |
+|---|---|---|---|
+| `contrato` | 2 | sim | Versão deste contrato. |
+| `unidade` | texto preenchido | sim | "UTI 2": título da evolução e nome do arquivo (uti2). |
+| `data` | dd/mm/aaaa | sim | Data do plantão. Os dias de UTI e de antibiótico saem dela. |
+| `turno` | "diurno" ou "noturno" | sim | Título da evolução e nome do arquivo. |
+| `data_prescricao` | texto preenchido | sim | "dd/mm", no título PRESCRIÇÃO da ficha-cola. |
+| `janela` | texto |  | Janela pedida. Padrão: "24 h". |
+| `recorte` | texto |  | Recorte de turno pedido por ele ("noturno"): a `janela` sai como está escrita. |
+| `horas_balanco` | número de 1 a 24 |  | Horas que o balanço cobre. Sem o campo, o motor conta pelas células. |
+
+### Cada leito (`leitos[]`)
+
+| Campo | Forma | Obrigatório | O que é |
+|---|---|---|---|
+| `leito` | texto preenchido | sim | Número com dois dígitos: "07". |
+| `nome` | texto preenchido | sim | Nome completo, em maiúsculas. |
+| `iniciais` | texto |  | Iniciais do nome. |
+| `idade_sexo` | texto preenchido | sim | "60M". |
+| `admissao_uti` | texto preenchido |  | Dia da admissão na UTI, dd/mm/aaaa = D1. O motor escreve o `dia_uti`. |
+| `dia_uti` | texto preenchido |  | "D3 UTI". Obrigatório sem `admissao_uti`; com os dois, vale a conta. |
+| `turno` | "diurno" ou "noturno" |  | Turno deste leito, quando é outro que o de `meta`. |
+| `hd` | texto |  | Hipóteses diagnósticas na ficha-cola (rótulo HD:). Obrigatório aqui ou em `ficha.hd`. |
+| `internacao` | texto preenchido |  | Frase da abertura ("re-internação em UTI"). Padrão: "internação em UTI". |
+| `problemas` | lista de textos | sim | Problemas da abertura, sem número: o motor numera. Linha que começa com "=>" é subitem do problema de cima. |
+| `historia` | lista de textos | sim | Linhas da história com o rótulo da fonte ("HMA: …"). [] quando a fonte não traz. |
+| `antecedentes` | lista de textos | sim | Linhas dos antecedentes com o rótulo da fonte ("AP: …"). [] quando a fonte não traz. |
+| `muc` | lista de textos | sim | Linhas das medicações de uso domiciliar com o rótulo da fonte ("MUC: …"). [] quando a fonte não traz. |
+| `alergia` | texto preenchido | sim | Só os agentes, sem rótulo. Paciente sem alergia: "Nega"; sem saber: "?". |
+| `peso_kg` | número |  | 30 a 250. Ilegível: "?". |
+| `altura_cm` | número |  | 120 a 230. |
+| `dispositivos` | lista de dispositivos | sim | Os cinco de base, nesta ordem (IOT, CVC, Cateter arterial, SVD e a sonda: SNE, SNG ou SNE/SNG), e depois os do paciente. Texto em vez de objeto: linha livre, sai como está. |
+| `dispositivos[].nome` | texto preenchido | sim | Sem datas = ausente ("Não."). |
+| `dispositivos[].sitio` | texto preenchido |  | "VJID". |
+| `dispositivos[].inicio` | dd/mm/aa, dd/mm ou "?" |  | Com início e sem fim = presente. dd/mm só no retirado. |
+| `dispositivos[].fim` | dd/mm/aa ou "?" |  | Com fim = retirado. |
+| `dispositivos[].troca` | objeto |  | O dispositivo que entrou no lugar. |
+| `dispositivos[].troca.nome` | texto preenchido | sim | Nome do novo. |
+| `dispositivos[].troca.data` | dd/mm/aa ou "?" | sim | Dia da troca. |
+| `uso` | objeto | sim | Bloco Uso: só nome e datas. |
+| `uso.dva` | lista de nomes | sim | Drogas vasoativas em uso. [] sai "Não.". |
+| `uso.sedacao` | lista de nomes | sim | Sedativos em uso. [] sai "Não.". |
+| `uso.antibioticos` | lista de antibióticos | sim | Antibióticos em uso: o motor conta o D (início = D0). [] sai "Não.". |
+| `uso.antibioticos[].nome` | texto preenchido | sim | Só o nome. |
+| `uso.antibioticos[].inicio` | dd/mm/aa ou "?" | sim | Primeiro dia. |
+| `uso.antibioticos_previos` | lista de antibióticos |  | Cursos encerrados. |
+| `uso.antibioticos_previos[].nome` | texto preenchido | sim | Só o nome. |
+| `uso.antibioticos_previos[].inicio` | dd/mm/aa ou "?" | sim | Primeiro dia. |
+| `uso.antibioticos_previos[].fim` | dd/mm/aa ou "?" | sim | Último dia. Igual ao início sai "Apenas". |
+| `uso.npt` | true ou false | sim | Nutrição parenteral. |
+| `uso.tne` | true ou false | sim | Terapia nutricional enteral. |
+| `uso.hemocomponentes` | lista de hemocomponentes |  | Transfusões. |
+| `uso.hemocomponentes[].item` | texto preenchido | sim | Quantidade e sigla: "02CH". |
+| `uso.hemocomponentes[].data` | dd/mm/aa ou "?" | sim | Dia da transfusão. |
+| `exames_complementares` | lista de textos | sim | Uma linha por exame, "- <exame> (dd/mm/aa): <laudo>". "=>" é subitem; linha terminada em ":" é título de grupo. [] quando não há. |
+| `fontes` | objeto | sim | De que documento, dia e hora veio cada bloco. |
+| `fontes.blocos_fixos` | objeto | sim | Problemas, história, antecedentes, dispositivos, uso e exames complementares. |
+| `fontes.blocos_fixos.documento` | "evolução" ou "admissão" | sim | Documento anterior de onde os blocos vieram. |
+| `fontes.blocos_fixos.data` | dd/mm/aa ou "?" | sim | Data desse documento. |
+| `fontes.vitais` | objeto |  | Folha de controle. |
+| `fontes.vitais.documento` | texto preenchido | sim | Nome do documento. |
+| `fontes.vitais.data` | dd/mm/aa ou "?" | sim | Data do documento. |
+| `fontes.vitais.hora` | hh:mm ou "?" |  | Hora da leitura ou da impressão. |
+| `fontes.laboratorio` | objeto |  | Laudos ou Banco de Resultados. |
+| `fontes.laboratorio.documento` | texto preenchido | sim | Nome do documento. |
+| `fontes.laboratorio.data` | dd/mm/aa ou "?" | sim | Data do documento. |
+| `fontes.laboratorio.hora` | hh:mm ou "?" |  | Hora da leitura ou da impressão. |
+| `fontes.prescricao` | objeto |  | Prescrição lida. |
+| `fontes.prescricao.documento` | texto preenchido | sim | Nome do documento. |
+| `fontes.prescricao.data` | dd/mm/aa ou "?" | sim | Data do documento. |
+| `fontes.prescricao.hora` | hh:mm ou "?" |  | Hora da leitura ou da impressão. |
+| `janela` | texto |  | Janela deste leito, quando é outra que a de `meta`. |
+| `recorte` | texto |  | Como em `meta`, só para este leito. |
+| `horas_balanco` | número de 1 a 24 |  | Como em `meta`, só para este leito. |
+| `vitais` | objeto {sinal: série} |  | Sinais PAS, PAD, PAM, FC, FR, SpO2, TAX e Dx (glicemia). |
+| `sup_o2` | texto |  | Suporte atual com os parâmetros. VM, VNI, BiPAP, CPAP e alto fluxo saem em linha própria; ar ambiente ("AA"), cateter e máscara, no SpO2. |
+| `dieta` | texto |  | Tipo, via e vazão. |
+| `evacuacao` | texto |  | Texto da folha. |
+| `ganhos` | lista de itens do balanço |  | Entradas do balanço. |
+| `ganhos[].nome` | texto preenchido | sim | Nome da folha, com uma palavra do dicionário do motor (seção Balanço). |
+| `ganhos[].serie` | série por hora |  | Volume por hora. |
+| `ganhos[].ml` | número ou texto |  | Volume total, quando a folha não dá por hora. |
+| `perdas` | lista de itens do balanço |  | Saídas do balanço, com o nome da folha. |
+| `perdas[].nome` | texto preenchido | sim | Nome da folha, com uma palavra do dicionário do motor (seção Balanço). |
+| `perdas[].serie` | série por hora |  | Volume por hora. |
+| `perdas[].ml` | número ou texto |  | Volume total, quando a folha não dá por hora. |
+| `conferencia_enfermagem` | objeto {total: número} |  | Rodapé da folha (`ganhos`, `perdas`, `diurese`, `bh`): só confere. |
+| `outros_balanco` | lista de textos |  | Linhas livres entre as perdas e o BH. |
+| `infusoes_continuas` | lista de bombas |  | Droga vasoativa, sedação e bloqueador em bomba. |
+| `infusoes_continuas[].droga` | texto preenchido | sim | Genérico ou marca, da tabela do motor (seção Bombas). |
+| `infusoes_continuas[].ampolas` | número |  | Obrigatório: 0,1 a 50. |
+| `infusoes_continuas[].diluente_ml` | número |  | Volume do diluente. Obrigatório este ou o `volume_final_ml`. |
+| `infusoes_continuas[].volume_final_ml` | número |  | Volume da bolsa pronta; 0 = puro. |
+| `infusoes_continuas[].ml_h` | número ou série por hora |  | Vazão. Sem o campo, vale a série do balanço com o nome da droga. |
+| `infusoes_continuas[].mg_por_ampola` | número |  | Apresentação diferente da tabela. |
+| `infusoes_continuas[].ml_por_ampola` | número |  | Apresentação diferente da tabela. |
+| `laboratorio` | lista de textos |  | Linhas do leitor de exames, como vêm. |
+| `exame_fisico` | lista de textos |  | Linhas do exame da evolução anterior, com os rótulos dela. |
+| `evolucao` | lista de textos |  | Eventos do período. |
+| `impressao` | lista de textos |  | "<problema>: <leitura com os números do dia>", sem número. "=>" é subitem. |
+| `conduta` | lista de textos |  | Plano numerado por sistema, uma ordem por linha ("- …;"). O último item é Profilaxias. |
+| `terapias` | lista de textos |  | Prescrição por sistema, para as checagens de segurança e o D do antibiótico. Fica fora da evolução. |
+| `plano_anterior` | lista de textos |  | Plano da evolução anterior: o motor alerta droga suspensa ali e ainda prescrita. |
+| `avisos` | lista de textos |  | Dúvidas de leitura: vão para o Conferir. |
+| `alertas` | lista de textos |  | Até 3 frases curtas para o chat. |
+| `prescricao_lida` | objeto {sistema: linhas} |  | O que a página de extração leu da prescrição, para montar a ficha-cola. |
+| `ficha` | objeto | sim | Bloco da ficha-cola (tabela abaixo). |
+
+### Bloco da ficha-cola (`leitos[].ficha`)
+
+| Campo | Forma | Obrigatório | O que é |
+|---|---|---|---|
+| `infusoes` | lista de ["RÓTULO", ["item", …]] | sim | INFUSÕES E TERAPIAS: ATB, VM ou O2, DIETA ou NPT, TRS. As linhas DVA, SEDAÇÃO e BNM saem de `infusoes_continuas`. |
+| `sistemas` | lista de ["RÓTULO", ["item", …]] | sim | POR SISTEMAS: a prescrição inteira, um item por linha. ACM e SUSPENSOS têm bloco próprio. |
+| `vigiar` | lista de textos | sim | PENDÊNCIAS: 3 a 7, uma linha cada. |
+| `lab` | lista de textos | sim | Série de 72 h (`gerador/labs_72h.py`). |
+| `lab_titulo` | texto |  | Título do laboratório, com as datas da série. |
+| `exames` | lista de textos |  | Exame relevante em uma linha. |
+| `hd` | texto |  | Texto mais curto que o `hd` do leito. |
+| `disp` | texto |  | Texto mais curto que os dispositivos presentes do leito. |
+| `alergia` | texto |  | Igual à `alergia` do leito. |
+| `janela_controles` | texto |  | Título de CONTROLES. Padrão: a data e a janela do leito. |
+| `janela_balanco` | texto |  | Título de BALANÇO. Padrão: a janela do balanço. |
+| `lado_direito` | lista de textos |  | Blocos que vão para a coluna 3. Padrão: ACM e SUSPENSOS. |
+| `denso` | true ou false |  | Menos espaço entre as linhas. Padrão: o ajuste decide. |
+<!-- campos:fim -->
+
+## Proveniência
+
+Cada dado leva de onde e de quando veio:
+
+| Dado | Onde fica a origem |
+|---|---|
+| Sinais vitais, balanço e bombas | a hora da folha, na chave da série |
+| Gasometria | o tipo, a data e a hora da coleta, no rótulo da linha: `Gaso arterial (01/01 05:40): …` |
+| Laboratório | a série por coleta, anterior => atual |
+| Dispositivo, antibiótico, hemocomponente | as datas do objeto |
+| Exame complementar | a data entre parênteses, na linha |
+| Cada bloco | `fontes`: documento, data e hora |
+
+`fontes.blocos_fixos` diz de que documento vieram problemas, história, antecedentes, dispositivos, uso e exames
+complementares: a evolução anterior ou a nota de admissão. `gerador/evolucao_anterior.py` lê os dois.
+
+## Blocos fixos
+
+Vêm da evolução anterior e passam para o dia só com o que mudou.
 
 ```jsonc
-{
-  "meta": {
-    "unidade": "UTI 2",          // nome do arquivo: uti2
-    "data": "11/10/2026",        // dd/mm/aaaa (obrigatório: os dias de ATB e de UTI saem dela); arquivo: 11-10-26
-    "turno": "diurno",           // nome do arquivo: ...-evolucoes-diurno
-    "janela": "24 h",            // padrão; um leito pode sobrescrever
-    "horas_balanco": 12,         // opcional: horas que o balanço cobre quando a janela não é 24 h (débito em ml/kg/h)
-    "data_prescricao": "11/10"
-  },
-  "leitos": [{
-    "leito": "01",
-    "nome": "NOME COMPLETO",
-    "iniciais": "NC",                       // opcional
-    "idade_sexo": "36F",
-    "dia_uti": "D4 UTI",                    // calculado se houver admissao_uti (diverge = aviso e vale a conta)
-    "admissao_uti": "08/10/2026",           // dia da admissão = D1
-    "hd": "Problema 1  ·  Problema 2",            // hipóteses diagnósticas (rótulo HD: na ficha; não é vitais.Dx)
-    "alergia": "Nega",                      // fonte única; != "nega" sai em CAIXA ALTA e negrito; sem saber: "?"
-    "dieta": "geral VO",                    // vai na linha de balanço
-    "peso_kg": 66, "altura_cm": 153,        // opcionais: dois números, sem fonte e sem data; ver "Peso" abaixo
-    "janela": "desde a admissão (19 h - 05 h)",  // opcional
-    "horas_balanco": 10,                    // opcional: sobrescreve o da meta neste leito
-
-    "vitais": {                             // POR HORA (preferido), lista sem hora, ou agregado
-      "PAM": {"07": 90, "09": [86, 84], "11": "?", "19": 68},   // hora da folha (07 … 05); 2 leituras = lista
-      "PAS": [146, 126, "?", 122],          // aceito, mas sem hora o motor não confere a janela (aviso)
-      "PAD": {"max": 94, "min": 71, "flag": 0},          // agregado: flag = nº de vezes no 1º limiar
-      "TAX": {"max": 36.8, "min": 35.0, "flag": {"< 35,5": 3}},
-      "Dx": [255, 141, "< 20", 176]          // glicemia (rótulo Dx na grade de controles da ficha)
-    },
-    "sup_o2": "AA" ,                        // AA/cateter → (AA) no SpO2; VM → linha própria
-    "ganhos": [{"nome": "dieta SNE", "serie": {"07": 100, "09": 100}}, {"nome": "soro EV", "ml": 500}],
-    "perdas": [{"nome": "diurese (SVD)", "serie": [150, 100]}, {"nome": "UF", "serie": [70, 80]},
-               {"nome": "resíduo gástrico", "serie": [40, 25]}],
-    "conferencia_enfermagem": {"ganhos": 1840, "perdas": 1300, "diurese": 1100, "bh": 540},  // rodapé, só confere
-    "evacuacao": "ausente (última 08/10)",
-    "infusoes_continuas": [                 // DVA, sedação e BNM em bomba: ver "Bombas" abaixo
-      {"droga": "Hyponor", "ampolas": 4, "diluente_ml": 234},             // vazão: série do balanço com o nome
-      {"droga": "Dormonid", "ampolas": 3, "diluente_ml": 120, "ml_h": {"07": 4, "19": 6}}],  // ou `ml_h`
-    "outros_balanco": ["UF programada: 2.000 ml"],  // linha livre do bloco; droga em bomba NÃO vem aqui
-    "avisos": ["vai para o rodapé Conferir, nunca para o bloco"],
-
-    "laboratorio": ["HB: 13,4 => 13,2 g/dl | HT: 39,9 => 40,4 %", "UR: 26,4 => 26,1 mg/dl | CR: 0,8 => 0,9 mg/dl | NA: 138 | K: 4,1"],
-    "terapias": ["RESP: ...", "ATB: Rocefin 1 g EV 12/12h (D?, I: 08/10)."],  // D? ou só (I: dd/mm): o motor
-                                            // escreve o D (início = D0); D errado é corrigido e vira aviso
-    "exame_fisico": ["- SNC: ...", "- ACV: ..."],
-    "evolucao": ["frase com verbo de ação", "..."],
-    "impressao": ["Problema, tendência - leitura de 1 linha"],
-    "conduta": ["1. Respiratório:", "- ação;", "2. Profilaxias: TEV ...; LAMG ...; cabeceira 30º."],
-    "plano_anterior": ["linhas do plano da evolução anterior"],  // opcional: o motor alerta se algo que ele
-                                            // mandou suspender continua na prescrição da ficha
-
-    "dispositivos": "TQT 06/10  ·  PICC MSD 15/09  ·  SVD 22/09",  // Disp. do cabeçalho da ficha (fonte única)
-    "alertas": ["até 3 frases curtas"],     // para o chat; não vão para a ficha nem para o bloco
-    "prescricao_lida": {"Infeccioso e Respiratório": ["…"]},  // opcional: o que a página de extração leu da
-                                            // prescrição (7 blocos); o Claude monta o bloco `ficha` a partir dela
-
-    "ficha": { }                             // OBRIGATÓRIO: bloco da ficha-cola, abaixo
-  }]
-}
+"problemas": ["Choque séptico de foco pulmonar", "=> Pneumonia comunitária grave", "LRA KDIGO I", "HAS"],
+"historia": ["HMA: …"], "antecedentes": ["AP: HAS."], "muc": ["MUC: Losartana 50 mg 12/12 h."],
+"alergia": "Dipirona", "peso_kg": 70, "altura_cm": 172,
+"dispositivos": [
+  {"nome": "IOT"},                                                      // sem datas = ausente
+  {"nome": "CVC", "sitio": "VJID", "inicio": "01/01/26"},               // início sem fim = presente
+  {"nome": "Cateter arterial", "sitio": "radial E", "inicio": "01/01/26"},
+  {"nome": "SVD", "inicio": "28/12", "fim": "30/12/25"},                // fim = retirado
+  {"nome": "SNE", "inicio": "30/12/25", "troca": {"nome": "SNG", "data": "01/01/26"}},
+  "Outros - AVP em MSE (20G)"                                           // linha livre, sai como está
+],
+"uso": {
+  "dva": ["Noradrenalina"], "sedacao": [],
+  "antibioticos": [{"nome": "Tazocin", "inicio": "30/12/25"}],
+  "antibioticos_previos": [{"nome": "Ceftriaxona", "inicio": "28/12/25", "fim": "30/12/25"}],
+  "npt": false, "tne": true,
+  "hemocomponentes": [{"item": "02CH", "data": "31/12/25"}]
+},
+"exames_complementares": ["- RX de tórax (30/12/25): consolidação em base direita.", "=> Demais achados: …"],
+"fontes": {"blocos_fixos": {"documento": "evolução", "data": "31/12/25"}}
 ```
 
-Cruzamentos de segurança (`gerador/motor/checagens.py`, rodam no motor): alergia × prescrição
-pela classe da droga, falta de profilaxia de TEV (só o plano que diz por quê — contraindicação, plaquetopenia,
-sangramento — dispensa o alerta), duplicidade (IBP, anticoagulante, mesma droga em dois itens) e droga suspensa no
-`plano_anterior` (lido por oração: "não suspender" e "se sangrar, suspender" não contam). Item suspenso não conta como
-prescrito. Saem como `ALERTA:` no topo do "Conferir". Droga fora do dicionário `DROGAS` não é checada: acrescente lá.
+- `uso` leva só o nome. A dose do antibiótico vai em `conduta`; a da droga em bomba sai de `infusoes_continuas`.
+- Peso, altura e alergia moram só nos campos deles; a linha sai de `historia`, `antecedentes` e `muc`.
+- `uso.dva` e `infusoes_continuas` andam juntas; `uso.antibioticos` e a linha ATB da ficha também.
+- A sigla vai com a grafia certa (KDIGO, APACHE, NIHSS, RIFLE): a uma letra dela é erro.
 
-O D do ATB é escrito em todos os textos do leito (terapias, plano, evolução, impressão, ficha); "(D3)" sem a data de
-início não é recalculado, mas vira aviso se divergir da conta, e "D?" que sobra vai para o "Conferir". Trecho que diz
-"suspenso" fica com o D que tinha. Início sem ano que daria mais de 60 dias, e admissão depois do plantão, não são
-escritos: ficam como estão e vão para o "Conferir".
+## Séries por hora e janela
+
+`{"07": 146, "09": [120, 118], "11": "?"}`: a chave é a hora da folha (07, 09 … 23, 01, 03, 05); duas leituras na
+mesma hora viram lista. Com a hora, o motor confere a janela, põe no título a que a folha cobre (sinais vitais e balanço
+separados, quando diferem) e conta as horas do débito urinário.
+
+- Lista sem hora (`[146, 126]`): vale para as contas; a janela fica sem conferir, com aviso.
+- Só o resumo: `{"max": 94, "min": 71, "flag": 2}`, ou `"flag": {"> 100": 2}` quando o sinal tem dois limiares.
+- Recorte de turno (`meta.recorte`, ou `janela` do leito): só quando ele pede.
+
+## Balanço
+
+`ganhos` e `perdas`: o nome da folha e a série (ou `ml`). O motor soma as células; `conferencia_enfermagem` leva o
+rodapé da folha e só confere.
+
+- O nome precisa de uma palavra do dicionário `CANON` do motor (dieta, soro, EV, diluição, NPT, CH, hemácias, plaquetas,
+  ingesta, reposição, sedação, bicarbonato, glicose, ATB… / diurese, SVD, SNG, SOG, resíduo, dreno, hemovac, colostomia,
+  ileostomia, evacuação, UF, CVVHDF, diálise…). Nome fora dele é erro: ficaria fora da conta.
+- Toda perda sai na evolução com o nome da folha e na grade da ficha-cola com o nome inteiro (as de diurese, somadas em
+  Diurese; as fecais, em Evac.).
+- `dieta`, `sup_o2` e `outros_balanco` são texto livre e saem inteiros na evolução, fora da grade.
 
 ## Peso
 
-`peso_kg` e `altura_cm` são dois números do leito, os dois opcionais, sem fonte e sem data (23/12/2026). Peso
-ilegível: `"peso_kg": "?"` (aviso, nada por kg). Faixas do app de calculadoras: 30 a 250 kg, 120 a 230 cm. O bloco
-antigo `peso` não passa no validador. Sem `peso_kg`, nada por kg é calculado e o bloco sai como antes. O
-`evolucao_anterior.py` devolve os dois da linha "Peso:" da véspera: não redigitar. Com eles, o motor (`peso.py`)
-escreve:
+`peso_kg` e `altura_cm` são dois números do leito, os dois opcionais. A evolução os escreve uma vez, nos antecedentes
+(`Peso: 70 kg | Altura: 172 cm`); a ficha-cola, no cabeçalho. Com eles, o motor calcula (`gerador/motor/peso.py`):
 
-- `Peso: 66 kg | Altura: 153 cm` e, em VM, `| Peso predito: 46 kg (VC 6 - 8 ml/kg: 276 - 368 ml)`
-  (ARDSNet: 50 ou 45,5 + 0,91 x (altura - 152,4)). Em VM sem altura: aviso.
-- `Débito urinário: 0,38 ml/kg/h em 12 h [KDIGO 2 pelo débito]`, logo abaixo da Diurese: a média da janela; KDIGO
-  pelo débito (< 0,5 em 6 h = 1, em 12 h = 2; < 0,3 em 24 h = 3), nunca pela creatinina. Horas: `horas_balanco` (leito
-  ou meta) ou 24 na janela de 24 h; janela recortada sem `horas_balanco`, diurese 0 ou célula de diurese ilegível:
-  não calcula e avisa.
-- `CLCR (Cockcroft-Gault): 26 ml/min`, última linha do Laboratório, com o peso informado e a linha `CR:` do lab
-  (x 0,85 na mulher; idade e sexo de `idade_sexo`). Creatinina subindo ou IMC >= 30: aviso (superestima a função
-  renal). CR atual ilegível (`1,4 => ?`): não calcula. Não escreva CLCR à mão: é conta do motor.
-- Em TRS (UF, CVVHDF ou diálise no balanço, ou linha TRS na ficha): sem ClCr (dose pela modalidade de TRS) e sem o
-  KDIGO pelo débito (TRS já é estágio 3); o débito em ml/kg/h continua.
+- o débito urinário em ml/kg/h, na linha da diurese, com o estágio KDIGO pelo débito;
+- a dose por kg das bombas;
+- o ClCr por Cockcroft-Gault, última linha do laboratório, com a linha `CR:` de `laboratorio`;
+- em VM, o peso predito e o VC alvo, na ficha-cola.
+
+Sem o peso, ou com `"?"`, essas contas ficam de fora. Em terapia de substituição renal, o ClCr e o KDIGO pelo débito
+também. O débito fica sem conta, com aviso, quando a diurese é 0 ou tem célula ilegível.
 
 ## Bombas (`infusoes_continuas`)
 
-Uma entrada por droga em BIC da tabela do app calculadoras-uti (`gerador/motor/bic.py`):
-noradrenalina, vasopressina, adrenalina, dobutamina, milrinone, nitroprussiato, nitroglicerina, dopamina, fentanil,
-midazolam, propofol, cetamina, dexmedetomidina, morfina, rocurônio (genérico, marca ou apelido: Hyponor, Dormonid,
-Precedex…). Droga fora da tabela (amiodarona, insulina…) é ERRO aqui: fica na linha manual da ficha e no texto.
+Uma entrada por droga em bomba da tabela do motor (`gerador/motor/bic.py`): noradrenalina, vasopressina, adrenalina,
+dobutamina, milrinone, nitroprussiato, nitroglicerina, dopamina, fentanil, midazolam, propofol, cetamina,
+dexmedetomidina, morfina e rocurônio, pelo genérico ou pela marca. Outra droga vai na linha manual da ficha.
 
-- `droga`, `ampolas` e a diluição DA PRESCRIÇÃO: `diluente_ml` (o volume final soma o das ampolas: 4 amp de 4 ml +
-  234 ml = 250 ml) ou `volume_final_ml` (0 = puro), nunca os dois. Apresentação diferente da tabela:
-  `mg_por_ampola` / `ml_por_ampola`.
-- Vazão: `ml_h` (número ou série por hora da folha) ou, sem ele, a série do balanço cujo nome traz a droga (célula =
-  ml/h). `ml_h` que não bate com a série do balanço vira aviso. Sem nenhum dos dois: "sem vazão na folha".
-- O motor escreve no bloco, antes do BH: `Noradrenalina: 16 mg/250 ml (64 mcg/ml), 3 => 2 ml/h (0,05 => 0,03
-  mcg/kg/min)` (contas e casas decimais do app; sem peso, só a vazão). Acima do teto do app: `ALERTA:` no topo.
-- Na ficha, as linhas DVA, SEDAÇÃO e BNM saem do motor, uma linha por bomba com o que corre agora (`Hyponor 16
-  mg/250 ml · 2 ml/h · 0,03 mcg/kg/min`; a sequência fica na evolução, e a folha cabe). Linha manual com o mesmo
-  rótulo é mesclada (droga fora da tabela fica depois);
-  a mesma droga à mão ao lado (na ficha ou em `outros_balanco`) é ERRO, exceto item ACM/SOS/"sem uso". Droga da
-  tabela à mão na linha DVA/SEDAÇÃO/BNM sem estar em `infusoes_continuas`: aviso.
+```jsonc
+"infusoes_continuas": [
+  {"droga": "Hyponor", "ampolas": 4, "diluente_ml": 234},                                 // vazão: série do balanço
+  {"droga": "Dormonid", "ampolas": 3, "diluente_ml": 120, "ml_h": {"07": 4, "19": 6}}]    // vazão: `ml_h`
+```
 
-Nomes de ganho/perda reconhecidos: ver `CANON` no motor (dieta, soro, EV, diluição, NPT, CH, hemácias, plaquetas,
-ingesta, reposição, DVA, sedação, bicarbonato, glicose, ATB... / diurese, débito urinário, SVD, SNG, SOG, resíduo,
-dreno, drenagem, hemovac, colostomia, ileostomia, evacuação, UF, CVVHDF, diálise...). Nome desconhecido é ERRO no
-validar: ficaria fora da conta e o BH sairia errado.
+- A diluição é a da prescrição: `diluente_ml` (o motor soma o volume das ampolas) ou `volume_final_ml` (0 = puro), um dos
+  dois. Apresentação diferente da tabela: `mg_por_ampola`, `ml_por_ampola`.
+- A vazão é `ml_h` (número ou série por hora) ou, sem ele, a série do balanço com o nome da droga (célula = ml/h).
+- Na evolução, as bombas vêm depois do BH, em Infusões, só com a série de doses:
+  `-- Noradrenalina: 0 => 0,08 => 0,05 mcg/kg/min`. Droga por kg sem peso sai com a vazão em ml/h; sem vazão, `sem vazão
+  na folha`.
+- Na ficha-cola, as linhas DVA, SEDAÇÃO e BNM saem do motor, uma por bomba, com a diluição e o que corre agora
+  (`Hyponor 16 mg/250 ml · 3 ml/h · 0,05 mcg/kg/min`). Droga fora da tabela, escrita à mão no mesmo rótulo, fica depois.
+- A mesma droga escrita à mão ao lado (na ficha ou em `outros_balanco`) é erro; item ACM, SOS ou "sem uso" pode.
 
-Toda perda que entra no BH sai na grade da ficha-cola, com o nome inteiro, mesmo comprido (as de diurese somadas em
-Diurese; as fecais, em Evac.). `dieta`, `sup_o2` e `outros_balanco` são texto livre: saem inteiros na evolução e nunca
-viram célula da grade; com " | " no texto, o validar avisa o campo.
+## Dias de UTI e de antibiótico
 
-## Bloco `ficha` (ficha-cola, modelo aprovado em 12/10/2026)
+O motor conta os dois pela data do plantão: `admissao_uti` = D1; início do antibiótico = D0.
 
-Um por leito, obrigatório. Sem ele o gerador para com erro (a ficha-cola antiga foi aposentada em 19/10/2026).
-Cabeçalho impresso (não vem no bloco `ficha`): dia de UTI, Idade/Sexo, Peso e Altura na linha sob o nome
-(valores de `idade_sexo`, `peso_kg` e `altura_cm`; peso e altura independentes), rótulo **HD:**
-(a partir de `leito.hd` ou `ficha.hd`) e `Disp.`. Grade de balanço na ficha: sem linha Ganhos (11/11/2026).
-Texto curto, sem frase explicativa. `**negrito**` só para alerta (dose divergente, item suspenso, valor crítico).
-O valor atual de cada série de `lab` tem de estar em `laboratorio`, pelo número (10,10 = 10,1; 141.000 = 141 mil;
-pH 7,319 = 7,32), e o ATB da ficha tem de bater com o das terapias (gerador/validar.py avisa; 28/11/2026).
+- Em `uso`, basta o `inicio`. Nos textos (`terapias`, `conduta`, `evolucao`, `impressao`, ficha), escreva
+  `(I: 30/12)` ou `(D?, I: 30/12)`: o motor põe o D. D escrito que diverge da conta é corrigido, com aviso.
+- Trecho que diz "suspenso" fica com o D que tem.
+- Data que não dá conta (início depois do plantão, mais de 60 dias sem o ano) fica como está, com aviso.
+
+## Checagens de segurança
+
+Rodam no motor (`gerador/motor/checagens.py`) e saem como `ALERTA:` no topo do "Conferir": alergia × prescrição pela
+classe da droga, falta de profilaxia de TEV sem motivo no plano, duplicidade (IBP, anticoagulante, a mesma droga em
+dois itens) e droga suspensa em `plano_anterior` que continua prescrita. Droga nova entra no dicionário `DROGAS`.
+
+## Bloco `ficha` (ficha-cola)
+
+Um por leito. O que a ficha imprime e como: `docs/formato-entrega.md`. O cabeçalho sai do leito (dia de UTI, idade,
+sexo, peso, altura, `hd`, alergia) e a linha `Disp.` sai dos dispositivos presentes; `ficha.hd` e `ficha.disp` servem
+para um texto mais curto.
 
 ```jsonc
 "ficha": {
-  // opcionais: só quando a ficha precisa de texto diferente do leito. Sem eles, vale o do leito.
-  "janela_controles": "11/10  ·  07 - 23 h",      // padrão: "<data>  ·  07 - 05 h" (24 h) ou a janela do leito
-  "janela_balanco": "07 - 18 h",                  // padrão: "07 - 05 h" (24 h) ou a janela do leito
-  "alergia": "nega",                              // padrão: leito.alergia. Diferente do leito = ERRO na validação
-  "hd": "Problema 1  ·  Problema 2  ·  AP",       // opcional; padrão: leito.hd (rótulo HD:)
-  "disp": "TQT 06/10  ·  PICC MSD 15/09",         // padrão: leito.dispositivos (aviso se diferente)
-  "infusoes": [["ATB", ["Meronem (meropenem) 1 g EV 8/8 h (D3, I: 09/10) => 14-22-06"]],  // INFUSÕES E TERAPIAS:
+  "infusoes": [["ATB", ["Meronem (meropenem) 1 g EV 8/8 h (D3, I: 09/10)"]],
                ["VM", ["PCV  ·  PEEP 8  ·  FiO2 40%"]],
-               ["DIETA", ["Fresubin HP Energy 60 ml/h SNE  ·  Água 200 ml 6/6 h"]]],  // TNE: com a água da sonda, sem horários
-                                                          // ATB, VM/O2, DIETA/NPT, TRS; DVA/SEDAÇÃO/BNM saem de
-                                                          // `infusoes_continuas`; o VC alvo entra na linha VM
-  "sistemas": [["NEURO", ["..."]], ["CV", ["..."]], ["RESP", ["..."]], ["TGI", ["..."]],
-               ["RENAL", ["..."]], ["ENDÓCRINO", ["..."]], ["ANALGESIA", ["..."]],
-               ["PROFILAXIA", ["só TEV/LAMG — nunca analgésico aqui"]], ["SN", ["..."]],
-               ["ACM", ["a critério médico = a princípio suspenso"]], ["SUSPENSOS", ["..."]]],
-               // 22/11/2026: TODOS os itens, um por linha (pele, tópicos, sintomáticos também). ACM e SUSPENSOS
-               // saem na coluna 3; IBP escrito em outro sistema vai sozinho para PROFILAXIA.
-  "vigiar": ["3 a 7 pendências, 1 linha cada, ação concreta"],
-  "exames": ["exame relevante em 1 linha"],
-  "lab_titulo": "LABORATÓRIO 09/10 => 10/10 => 11/10",   // 72 h: gerador/labs_72h.py --json monta os dois campos
-                                                          // (laudos em PDF, ou --valores com o JSON do navegador)
-  "lab": ["Hb 7,8 => 7,3 | Plaq 98 => 110 mil", "Ur 140 => 129 => 100 | Cr 1,6 => 1,4", "**K 3,9 => 3,3**"],
-  "lado_direito": ["SN", "ACM"],   // opcional: força o que vai para a coluna 3 (padrão: ACM e SUSPENSOS; o ajuste
-                                   // leva o SN quando a folha não comporta)
-  "denso": true                    // opcional: força menos ar entre as linhas (padrão: o ajuste decide)
+               ["DIETA", ["Fresubin HP Energy 60 ml/h SNE  ·  Água 200 ml 6/6 h"]]],
+  "sistemas": [["NEURO", ["…"]], ["CV", ["…"]], ["RESP", ["…"]], ["TGI", ["…"]], ["RENAL", ["…"]],
+               ["ENDÓCRINO", ["…"]], ["ANALGESIA", ["…"]], ["PROFILAXIA", ["…"]], ["SN", ["…"]],
+               ["ACM", ["…"]], ["SUSPENSOS", ["…"]]],
+  "vigiar": ["ação concreta, uma linha"],
+  "exames": ["exame relevante, uma linha"],
+  "lab_titulo": "LABORATÓRIO 09/10 => 10/10 => 11/10",
+  "lab": ["Hb 7,8 => 7,3 | Plaq 98 => 110 mil", "Ur 140 => 129 => 100 | Cr 1,6 => 1,4", "**K 3,9 => 3,3**"]
 }
 ```
 
-Itens de prescrição: `Nome (genérico) dose via freq`; vários na mesma linha separados por " · ". Horários (`=> 14-22-06`)
-podem vir no JSON, mas a ficha-cola sai sem eles (02/11/2026: ruído).
-O nome antes do primeiro número/parêntese sai em negrito automaticamente.
+- Item da prescrição: `Nome (genérico) dose via frequência`, um por linha. O nome sai em negrito sozinho; `**…**` marca
+  alerta (dose divergente, valor crítico).
+- PROFILAXIA leva TEV e LAMG; o IBP escrito em outro sistema vai para lá sozinho.
+- Em dieta por sonda, a linha DIETA leva a água, com volume e frequência.
+- `lab` e `lab_titulo` saem de `gerador/labs_72h.py --json`. O valor atual de cada série tem de estar em `laboratorio`.

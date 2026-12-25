@@ -36,10 +36,10 @@ class Validar(unittest.TestCase):
         self.assertNotIn("dia_uti", leito)  # validar não altera o plantão que recebe
 
     def test_campo_obrigatorio(self):
-        erros, _ = com(lambda l, d: (l["ficha"].pop("lab"), l.pop("hd"), d["meta"].pop("data_prescricao")))
-        self.assertIn("L99: falta `ficha.lab`", erros)
-        self.assertIn("L99: falta `hd` (ou `ficha.hd`)", erros)
-        self.assertIn("meta: falta `data_prescricao`", erros)
+        erros, _ = com(lambda l, d: (l["ficha"].pop("lab"), l.pop("alergia"), d["meta"].pop("data_prescricao")))
+        for campo in ("L99: falta `ficha.lab`", "L99: falta `alergia`", "meta: falta `data_prescricao`"):
+            self.assertTrue(any(e.startswith(campo) for e in erros), (campo, erros))
+        self.assertEqual(com(lambda l, d: l.pop("hd"))[0], ["L99: falta `hd` (ou `ficha.hd`)"])
 
     def test_alergia_divergente_e_erro(self):
         # o exemplo antigo: alergia a dipirona no leito, "nega" na ficha e Novalgina prescrita
@@ -48,7 +48,7 @@ class Validar(unittest.TestCase):
 
     def test_diagnostico_no_leito_e_erro(self):
         erros, _ = com(lambda l, d: l.__setitem__("diagnostico", "PAC"))
-        self.assertTrue(any("`diagnostico` foi renomeado para `hd`" in e for e in erros))
+        self.assertTrue(any("`diagnostico` está fora do contrato: o nome é `hd`" in e for e in erros), erros)
 
     def test_ficha_dx_antigo_e_erro(self):
         erros, _ = com(lambda l, d: l["ficha"].__setitem__("dx", l["hd"]))
@@ -64,11 +64,13 @@ class Validar(unittest.TestCase):
         txt = "\n".join(avisos)
         self.assertIn("hd diverge", txt)
         self.assertIn("12,1", txt)
-        self.assertIn("ATB da ficha (ceftriaxona, rocefin) não bate", txt)
+        for nome in ("Tazocin", "Azitromicina"):
+            self.assertIn(f"{nome} está em `uso.antibioticos` e fora da linha ATB da ficha", txt)
+        self.assertIn("ATB da ficha fora de `uso.antibioticos`: Rocefin (ceftriaxona) 2 g EV", txt)
 
     def test_generico_entre_parenteses_conta_como_mesmo_atb(self):
-        _, avisos = com(lambda l, d: l["terapias"].__setitem__(0, "ATB: Piperacilina + tazobactam 4,5 g EV 6/6h; Azitromicina 500 mg."))
-        self.assertFalse(any("ATB" in a for a in avisos))
+        _, avisos = com(lambda l, d: l["uso"]["antibioticos"][0].__setitem__("nome", "Piperacilina + tazobactam"))
+        self.assertEqual(avisos, [])
 
     def test_item_de_balanco_desconhecido_e_erro(self):
         erros, _ = com(lambda l, d: l["ganhos"].append({"nome": "xpto", "ml": 300}))
@@ -78,19 +80,29 @@ class Validar(unittest.TestCase):
         erros, _ = com(lambda l, d: l["terapias"].append("CV: nora 5 ml/h (revisar)"))
         self.assertTrue(any("(revisar)" in e for e in erros))
 
-    def test_gaso_sem_a_hora_da_coleta_e_erro(self):  # 05/12/2026: a hora da coleta não sai da linha Gaso
-        for linha in ("Gaso: pH 7,31 / Lactato 3,1", "Gaso A: pH 7,31", "Gaso (arterial): pH 7,31",
-                      "Gasometria arterial: pH 7,31 / Na 126", "GASO: pH 7,31"):  # revisão 20/12/2026
-            def mudar(l, d, linha=linha):
-                l["laboratorio"][-1] = linha
-            erros, _ = com(mudar)
-            self.assertTrue(any("linha Gaso sem a data e a hora" in e for e in erros), (linha, erros))
-        for linha in ("Gaso (05/12 00:34): pH 7,31", "Gaso A (05/12 00:34): pH 7,31", "Gaso (?): pH 7,31",
-                      "Gasometria arterial (05/12 00:34): pH 7,31"):
-            def mudar(l, d, linha=linha):
-                l["laboratorio"][-1] = linha
-            erros, _ = com(mudar)
-            self.assertFalse(any("linha Gaso" in e for e in erros), (linha, erros))
+    def gaso(self, rotulo):
+        """(erros, avisos) do exemplo com este rótulo na linha da gasometria."""
+        return com(lambda l, d: l["laboratorio"].__setitem__(-1, f"{rotulo} pH 7,31 / pO2 78 / Lactato 3,1"))
+
+    def test_gaso_fora_da_forma_e_erro(self):  # 05/12/2026: a hora da coleta não sai da linha Gaso
+        for rotulo in ("Gaso:", "Gaso A:", "Gaso (arterial):", "Gasometria arterial:", "GASO:", "Gaso arterial:",
+                       "Gaso arterial (01/01):", "Gaso A (01/01 05:40):", "Gasometria arterial (01/01 05:40):",
+                       "Gaso arterial 01/01 05:40:", "Gaso mista (01/01 05:40):"):
+            with self.subTest(rotulo):
+                erros, _ = self.gaso(rotulo)
+                self.assertEqual(len(erros), 1, erros)
+                self.assertIn("linha de gasometria fora da forma \"Gaso <arterial|venosa> (<dd/mm hh:mm>): …\"", erros[0])
+
+    def test_gaso_na_forma_passa_e_sem_o_tipo_avisa(self):
+        for rotulo in ("Gaso arterial (01/01 05:40):", "Gaso venosa (01/01 05:40):"):
+            with self.subTest(rotulo):
+                self.assertEqual(self.gaso(rotulo), ([], []))
+        for rotulo in ("Gaso arterial (01/01 ?):", "Gaso venosa (?):"):  # o leitor escreve "?" sem a hora no laudo
+            with self.subTest(rotulo):
+                self.assertEqual(self.gaso(rotulo)[0], [])
+        erros, avisos = self.gaso("Gaso (01/01 05:40):")
+        self.assertEqual(erros, [])
+        self.assertTrue(any("gasometria sem o tipo" in a for a in avisos), avisos)
 
     def test_avisos(self):
         def mudar(l, d):
@@ -130,6 +142,146 @@ class Validar(unittest.TestCase):
         _, avisos = com(lambda l, d: l.__setitem__("conduta", [c for c in l["conduta"] if "Profilax" not in c]))
         self.assertTrue(any("Profilaxias" in a for a in avisos))
 
+    def test_profilaxias_fora_do_fim_do_plano_avisa(self):
+        _, avisos = com(lambda l, d: l["conduta"].append("5. Social: visita."))
+        self.assertEqual(avisos, ["L99: o último item do plano tem de ser Profilaxias (TEV, LAMG, cabeceira); está "
+                                  "\"5. Social: visita.\""])
+
+
+class ContratoVersao2(unittest.TestCase):
+    """Regras de conteúdo dos blocos fixos: o que entra errado na fronteira sai errado na evolução."""
+
+    def erros(self, mudar):
+        return com(mudar)[0]
+
+    def test_contrato_antigo_para_na_estrutura(self):
+        erros, avisos = com(lambda l, d: (d["meta"].pop("contrato"), l.__setitem__("dispositivos", "CVC VJID 01/01"),
+                                          l["impressao"].append("IRA ↑")))
+        self.assertIn("o contrato do JSON mudou", erros[0])
+        self.assertTrue(any("`dispositivos` tem de ser lista" in e for e in erros), erros)
+        self.assertEqual(avisos, [])  # o conteúdo só se confere com a estrutura certa
+
+    def test_json_que_nao_e_plantao_nao_quebra(self):
+        for dados in (None, [], {}, {"meta": 1, "leitos": 2}, {"meta": {"contrato": 2}, "leitos": [None]}):
+            with self.subTest(dados):
+                self.assertTrue(V.validar(dados)[0])
+
+    def test_falta_dispositivo_de_base(self):
+        for i, nome in enumerate(("IOT", "CVC", "Cateter arterial", "SVD", "SNE, SNG ou SNE/SNG")):
+            with self.subTest(nome):
+                [erro] = self.erros(lambda l, d: l["dispositivos"].pop(i))
+                self.assertIn(f"falta {nome} em `dispositivos`", erro)
+
+    def test_sonda_e_linha_livre_contam_como_base(self):
+        for troca in ({"nome": "SNG", "inicio": "30/12/25"}, {"nome": "SNE/SNG"}, "SNE - Sim. (30/12/25 - Atual)"):
+            with self.subTest(troca):
+                self.assertEqual(com(lambda l, d: l["dispositivos"].__setitem__(4, troca)), ([], []))
+        [erro] = self.erros(lambda l, d: l["dispositivos"].__setitem__(4, "Outros - SNE em casa"))
+        self.assertIn("falta SNE", erro)
+
+    def test_inicio_sem_ano_so_no_retirado(self):
+        self.assertEqual(self.erros(lambda l, d: l["dispositivos"][3].update(inicio="28/12", fim="30/12/25")), [])
+        [erro] = self.erros(lambda l, d: l["dispositivos"][3].update(inicio="28/12"))
+        self.assertIn("SVD com início 28/12 sem o ano", erro)
+
+    def test_dose_no_uso_e_erro(self):
+        for nome in ("Tazocin 4,5 g", "Tazocin EV", "Tazocin 6/6 h", "Tazocin 8/8h", "Tazocin 1x/dia", "Tazocin VO",
+                     "Tazocin SC", "Tazocin 500.000 UI"):
+            with self.subTest(nome):
+                [erro] = self.erros(lambda l, d: l["uso"]["antibioticos"][0].__setitem__("nome", nome))
+                self.assertIn(f"`uso.antibioticos` com dose, via ou intervalo (\"{nome}\")", erro)
+        for campo, valor in (("dva", ["Noradrenalina 0,05 mcg/kg/min"]), ("sedacao", ["Propofol 10 ml/h"]),
+                             ("antibioticos_previos", [{"nome": "Ceftriaxona 2 g", "inicio": "28/12/25",
+                                                        "fim": "30/12/25"}])):
+            with self.subTest(campo):
+                [erro] = self.erros(lambda l, d: l["uso"].__setitem__(campo, valor))
+                self.assertIn(f"`uso.{campo}` com dose", erro)
+
+    def test_nome_composto_e_hemocomponente_passam(self):
+        def mudar(l, d):
+            l["uso"]["sedacao"] = ["Dexmedetomidina", "Cetamina S"]
+            l["uso"]["antibioticos_previos"] = [{"nome": "Polimixina B", "inicio": "28/12/25", "fim": "28/12/25"}]
+            l["uso"]["hemocomponentes"] = [{"item": "02CH", "data": "31/12/25"}, {"item": "300 ml de PFC",
+                                                                                "data": "31/12/25"}]
+        self.assertEqual(com(mudar), ([], []))
+
+    def test_peso_e_alergia_dentro_dos_textos_fixos_e_erro(self):
+        casos = (("historia", "Peso: 70 kg | Altura: 172 cm", "`peso_kg` e `altura_cm`"),
+                 ("antecedentes", "Peso aprox.: 70kg.", "`peso_kg` e `altura_cm`"),
+                 ("antecedentes", "Composição corporal: Altura 170 cm | Peso 80 kg", "`peso_kg` e `altura_cm`"),
+                 ("antecedentes", "AP: HAS | Altura: 172 cm", "`peso_kg` e `altura_cm`"),
+                 ("muc", "Alergias: Dipirona", "`alergia`"), ("muc", "MUC: AAS. // ALERGIAS: Nega", "`alergia`"),
+                 ("historia", "- Alergia: nega", "`alergia`"))
+        for campo, linha, destino in casos:
+            with self.subTest(linha):
+                [erro] = self.erros(lambda l, d: l[campo].append(linha))
+                self.assertIn(f"`{campo}` com linha de ", erro)
+                self.assertIn(f"em {destino}", erro)
+        for linha in ("HMA: perda de peso há 3 meses; nega alergias.", "Peso habitual: 80 kg há 3 meses"):
+            with self.subTest(linha):
+                self.assertEqual(com(lambda l, d: l["historia"].append(linha)), ([], []))
+
+    def test_sigla_com_grafia_errada_e_erro(self):
+        for campo, texto, sigla in (("impressao", "LRA KADIGO I: em melhora.", "KDIGO"),
+                                    ("problemas", "LRA KDGO I", "KDIGO"), ("conduta", "- kadigo 2: dose renal;", "KDIGO"),
+                                    ("historia", "HMA: NIHS 12 na chegada.", "NIHSS"),
+                                    ("antecedentes", "AP: APACHI II 20.", "APACHE")):
+            with self.subTest(texto):
+                erros = self.erros(lambda l, d: l[campo].insert(0, texto))
+                self.assertEqual(len(erros), 1, erros)
+                self.assertIn(f"em `{campo}`", erros[0])
+                self.assertIn(f"a sigla é {sigla}", erros[0])
+        self.assertEqual(self.erros(lambda l, d: l["ficha"].__setitem__("exames", ["LRA KADIGO I"]))[0],
+                         "L99: \"KADIGO\" em `ficha`: a sigla é KDIGO")
+        for texto in ("HMA: digo que NIHSS 12, APACHE II 20 e KDIGO 2.", "HMA: ferido por rifle."):
+            with self.subTest(texto):
+                self.assertEqual(self.erros(lambda l, d: l["historia"].append(texto)), [])
+
+    def test_dva_em_bomba_e_no_uso_andam_juntas(self):
+        _, avisos = com(lambda l, d: l["uso"].__setitem__("dva", []))
+        self.assertEqual(avisos, ["L99: Noradrenalina em `infusoes_continuas` e `uso.dva` vazio: a evolução sai com "
+                                  "\"Drogas Vasoativas: Não.\""])
+        _, avisos = com(lambda l, d: l.pop("infusoes_continuas"))
+        self.assertEqual(avisos, ["L99: Noradrenalina em `uso.dva` sem droga vasoativa em `infusoes_continuas`: a "
+                                  "evolução sai sem a dose"])
+        sedacao = [{"droga": "Dormonid", "ampolas": 3, "diluente_ml": 120, "ml_h": 4}]  # não é droga vasoativa
+        _, avisos = com(lambda l, d: (l["uso"].__setitem__("dva", []), l.__setitem__("infusoes_continuas", sedacao)))
+        self.assertEqual(avisos, [])
+
+    def test_atb_da_ficha_que_nao_corre_nao_cobra_o_uso(self):
+        _, avisos = com(lambda l, d: l["ficha"]["infusoes"][0][1].append("Meronem (meropenem) 1 g EV ACM"))
+        self.assertFalse(any("uso.antibioticos" in a for a in avisos), avisos)
+
+    def test_exame_sem_data_avisa(self):
+        for linha, avisa in (("- TC de crânio: sem sangramento.", True), ("- TC de crânio (30/12): normal.", False),
+                             ("- TC de crânio (30/12/25, externa): normal.", False), ("Exames Externos:", False),
+                             ("=> Demais achados: não.", False), ("- TC (sem contraste): normal.", True)):
+            with self.subTest(linha):
+                _, avisos = com(lambda l, d: l["exames_complementares"].append(linha))
+                self.assertEqual(any("sem a data entre parênteses" in a for a in avisos), avisa, avisos)
+
+    def test_data_ilegivel_avisa_com_o_nome(self):
+        def mudar(l, d):
+            l["dispositivos"][1]["inicio"] = "?"
+            l["uso"]["antibioticos_previos"] = [{"nome": "Ceftriaxona", "inicio": "?", "fim": "30/12/25"}]
+            l["fontes"]["blocos_fixos"]["data"] = "?"
+        erros, avisos = com(mudar)
+        self.assertEqual(erros, [])
+        self.assertEqual(avisos, ["L99: \"?\" em `dispositivos`: CVC (inicio)",
+                                  "L99: \"?\" em `uso`: Ceftriaxona (inicio)",
+                                  "L99: \"?\" em `fontes`: evolução (data)"])
+
+    def test_disp_da_ficha_diferente_dos_presentes_avisa(self):
+        presentes = "CVC VJID 01/01  ·  Cateter arterial radial E 01/01  ·  SVD 30/12  ·  SNE 30/12"
+        self.assertEqual(com(lambda l, d: l["ficha"].__setitem__("disp", presentes)), ([], []))
+        _, avisos = com(lambda l, d: l["ficha"].__setitem__("disp", "TQT 06/10"))
+        self.assertTrue(any("dispositivos diverge" in a for a in avisos), avisos)
+
+    def test_paciente_sem_dispositivo_nenhum_passa(self):
+        def mudar(l, d):
+            l["dispositivos"] = [{"nome": n} for n in ("IOT", "CVC", "Cateter arterial", "SVD", "SNE/SNG")]
+        self.assertEqual(com(mudar), ([], []))
+
 
 class LabDaFicha(unittest.TestCase):
     """28/11/2026: a ficha tem a série de 72 h e a evolução só anterior => atual; o aviso listava todo número antigo
@@ -165,7 +317,8 @@ class RevisaoDe19Out(unittest.TestCase):
         for mudar, trecho in ((lambda l, d: l.__setitem__("hd", ["PAC", "Choque"]), "`hd` tem de ser texto"),
                               (lambda l, d: l.__setitem__("alergia", ["Dipirona"]), "`alergia` tem de ser texto"),
                               (lambda l, d: l.__setitem__("leito", 5), "`leito` tem de ser texto"),
-                              (lambda l, d: l["ficha"]["sistemas"].append(["SN", "Zofran 8 mg EV"]), "`ficha.sistemas`"),
+                              (lambda l, d: l["ficha"]["sistemas"].append(["SN", "Zofran 8 mg EV"]),
+                               "`ficha.sistemas[4][1]` tem de ser lista de textos"),
                               (lambda l, d: l["ficha"].__setitem__("sistemas", {"TGI": ["x"]}), "`ficha.sistemas`")):
             erros, _ = com(mudar)
             self.assertTrue(any(trecho in e for e in erros), (trecho, erros))
@@ -173,7 +326,7 @@ class RevisaoDe19Out(unittest.TestCase):
     def test_interrogacao_colada_e_no_cabecalho_avisa(self):
         _, avisos = com(lambda l, d: l["terapias"].append("ATB: Vancomicina 1?00 mg EV 12/12h"))
         self.assertTrue(any("1?00" in a for a in avisos), avisos)
-        _, avisos = com(lambda l, d: (l.__setitem__("alergia", "?"), l["ficha"].pop("alergia", None)))
+        _, avisos = com(lambda l, d: l.__setitem__("alergia", "?"))
         self.assertTrue(any("`alergia`" in a for a in avisos), avisos)
 
     def test_revisar_no_rodape_e_no_chat_pode(self):
@@ -189,10 +342,10 @@ class RevisaoDe21Out(unittest.TestCase):
         casos = (
             (lambda l, d: l["vitais"].__setitem__("PAS", "146"), "`vitais.PAS` tem de ser série por hora"),
             (lambda l, d: l["vitais"].__setitem__("FC", {"manhã": 90}), "chave que não é hora da folha: manhã"),
-            (lambda l, d: l["vitais"].__setitem__("FC", {"07": True}), "célula que não é número nem texto"),
+            (lambda l, d: l["vitais"].__setitem__("FC", {"07": True}), "`vitais.FC.07` tem de ser número ou texto"),
             (lambda l, d: l.__setitem__("ganhos", "SF 500"), "`ganhos` tem de ser lista"),
-            (lambda l, d: l["perdas"].append({"nome": "dreno"}), "\"dreno\" sem `serie` nem `ml`"),
-            (lambda l, d: l.__setitem__("conferencia_enfermagem", {"bh": [1, 2]}), "`conferencia_enfermagem`"),
+            (lambda l, d: l["perdas"].append({"nome": "dreno"}), "`perdas[2]`: falta `serie` ou falta `ml`"),
+            (lambda l, d: l.__setitem__("conferencia_enfermagem", {"bh": [1, 2]}), "`conferencia_enfermagem.bh` tem de ser número ou texto"),
         )
         for mudar, trecho in casos:
             erros, _ = com(mudar)

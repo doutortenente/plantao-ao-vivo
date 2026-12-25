@@ -1,22 +1,26 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-validar.py — confere o JSON do plantão ANTES de gerar (o checklist do docs/BRIEFING.md §5 em código).
+validar.py — a fronteira do pipeline: confere o JSON do plantão ANTES de gerar. Primeiro a estrutura (contrato.py:
+campo que falta, tipo trocado, chave desconhecida, data fora da forma); com ela certa, o conteúdo, abaixo.
 
 Erros (o gerar_docx.py não gera):
-  - campo que o gerador exige e falta (antes dava KeyError no meio da ficha-cola); `meta.data` fora de dd/mm/aaaa
-    (sem ela o motor não conta os dias); campo com tipo errado (lista onde é texto, linha da ficha fora de
-    [rótulo, [itens]]) — antes estourava no meio da ficha, com a evolução já gravada;
-  - alergia diferente entre o leito e o bloco `ficha` (a ficha imprimiria a errada);
+  - estrutura fora do contrato versão 2 (`meta.contrato`): o conteúdo só é conferido depois;
+  - bloco Dispositivos sem um dos cinco de base; início sem o ano em dispositivo que não foi retirado;
+  - nome em `uso` com dose, via ou intervalo; linha de peso ou de alergia dentro da história, dos antecedentes ou da MUC;
+  - sigla com a grafia errada (SIGLAS);
+  - linha de gasometria fora da forma "Gaso <arterial|venosa> (<dd/mm hh:mm>): …" (sem o tipo é aviso);
+  - alergia diferente entre o leito e o bloco `ficha` (a ficha imprimiria a errada); sem HD no leito e na ficha;
   - item de balanço fora do dicionário do motor (CANON): sairia fora da conta e o BH ficaria errado;
+  - bomba sem diluição, fora da tabela ou repetida à mão;
   - "(revisar)" em qualquer texto que vai para o bloco ou para a ficha (`avisos` e `alertas` podem).
 Avisos (vão para o "Conferir"):
-  - "?" em texto livre, colado a número ("1?00 mg") ou no D do ATB ("D?"), e no cabeçalho (alergia, HD, disp.);
-  - PROFILAXIA com item que não é TEV/LAMG; item que não vai na ficha (colírio, pele…);
+  - "?" em texto livre, colado a número ("1?00 mg") ou no D do ATB ("D?"), no cabeçalho e nas datas dos blocos fixos;
+  - droga vasoativa em bomba e fora do Uso, ou o contrário; antibiótico só no Uso ou só na linha ATB da ficha;
+  - exame complementar sem data; PROFILAXIA com item que não é TEV/LAMG; item ACM fora do bloco ACM;
   - hipóteses ou dispositivos diferentes entre leito e ficha; número do lab da ficha que não está em `laboratorio`;
-    ATB da ficha que não está nas terapias (e vice-versa);
   - " | " na dieta, no suporte de O2 ou em `outros_balanco`: esse texto fica só na evolução;
-  - setas na Impressão; plano sem linha de Profilaxias; menos itens de plano que problemas na Impressão;
+  - setas na Impressão; plano que não termina em Profilaxias; menos itens de plano que problemas na Impressão;
   - pendências fora de 3 a 7; mais de 3 alertas.
 
 Uso: python3 gerador/validar.py plantao.json   (o gerar_docx.py chama validar() sozinho)
@@ -24,16 +28,12 @@ Uso: python3 gerador/validar.py plantao.json   (o gerar_docx.py chama validar() 
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
+import contrato
 import motor
 from motor import bic
-
-META_OBRIGATORIO = ("unidade", "data", "turno", "data_prescricao")
-LEITO_OBRIGATORIO = ("leito", "nome", "idade_sexo", "dia_uti")
-FICHA_OBRIGATORIO = ("infusoes", "sistemas", "vigiar", "lab")
-# cabeçalho da ficha: no leito (fonte única) ou sobrescrito no bloco `ficha` (texto mais curto)
-CABECALHO = {"alergia": "alergia", "hd": "hd", "disp": "dispositivos"}
 
 # 22/11/2026: a ficha-cola leva TODOS os itens da prescrição, um por linha (pele, colírio, tópicos e sintomáticos
 # também). A regra de 11/10/2026 que tirava esses itens acabou. ACM = a critério médico = a princípio suspenso: vai no
@@ -50,14 +50,24 @@ PROFILAXIA_TEV_LAMG = re.compile(
     r"\btev\b|\blamg\b", re.I)
 SETAS = re.compile(r"[↑↓→]|(?<![<>=!])=(?![=>])")
 DUVIDA = re.compile(r"(?<![\w])\?(?![\w])|\d\?|\?\d|\bD\?")  # "?" sozinho, colado a número, ou "D?"
-# Linha Gaso: o rótulo leva a data e a hora da coleta ("Gaso (05/12 00:34):"); sem hora na fonte, "?" (05/12/2026)
+# Linha Gaso: o rótulo leva o tipo, a data e a hora da coleta; o que o laudo não traz sai "?" (labs.py, montar_resposta.js)
 GASO_LINHA = re.compile(r"(?i)\s*gaso(metria)?\b")
-GASO_ROTULO = re.compile(r"(?i)\s*gaso(metria)?\b[^:(]*\((?=[^)]*(?:\d{1,2}:\d{2}|\?))[^)]*\)\s*:")
-DATA = re.compile(r"^\s*\d{2}/\d{2}/\d{4}\s*$")
-TEXTO = ("leito", "nome", "idade_sexo", "dia_uti", "alergia", "hd", "dispositivos", "dieta", "sup_o2",
-         "evacuacao", "admissao_uti", "iniciais", "janela")
-LISTA = ("laboratorio", "terapias", "exame_fisico", "evolucao", "impressao", "conduta", "alertas", "avisos",
-         "outros_balanco", "plano_anterior")
+GASO_FORMA = re.compile(r"Gaso (?:(arterial|venosa) )?\((?:\d{2}/\d{2} (?:\d{2}:\d{2}|\?)|\?)\): ")
+
+# Os cinco dispositivos de base da evolução: (como o erro chama, forma do nome)
+DISPOSITIVOS_DE_BASE = (("IOT", r"IOT"), ("CVC", r"CVC"), ("Cateter arterial", r"cateter arterial"), ("SVD", r"SVD"),
+                        ("SNE, SNG ou SNE/SNG", r"SNE/SNG|SNE|SNG"))
+# dose, via ou intervalo dentro de um nome do Uso
+DOSE = re.compile(r"\d\s*(?:mg|mcg|µg|ug|g|ml|ui|u|meq|gts?)\b|\b\d{1,2}/\d{1,2}\s*h|\b\d+\s*x\s*/\s*dia"
+                  r"|\b(?-i:EV|IV|VO|SC|IM)\b", re.I)
+# linha do peso ou da alergia, no começo ou depois de "|" ou "//" (texto sem acento e minúsculo)
+ROTULO_DO_PESO = re.compile(r"(?:^|\||//)\s*(?:[-–•]\s*)?(?:composicao corporal|peso(?:\s+aprox\w*\.?)?|altura)\s*:")
+ROTULO_DA_ALERGIA = re.compile(r"(?:^|\||//)\s*(?:[-–•]\s*)?alergias?\s*:")
+# Siglas com a grafia conferida. Só as de 5 letras ou mais: nas curtas, uma letra de diferença é outra sigla (TEV, TEP)
+SIGLAS = ("KDIGO", "APACHE", "NIHSS", "RIFLE")
+PALAVRAS_PARECIDAS = {"digo", "apaches", "rifles"}  # português a uma letra de uma sigla
+EXAME_COM_DATA = re.compile(r"\([^)]*\b\d{1,2}/\d{1,2}\b[^)]*\)|\(\s*\?\s*\)")
+
 FORA_DO_BLOCO = ("avisos", "alertas")  # rodapé e chat: aqui "(revisar)" não faz mal
 # faixas do app calculadoras-uti (FX e VF em docs/index.html): fora delas o app também recusa a conta
 FAIXA = {"kg": (30, 250), "altura_cm": (120, 230), "ampolas": (0.1, 50), "ml": (0, 1000), "ml_h": (0, 999)}
@@ -75,86 +85,126 @@ def _textos(valor):
             yield from _textos(v)
 
 
-def _tipos(leito, ficha, L):
-    """Erros de tipo: o gerador espera texto em uns campos, lista de textos em outros."""
-    erros = []
-    for k in TEXTO:
-        if k in leito and leito[k] is not None and not isinstance(leito[k], str):
-            erros.append(f"{L}: `{k}` tem de ser texto, veio {type(leito[k]).__name__}")
-    for k in LISTA:
-        v = leito.get(k)
-        if v is not None and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
-            erros.append(f"{L}: `{k}` tem de ser lista de textos")
-    for k in ("infusoes", "sistemas"):
-        v = ficha.get(k)
-        if v is None:
-            continue
-        ok = isinstance(v, list) and all(
-            isinstance(x, list) and len(x) == 2 and isinstance(x[0], str) and x[0].strip()
-            and isinstance(x[1], list) and all(isinstance(i, str) for i in x[1]) for x in v)
-        if not ok:
-            erros.append(f"{L}: `ficha.{k}` tem de ser [[\"RÓTULO\", [\"item\", …]], …] (item único também vai "
-                         "numa lista)")
-    erros += _series(leito, L)
-    for k in ("vigiar", "exames", "lab"):
-        v = ficha.get(k)
-        if v is not None and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
-            erros.append(f"{L}: `ficha.{k}` tem de ser lista de textos")
-    if ficha.get("dx") is not None:
-        erros.append(f"{L}: `ficha.dx` foi renomeado para `ficha.hd` (hipóteses diagnósticas)")
-    for k in ("alergia", "hd", "disp", "janela_controles", "janela_balanco", "lab_titulo"):
-        if ficha.get(k) is not None and not isinstance(ficha[k], str):
-            erros.append(f"{L}: `ficha.{k}` tem de ser texto")
+def _sem_acento(txt):
+    s = unicodedata.normalize("NFD", str(txt).lower())
+    return "".join(c for c in s if unicodedata.category(c) != "Mn")
+
+
+def _horas_da_folha(leito, L):
+    """Erros de chave: a série por hora só tem hora da folha (ou max, min e flag)."""
+    series = [(f"vitais.{nome}", s) for nome, s in (leito.get("vitais") or {}).items()]
+    series += [(f"{lado}.{i['nome']}", i.get("serie")) for lado in ("ganhos", "perdas") for i in leito.get(lado) or []]
+    series += [(f"infusoes_continuas.{i['droga']}.ml_h", i.get("ml_h")) for i in leito.get("infusoes_continuas") or []]
+    return [f"{L}: `{onde}` com chave que não é hora da folha: {', '.join(ruins)}"
+            for onde, serie in series if (ruins := motor.chaves_fora_de_hora(serie))]
+
+
+# ── blocos fixos ─────────────────────────────────────────────────────────────
+def _dispositivos(leito, L):
+    itens = leito["dispositivos"]
+    # a linha livre ("SVD - Sim. (01/01/26 - Atual)") também conta: o nome é o que vem antes do " - "
+    nomes = [d["nome"].strip() if isinstance(d, dict) else re.split(r"\s+[-–—]\s", d.strip())[0] for d in itens]
+    erros = [f"{L}: falta {rotulo} em `dispositivos`: os cinco de base vão sempre; ausente = só o nome, sem datas"
+             for rotulo, forma in DISPOSITIVOS_DE_BASE if not any(re.fullmatch(forma, n, re.I) for n in nomes)]
+    for d in itens:
+        if isinstance(d, dict) and not d.get("fim") and re.fullmatch(r"\d{2}/\d{2}", d.get("inicio", "")):
+            erros.append(f"{L}: `dispositivos`: {d['nome']} com início {d['inicio']} sem o ano: escreva dd/mm/aa (dd/mm "
+                         "só no retirado, que leva `fim`)")
     return erros
 
 
-def _celula_ok(v):
-    return isinstance(v, (int, float, str)) and not isinstance(v, bool)
+def _uso(leito, L):
+    """(erros, avisos) do bloco Uso: só nome; droga vasoativa em bomba e no Uso andam juntas."""
+    uso, erros, avisos = leito["uso"], [], []
+    for campo in ("dva", "sedacao", "antibioticos", "antibioticos_previos"):
+        for item in uso.get(campo, []):
+            nome = item["nome"] if isinstance(item, dict) else item
+            if DOSE.search(nome):
+                erros.append(f"{L}: `uso.{campo}` com dose, via ou intervalo (\"{nome}\"): aqui só o nome; a dose do "
+                             "antibiótico vai no Plano e a da droga em bomba sai de `infusoes_continuas`")
+    em_bomba = [d["nome"] for i in leito.get("infusoes_continuas") or []
+                if (d := bic.achar(i["droga"])) and d["grupo"] == "DVA"]
+    if em_bomba and not uso["dva"]:
+        avisos.append(f"{L}: {', '.join(em_bomba)} em `infusoes_continuas` e `uso.dva` vazio: a evolução sai com "
+                      "\"Drogas Vasoativas: Não.\"")
+    elif uso["dva"] and not em_bomba:
+        avisos.append(f"{L}: {', '.join(uso['dva'])} em `uso.dva` sem droga vasoativa em `infusoes_continuas`: a "
+                      "evolução sai sem a dose")
+    return erros, avisos
 
 
-def _serie_ok(serie, L, onde):
-    """Série por hora ({"07": 146}), lista ([146, "?"]) ou agregado ({"max", "min", "flag"})."""
-    if isinstance(serie, list):
-        return [] if all(_celula_ok(v) for v in serie) else [f"{L}: `{onde}` com célula que não é número nem texto"]
-    if isinstance(serie, dict):
-        if set(serie) <= motor.AGREGADO:
-            return []
-        ruins = motor.chaves_fora_de_hora(serie)
-        if ruins:
-            return [f"{L}: `{onde}` com chave que não é hora da folha: {', '.join(map(str, ruins))}"]
-        if not all(_celula_ok(v) or (isinstance(v, list) and all(_celula_ok(x) for x in v)) for v in serie.values()):
-            return [f"{L}: `{onde}` com célula que não é número nem texto"]
-        return []
-    return [f"{L}: `{onde}` tem de ser série por hora ({{\"07\": 146}}) ou lista, veio {type(serie).__name__}"]
-
-
-def _series(leito, L):
+def _textos_fixos(leito, L):
+    """Peso e alergia têm campo próprio: dentro da história, dos antecedentes ou da MUC sairiam duas vezes."""
     erros = []
-    vitais = leito.get("vitais")
-    if vitais is not None and not isinstance(vitais, dict):
-        erros.append(f"{L}: `vitais` tem de ser {{\"PAS\": {{\"07\": 146}}, …}}")
-    for nome, serie in (vitais or {}).items() if isinstance(vitais, dict) else []:
-        erros += _serie_ok(serie, L, f"vitais.{nome}")
-    for lado in ("ganhos", "perdas"):
-        itens = leito.get(lado)
-        if itens is None:
-            continue
-        if not isinstance(itens, list) or not all(isinstance(i, dict) for i in itens):
-            erros.append(f"{L}: `{lado}` tem de ser lista de {{\"nome\", \"serie\"}}")
-            continue
-        for i in itens:
-            if not isinstance(i.get("nome"), str):
-                erros.append(f"{L}: item de `{lado}` sem `nome` em texto")
-            if i.get("serie") is not None:
-                erros += _serie_ok(i["serie"], L, f"{lado}.{i.get('nome')}")
-            elif not _celula_ok(i.get("ml")):
-                erros.append(f"{L}: item de `{lado}` \"{i.get('nome')}\" sem `serie` nem `ml`")
-    conf = leito.get("conferencia_enfermagem")
-    if conf is not None and not (isinstance(conf, dict) and all(_celula_ok(v) for v in conf.values())):
-        erros.append(f"{L}: `conferencia_enfermagem` tem de ser {{\"ganhos\": 1840, …}}")
+    for campo in ("historia", "antecedentes", "muc"):
+        for linha in leito[campo]:
+            for rotulo, nome, destino in ((ROTULO_DO_PESO, "peso ou altura", "`peso_kg` e `altura_cm`"),
+                                          (ROTULO_DA_ALERGIA, "alergia", "`alergia`")):
+                if rotulo.search(_sem_acento(linha)):
+                    erros.append(f"{L}: `{campo}` com linha de {nome}: tire daqui e ponha em {destino}: {linha[:60]}")
     return erros
 
 
+def _a_uma_letra(a, b):
+    """Uma letra trocada, a mais ou a menos entre as duas palavras."""
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) == 1
+    curta, longa = sorted((a, b), key=len)
+    return len(longa) == len(curta) + 1 and any(longa[:i] + longa[i + 1:] == curta for i in range(len(longa)))
+
+
+def _siglas(leito, L):
+    erros = []
+    for campo, valor in leito.items():
+        if campo in ("nome", "iniciais"):
+            continue
+        palavras = dict.fromkeys(p for txt in _textos(valor) for p in re.findall(r"[^\W\d_]+", txt))
+        for palavra in palavras:
+            crua = _sem_acento(palavra)
+            certa = next((s for s in SIGLAS if _a_uma_letra(crua, s.lower())), None)
+            if certa and crua not in PALAVRAS_PARECIDAS and crua.upper() not in SIGLAS:
+                erros.append(f"{L}: \"{palavra}\" em `{campo}`: a sigla é {certa}")
+    return erros
+
+
+def _gasometria(leito, L):
+    erros, avisos = [], []
+    for linha in leito.get("laboratorio") or []:
+        if not GASO_LINHA.match(linha):
+            continue
+        m = GASO_FORMA.match(linha)
+        if not m:
+            erros.append(f"{L}: linha de gasometria fora da forma \"Gaso <arterial|venosa> (<dd/mm hh:mm>): …\", com a "
+                         f"data e a hora da coleta (sem hora no laudo, \"?\"): {linha[:60]}")
+        elif not m.group(1):
+            avisos.append(f"{L}: gasometria sem o tipo (arterial ou venosa): {linha[:60]}")
+    return erros, avisos
+
+
+def _datas_ilegiveis(leito, L):
+    """"?" nos objetos dos blocos fixos, com o nome do item. O do início do ATB em uso é o motor que avisa."""
+    avisos = []
+
+    def ver(campo, valor, nome=""):
+        if isinstance(valor, dict):
+            nome = valor.get("nome") or valor.get("item") or valor.get("documento") or nome
+            for chave, v in valor.items():
+                if isinstance(v, str) and DUVIDA.search(v):
+                    avisos.append(f"{L}: \"?\" em `{campo}`: {nome} ({chave})")
+                elif not isinstance(v, str) and (campo, chave) != ("uso", "antibioticos"):
+                    ver(campo, v, nome)
+        elif isinstance(valor, list):
+            for v in valor:
+                if isinstance(v, str) and DUVIDA.search(v):
+                    avisos.append(f"{L}: \"?\" em `{campo}`: {v[:70]}")
+                else:
+                    ver(campo, v, nome)
+    for campo in ("dispositivos", "uso", "fontes"):
+        ver(campo, leito[campo])
+    return avisos
+
+
+# ── peso e bombas ────────────────────────────────────────────────────────────
 def _numero(v):
     """Número de um campo do JSON (aceita "66,5"); outra coisa -> None."""
     if isinstance(v, bool):
@@ -174,17 +224,8 @@ def _na_faixa(v, chave):
     return v is not None and lo <= v <= hi
 
 
-def _horas_balanco(valor, onde):
-    h = _numero(valor)
-    if h is None or not 1 <= h <= 24:
-        return [f"{onde}: `horas_balanco` tem de ser número de 1 a 24 (as horas que o balanço cobre; veio {valor!r})"]
-    return []
-
-
 def _peso(leito, L):
-    """`peso_kg` e `altura_cm`: dois números do leito, os dois opcionais. O bloco antigo `peso` não passa."""
-    if "peso" in leito:
-        return [f"{L}: `peso` saiu do formato: use os dois números `peso_kg` e `altura_cm`"], []
+    """`peso_kg` e `altura_cm`: dois números do leito, os dois opcionais."""
     erros, avisos = [], []
     kg = leito.get("peso_kg")
     if isinstance(kg, str) and kg.strip() == "?":
@@ -203,12 +244,9 @@ SE_PRECISAR = re.compile(r"\bACM\b|\bSOS\b|sem uso|se necess|a crit[ée]rio", re
 
 def _infusoes(leito, ficha, L):
     """`infusoes_continuas`: droga da tabela, diluição da prescrição e vazão; e nada repetido à mão ao lado."""
-    itens = leito.get("infusoes_continuas")
-    if itens is not None and not (isinstance(itens, list) and all(isinstance(i, dict) for i in itens)):
-        return [f"{L}: `infusoes_continuas` tem de ser lista de {{\"droga\", \"ampolas\", \"diluente_ml\", …}}"], []
     erros, avisos, ids = [], [], []
-    for it in itens or []:
-        nome = it.get("droga")
+    for it in leito.get("infusoes_continuas") or []:
+        nome = it["droga"]
         onde = f"{L}: `infusoes_continuas` ({nome})"
         d = bic.achar(nome)
         if d is None:
@@ -242,11 +280,9 @@ def _infusoes(leito, ficha, L):
                 erros.append(f"{onde}: `{k}` tem de ser número > 0 (veio {it[k]!r})")
         mlh = it.get("ml_h")
         if isinstance(mlh, (dict, list)):
-            e = _serie_ok(mlh, L, f"infusoes_continuas.{nome}.ml_h")
-            erros += e
             celulas = (motor.por_hora(mlh) or (None, []))[1] if isinstance(mlh, dict) else mlh
             fora = [v for v in celulas if _numero(v) is not None and not _na_faixa(_numero(v), "ml_h")]
-            if not e and fora:
+            if fora:
                 erros.append(f"{onde}: `ml_h` com vazão fora de 0 a 999 ml/h: {', '.join(map(str, fora))}")
         elif mlh is not None and not _na_faixa(_numero(mlh), "ml_h"):
             erros.append(f"{onde}: `ml_h` tem de ser número de 0 a 999 ml/h ou série por hora (veio {mlh!r})")
@@ -275,30 +311,19 @@ def _infusoes(leito, ficha, L):
     return erros, avisos
 
 
-def validar_leito(leito, meta):
+def validar_leito(leito):
+    """(erros, avisos) do conteúdo de um leito com a estrutura já conferida."""
     erros, avisos = [], []
-    L = f"L{leito.get('leito', '?')}"
-    for k in LEITO_OBRIGATORIO:
-        if not leito.get(k):
-            erros.append(f"{L}: falta `{k}`")
-    ficha = leito.get("ficha")
-    if not isinstance(ficha, dict):
-        erros.append(f"{L}: falta o bloco `ficha`")
-        ficha = {}
-    for k in FICHA_OBRIGATORIO:
-        if k not in ficha:
-            erros.append(f"{L}: falta `ficha.{k}`")
-    if leito.get("diagnostico") is not None:
-        erros.append(f"{L}: `diagnostico` foi renomeado para `hd` (hipóteses diagnósticas)")
-    tipo = _tipos(leito, ficha, L)
-    if tipo:
-        return erros + tipo, avisos  # o resto das checagens supõe os tipos certos
-    e, a = _coerencia(leito, ficha, L)
-    erros += e; avisos += a
-    for checa in (_peso(leito, L), _infusoes(leito, ficha, L)):
+    L = f"L{leito['leito']}"
+    ficha = leito["ficha"]
+    if not leito.get("dia_uti"):
+        erros.append(f"{L}: falta `dia_uti`: a data de `admissao_uti` (\"{leito['admissao_uti']}\") não deu a conta")
+    if ficha.get("dx") is not None:
+        erros.append(f"{L}: `ficha.dx` foi renomeado para `ficha.hd` (hipóteses diagnósticas)")
+    erros += _dispositivos(leito, L) + _textos_fixos(leito, L) + _siglas(leito, L) + _horas_da_folha(leito, L)
+    for checa in (_coerencia(leito, ficha, L), _uso(leito, L), _gasometria(leito, L), _peso(leito, L),
+                  _infusoes(leito, ficha, L)):
         erros += checa[0]; avisos += checa[1]
-    if "horas_balanco" in leito:
-        erros += _horas_balanco(leito["horas_balanco"], L)
 
     for lado in ("ganhos", "perdas"):
         for item in leito.get(lado, []):
@@ -313,20 +338,21 @@ def validar_leito(leito, meta):
         for txt in _textos(valor):
             if "(revisar)" in txt.lower():
                 erros.append(f"{L}: \"(revisar)\" em `{campo}`: dúvida vai para o Conferir, nunca para o bloco")
-    for campo in ("alergia", "hd", "dispositivos", "dia_uti", "laboratorio", "terapias", "exame_fisico",
-                  "evolucao", "impressao", "conduta", "ficha", "sup_o2", "dieta", "outros_balanco", "evacuacao"):
+    for campo in ("alergia", "hd", "dia_uti", "problemas", "historia", "antecedentes", "muc", "exames_complementares",
+                  "laboratorio", "terapias", "exame_fisico", "evolucao", "impressao", "conduta", "ficha", "sup_o2",
+                  "dieta", "outros_balanco", "evacuacao"):
         for txt in _textos(leito.get(campo, [])):
             if DUVIDA.search(txt):
                 avisos.append(f"{L}: \"?\" em `{campo}`: {txt[:70]}")
+    avisos += _datas_ilegiveis(leito, L)
+    for linha in leito["exames_complementares"]:
+        if linha.strip().startswith("- ") and not EXAME_COM_DATA.search(linha):
+            avisos.append(f"{L}: exame complementar sem a data entre parênteses: {linha[:60]}")
     for campo in ("dieta", "sup_o2", "outros_balanco"):  # texto livre não vira célula da grade
         com_barra = [txt for txt in _textos(leito.get(campo)) if " | " in txt]
         if com_barra:
             avisos.append(f"{L}: `{campo}` com \" | \": o texto sai só na evolução, não na grade da ficha "
                           f"(para sair na ficha, `ficha.infusoes`): {com_barra[0][:70]}")
-    for txt in leito.get("laboratorio") or []:  # 05/12/2026: a hora da coleta da gaso não sai da linha
-        if GASO_LINHA.match(txt) and not GASO_ROTULO.match(txt):
-            erros.append(f"{L}: linha Gaso sem a data e a hora da coleta no rótulo: escreva \"Gaso (dd/mm hh:mm): …\" "
-                         f"com a do laudo; sem hora no laudo, \"Gaso (?): …\": {txt[:60]}")
 
     dieta = [it for rot, its in (ficha.get("infusoes") or []) if rot.strip().upper() == "DIETA" for it in its]
     if any(TNE.search(it) for it in dieta) and not any(AGUA.search(it) for it in dieta):
@@ -343,14 +369,17 @@ def validar_leito(leito, meta):
         if SETAS.search(linha):
             avisos.append(f"{L}: seta ou \"=\" na Impressão (escrever a tendência em palavras): {linha[:70]}")
     conduta = leito.get("conduta") or []
+    numerados = [c.strip() for c in conduta if re.match(r"^\d+\.", c.strip())]
     if conduta and not any("profilax" in c.lower() for c in conduta):
         avisos.append(f"{L}: plano sem a linha de Profilaxias (TEV, LAMG, cabeceira)")
-    n_imp = len([x for x in (leito.get("impressao") or []) if x.strip()])
-    n_plano = len([c for c in conduta if re.match(r"^\d+\.", c.strip())])
-    if conduta and n_plano < n_imp:
-        avisos.append(f"{L}: {n_imp} problema(s) na Impressão e só {n_plano} item(ns) no plano")
+    elif numerados and "profilax" not in numerados[-1].lower():
+        avisos.append(f"{L}: o último item do plano tem de ser Profilaxias (TEV, LAMG, cabeceira); está "
+                      f"\"{numerados[-1][:60]}\"")
+    n_imp = len([x for x in (leito.get("impressao") or []) if x.strip() and not x.strip().startswith("=>")])
+    if conduta and len(numerados) < n_imp:
+        avisos.append(f"{L}: {n_imp} problema(s) na Impressão e só {len(numerados)} item(ns) no plano")
     n_vig = len(ficha.get("vigiar") or [])
-    if ficha and not 3 <= n_vig <= 7:
+    if not 3 <= n_vig <= 7:
         avisos.append(f"{L}: {n_vig} pendência(s) na ficha (o combinado é de 3 a 7)")
     if len(leito.get("alertas") or []) > 3:
         avisos.append(f"{L}: {len(leito['alertas'])} alertas (até 3, frases curtas)")
@@ -406,12 +435,12 @@ def _atuais(linha):
 def _coerencia(leito, ficha, L):
     """Cópias do mesmo dado no leito e no bloco `ficha` têm de bater."""
     erros, avisos = [], []
-    for chave, campo in CABECALHO.items():
-        no_leito, na_ficha = leito.get(campo), ficha.get(chave)
-        if not no_leito and not na_ficha:
-            erros.append(f"{L}: falta `{campo}` (ou `ficha.{chave}`)" +
-                         (": se não houver alergia, escreva \"nega\"; se não souber, \"?\"" if chave == "alergia" else ""))
-        elif no_leito and na_ficha and _norm(no_leito) != _norm(na_ficha):
+    if not leito.get("hd") and not ficha.get("hd"):
+        erros.append(f"{L}: falta `hd` (ou `ficha.hd`)")
+    for campo, chave, no_leito in (("alergia", "alergia", leito["alergia"]), ("hd", "hd", leito.get("hd")),
+                                   ("dispositivos", "disp", motor.fixos.disp_da_ficha(leito))):
+        na_ficha = ficha.get(chave)
+        if no_leito and na_ficha and _norm(no_leito) != _norm(na_ficha):
             msg = f"{campo} diverge: leito \"{no_leito}\" × ficha \"{na_ficha}\" (a ficha imprime o da ficha)"
             (erros if chave == "alergia" else avisos).append(f"{L}: {msg}")
     lab_txt = " ".join(leito.get("laboratorio") or [])
@@ -422,55 +451,43 @@ def _coerencia(leito, ficha, L):
               if not (set(_valores_num(n)) & numeros_lab)]
     if lab_txt and faltam:
         avisos.append(f"{L}: lab da ficha com número que não está em `laboratorio`: {', '.join(dict.fromkeys(faltam))}")
-    atb_ficha = set().union(*[_atbs(it) for rot, its in (ficha.get("infusoes") or []) + (ficha.get("sistemas") or [])
-                              if rot.strip().upper() == "ATB" for it in its]) if ficha else set()
-    atb_terapia = set().union(*[_atbs(t) for t in (leito.get("terapias") or []) if t.strip().upper().startswith("ATB")])
-    if atb_ficha and atb_terapia and not atb_ficha & atb_terapia:
-        avisos.append(f"{L}: ATB da ficha ({', '.join(sorted(atb_ficha))}) não bate com as terapias "
-                      f"({', '.join(sorted(atb_terapia))})")
-    elif atb_ficha and atb_terapia:
-        so_terapia = {n for n in atb_terapia if n not in atb_ficha}
-        so_ficha = {n for n in atb_ficha if n not in atb_terapia}
-        # nomes que aparecem só de um lado e não são o genérico do outro
-        if so_terapia and so_ficha:
-            avisos.append(f"{L}: ATB diferente entre ficha ({', '.join(sorted(so_ficha))}) e terapias "
-                          f"({', '.join(sorted(so_terapia))})")
+    # a linha ATB da ficha e o Uso são o mesmo dado: comercial ou genérico, um nome em comum basta
+    na_ficha = [it for rot, its in ficha["infusoes"] + ficha["sistemas"] if rot.strip().upper() == "ATB" for it in its
+                if not SE_PRECISAR.search(it) and "suspens" not in it.lower()]
+    em_uso = [a["nome"] for a in leito["uso"]["antibioticos"]]
+    nomes_da_ficha, nomes_em_uso = (set().union(*map(_atbs, x)) for x in (na_ficha, em_uso))
+    for nome in em_uso:
+        if not _atbs(nome) & nomes_da_ficha:
+            avisos.append(f"{L}: {nome} está em `uso.antibioticos` e fora da linha ATB da ficha")
+    for item in na_ficha:
+        if not _atbs(item) & nomes_em_uso:
+            avisos.append(f"{L}: ATB da ficha fora de `uso.antibioticos`: {item[:60]}")
     return erros, avisos
 
 
 def validar(plantao):
-    """Devolve (erros, avisos) do plantão inteiro, cru ou preparado. Os avisos da contagem dos dias não vêm aqui: são
-    do motor."""
+    """Devolve (erros, avisos) do plantão inteiro, cru ou preparado. Fora do contrato, só os erros da estrutura: o
+    conteúdo supõe os campos e os tipos certos. Os avisos da contagem dos dias não vêm aqui: são do motor."""
+    erros, avisos = contrato.validar_estrutura(plantao), []
+    if erros:
+        return erros, avisos
     plantao, _ = motor.preparar(plantao)
-    erros, avisos = [], []
-    meta = plantao.get("meta", {})
-    for k in META_OBRIGATORIO:
-        if not meta.get(k):
-            erros.append(f"meta: falta `{k}`")
-    if meta.get("data") and not (isinstance(meta["data"], str) and DATA.match(meta["data"])):
-        erros.append(f"meta: `data` tem de ser dd/mm/aaaa (veio \"{meta['data']}\"): sem o ano o motor não conta "
-                     "os dias de ATB e de UTI")
-    if "horas_balanco" in meta:
-        erros += _horas_balanco(meta["horas_balanco"], "meta")
-    leitos = plantao.get("leitos", [])
-    if not leitos:
-        erros.append("nenhum leito no JSON")
     vistos = set()
-    for leito in leitos:
-        n = leito.get("leito")
+    for leito in plantao["leitos"]:
+        n = leito["leito"]
         if n in vistos:
             erros.append(f"L{n}: leito repetido no JSON")
         vistos.add(n)
-        e, a = validar_leito(leito, meta)
+        e, a = validar_leito(leito)
         erros += e; avisos += a
     return erros, avisos
 
 
 def main():
     plantao = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-    plantao, avisos_dias = motor.preparar(plantao)  # para os avisos da contagem dos dias
     erros, avisos = validar(plantao)
-    avisos = avisos_dias + avisos
+    if not erros:
+        avisos = motor.preparar(plantao)[1] + avisos  # os da contagem dos dias
     for e in erros:
         print("ERRO: " + e)
     for a in avisos:

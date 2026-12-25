@@ -1,5 +1,6 @@
 {
   "meta": {
+    "contrato": 2,
     "unidade": "UTI 2",
     "data": "01/01/2026",
     "turno": "diurno",
@@ -14,10 +15,75 @@
       "dia_uti": "D3 UTI",
       "admissao_uti": "30/12/2025",
       "hd": "Pneumonia comunitária grave  ·  Choque séptico  ·  LRA KDIGO I  ·  HAS",
+      "problemas": [
+        "Choque séptico de foco pulmonar",
+        "=> Pneumonia comunitária grave",
+        "LRA KDIGO I",
+        "HAS"
+      ],
+      "historia": [
+        "HMA: Tosse produtiva e febre há 5 dias; admitido em 30/12/25 com hipotensão e hipoxemia."
+      ],
+      "antecedentes": [
+        "AP: HAS."
+      ],
+      "muc": [
+        "MUC: Losartana 50 mg 12/12 h."
+      ],
       "alergia": "Dipirona",
       "dieta": "enteral 50 ml/h",
       "peso_kg": 70,
       "altura_cm": 172,
+      "dispositivos": [
+        {
+          "nome": "IOT"
+        },
+        {
+          "nome": "CVC",
+          "sitio": "VJID",
+          "inicio": "01/01/26"
+        },
+        {
+          "nome": "Cateter arterial",
+          "sitio": "radial E",
+          "inicio": "01/01/26"
+        },
+        {
+          "nome": "SVD",
+          "inicio": "30/12/25"
+        },
+        {
+          "nome": "SNE",
+          "inicio": "30/12/25"
+        }
+      ],
+      "uso": {
+        "dva": [
+          "Noradrenalina"
+        ],
+        "sedacao": [],
+        "antibioticos": [
+          {
+            "nome": "Tazocin",
+            "inicio": "30/12/25"
+          },
+          {
+            "nome": "Azitromicina",
+            "inicio": "30/12/25"
+          }
+        ],
+        "npt": false,
+        "tne": true
+      },
+      "exames_complementares": [
+        "- RX de tórax (30/12/25): consolidação em base direita."
+      ],
+      "fontes": {
+        "blocos_fixos": {
+          "documento": "evolução",
+          "data": "31/12/25"
+        }
+      },
       "vitais": {
         "PAS": {
           "07": 132,
@@ -203,9 +269,10 @@
       "avisos": [],
       "laboratorio": [
         "HB: 11,2 => 10,8 g/dl | HT: 33 => 32 % | PLAQ: 210.000 => 180.000 /mm3",
-        "LEUCO: 16.200 => 18.400 /mm3 (seg 82 % / bast 6 %)",
-        "UR: 58 => 72 mg/dl | CR: 1,3 => 1,7 mg/dl | NA: 138 | K: 4,8 | MG: 1,9 | CAI: 1,12",
-        "Gaso A (01/01 05:40): pH 7,31 / pCO2 34 / HCO3 17 / BE -8 / Lactato 3,1"
+        "LEUCO: 16.200 => 18.400 /mm3 (seg 82% / bast 6%)",
+        "UR: 58 => 72 mg/dl | CR: 1,3 => 1,7 mg/dl",
+        "NA: 138 | K: 4,8 | MG: 1,9 | CAI: 1,12",
+        "Gaso arterial (01/01 05:40): pH 7,31 / pCO2 34 / pO2 78 / HCO3 17 / BE -8 / SatO2 94 / Lactato 3,1"
       ],
       "terapias": [
         "ATB: Tazocin 4,5 g EV 6/6h (D2, I: 30/12); Azitromicina 500 mg EV 1x/dia (D2, I: 30/12).",
@@ -214,33 +281,38 @@
         "TGI/NUTRIÇÃO: dieta enteral 50 ml/h; Pantoprazol 40 mg EV 1x/dia."
       ],
       "exame_fisico": [
-        "Neurológico: ECG 15, sem déficits focais.",
-        "Cardiovascular: RCR 2T, BNF, TEC 3 s.",
-        "Respiratório: MV diminuído em base direita, crepitações em base direita.",
-        "TGI: abdome flácido, indolor, RHA +."
+        "- Pele e mucosas: corado, hidratado, anictérico, acianótico.",
+        "- Sistema Nervoso Central: ECG 15, sem déficits focais.",
+        "- Sistema CardioVascular: RCR 2T, BNF, TEC 3 s.",
+        "- Sistema Respiratório: MV diminuído em base direita, crepitações em base direita.",
+        "- Sistema Digestório: abdome flácido, indolor, RHA +.",
+        "- MMSS | MMII: sem edema, panturrilhas livres."
       ],
       "evolucao": [
-        "Febre de 38,2 ºC às 09 h; hipotensão às 15-17 h (PAM 60) com início de noradrenalina às 13 h.",
-        "Oligúria transitória à tarde (40-60 ml/2 h); diurese recuperada à noite.",
-        "Leuco 16.200 => 18.400 com 6 % de bastões; CR 1,3 => 1,7; lactato 3,1."
+        "Febre de 38,2 ºC às 09 h; hipotensão às 15-17 h com início de noradrenalina às 13 h.",
+        "Oligúria transitória à tarde; diurese recuperada à noite."
       ],
       "impressao": [
-        "Choque séptico de foco pulmonar, em ascensão - início de noradrenalina, lactato 3,1.",
-        "LRA KDIGO I, em ascensão - CR 1,3 => 1,7."
+        "Choque séptico de foco pulmonar: em piora, PAM 90 - 60 mmHg, noradrenalina 0,05 mcg/kg/min, lactato 3,1.",
+        "LRA KDIGO I: em piora, CR 1,3 => 1,7, diurese 1.450 ml, BH + 400 ml."
       ],
       "conduta": [
         "1. Infeccioso:",
-        "- Mantido Tazocin (D2) + Azitromicina (D2); colher hemoculturas 2 amostras;",
-        "- Se nova febre ou piora clínica: escalonar conforme culturas.",
-        "2. Hemodinâmico: Noradrenalina para meta PAM >= 65 mmHg; lactato de controle em 6 h.",
-        "3. Renal: meta diurese >= 0,5 ml/kg/h; evitar nefrotóxicos; UR/CR amanhã.",
+        "- ATB: Tazocin 4,5 g EV 6/6 h + Azitromicina 500 mg EV 1x/dia (D2, I: 30/12);",
+        "- Colher hemoculturas 2 amostras;",
+        "=> Se nova febre ou piora clínica: escalonar conforme culturas.",
+        "2. Hemodinâmico:",
+        "- Noradrenalina para meta PAM >= 65 mmHg;",
+        "- Lactato de controle em 6 h.",
+        "3. Renal:",
+        "- Meta diurese >= 0,5 ml/kg/h;",
+        "- UR e CR amanhã.",
         "4. Profilaxias: TEV: Enoxaparina 40 mg/dia; LAMG: Pantoprazol 40 mg; cabeceira 30º."
       ],
       "alertas": [
         "Alergia a dipirona — conferir analgésicos SN",
         "PAM 60 às 17 h; lactato 3,1"
       ],
-      "dispositivos": "CVC VJID 01/01  ·  PAI 01/01  ·  SVD 30/12",
       "ficha": {
         "janela_controles": "01/01  ·  07 - 05 h",
         "janela_balanco": "07 - 05 h",
@@ -299,10 +371,10 @@
         "exames": [
           "RX tórax 31/12: consolidação em base D"
         ],
-        "lab_titulo": "LABORATÓRIO 31/12 -> 01/01",
+        "lab_titulo": "LABORATÓRIO 31/12 => 01/01",
         "lab": [
-          "Hb 11,2 -> 10,8 | Leuco 16.200 -> 18.400",
-          "Ur 58 -> 72 | Cr 1,3 -> 1,7",
+          "Hb 11,2 => 10,8 | Leuco 16.200 => 18.400",
+          "Ur 58 => 72 | Cr 1,3 => 1,7",
           "Na 138 | K 4,8 | Mg 1,9 | **Lactato 3,1**"
         ]
       }

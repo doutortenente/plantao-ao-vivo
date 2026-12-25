@@ -26,7 +26,8 @@ class LerEvolucao(unittest.TestCase):
         secoes = {titulo: linhas for _, titulo, linhas in motor.compute_leito(l, EXEMPLO["meta"])["secoes"]}
         self.assertEqual(avisos, [])
         self.assertEqual(leitos["99"]["exame_fisico"], secoes["Exame físico:"])
-        self.assertEqual(leitos["99"]["plano_anterior"], secoes["Plano terapêutico e Condutas:"])
+        self.assertEqual(leitos["99"]["plano_anterior"],  # sem os espaços do subitem "=>"
+                         [x.strip() for x in secoes["Plano terapêutico e Condutas:"]])
         self.assertEqual(leitos["99"]["laboratorio_anterior"],  # sem a linha CLCR do motor
                          [x for x in secoes["Laboratório:"] if not x.startswith("CLCR")])
         for campo in ("peso_kg", "altura_cm"):  # o peso e a altura passam de um dia para o outro

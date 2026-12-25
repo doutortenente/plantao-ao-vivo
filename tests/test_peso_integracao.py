@@ -20,12 +20,19 @@ import evolucao as motor  # noqa: E402
 import checagens  # noqa: E402
 import validar as V  # noqa: E402
 
-META = {"unidade": "UTI 2", "data": "31/10/2026", "turno": "noturno", "janela": "07 - 19 h",
+META = {"contrato": 2, "unidade": "UTI 2", "data": "31/10/2026", "turno": "noturno", "janela": "07 - 19 h",
         "recorte": "07 - 19 h", "horas_balanco": 12, "data_prescricao": "31/10"}
 HORAS = ["07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18"]
 NAIR = {
     "leito": "11", "nome": "Paciente Teste", "idade_sexo": "90F", "dia_uti": "D4 UTI",
-    "hd": "AVCi", "alergia": "nega", "dispositivos": "TOT", "dieta": "SNE 40 ml/h",
+    "hd": "AVCi", "alergia": "nega", "dieta": "SNE 40 ml/h",
+    "problemas": ["AVCi"], "historia": [], "antecedentes": [], "muc": [], "exames_complementares": [],
+    "dispositivos": [{"nome": "IOT", "inicio": "28/10/26"}, {"nome": "CVC", "inicio": "28/10/26"},
+                     {"nome": "Cateter arterial"}, {"nome": "SVD", "inicio": "28/10/26"},
+                     {"nome": "SNE", "inicio": "28/10/26"}],
+    "uso": {"dva": ["Noradrenalina", "Dobutamina"], "sedacao": [], "npt": False, "tne": True,
+            "antibioticos": [{"nome": "Ceftriaxona", "inicio": "30/10/26"}]},
+    "fontes": {"blocos_fixos": {"documento": "evolução", "data": "30/10/26"}},
     "sup_o2": "VM em PCV, PEEP 6, FiO2 30%",
     "peso_kg": 66, "altura_cm": 153,
     "vitais": {"PAM": {"07": 81, "09": 89, "19": 95}},
