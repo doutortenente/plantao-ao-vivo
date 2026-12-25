@@ -246,6 +246,23 @@ class Bloco(unittest.TestCase):
         r = M.compute_leito(dict(self.LEITO, sup_o2="cateter O2 2 l/min"), {"janela": "24 h"})
         self.assertTrue(any(l.startswith("SpO2") and "(cateter O2 2 l/min)" in l for l in secao(r, "vitais")))
 
+    def test_suporte_ventilatorio_em_linha_propria(self):
+        for sup, vm in (("VMI por TOT, PCV, PEEP 8", True), ("TOT, PCV, PEEP 8, FiO2 40%", True), ("PSV por TQT", True),
+                        ("VCV, VC 420, PEEP 8", True), ("SIMV, PEEP 6", True), ("VMNI PEEP 8 FiO2 40%", False),
+                        ("VNI em PSV 10, PEEP 6", False), ("BiPAP PCV 14 x 6", False),
+                        ("ventilação não invasiva, PEEP 6", False)):
+            with self.subTest(sup):
+                bloco = secao(M.compute_leito(dict(self.LEITO, sup_o2=sup)), "vitais")
+                self.assertEqual((bloco[0], bloco[-1]), ("SpO2: 98 - 90 % [1x < 92]", f"Sup O2: {sup}"))
+                self.assertEqual(M._eh_vm(sup), vm)  # só a VM leva o peso predito e o VC alvo
+
+    def test_suporte_sem_spo2_nao_some(self):  # o parêntese do SpO2 era o único lugar dele
+        for sup in ("AA", "máscara de Venturi 50%"):
+            for vitais, linhas in (({"PAS": [120, 110]}, ["PAS: 120 - 110 mmHg", f"Sup O2: {sup}"]),
+                                   ({"Dx": [174]}, ["Dx: 174 mg/dl", f"Sup O2: {sup}"]), ({}, [f"Sup O2: {sup}"])):
+                with self.subTest(sup=sup, vitais=vitais):
+                    self.assertEqual(secao(M.compute_leito(dict(self.LEITO, vitais=vitais, sup_o2=sup)), "vitais"), linhas)
+
     def test_eventos_sem_fonte_sai_so_o_titulo(self):
         r = M.compute_leito(dict(self.LEITO, exame_fisico=["- Geral: corado."]), {"janela": "24 h"})
         titulos = [t for _, t, _ in r["secoes"]]

@@ -31,7 +31,7 @@ BLOCOS_99 = {
     "muc": ["MUC: Losartana 50 mg 12/12 h."],
     "alergia": "Dipirona",
     "peso_kg": 70,
-    "altura_cm": 172,
+    "altura_cm": 172, "admissao_uti": "30/12/2025",
     "dispositivos": [{"nome": "IOT"},
                      {"nome": "CVC", "sitio": "VJID", "inicio": "01/01/26"},
                      {"nome": "Cateter arterial", "sitio": "radial E", "inicio": "01/01/26"},
@@ -944,8 +944,37 @@ class LerAdmissao(unittest.TestCase):
                     "leitos": [{"leito": "98", "admissao_uti": leitos["98"]["admissao_uti"]}]})
                 self.assertEqual((plantao["leitos"][0]["dia_uti"], avisos), (dia, []))
 
-    def test_o_dia_de_uti_so_vem_da_admissao(self):
+    def test_o_dia_de_uti_vem_da_admissao_ou_da_abertura(self):
         self.assertNotIn("admissao_uti", ler("HMA: febre.")[0])
+
+    def test_a_admissao_na_uti_sai_do_dia_da_abertura(self):
+        for dia, titulo, admissao in (("5º", "EVOLUÇÃO DIURNA UTI 2 31/12/25", "27/12/2025"),
+                                      ("1º", "EVOLUÇÃO DIURNA UTI 2 31/12/25", "31/12/2025"),
+                                      ("3o", "EVOLUÇÃO NOTURNA UTI 2 01/01/26", "30/12/2025")):
+            for internacao in ("internação UTI devido quadro", "re-internação em UTI por quadro"):
+                with self.subTest(dia=dia, internacao=internacao):
+                    l, avisos = ler(f"Paciente de 70 anos, em {dia} dia de {internacao} de:", "1. Sepse", titulo=titulo)
+                    self.assertEqual((l["admissao_uti"], avisos), (admissao, []))
+
+    def test_dia_ilegivel_na_abertura_avisa(self):
+        l, avisos = ler("Paciente de 70 anos, em ?º dia de internação em UTI por quadro de:", "1. Sepse")
+        self.assertNotIn("admissao_uti", l)
+        self.assertEqual(len(avisos), 1, avisos)
+        self.assertIn("dia de UTI ilegível na abertura", avisos[0])
+        l, _ = ler("Paciente de 70 anos, em 2º dia de internação em UTI por quadro de:", "1. Sepse", titulo="EVOLUÇÃO")
+        self.assertNotIn("admissao_uti", l)  # sem a data do documento, que tem o aviso dela
+
+    def test_ordem_dos_antecedentes_da_fonte(self):
+        l, _ = ler("Alergias: nega", "AP: HAS.", "MUC: Losartana.", "Peso: 70 kg", "HMA: febre.")
+        self.assertEqual(l["ordem_antecedentes"], ["alergia", "antecedentes", "muc", "peso_kg", "historia"])
+        self.assertEqual(motor.fixos.antecedentes(l), ["Alergias: Nega", "AP: HAS.", "MUC: Losartana.", "Peso: 70 kg",
+                                                       "HMA: febre."])
+        for linhas in (("HMA: febre.", "AP: HAS.", "Peso: 70 kg", "MUC: AAS.", "Alergias: nega"),
+                       ("HMA: febre.", "MUC: AAS."), ("HMA: febre.", "AP: HAS | Altura: 172 cm", "MUC: AAS."),
+                       # o peso no bloco dos sinais vitais (evoluções de antes de 24/12/2026) não é a ordem dos antecedentes
+                       ("AP: HAS.", "Alergias: nega", "Uso:", "NPT: Não.", "Sinais vitais + balanço 24 h:",
+                        "Peso: 70 kg", "FC: 90 - 80 bpm")):  # a ordem do BRIEFING não precisa do campo
+            self.assertNotIn("ordem_antecedentes", ler(*linhas)[0])
 
 
 class LerEvolucao(unittest.TestCase):

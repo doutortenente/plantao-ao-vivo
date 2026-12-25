@@ -243,7 +243,7 @@ def anteriores(linhas):
     """Último valor de cada analito nas linhas de Laboratório da evolução anterior. O lactato é o sérico, da linha
     Outros: o da gasometria não é o anterior dele."""
     ant = {}
-    for linha in linhas or []:
+    for linha in (x for item in linhas or [] for x in item.splitlines()):  # as linhas podem vir juntas num texto só
         itens, da_gaso = re.subn(r"^\s*Gaso\b[^:(]*(?:\([^)]*\))?\s*:\s*", "", linha)
         itens = re.sub(r"^\s*Outros\s*:\s*", "", itens)
         for parte in re.split(r"\s\|\s|\s/\s", itens):

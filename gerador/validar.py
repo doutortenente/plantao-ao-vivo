@@ -16,7 +16,9 @@ Erros (o gerar_docx.py não gera):
   - "(revisar)" em qualquer texto que vai para o bloco ou para a ficha (`avisos` e `alertas` podem).
 Avisos (vão para o "Conferir"):
   - "?" em texto livre, colado a número ("1?00 mg") ou no D do ATB ("D?"), no cabeçalho e nas datas dos blocos fixos;
-  - droga vasoativa em bomba e fora do Uso, ou o contrário; antibiótico só no Uso ou só na linha ATB da ficha;
+  - droga vasoativa ou sedação em bomba e fora do Uso, ou o contrário; droga da tabela de bombas no balanço e fora de
+    `infusoes_continuas`; laboratório, exame físico, impressão ou plano vazio;
+  - antibiótico só no Uso ou só na linha ATB da ficha;
   - exame complementar sem data; PROFILAXIA com item que não é TEV/LAMG; item ACM fora do bloco ACM;
   - hipóteses ou dispositivos diferentes entre leito e ficha; número do lab da ficha que não está em `laboratorio`;
   - " | " na dieta, no suporte de O2 ou em `outros_balanco`: esse texto fica só na evolução;
@@ -25,11 +27,9 @@ Avisos (vão para o "Conferir"):
 
 Uso: python3 gerador/validar.py plantao.json   (o gerar_docx.py chama validar() sozinho)
 """
-import json
 import re
 import sys
 import unicodedata
-from pathlib import Path
 
 import contrato
 import evolucao_anterior
@@ -122,7 +122,7 @@ def _dispositivos(leito, L):
 
 
 def _uso(leito, L):
-    """(erros, avisos) do bloco Uso: só nome; droga vasoativa em bomba e no Uso andam juntas."""
+    """(erros, avisos) do bloco Uso: só nome; droga vasoativa e sedação em bomba e no Uso andam juntas."""
     uso, erros, avisos = leito["uso"], [], []
     for campo in ("dva", "sedacao", "antibioticos", "antibioticos_previos"):
         for item in uso.get(campo, []):
@@ -130,14 +130,16 @@ def _uso(leito, L):
             if DOSE.search(nome):
                 erros.append(f"{L}: `uso.{campo}` com dose, via ou intervalo (\"{nome}\"): aqui só o nome; a dose do "
                              "antibiótico vai no Plano e a da droga em bomba sai de `infusoes_continuas`")
-    em_bomba = [d["nome"] for i in leito.get("infusoes_continuas") or []
-                if (d := bic.achar(i["droga"])) and d["grupo"] == "DVA"]
-    if em_bomba and not uso["dva"]:
-        avisos.append(f"{L}: {', '.join(em_bomba)} em `infusoes_continuas` e `uso.dva` vazio: a evolução sai com "
-                      "\"Drogas Vasoativas: Não.\"")
-    elif uso["dva"] and not em_bomba:
-        avisos.append(f"{L}: {', '.join(uso['dva'])} em `uso.dva` sem droga vasoativa em `infusoes_continuas`: a "
-                      "evolução sai sem a dose")
+    bombas = [d for i in leito.get("infusoes_continuas") or [] if (d := bic.achar(i["droga"]))]
+    for campo, grupo, rotulo, tipo in (("dva", "DVA", "Drogas Vasoativas", "droga vasoativa"),
+                                       ("sedacao", "SEDAÇÃO", "Sedação", "sedação")):
+        em_bomba = [d["nome"] for d in bombas if d["grupo"] == grupo]
+        if em_bomba and not uso[campo]:
+            avisos.append(f"{L}: {', '.join(em_bomba)} em `infusoes_continuas` e `uso.{campo}` vazio: a evolução sai "
+                          f"com \"{rotulo}: Não.\"")
+        elif uso[campo] and not em_bomba:
+            avisos.append(f"{L}: {', '.join(uso[campo])} em `uso.{campo}` sem {tipo} em `infusoes_continuas`: a "
+                          "evolução sai sem a dose")
     return erros, avisos
 
 
@@ -248,6 +250,8 @@ def _peso(leito, L):
 
 # item da prescrição que não é a bomba rodando: "a critério médico", "se necessário", "SOS", "sem uso"
 SE_PRECISAR = re.compile(r"\bACM\b|\bSOS\b|sem uso|se necess|a crit[ée]rio", re.I)
+# item que é a bomba rodando, e não a dose avulsa da mesma droga ("Fentanil 2 ml EV em bolus")
+EM_BOMBA = re.compile(r"\bBIC\b|\bbomba\b|cont[íi]nu|ml/h|(?:mcg|µg|ug|mg|UI)(?:/kg)?/(?:min|h)\b", re.I)
 
 
 def _infusoes(leito, ficha, L):
@@ -311,9 +315,22 @@ def _infusoes(leito, ficha, L):
                 else:
                     avisos.append(f"{L}: {nome} escrita à mão na linha {grupo} da ficha: em `infusoes_continuas` o "
                                   "motor calcula concentração e dose")
+    for rot, its in ficha["sistemas"]:  # a prescrição inteira mora aqui: só a bomba repetida é erro
+        if re.match(r"\s*(?:ACM|SUSPENS)", rot, re.I):
+            continue
+        for item in its:
+            for i in bic.mencionadas(item):
+                if i in ids and EM_BOMBA.search(item) and not SE_PRECISAR.search(item):
+                    erros.append(f"{L}: `ficha.sistemas` linha {rot} repete {bic.TABELA[i][0]} de `infusoes_continuas` (o "
+                                 f"motor já escreve a droga na ficha): tire o item manual \"{item[:50]}\"")
+    for item in leito.get("ganhos") or []:
+        for i in bic.mencionadas(item["nome"]):
+            if i not in ids:
+                avisos.append(f"{L}: {bic.TABELA[i][0]} em `ganhos` (\"{item['nome']}\") e fora de "
+                              "`infusoes_continuas`: a evolução sai sem a dose")
     for linha in leito.get("outros_balanco") or []:
         for i in bic.mencionadas(linha):
-            if i in ids:
+            if i in ids and not SE_PRECISAR.search(linha):
                 erros.append(f"{L}: `outros_balanco` repete {bic.TABELA[i][0]}, que já sai calculada de "
                              f"`infusoes_continuas`: tire a linha manual \"{linha[:50]}\"")
     return erros, avisos
@@ -373,10 +390,16 @@ def validar_leito(leito):
             if rot.strip().upper() == "PROFILAXIA" and not PROFILAXIA_TEV_LAMG.search(it):
                 avisos.append(f"{L}: PROFILAXIA só tem TEV e LAMG; \"{it[:50]}\" vai em outro sistema")
 
+    vazias = [f"`{c}`" for c in ("laboratorio", "exame_fisico", "impressao", "conduta")
+              if not any(t.strip() for t in _textos(leito.get(c)))]
+    if vazias:
+        lista = " e ".join(x for x in (", ".join(vazias[:-1]), vazias[-1]) if x)
+        avisos.append(f"{L}: sem {lista}: a evolução sai sem " + ("essa parte" if len(vazias) == 1 else "essas partes"))
+
     for linha in leito.get("impressao") or []:
         if SETAS.search(linha):
             avisos.append(f"{L}: seta ou \"=\" na Impressão (escrever a tendência em palavras): {linha[:70]}")
-    conduta = leito.get("conduta") or []
+    conduta = [c for c in leito.get("conduta") or [] if c.strip()]
     numerados = [c.strip() for c in conduta if re.match(r"^\d+\.", c.strip())]
     if conduta and not any("profilax" in c.lower() for c in conduta):
         avisos.append(f"{L}: plano sem a linha de Profilaxias (TEV, LAMG, cabeceira)")
@@ -492,7 +515,7 @@ def validar(plantao):
 
 
 def main():
-    plantao = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    plantao = contrato.ler_arquivo(sys.argv[1])
     erros, avisos = validar(plantao)
     if not erros:
         avisos = motor.preparar(plantao)[1] + avisos  # os da contagem dos dias

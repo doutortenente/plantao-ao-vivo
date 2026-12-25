@@ -113,8 +113,8 @@ class SuspeitasDoPendente(unittest.TestCase):
             for leito in ("98", "99"):  # de quem é cada leito e os blocos do contrato
                 self.assertEqual(lidos[leito]["nome"], "PACIENTE FICTÍCIO DE EXEMPLO")
                 self.assertEqual(set(lidos[leito]), {
-                    "nome", "documento", "data", "problemas", "historia", "antecedentes", "muc", "alergia", "peso_kg",
-                    "altura_cm", "dispositivos", "uso", "uso_nao_lido", "exames_complementares", "exame_fisico",
+                    "nome", "documento", "data", "admissao_uti", "problemas", "historia", "antecedentes", "muc", "alergia",
+                    "peso_kg", "altura_cm", "dispositivos", "uso", "uso_nao_lido", "exames_complementares", "exame_fisico",
                     "plano_anterior", "laboratorio_anterior", "impressao_anterior"})
 
     def test_mesmo_leito_em_dois_arquivos_de_evolucao_vira_aviso(self):

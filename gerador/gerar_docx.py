@@ -25,17 +25,17 @@ A sequência mora em gerador/entrega.py (entregar_plantao): antes de gerar roda 
 fim, gerador/conferir.py (fonte, tamanho, cor, texto proibido, 1 folha por leito, PNG de cada página); a versão anterior
 vai para historico/, e o rascunho do chat, com o diff por leito na tela, para mensagem.md. Os ALERTA (segurança) saem no
 topo do Conferir. Este arquivo só desenha a evolução, dá nome aos arquivos e atende o comando.
-Saída: 0 = ok; 2 = JSON sem bloco `ficha`, que não passou na validação, ou sem LibreOffice (sem --sem-ajuste);
+Saída: 0 = ok; 2 = arquivo que não é JSON, JSON sem bloco `ficha`, que não passou na validação, ou sem LibreOffice (sem --sem-ajuste);
 3 = algum leito não coube em 1 folha; 4 = a conferência achou erro.
 Contrato do JSON: gerador/schema-plantao.md
 """
 import argparse
-import json
 import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import contrato  # noqa: E402
 import entrega  # noqa: E402
 import estilo as E  # noqa: E402
 import motor  # noqa: E402
@@ -183,7 +183,7 @@ def main():
     ap.add_argument("--saida", default="saida")
     ap.add_argument("--sem-ajuste", action="store_true")
     a = ap.parse_args()
-    plantao = json.loads(Path(a.json).read_text(encoding="utf-8"))
+    plantao = contrato.ler_arquivo(a.json)
     rodada = entrega.entregar_plantao(plantao, a.saida, ajuste=not a.sem_ajuste)
     if rodada.relatorio:
         print(rodada.relatorio)

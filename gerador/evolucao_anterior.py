@@ -6,11 +6,13 @@ plantão copia dela, nas formas do contrato (gerador/schema-plantao.md).
 
   nome, documento, data     → de quem é ("" se o cabeçalho não diz), "evolução" ou "admissão", e o dia ("dd/mm/aa",
                               ou "?" se o documento não diz)
-  admissao_uti              → só da nota de admissão ("dd/mm/aaaa"): o motor conta o dia de UTI a partir dela
+  admissao_uti              → "dd/mm/aaaa": a data da nota de admissão ou, na evolução, a do documento menos os dias da
+                              abertura ("em 5º dia" = 4 dias antes). O motor conta o dia de UTI a partir dela
   internacao, problemas     → a frase da abertura, quando não é "internação em UTI", e os problemas sem o número
   historia, antecedentes,   → as linhas com o rótulo que têm; da admissão saem o retrato da chegada
   muc, alergia                ("Admissão (<data>): ...") e os sinais vitais da chegada. Alergias em lista: "A; B"
   peso_kg, altura_cm        → o peso e a altura, em qualquer das formas da linha "Peso:"
+  ordem_antecedentes        → a ordem desses blocos no documento, só quando não é a do docs/BRIEFING.md
   dispositivos, uso         → objetos do contrato. Dispositivo em outra forma fica texto; linha do Uso em outra forma
                               vai para uso_nao_lido e o item fica fora de `uso` (nunca vira "Não."). Os dois avisam
   exames_complementares     → uma linha por exame, com os títulos de grupo
@@ -33,9 +35,11 @@ import re
 import sys
 import unicodedata
 from collections import deque
-from datetime import date
+from datetime import date, timedelta
 from itertools import groupby
 from pathlib import Path
+
+import motor
 
 LEITO = re.compile(r"^\s*(?:LEITO\s+(\d{1,3})\b|(\d{2,3})\s+[-–—]\s+[A-ZÀ-Ú])")
 # "7 - NOME": lista numerada com hífen tem a mesma cara, por isso _leito olha também a linha seguinte
@@ -104,7 +108,7 @@ BLOCOS_FIXOS = TEXTO_LIVRE + ("dispositivos", "uso", "exames_complementares")
 BLOCOS_DO_DIA = ("laboratorio_anterior", "exame_fisico", "impressao_anterior", "plano_anterior")
 LISTAS = ("problemas", "historia", "antecedentes", "muc", "dispositivos", "uso_nao_lido", "exames_complementares",
           "exame_fisico", "plano_anterior", "laboratorio_anterior", "impressao_anterior")
-ABERTURA = re.compile(r"^Paciente\b(?P<antes>.*?)\bem\s+(?:\d+|\?)\s*[ºo°ª]?\s*dias?\s+(?:de\s+)?"
+ABERTURA = re.compile(r"^Paciente\b(?P<antes>.*?)\bem\s+(?P<dia>\d+|\?)\s*[ºo°ª]?\s*dias?\s+(?:de\s+)?"
                       r"(?P<internacao>.+?),?\s+(?:por|devido)(?:\s+ao?)?\s+quadros?\s+de\s*:?\s*(?P<resto>.*)$", re.I)
 NUMERO_DA_LISTA = re.compile(r"^\d{1,2}\s*[.)–-](?!\d)\s*")  # "10-12 dias de febre" não é item
 # linha que o motor acrescenta ao Laboratório: é conta, não resultado de exame
@@ -327,6 +331,12 @@ def _ler_abertura(linha, dados, avisar):
         avisar(f"a abertura traz mais que idade, dia e internação: '{linha}'")
     if not re.search(r"\d{2}/\d{2}", internacao) and _norm(internacao) not in ("internacao em uti", "internacao uti"):
         dados["internacao"] = internacao
+    if dados["documento"] == "evolução":  # na nota de admissão, vale a data do título
+        dia = _data(dados["data"])
+        if not m["dia"].isdigit() or not 1 <= int(m["dia"]) <= 3650:
+            avisar(f"dia de UTI ilegível na abertura, escrever `admissao_uti` na mão: '{linha}'")
+        elif dia:
+            dados["admissao_uti"] = f"{dia - timedelta(days=int(m['dia']) - 1):%d/%m/%Y}"
     if m["resto"]:
         dados["problemas"].append(NUMERO_DA_LISTA.sub("", m["resto"]))
     return True
@@ -412,6 +422,7 @@ def _ler_leito(linhas, dados, avisar):
     secao, branco, com_o_retrato = "cabecalho", False, []
     # cada linha (ou pedaço dela) entra aqui sem destino; a que chega ao fim sem ele vira aviso
     lidas = []  # [texto, destino]
+    pesos_no_fim_da_linha, pesos_do_dia = [], []  # índices em `lidas`, para a ordem dos antecedentes
     a_largar = []  # as de `lidas` que mudam a cada plantão; bloco fixo que abre depois mostra que era cedo para largar
     largar, origem, tem_retrato = False, None, False
     da_historia = False  # as de `a_largar` vêm logo depois do texto livre
@@ -477,10 +488,13 @@ def _ler_leito(linhas, dados, avisar):
                     dados[campo] = v
                 if lido or resto or rotuladas:
                     destinar("peso_kg")
+                    if secao == "fora":
+                        pesos_do_dia.append(len(lidas) - 1)
                 branco = depois_do_branco or secao != "fora"  # o peso fecha o texto e a lista que vêm antes dele
                 linha = linha[:m.start()].strip()
                 if not linha:
                     continue
+                pesos_no_fim_da_linha.append(len(lidas) - 1)  # "AP: HAS | Altura: 172 cm": o peso foi lido primeiro
                 lidas.append([linha, None])
             m = PESO_EM_OUTRA_FORMA.search(_norm(linha))
             if m:
@@ -595,6 +609,14 @@ def _ler_leito(linhas, dados, avisar):
             if secao in ("exame_fisico", "laboratorio_anterior") and _titulo(linha):
                 avisar(f"título não reconhecido, ficou como texto em {secao}: '{linha}'")
             guardar(secao, linha)
+    destinos = [x[1] for x in lidas]
+    for i in pesos_do_dia:
+        destinos[i] = None
+    for i in pesos_no_fim_da_linha:
+        destinos[i:i + 2] = destinos[i + 1], destinos[i]
+    ordem = [d for d in dict.fromkeys(destinos) if d in motor.fixos.ORDEM_ANTECEDENTES]
+    if ordem != [b for b in motor.fixos.ORDEM_ANTECEDENTES if b in ordem]:
+        dados["ordem_antecedentes"] = ordem
     # sem Dispositivos nem Uso, nada mostra que a história tinha acabado: o que se largou dela fica sem destino
     for lida in a_largar if passou_dos_fixos or not da_historia else ():
         lida[1] = lida[1] or "largada"
@@ -623,7 +645,7 @@ def _ler_leito(linhas, dados, avisar):
 
 def ler(linhas):
     """({leito: blocos (ver o topo do arquivo)}, avisos). Os campos que a fonte não traz: listas vazias, `uso` sem o
-    item, e internacao, admissao_uti, alergia, peso_kg e altura_cm fora do dict."""
+    item, e internacao, admissao_uti, alergia, peso_kg, altura_cm e ordem_antecedentes fora do dict."""
     linhas = [unicodedata.normalize("NFC", x) for x in linhas]  # _norm não muda o comprimento da linha
     leitos, avisos = {}, []
     # onde cada leito começa; a seção corrente só importa para "1 - HAS" na lista de problemas

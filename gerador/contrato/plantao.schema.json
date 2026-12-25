@@ -34,7 +34,7 @@
         "nome": {"$ref": "#/$defs/preenchido", "description": "Nome completo, em maiúsculas."},
         "iniciais": {"type": "string", "description": "Iniciais do nome."},
         "idade_sexo": {"$ref": "#/$defs/preenchido", "description": "\"60M\"."},
-        "admissao_uti": {"$ref": "#/$defs/preenchido", "description": "Dia da admissão na UTI, dd/mm/aaaa = D1. O motor escreve o `dia_uti`."},
+        "admissao_uti": {"$ref": "#/$defs/preenchido", "description": "Dia da admissão na UTI, dd/mm/aaaa. O motor escreve o `dia_uti`."},
         "dia_uti": {"$ref": "#/$defs/preenchido", "description": "\"D3 UTI\". Obrigatório sem `admissao_uti`; com os dois, vale a conta."},
         "turno": {"$ref": "#/$defs/turno", "description": "Turno deste leito, quando é outro que o de `meta`."},
         "hd": {"type": "string", "description": "Hipóteses diagnósticas na ficha-cola (rótulo HD:). Obrigatório aqui ou em `ficha.hd`."},
@@ -44,16 +44,29 @@
         "antecedentes": {"$ref": "#/$defs/textos", "description": "Linhas dos antecedentes com o rótulo da fonte (\"AP: …\"). [] quando a fonte não traz."},
         "muc": {"$ref": "#/$defs/textos", "description": "Linhas das medicações de uso domiciliar com o rótulo da fonte (\"MUC: …\"). [] quando a fonte não traz."},
         "alergia": {"$ref": "#/$defs/preenchido", "description": "Só os agentes, sem rótulo. Paciente sem alergia: \"Nega\"; sem saber: \"?\"."},
+        "ordem_antecedentes": {"type": "array", "title": "lista de campos", "items": {"enum": ["historia", "antecedentes", "peso_kg", "muc", "alergia"]}, "description": "Ordem desses blocos na evolução anterior, como o leitor devolve (`peso_kg` leva a altura). Sem o campo, a do docs/BRIEFING.md, parte 3."},
         "peso_kg": {"$ref": "#/$defs/numero", "description": "30 a 250. Ilegível: \"?\"."},
         "altura_cm": {"$ref": "#/$defs/numero", "description": "120 a 230."},
-        "dispositivos": {"type": "array", "title": "lista de dispositivos", "items": {"$ref": "#/$defs/dispositivo"}, "description": "Os cinco de base, nesta ordem (IOT, CVC, Cateter arterial, SVD e a sonda: SNE, SNG ou SNE/SNG), e depois os do paciente. Texto em vez de objeto: linha livre, sai como está."},
+        "dispositivos": {"type": "array", "title": "lista de dispositivos", "items": {"$ref": "#/$defs/dispositivo"}, "description": "Os cinco de base, mesmo ausentes, e os do paciente, na ordem do docs/BRIEFING.md, parte 4. Texto em vez de objeto: linha livre, sai como está."},
         "uso": {"$ref": "#/$defs/uso", "description": "Bloco Uso: só nome e datas."},
-        "exames_complementares": {"$ref": "#/$defs/textos", "description": "Uma linha por exame, \"- <exame> (dd/mm/aa): <laudo>\". \"=>\" é subitem; linha terminada em \":\" é título de grupo. [] quando não há."},
+        "exames_complementares": {"$ref": "#/$defs/textos", "description": "Linhas prontas, na forma do docs/BRIEFING.md, parte 6. [] quando não há."},
         "fontes": {"$ref": "#/$defs/fontes", "description": "De que documento, dia e hora veio cada bloco."},
         "janela": {"type": "string", "description": "Janela deste leito, quando é outra que a de `meta`."},
         "recorte": {"type": "string", "description": "Como em `meta`, só para este leito."},
         "horas_balanco": {"$ref": "#/$defs/horas", "description": "Como em `meta`, só para este leito."},
-        "vitais": {"type": "object", "title": "objeto {sinal: série}", "additionalProperties": {"$ref": "#/$defs/serie"}, "description": "Sinais PAS, PAD, PAM, FC, FR, SpO2, TAX e Dx (glicemia)."},
+        "vitais": {
+          "type": "object", "title": "objeto {sinal: série}", "additionalProperties": false, "description": "Só estes oito sinais. Outra medida da folha: `outros_balanco`.",
+          "properties": {
+            "PAS": {"$ref": "#/$defs/serie", "description": "Pressão sistólica, mmHg."},
+            "PAD": {"$ref": "#/$defs/serie", "description": "Pressão diastólica, mmHg."},
+            "PAM": {"$ref": "#/$defs/serie", "description": "Pressão média, mmHg."},
+            "FC": {"$ref": "#/$defs/serie", "description": "Frequência cardíaca, bpm."},
+            "FR": {"$ref": "#/$defs/serie", "description": "Frequência respiratória, rpm."},
+            "SpO2": {"$ref": "#/$defs/serie", "description": "Saturação, %."},
+            "TAX": {"$ref": "#/$defs/serie", "description": "Temperatura axilar, ºC."},
+            "Dx": {"$ref": "#/$defs/serie", "description": "Glicemia capilar, mg/dl."}
+          }
+        },
         "sup_o2": {"type": "string", "description": "Suporte atual com os parâmetros."},
         "dieta": {"type": "string", "description": "Tipo, via e vazão."},
         "evacuacao": {"type": "string", "description": "Texto da folha."},
@@ -65,8 +78,8 @@
         "laboratorio": {"$ref": "#/$defs/linhas", "description": "Linhas do leitor de exames, como vêm."},
         "exame_fisico": {"$ref": "#/$defs/linhas", "description": "Linhas do exame da evolução anterior, com os rótulos dela."},
         "evolucao": {"$ref": "#/$defs/linhas", "description": "Eventos do período."},
-        "impressao": {"$ref": "#/$defs/linhas", "description": "\"<problema>: <leitura com os números do dia>\", sem número. \"=>\" é subitem."},
-        "conduta": {"$ref": "#/$defs/linhas", "description": "Plano numerado por sistema, uma ordem por linha (\"- …;\"). O último item é Profilaxias."},
+        "impressao": {"$ref": "#/$defs/linhas", "description": "Um item por problema, sem número (o motor numera), na forma do docs/BRIEFING.md, parte 11. \"=>\" é subitem."},
+        "conduta": {"$ref": "#/$defs/linhas", "description": "Plano por sistema, na forma do docs/BRIEFING.md, parte 12."},
         "terapias": {"$ref": "#/$defs/linhas", "description": "Prescrição por sistema, para as checagens de segurança e o D do antibiótico. Fica fora da evolução."},
         "plano_anterior": {"$ref": "#/$defs/linhas", "description": "Plano da evolução anterior: o motor alerta droga suspensa ali e ainda prescrita."},
         "avisos": {"$ref": "#/$defs/textos", "description": "Dúvidas de leitura: vão para o Conferir."},
@@ -99,10 +112,10 @@
       "required": ["dva", "sedacao", "antibioticos", "npt", "tne"],
       "additionalProperties": false,
       "properties": {
-        "dva": {"$ref": "#/$defs/nomes", "description": "Drogas vasoativas em uso. [] sai \"Não.\"."},
-        "sedacao": {"$ref": "#/$defs/nomes", "description": "Sedativos em uso. [] sai \"Não.\"."},
+        "dva": {"$ref": "#/$defs/nomes", "description": "Drogas vasoativas em uso. [] quando não há."},
+        "sedacao": {"$ref": "#/$defs/nomes", "description": "Sedativos em uso. [] quando não há."},
         "antibioticos": {
-          "type": "array", "title": "lista de antibióticos", "description": "Antibióticos em uso: o motor conta o D (início = D0). [] sai \"Não.\".",
+          "type": "array", "title": "lista de antibióticos", "description": "Antibióticos em uso: o motor conta o D. [] quando não há.",
           "items": {
             "type": "object", "required": ["nome", "inicio"], "additionalProperties": false,
             "properties": {
@@ -118,7 +131,7 @@
             "properties": {
               "nome": {"$ref": "#/$defs/preenchido", "description": "Só o nome."},
               "inicio": {"$ref": "#/$defs/data", "description": "Primeiro dia."},
-              "fim": {"$ref": "#/$defs/data", "description": "Último dia. Igual ao início sai \"Apenas\"."}
+              "fim": {"$ref": "#/$defs/data", "description": "Último dia. Curso de um dia: igual ao início."}
             }
           }
         },
@@ -141,7 +154,7 @@
         {
           "type": "object", "required": ["nome"], "additionalProperties": false,
           "properties": {
-            "nome": {"$ref": "#/$defs/preenchido", "description": "Sem datas = ausente (\"Não.\")."},
+            "nome": {"$ref": "#/$defs/preenchido", "description": "Sem datas = ausente."},
             "sitio": {"$ref": "#/$defs/preenchido", "description": "\"VJID\"."},
             "inicio": {"$ref": "#/$defs/dataDeInicio", "description": "Com início e sem fim = presente. dd/mm só no retirado."},
             "fim": {"$ref": "#/$defs/data", "description": "Com fim = retirado."},

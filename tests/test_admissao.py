@@ -63,13 +63,38 @@ class Admissao(unittest.TestCase):
     def test_nome_do_arquivo_pelo_cabecalho(self):
         self.assertEqual(GA.nome_do_cabecalho(NOTA), "01-01-26-uti2-admissao-leito98.docx")
 
-    def test_conferencia_pega_interrogacao(self):
+    def erros_da_nota(self, *trocas):
+        """Os erros da conferência na nota fictícia com estas trocas de texto."""
+        txt = NOTA.read_text(encoding="utf-8")
+        for velho, novo in trocas:
+            self.assertIn(velho, txt)
+            txt = txt.replace(velho, novo)
         with tempfile.TemporaryDirectory() as tmp:
             nota = Path(tmp) / "n.txt"
-            nota.write_text(NOTA.read_text(encoding="utf-8").replace("FC: 112 bpm", "FC: ? bpm"), encoding="utf-8")
+            nota.write_text(txt, encoding="utf-8")
             GA.gerar(nota, Path(tmp) / "a.docx")
-            erros, _ = GA.conferir_admissao(Path(tmp) / "a.docx")
-        self.assertTrue(any("campo sem dado" in e for e in erros))
+            return GA.conferir_admissao(Path(tmp) / "a.docx")[0]
+
+    def test_conferencia_pega_interrogacao(self):
+        for velho, novo in (("FC: 112 bpm", "FC: ? bpm"), ("FC: 112 bpm", "FC: 12? bpm"), ("(D1, I:", "(D?, I:"),
+                            ("HPMA: febre", "HPMA: Não informado; febre"), ("HAS, DM2.", "HAS...")):
+            with self.subTest(novo):
+                [erro] = self.erros_da_nota((velho, novo))
+                self.assertIn("linha ou valor sem dado fica de fora e vai para o Conferir (docs/BRIEFING.md, Admissão)", erro)
+                self.assertIn(novo.split(";")[0], erro)
+
+    def test_rotulo_vazio_e_erro(self):  # 13 e 20/12/2026: a admissão chega preenchida, sem rótulo para ele completar
+        for velho, novo in (("ALERGIAS: nega", "ALERGIAS:"), ("Peso: 70 kg | Altura: 1,65 m.", "Peso:"),
+                            ("FC: 112 bpm", "FC:"), ("NPT: Não.", "NPT:"), ("ECG 14.", "ECG 14.\n- Sistema Endócrino:"),
+                            ("- Urina I (01/01/26): leucocitúria, nitrito positivo.\n", ""),
+                            ("2. Hemodinâmico: noradrenalina para meta PAM >= 65 mmHg.", "2. Hemodinâmico:")):
+            with self.subTest(novo or velho):
+                [erro] = self.erros_da_nota((velho, novo))
+                self.assertIn("rótulo sem dado", erro)
+
+    def test_rotulo_com_o_dado_embaixo_passa(self):
+        self.assertEqual(self.erros_da_nota(("Antecedentes: HAS, DM2.", "Antecedentes:\n- HAS\n- DM2"),
+                                            ("- Urina I", "Exames Externos:\n- Urina I")), [])
 
     @unittest.skipUnless(shutil.which("soffice") and shutil.which("pdfinfo"), "sem LibreOffice")
     def test_limpa_cabe_em_uma_folha(self):

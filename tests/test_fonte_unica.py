@@ -82,6 +82,13 @@ def verificar_formato_antigo(texto, caminho):
     return faltas
 
 
+def verificar_guia(texto, caminho):
+    """O guia do contrato diz o que o JSON leva; a forma da linha que sai é do BRIEFING."""
+    diz = "forma do texto que sai ({}): tire e aponte a parte do docs/BRIEFING.md"
+    return achados([(r"-- [A-ZÀ-Ú]\w+:|\bPeso: \d|\bApenas\b|sem\s+vazão\s+na\s+folha|=\s*D[01]\b|D0\b|sai \"Não\.\""
+                     r"|uma ordem por linha|na linha da diurese|última linha do laboratório", diz)], texto, caminho)
+
+
 def verificar_briefing_titulos(texto, caminho):
     """Cada título que o motor imprime está escrito igual no BRIEFING."""
     return [f'{caminho}: falta o título "{t}", como o motor imprime (motor.TITULOS)' for t in TITULOS if t not in texto]
@@ -226,6 +233,14 @@ class Verificadores(unittest.TestCase):
             with self.subTest(texto):
                 self.assertEqual(verificar_formato_antigo(texto, caminho), [])
 
+    def test_guia_do_contrato(self):
+        self.assertEqual(verificar_guia(APONTA + "`(I: 30/12)`: o motor põe o D (BRIEFING, parte 5).\n", DOC), [])
+        for trecho in ("`-- Noradrenalina: 0 => 0,08 mcg/kg/min`", "(`Peso: 70 kg | Altura: 172 cm`)", "sai \"Apenas\"",
+                       "sem vazão\nna folha", "início = D0", "`admissao_uti` = D1", "[] sai \"Não.\".",
+                       "uma ordem por linha (\"- …;\")"):
+            with self.subTest(trecho):
+                self.assertEqual(len(verificar_guia(APONTA + trecho + "\n", DOC)), 1)
+
     def test_briefing_sem_um_titulo(self):
         problemas = verificar_briefing_titulos(MODELO.replace("Uso:\n", ""), BRIEFING)
         self.assertEqual(len(problemas), 1, problemas)
@@ -281,6 +296,9 @@ class FonteUnica(unittest.TestCase):
 
     def test_nenhum_documento_ensina_o_formato_antigo(self):
         self.conferir(verificar_formato_antigo, documentos())
+
+    def test_guia_do_contrato_so_diz_o_que_o_json_leva(self):
+        self.conferir(verificar_guia, [GUIA_DO_CONTRATO, Path("gerador/contrato/plantao.schema.json")])
 
     def test_briefing_tem_os_titulos_do_motor(self):
         self.conferir(verificar_briefing_titulos, [BRIEFING])

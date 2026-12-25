@@ -204,6 +204,7 @@ class ContratoVersao2(unittest.TestCase):
     def test_nome_composto_e_hemocomponente_passam(self):
         def mudar(l, d):
             l["uso"]["sedacao"] = ["Dexmedetomidina", "Cetamina S"]
+            l["infusoes_continuas"].append({"droga": "Precedex", "ampolas": 2, "diluente_ml": 96, "ml_h": 5})
             l["uso"]["antibioticos_previos"] = [{"nome": "Polimixina B", "inicio": "28/12/25", "fim": "28/12/25"}]
             l["uso"]["hemocomponentes"] = [{"item": "02CH", "data": "31/12/25"}, {"item": "300 ml de PFC",
                                                                                 "data": "31/12/25"}]
@@ -270,8 +271,58 @@ class ContratoVersao2(unittest.TestCase):
         self.assertEqual(avisos, ["L99: Noradrenalina em `uso.dva` sem droga vasoativa em `infusoes_continuas`: a "
                                   "evolução sai sem a dose"])
         sedacao = [{"droga": "Dormonid", "ampolas": 3, "diluente_ml": 120, "ml_h": 4}]  # não é droga vasoativa
-        _, avisos = com(lambda l, d: (l["uso"].__setitem__("dva", []), l.__setitem__("infusoes_continuas", sedacao)))
+        _, avisos = com(lambda l, d: (l["uso"].update(dva=[], sedacao=["Midazolam"]),
+                                      l.__setitem__("infusoes_continuas", sedacao)))
         self.assertEqual(avisos, [])
+
+    def test_sedacao_em_bomba_e_no_uso_andam_juntas(self):
+        propofol = {"droga": "Propofol", "ampolas": 5, "volume_final_ml": 0, "ml_h": 10}
+        _, avisos = com(lambda l, d: l["infusoes_continuas"].append(propofol))
+        self.assertEqual(avisos, ["L99: Propofol em `infusoes_continuas` e `uso.sedacao` vazio: a evolução sai com "
+                                  "\"Sedação: Não.\""])
+        _, avisos = com(lambda l, d: l["uso"].__setitem__("sedacao", ["Propofol"]))
+        self.assertEqual(avisos, ["L99: Propofol em `uso.sedacao` sem sedação em `infusoes_continuas`: a evolução sai "
+                                  "sem a dose"])
+        rocuronio = {"droga": "Esmeron", "ampolas": 2, "diluente_ml": 90, "ml_h": 5}  # bloqueador não é sedação
+        self.assertEqual(com(lambda l, d: l["infusoes_continuas"].append(rocuronio)), ([], []))
+
+    def test_droga_de_bomba_so_no_balanco_avisa(self):  # a evolução sairia sem a linha dela em Infusões
+        for nome, droga in (("EV NORA", "Noradrenalina"), ("Noradrenalina", "Noradrenalina"), ("Dormonid EV", "Midazolam")):
+            with self.subTest(nome):
+                def mudar(l, d):
+                    l["uso"]["dva"] = []
+                    l["infusoes_continuas"] = []
+                    l["ganhos"].append({"nome": nome, "serie": {"07": 5}})
+                erros, avisos = com(mudar)
+                self.assertEqual(erros, [])
+                self.assertEqual(avisos, [f"L99: {droga} em `ganhos` (\"{nome}\") e fora de `infusoes_continuas`: a "
+                                          "evolução sai sem a dose"])
+        self.assertEqual(com(lambda l, d: l["ganhos"].append({"nome": "EV NORA", "serie": {"07": 0, "13": 5, "21": 3}})),
+                         ([], []))
+
+    def test_bomba_repetida_a_mao_nos_sistemas_da_ficha(self):
+        def item(rotulo, texto):
+            return com(lambda l, d: l["ficha"]["sistemas"].append([rotulo, [texto]]))[0]
+        for texto in ("Noradrenalina 4 amp 0,1 mcg/kg/min", "Hyponor 4 amp + SG 234 ml EV em BIC", "Nora 5ml/h",
+                      "Noradrenalina EV contínua"):
+            with self.subTest(texto):
+                [erro] = item("CV", texto)
+                self.assertIn("`ficha.sistemas` linha CV repete Noradrenalina de `infusoes_continuas`", erro)
+        for rotulo, texto in (("ACM", "Noradrenalina 5 ml/h"), ("SUSPENSOS", "Noradrenalina 5 ml/h"),
+                              ("CV", "Noradrenalina em BIC sem uso"), ("CV", "Noradrenalina 1 amp EV em bolus")):
+            with self.subTest(rotulo=rotulo, texto=texto):  # a ficha leva a prescrição inteira
+                self.assertEqual(item(rotulo, texto), [])
+
+    def test_bomba_repetida_em_outros_balanco(self):
+        self.assertEqual(com(lambda l, d: l.__setitem__("outros_balanco", ["Noradrenalina ACM"])), ([], []))
+        [erro] = com(lambda l, d: l.__setitem__("outros_balanco", ["Noradrenalina 5 ml/h"]))[0]
+        self.assertIn("`outros_balanco` repete Noradrenalina", erro)
+
+    def test_parte_sem_conteudo_avisa(self):  # a seção some da evolução com o título
+        _, avisos = com(lambda l, d: l.update(exame_fisico=[], impressao=[" "], conduta=""))
+        self.assertEqual(avisos, ["L99: sem `exame_fisico`, `impressao` e `conduta`: a evolução sai sem essas partes"])
+        _, avisos = com(lambda l, d: l.pop("laboratorio"))
+        self.assertEqual(avisos, ["L99: sem `laboratorio`: a evolução sai sem essa parte"])
 
     def test_atb_da_ficha_que_nao_corre_nao_cobra_o_uso(self):
         _, avisos = com(lambda l, d: l["ficha"]["infusoes"][0][1].append("Meronem (meropenem) 1 g EV ACM"))

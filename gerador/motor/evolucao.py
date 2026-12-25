@@ -92,7 +92,7 @@ CANON = {
     "ultrafiltr": "perda", "hemodial": "perda", "dialise": "perda", "diálise": "perda",
 }
 
-# Limiares (BRIEFING §2). Dx < 70 e TAX > 37,8 foram acrescentados em 11/10/2026
+# Limiares (docs/BRIEFING.md, seção "Limiares"). Dx < 70 e TAX > 37,8 foram acrescentados em 11/10/2026
 # para hipoglicemia e febre não passarem calados — ver docs/DECISOES.md.
 LIMIARES = {
     "PAS": [("lt", 90, "< 90")],
@@ -331,14 +331,21 @@ def _fmt_v(nome, v):
     return _fmt(v, 1) if nome == "TAX" else _fmt(round(v) if nome != "TAX" else v)
 
 
+NAO_INVASIVA = re.compile(r"\b(VNI|VMNI|BiPAP|CPAP)\b|n[ãa]o[\s-]+invasiva", re.I)
+
+
 def _eh_vm(sup):
-    return bool(sup) and bool(re.search(r"\bVM\b|ventila|TQT.*(PCV|VCV|PSV)|IOT", sup, re.I))
+    """Ventilação mecânica invasiva: pelo nome, pela via (IOT, TOT) ou pela modalidade, que a VNI também usa."""
+    sup = sup or ""
+    return bool(re.search(r"\b(VMI?|TOT)\b|IOT", sup, re.I)) or (
+        not NAO_INVASIVA.search(sup) and bool(re.search(r"ventila|\b(PCV|VCV|PSV|SIMV)\b", sup, re.I)))
 
 
 def _sup_linha_propria(sup):
-    """'Sup O2:' em linha própria depois do Dx: VM, VNI, BiPAP, CPAP e alto fluxo. AA, cateter e máscara ficam entre
+    """'Sup O2:' em linha própria depois do Dx: VM, VNI, VMNI, BiPAP, CPAP e alto fluxo. AA, cateter e máscara ficam entre
     parênteses no SpO2. O peso predito e o VC alvo seguem só para VM (`_eh_vm`)."""
-    return _eh_vm(sup) or bool(re.search(r"\b(VNI|BiPAP|CPAP|CNAF|CAF|HFNC)\b|alto[\s-]*fluxo", sup or "", re.I))
+    return _eh_vm(sup) or bool(NAO_INVASIVA.search(sup or "")
+                               or re.search(r"\b(CNAF|CAF|HFNC)\b|alto[\s-]*fluxo", sup or "", re.I))
 
 
 # ── texto do laboratório e do exame físico (05/12/2026: "melhore a formatação … qualidade do texto") ─────────────
@@ -678,7 +685,7 @@ def compute_leito(leito, meta=None):
         cel_balanco.append((nome_item[:1].upper() + nome_item[1:], str(valor).strip()))
 
     sup = leito.get("sup_o2")
-    propria = _sup_linha_propria(sup)
+    propria = _sup_linha_propria(sup) or "SpO2" not in vitais  # sem a linha do SpO2 não há parêntese para o suporte
     for nm in ORDEM_VITAIS:
         if nm not in vitais:
             continue

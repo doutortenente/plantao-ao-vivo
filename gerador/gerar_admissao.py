@@ -11,7 +11,8 @@ O plano não se parte entre páginas.
 Uso:
   python3 gerador/gerar_admissao.py nota.txt saida/            # nome DD-MM-AA-utiN-admissao-leitoLL.docx (do cabeçalho)
   python3 gerador/gerar_admissao.py nota.txt saida/x.docx      # nome escolhido
-Depois de gerar: PDF, nº de páginas e a conferência (fonte, tamanho, cor, dose no Uso, "(revisar)", "?" e reticências).
+Depois de gerar: PDF, nº de páginas e a conferência (fonte, tamanho, cor, dose no Uso, "(revisar)", "?", reticências
+e rótulo sem o dado).
 """
 import argparse
 import re
@@ -22,6 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import estilo as E  # noqa: E402
 import evolucao_anterior  # noqa: E402
+import validar  # noqa: E402
 
 from docx import Document  # noqa: E402
 from docx.oxml.ns import qn  # noqa: E402
@@ -31,6 +33,8 @@ PLANO = "Plano terapêutico e Condutas:"
 SECOES = ("Dispositivos:", "Uso:", "Sinais Vitais admissão:", "Exame físico:", "Exame Físico Geral:",
           "Exames Complementares:", PLANO)
 EM_LINHA = re.compile(r"^(Admissão \([^)]*\):|HPMA:|Antecedentes:|Medicamentos de uso domiciliar:|ALERGIAS:)")
+SEM_DADO = re.compile(r"\.\.\.|…|\[ \]|n[ãa]o informad", re.I)
+UMA_LINHA_POR_DADO = ("Dispositivos:", "Uso:", "Sinais Vitais admissão:", "Exame físico:", "Exame Físico Geral:")
 
 
 def gerar(txt, saida, margem=E.MARGEM_ADMISSAO_VERTICAL):
@@ -93,18 +97,32 @@ def nome_do_cabecalho(txt):
     return f"{m2.group(2)}-{m2.group(3)}-{m2.group(4)[-2:]}-uti{m2.group(1)}-admissao-leito{m1.group(1).zfill(2)}.docx"
 
 
+def _rotulo_vazio(txt, seguinte, secao):
+    """O título ou o rótulo está sem o dado? Ele pode vir na linha de baixo, menos nas seções de uma linha por dado."""
+    if not txt.endswith(":"):
+        return False
+    if txt not in SECOES and secao in UMA_LINHA_POR_DADO:
+        return True
+    return (not seguinte or seguinte in SECOES or bool(EM_LINHA.match(seguinte)) or seguinte.startswith("Peso:")
+            or bool(re.match(r"\d+\. ", txt) and re.match(r"\d+\. ", seguinte)))
+
+
 def conferir_admissao(docx):
     """Erros de fonte/tamanho/cor/texto + nº de páginas (ou None sem LibreOffice)."""
     import conferir
     erros, _ = conferir.conferir_docx(docx, {E.CORPO})
     secao = None
-    for txt in conferir._texto_paragrafos(Document(str(docx))):
-        if txt.strip() in SECOES:
-            secao = txt.strip()
+    linhas = [t.strip() for t in conferir._texto_paragrafos(Document(str(docx))) if t.strip()]
+    for txt, seguinte in zip(linhas, linhas[1:] + [""]):
+        if txt in SECOES:
+            secao = txt
         elif secao == "Uso:" and evolucao_anterior.tem_dose(txt):
             erros.append(f"{Path(docx).name}: no Uso ficam nome e data; a dose vai no Plano: {txt[:80]}")
-        if re.search(r"(?<![\w])\?(?![\w])|\.\.\.|…|\[ \]|não informado", txt):
-            erros.append(f"{Path(docx).name}: na admissão, campo sem dado fica só com o rótulo: {txt[:80]}")
+        achado = "linha ou valor" if validar.DUVIDA.search(txt) or SEM_DADO.search(txt) else \
+            "rótulo" if _rotulo_vazio(txt, seguinte, secao) else None
+        if achado:
+            erros.append(f"{Path(docx).name}: na admissão, {achado} sem dado fica de fora e vai para o Conferir "
+                         f"(docs/BRIEFING.md, Admissão): {txt[:80]}")
     n = None
     if (shutil.which("soffice") or shutil.which("libreoffice")) and shutil.which("pdfinfo"):
         import office

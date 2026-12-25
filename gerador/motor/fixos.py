@@ -119,14 +119,31 @@ def _numero(n):
     return f"{round(n, 1):g}".replace(".", ",")
 
 
+# os blocos na ordem do docs/BRIEFING.md (parte 3), pelo campo do leito; `peso_kg` leva também a altura
+ORDEM_ANTECEDENTES = ("historia", "antecedentes", "peso_kg", "muc", "alergia")
+
+
+def _ordem_dos_antecedentes(da_fonte):
+    """A ordem da evolução anterior (`ordem_antecedentes`). O bloco que ela não tinha entra depois do que o antecede no
+    BRIEFING."""
+    ordem = list(dict.fromkeys(da_fonte or ()))
+    anterior = None
+    for bloco in ORDEM_ANTECEDENTES:
+        if bloco not in ordem:
+            ordem.insert(ordem.index(anterior) + 1 if anterior else 0, bloco)
+        anterior = bloco
+    return ordem
+
+
 def antecedentes(leito):
-    """História, antecedentes, peso e altura, medicações e alergias. O texto e o rótulo são os da fonte."""
+    """História, antecedentes, peso e altura, medicações e alergias. O texto, o rótulo e a ordem são os da fonte."""
     kg, altura = PESO.medidas(leito)
     medidas = ([f"Peso: {_numero(kg)} kg"] if kg else []) + ([f"Altura: {_numero(altura)} cm"] if altura else [])
     alergia = str(leito.get("alergia") or "").strip()
-    return (_linhas(leito.get("historia")) + _linhas(leito.get("antecedentes"))
-            + ([" | ".join(medidas)] if medidas else []) + _linhas(leito.get("muc"))
-            + ([f"Alergias: {alergia[:1].upper()}{alergia[1:]}"] if alergia else []))
+    linhas = {campo: _linhas(leito.get(campo)) for campo in ("historia", "antecedentes", "muc")}
+    linhas["peso_kg"] = [" | ".join(medidas)] if medidas else []
+    linhas["alergia"] = [f"Alergias: {alergia[:1].upper()}{alergia[1:]}"] if alergia else []
+    return [linha for bloco in _ordem_dos_antecedentes(leito.get("ordem_antecedentes")) for linha in linhas[bloco]]
 
 
 # ── dispositivos ─────────────────────────────────────────────────────────────

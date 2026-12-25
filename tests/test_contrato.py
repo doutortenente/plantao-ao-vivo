@@ -27,7 +27,7 @@ GOLDEN = RAIZ / "tests" / "golden" / "evolucao-exemplo.txt"
 ANTERIOR = RAIZ / "tests" / "fixtures" / "evolucao-anterior-ficticia.txt"
 # os blocos que o plantão copia da evolução anterior
 FIXOS = ("internacao", "problemas", "historia", "antecedentes", "muc", "alergia", "peso_kg", "altura_cm",
-         "dispositivos", "uso", "exames_complementares")
+         "dispositivos", "uso", "exames_complementares", "ordem_antecedentes")
 
 # todas as formas da seção "Contrato" do plano: cada campo novo, com as variações
 BLOCOS = {
@@ -103,6 +103,19 @@ class Estrutura(unittest.TestCase):
                 erros = C.validar_estrutura(com(mudar))
                 self.assertEqual(len(erros), 1, erros)
                 self.assertIn(trecho, erros[0])
+
+    def test_sinal_vital_com_outro_nome_e_erro(self):  # o motor só escreve os oito: "Temp" sumia da evolução, sem aviso
+        for nome in ("Temp", "SatO2", "SPO2", "PVC"):
+            with self.subTest(nome):
+                [erro] = C.validar_estrutura(com(poe("vitais", nome, valor={"07": 39})))
+                self.assertIn(f"L99: `vitais.{nome}` está fora do contrato: os sinais são PAS, PAD, PAM, FC, FR, SpO2, TAX "
+                              "e Dx; outra medida da folha vai em `outros_balanco`", erro)
+        self.assertEqual(list(C.carregar()["$defs"]["leito"]["properties"]["vitais"]["properties"]), motor.ORDEM_VITAIS)
+
+    def test_ordem_dos_antecedentes(self):
+        self.assertEqual(C.validar_estrutura(com(poe("ordem_antecedentes", valor=["alergia", "antecedentes"]))), [])
+        [erro] = C.validar_estrutura(com(poe("ordem_antecedentes", valor=["AP"])))
+        self.assertIn("L99: `ordem_antecedentes[0]` tem de ser \"historia\" ou ", erro)
 
     def test_problema_vazio_ou_subitem_sem_problema_e_erro(self):
         for problemas, item, forma in (([""], 0, "texto preenchido"), (["HAS", " "], 1, "texto preenchido"),
@@ -275,6 +288,22 @@ class IgualAoJsonschema(unittest.TestCase):
                     alvo[caminho[-1]] = novo
                 with self.subTest(caminho=caminho, novo=novo):
                     self.confere(dados)
+
+
+class LerArquivo(unittest.TestCase):
+    def test_arquivo_que_nao_e_json_diz_a_linha(self):
+        casos = ((b'{"meta": {"contrato": 2},\n "leitos": [,]}', "linha 2, coluna 13"), (b'{"meta": "\xe7"}', "UTF-8"))
+        for conteudo, onde in casos:
+            for programa in ("gerar_docx.py", "validar.py"):
+                with self.subTest(onde=onde, programa=programa), tempfile.TemporaryDirectory() as tmp:
+                    arq = Path(tmp) / "plantao.json"
+                    arq.write_bytes(conteudo)
+                    r = subprocess.run([sys.executable, "-B", str(RAIZ / "gerador" / programa), str(arq)], cwd=tmp,
+                                       capture_output=True, text=True)
+                    self.assertEqual(r.returncode, 2, r.stderr)
+                    self.assertIn("ERRO: o arquivo não é JSON válido", r.stderr)
+                    self.assertIn(onde, r.stderr)
+                    self.assertNotIn("Traceback", r.stderr)
 
 
 class Guia(unittest.TestCase):

@@ -53,6 +53,11 @@ class RevisaoDe21Out(unittest.TestCase):
         self.assertEqual(labs.anteriores(["HB: 11,2 -> 10,8 g/dl | PLAQ: 210.000 -> 180.000 /mm3", "PCR: < 5 mg/l"]),
                          {"HB": "10,8", "PLAQ": "180.000", "PCR": "< 5"})
 
+    def test_anterior_num_argumento_so(self):  # as linhas coladas juntas no --anterior: parte dos valores sumia
+        self.assertEqual(labs.anteriores(["\n".join(ANTERIOR)]), labs.anteriores(ANTERIOR))
+        self.assertEqual(labs.anteriores(["Laboratório:\nHB: 9,1 => 8,8 g/dl\nOutros: PCR 90 / INR 1,2"]),
+                         {"HB": "8,8", "PCR": "90", "INR": "1,2"})
+
     def test_seta_atual_da_evolucao_anterior_nao_vira_maior_que(self):  # "=>", a seta que o bloco escreve hoje
         self.assertEqual(labs.anteriores(["HB: 9,1 => 8,8 g/dl | PLAQ: 210.000 => 180.000 /mm3", "PCR: < 5 mg/l"]),
                          {"HB": "8,8", "PLAQ": "180.000", "PCR": "< 5"})

@@ -169,6 +169,18 @@ class Antecedentes(unittest.TestCase):
                          ["HPMA: queda.", "Peso: 80 kg", "MUC: nega.", "Alergias: Nega"])
 
     def test_texto_com_quebra_de_linha_e_subitem(self):
+        leito = {"historia": ["HMA: febre."], "antecedentes": ["AP: HAS."], "muc": ["MUC: AAS."], "alergia": "nega",
+                 "peso_kg": 70}
+        linhas = {"historia": "HMA: febre.", "antecedentes": "AP: HAS.", "peso_kg": "Peso: 70 kg", "muc": "MUC: AAS.",
+                  "alergia": "Alergias: Nega"}
+        for ordem, sai in ((None, ["historia", "antecedentes", "peso_kg", "muc", "alergia"]),
+                           (["alergia", "antecedentes", "muc", "peso_kg", "historia"],) * 2,
+                           # o bloco que a fonte não tinha entra depois do que o antecede na ordem do BRIEFING
+                           (["antecedentes", "historia", "alergia"],
+                            ["antecedentes", "peso_kg", "muc", "historia", "alergia"]),
+                           (["muc", "antecedentes"], ["historia", "muc", "alergia", "antecedentes", "peso_kg"])):
+            with self.subTest(ordem=ordem):
+                self.assertEqual(F.antecedentes({**leito, "ordem_antecedentes": ordem}), [linhas[c] for c in sai])
         self.assertEqual(F.antecedentes({"historia": "HMA: queda.\n\n=> TC sem fratura"}),
                          ["HMA: queda.", "   => TC sem fratura"])
 

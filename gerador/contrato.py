@@ -5,6 +5,7 @@ contrato.py — o contrato do JSON do plantão: carrega o esquema (gerador/contr
 estrutura de um plantão e escreve a tabela de campos do guia (gerador/schema-plantao.md).
 
   carregar() -> dict                        o esquema
+  ler_arquivo(caminho) -> plantao           arquivo que não é JSON: diz onde quebrou e sai com 2
   validar_estrutura(plantao) -> [erros]     cada erro com o caminho do campo e o que ele tem de ser
   tabela_de_campos() -> str                 markdown, tirado do esquema
   atualizar_guia()                          reescreve a tabela entre as marcas do guia
@@ -47,6 +48,9 @@ TROCADOS = {
     "data": "vai em `fontes.blocos_fixos`",
 }
 
+SINAIS = ("os sinais são PAS, PAD, PAM, FC, FR, SpO2, TAX e Dx; outra medida da folha vai em `outros_balanco` (a "
+          "temperatura é TAX e a saturação, SpO2)")
+
 Erro = namedtuple("Erro", "caminho regra texto")  # caminho até o campo; regra = palavra do esquema que ele fere
 
 
@@ -58,6 +62,18 @@ def _esquema():
 def carregar():
     """O esquema do contrato (JSON Schema 2020-12)."""
     return _esquema()
+
+
+def ler_arquivo(caminho):
+    """O plantão do arquivo. O que não é JSON em UTF-8 sai com código 2 e uma linha que diz onde está o erro."""
+    try:
+        return json.loads(Path(caminho).read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        onde = f"linha {e.lineno}, coluna {e.colno} ({e.msg})"
+    except UnicodeDecodeError as e:
+        onde = f"não está em UTF-8 (byte {e.start})"
+    print(f"ERRO: o arquivo não é JSON válido: {onde}: {caminho}", file=sys.stderr)
+    sys.exit(2)
 
 
 # ── estrutura ────────────────────────────────────────────────────────────────
@@ -205,7 +221,12 @@ def _mensagem(erro, plantao):
     quem, campo = _onde(erro.caminho, plantao)
     if erro.regra == "required":
         return f"{quem}: falta `{campo}`" + (f": {erro.texto}" if erro.texto else "")
-    dica = TROCADOS.get(erro.caminho[-1]) if erro.regra == "additionalProperties" and len(erro.caminho) == 3 else None
+    dica = None
+    if erro.regra == "additionalProperties":
+        if len(erro.caminho) == 3:
+            dica = TROCADOS.get(erro.caminho[-1])
+        elif erro.caminho[-2] == "vitais":
+            dica = SINAIS
     if campo:
         campo = f"`{campo}`: " if erro.texto.startswith("falta") else f"`{campo}` "
     return f"{quem}: {campo}{erro.texto}" + (f": {dica}" if dica else "")

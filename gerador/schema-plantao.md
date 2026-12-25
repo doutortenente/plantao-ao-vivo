@@ -44,7 +44,7 @@ Um arquivo por plantão. É o que a leitura das fontes entrega e o que o motor (
 | `nome` | texto preenchido | sim | Nome completo, em maiúsculas. |
 | `iniciais` | texto |  | Iniciais do nome. |
 | `idade_sexo` | texto preenchido | sim | "60M". |
-| `admissao_uti` | texto preenchido |  | Dia da admissão na UTI, dd/mm/aaaa = D1. O motor escreve o `dia_uti`. |
+| `admissao_uti` | texto preenchido |  | Dia da admissão na UTI, dd/mm/aaaa. O motor escreve o `dia_uti`. |
 | `dia_uti` | texto preenchido |  | "D3 UTI". Obrigatório sem `admissao_uti`; com os dois, vale a conta. |
 | `turno` | "diurno" ou "noturno" |  | Turno deste leito, quando é outro que o de `meta`. |
 | `hd` | texto |  | Hipóteses diagnósticas na ficha-cola (rótulo HD:). Obrigatório aqui ou em `ficha.hd`. |
@@ -54,10 +54,11 @@ Um arquivo por plantão. É o que a leitura das fontes entrega e o que o motor (
 | `antecedentes` | lista de textos | sim | Linhas dos antecedentes com o rótulo da fonte ("AP: …"). [] quando a fonte não traz. |
 | `muc` | lista de textos | sim | Linhas das medicações de uso domiciliar com o rótulo da fonte ("MUC: …"). [] quando a fonte não traz. |
 | `alergia` | texto preenchido | sim | Só os agentes, sem rótulo. Paciente sem alergia: "Nega"; sem saber: "?". |
+| `ordem_antecedentes` | lista de campos |  | Ordem desses blocos na evolução anterior, como o leitor devolve (`peso_kg` leva a altura). Sem o campo, a do docs/BRIEFING.md, parte 3. |
 | `peso_kg` | número |  | 30 a 250. Ilegível: "?". |
 | `altura_cm` | número |  | 120 a 230. |
-| `dispositivos` | lista de dispositivos | sim | Os cinco de base, nesta ordem (IOT, CVC, Cateter arterial, SVD e a sonda: SNE, SNG ou SNE/SNG), e depois os do paciente. Texto em vez de objeto: linha livre, sai como está. |
-| `dispositivos[].nome` | texto preenchido | sim | Sem datas = ausente ("Não."). |
+| `dispositivos` | lista de dispositivos | sim | Os cinco de base, mesmo ausentes, e os do paciente, na ordem do docs/BRIEFING.md, parte 4. Texto em vez de objeto: linha livre, sai como está. |
+| `dispositivos[].nome` | texto preenchido | sim | Sem datas = ausente. |
 | `dispositivos[].sitio` | texto preenchido |  | "VJID". |
 | `dispositivos[].inicio` | dd/mm/aa, dd/mm ou "?" |  | Com início e sem fim = presente. dd/mm só no retirado. |
 | `dispositivos[].fim` | dd/mm/aa ou "?" |  | Com fim = retirado. |
@@ -65,21 +66,21 @@ Um arquivo por plantão. É o que a leitura das fontes entrega e o que o motor (
 | `dispositivos[].troca.nome` | texto preenchido | sim | Nome do novo. |
 | `dispositivos[].troca.data` | dd/mm/aa ou "?" | sim | Dia da troca. |
 | `uso` | objeto | sim | Bloco Uso: só nome e datas. |
-| `uso.dva` | lista de nomes | sim | Drogas vasoativas em uso. [] sai "Não.". |
-| `uso.sedacao` | lista de nomes | sim | Sedativos em uso. [] sai "Não.". |
-| `uso.antibioticos` | lista de antibióticos | sim | Antibióticos em uso: o motor conta o D (início = D0). [] sai "Não.". |
+| `uso.dva` | lista de nomes | sim | Drogas vasoativas em uso. [] quando não há. |
+| `uso.sedacao` | lista de nomes | sim | Sedativos em uso. [] quando não há. |
+| `uso.antibioticos` | lista de antibióticos | sim | Antibióticos em uso: o motor conta o D. [] quando não há. |
 | `uso.antibioticos[].nome` | texto preenchido | sim | Só o nome. |
 | `uso.antibioticos[].inicio` | dd/mm/aa ou "?" | sim | Primeiro dia. |
 | `uso.antibioticos_previos` | lista de antibióticos |  | Cursos encerrados. |
 | `uso.antibioticos_previos[].nome` | texto preenchido | sim | Só o nome. |
 | `uso.antibioticos_previos[].inicio` | dd/mm/aa ou "?" | sim | Primeiro dia. |
-| `uso.antibioticos_previos[].fim` | dd/mm/aa ou "?" | sim | Último dia. Igual ao início sai "Apenas". |
+| `uso.antibioticos_previos[].fim` | dd/mm/aa ou "?" | sim | Último dia. Curso de um dia: igual ao início. |
 | `uso.npt` | true ou false | sim | Nutrição parenteral. |
 | `uso.tne` | true ou false | sim | Terapia nutricional enteral. |
 | `uso.hemocomponentes` | lista de hemocomponentes |  | Transfusões. |
 | `uso.hemocomponentes[].item` | texto preenchido | sim | Quantidade e sigla: "02CH". |
 | `uso.hemocomponentes[].data` | dd/mm/aa ou "?" | sim | Dia da transfusão. |
-| `exames_complementares` | lista de textos | sim | Uma linha por exame, "- <exame> (dd/mm/aa): <laudo>". "=>" é subitem; linha terminada em ":" é título de grupo. [] quando não há. |
+| `exames_complementares` | lista de textos | sim | Linhas prontas, na forma do docs/BRIEFING.md, parte 6. [] quando não há. |
 | `fontes` | objeto | sim | De que documento, dia e hora veio cada bloco. |
 | `fontes.blocos_fixos` | objeto | sim | Problemas, história, antecedentes, dispositivos, uso e exames complementares. |
 | `fontes.blocos_fixos.documento` | "evolução" ou "admissão" | sim | Documento anterior de onde os blocos vieram. |
@@ -99,7 +100,15 @@ Um arquivo por plantão. É o que a leitura das fontes entrega e o que o motor (
 | `janela` | texto |  | Janela deste leito, quando é outra que a de `meta`. |
 | `recorte` | texto |  | Como em `meta`, só para este leito. |
 | `horas_balanco` | número de 1 a 24 |  | Como em `meta`, só para este leito. |
-| `vitais` | objeto {sinal: série} |  | Sinais PAS, PAD, PAM, FC, FR, SpO2, TAX e Dx (glicemia). |
+| `vitais` | objeto {sinal: série} |  | Só estes oito sinais. Outra medida da folha: `outros_balanco`. |
+| `vitais.PAS` | série por hora |  | Pressão sistólica, mmHg. |
+| `vitais.PAD` | série por hora |  | Pressão diastólica, mmHg. |
+| `vitais.PAM` | série por hora |  | Pressão média, mmHg. |
+| `vitais.FC` | série por hora |  | Frequência cardíaca, bpm. |
+| `vitais.FR` | série por hora |  | Frequência respiratória, rpm. |
+| `vitais.SpO2` | série por hora |  | Saturação, %. |
+| `vitais.TAX` | série por hora |  | Temperatura axilar, ºC. |
+| `vitais.Dx` | série por hora |  | Glicemia capilar, mg/dl. |
 | `sup_o2` | texto |  | Suporte atual com os parâmetros. |
 | `dieta` | texto |  | Tipo, via e vazão. |
 | `evacuacao` | texto |  | Texto da folha. |
@@ -124,8 +133,8 @@ Um arquivo por plantão. É o que a leitura das fontes entrega e o que o motor (
 | `laboratorio` | lista de textos |  | Linhas do leitor de exames, como vêm. |
 | `exame_fisico` | lista de textos |  | Linhas do exame da evolução anterior, com os rótulos dela. |
 | `evolucao` | lista de textos |  | Eventos do período. |
-| `impressao` | lista de textos |  | "<problema>: <leitura com os números do dia>", sem número. "=>" é subitem. |
-| `conduta` | lista de textos |  | Plano numerado por sistema, uma ordem por linha ("- …;"). O último item é Profilaxias. |
+| `impressao` | lista de textos |  | Um item por problema, sem número (o motor numera), na forma do docs/BRIEFING.md, parte 11. "=>" é subitem. |
+| `conduta` | lista de textos |  | Plano por sistema, na forma do docs/BRIEFING.md, parte 12. |
 | `terapias` | lista de textos |  | Prescrição por sistema, para as checagens de segurança e o D do antibiótico. Fica fora da evolução. |
 | `plano_anterior` | lista de textos |  | Plano da evolução anterior: o motor alerta droga suspensa ali e ainda prescrita. |
 | `avisos` | lista de textos |  | Dúvidas de leitura: vão para o Conferir. |
@@ -196,9 +205,10 @@ Vêm da evolução anterior e passam para o dia só com o que mudou.
 ```
 
 - `uso` leva só o nome. A dose do antibiótico vai em `conduta`; a da droga em bomba sai de `infusoes_continuas`.
-- Peso, altura e alergia moram só nos campos deles; a linha sai de `historia`, `antecedentes` e `muc`.
-- `uso.dva` e `infusoes_continuas` andam juntas; `uso.antibioticos` e a linha ATB da ficha também.
-- A sigla vai com a grafia certa (KDIGO, APACHE, NIHSS, RIFLE): a uma letra dela é erro.
+- Peso, altura e alergia moram só nos campos deles: dentro de `historia`, `antecedentes` ou `muc` é erro.
+- `uso.dva`, `uso.sedacao` e `infusoes_continuas` andam juntas; `uso.antibioticos` e a linha ATB da ficha também.
+- Sigla a uma letra da grafia certa (KDIGO, APACHE, NIHSS, RIFLE) é erro.
+- O texto que sai desses blocos: `docs/BRIEFING.md`, partes 2 a 6.
 
 ## Séries por hora e janela
 
@@ -218,22 +228,19 @@ rodapé da folha e só confere.
 - O nome precisa de uma palavra do dicionário `CANON` do motor (dieta, soro, EV, diluição, NPT, CH, hemácias, plaquetas,
   ingesta, reposição, sedação, bicarbonato, glicose, ATB… / diurese, SVD, SNG, SOG, resíduo, dreno, hemovac, colostomia,
   ileostomia, evacuação, UF, CVVHDF, diálise…). Nome fora dele é erro: ficaria fora da conta.
-- Toda perda sai na evolução com o nome da folha e na grade da ficha-cola com o nome inteiro (as de diurese, somadas em
-  Diurese; as fecais, em Evac.).
+- Na evolução, a perda sai na forma do `docs/BRIEFING.md`, parte 7; na grade da ficha-cola, com o nome inteiro (as de
+  diurese, somadas em Diurese; as fecais, em Evac.).
 - `dieta`, `sup_o2` e `outros_balanco` são texto livre e saem inteiros na evolução, fora da grade.
 
 ## Peso
 
-`peso_kg` e `altura_cm` são dois números do leito, os dois opcionais. A evolução os escreve uma vez, nos antecedentes
-(`Peso: 70 kg | Altura: 172 cm`); a ficha-cola, no cabeçalho. Com eles, o motor calcula (`gerador/motor/peso.py`):
+`peso_kg` e `altura_cm` são dois números do leito, os dois opcionais. Com eles, o motor calcula
+(`gerador/motor/peso.py`) o débito urinário e o KDIGO pelo débito, a dose por kg das bombas, o ClCr (com a linha `CR:` de
+`laboratorio`) e, em VM, o peso predito e o VC alvo da ficha-cola. Onde cada um sai na evolução: `docs/BRIEFING.md`,
+partes 3, 7 e 8.
 
-- o débito urinário em ml/kg/h, na linha da diurese, com o estágio KDIGO pelo débito;
-- a dose por kg das bombas;
-- o ClCr por Cockcroft-Gault, última linha do laboratório, com a linha `CR:` de `laboratorio`;
-- em VM, o peso predito e o VC alvo, na ficha-cola.
-
-Sem o peso, ou com `"?"`, essas contas ficam de fora. Em terapia de substituição renal, o ClCr e o KDIGO pelo débito
-também. O débito fica sem conta, com aviso, quando a diurese é 0 ou tem célula ilegível.
+Sem o peso, ou com `"?"`, essas contas ficam de fora. Em terapia de substituição renal, o KDIGO pelo débito também. O
+débito fica sem conta, com aviso, quando a diurese é 0 ou tem célula ilegível.
 
 ## Bombas (`infusoes_continuas`)
 
@@ -250,16 +257,17 @@ dexmedetomidina, morfina e rocurônio, pelo genérico ou pela marca. Outra droga
 - A diluição é a da prescrição: `diluente_ml` (o motor soma o volume das ampolas) ou `volume_final_ml` (0 = puro), um dos
   dois. Apresentação diferente da tabela: `mg_por_ampola`, `ml_por_ampola`.
 - A vazão é `ml_h` (número ou série por hora) ou, sem ele, a série do balanço com o nome da droga (célula = ml/h).
-- Na evolução, as bombas vêm depois do BH, em Infusões, só com a série de doses:
-  `-- Noradrenalina: 0 => 0,08 => 0,05 mcg/kg/min`. Droga por kg sem peso sai com a vazão em ml/h; sem vazão, `sem vazão
-  na folha`.
+- A linha que sai na evolução: `docs/BRIEFING.md`, parte 7.
 - Na ficha-cola, as linhas DVA, SEDAÇÃO e BNM saem do motor, uma por bomba, com a diluição e o que corre agora
   (`Hyponor 16 mg/250 ml · 3 ml/h · 0,05 mcg/kg/min`). Droga fora da tabela, escrita à mão no mesmo rótulo, fica depois.
-- A mesma droga escrita à mão ao lado (na ficha ou em `outros_balanco`) é erro; item ACM, SOS ou "sem uso" pode.
+- A bomba repetida à mão é erro: a droga nas linhas DVA, SEDAÇÃO e BNM de `ficha.infusoes` ou em `outros_balanco`, e o
+  item dela com vazão, dose por tempo ou "BIC" em `ficha.sistemas`. Item ACM, SOS ou "sem uso" pode; em `ficha.sistemas`,
+  a dose avulsa da mesma droga também.
+- Droga da tabela em `ganhos` sem a entrada aqui vira aviso.
 
 ## Dias de UTI e de antibiótico
 
-O motor conta os dois pela data do plantão: `admissao_uti` = D1; início do antibiótico = D0.
+O motor conta os dois pela data do plantão, de `admissao_uti` e do `inicio` (`docs/BRIEFING.md`, partes 2 e 5).
 
 - Em `uso`, basta o `inicio`. Nos textos (`terapias`, `conduta`, `evolucao`, `impressao`, ficha), escreva
   `(I: 30/12)` ou `(D?, I: 30/12)`: o motor põe o D. D escrito que diverge da conta é corrigido, com aviso.
