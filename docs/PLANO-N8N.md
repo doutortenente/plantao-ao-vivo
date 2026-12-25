@@ -54,7 +54,8 @@ As pastas ele decidiu: `onedrive:000_PLANTÂO_AO_VIVO/<plantão>/` (só o vigent
 5. **Gerar e conferir:** `gerar_docx.py`, depois `conferir.py`. Se a saída não for 0, não entrega.
 6. **Sincronizar** a saída para o OneDrive (etapa 2).
 
-**Pronto quando** um plantão de teste, com JSON fictício, sai de ponta a ponta sem comando digitado.
+**Pronto quando** um plantão de teste, com o JSON do dado real dele, lido de pasta fora do repositório, sai de ponta a
+ponta sem comando digitado.
 
 ### 4. Entrega da mensagem
 
@@ -71,7 +72,8 @@ e a escolha do canal (pendente).
 
 ## Ordem sugerida
 
-Etapa 2, depois a 3 com JSON fictício, depois a 4. A auditoria do Hermes que ficou parada pode correr em paralelo:
+Etapa 2, depois a 3 com o JSON do dado real dele, depois a 4. A auditoria do Hermes que ficou parada pode correr em
+paralelo:
 - modelo de delegação não definido;
 - `swarm.yaml` com 10 workers contra `workers: []` no `AGENTS.md`;
 - MCP de arquivos que duplica as ferramentas nativas;

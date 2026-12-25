@@ -369,6 +369,12 @@ class DocumentosDoNucleo(unittest.TestCase):
                 self.assertRegex(texto, r"exemplos fictícios[^.;]* só para o CI")
                 self.assertNotRegex(texto, r"(?i)dados? de teste fictício|testes com dado fictício")
 
+    def test_plano_do_n8n_testa_com_o_dado_real(self):
+        texto = " ".join((RAIZ / "docs" / "PLANO-N8N.md").read_text(encoding="utf-8").split())
+        self.assertRegex(texto, r"Pronto quando\*\* um plantão de teste, com o JSON do dado real dele, lido de pasta fora do "
+                                r"repositório,")
+        self.assertNotRegex(texto, r"(?i)fictíci")
+
     def test_amostras_reais_na_lista_do_dr_nicolas(self):
         texto = (RAIZ / "docs" / "PENDENTE.md").read_text(encoding="utf-8")
         itens = re.split(r"^- ", secao(texto, "4. Com o Dr. Nicolas (uma vez só)"), flags=re.M)
