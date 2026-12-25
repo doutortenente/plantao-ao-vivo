@@ -54,8 +54,8 @@ BLOCOS_99 = {
                        "- ATB: Tazocin 4,5 g EV 6/6 h + Azitromicina 500 mg EV 1x/dia (D2, I: 30/12);",
                        "- Colher hemoculturas 2 amostras;",
                        "=> Se nova febre ou piora clínica: escalonar conforme culturas.",
-                       "2. Hemodinâmico: Noradrenalina para meta PAM >= 65 mmHg; lactato de controle em 6 h.",
-                       "3. Renal: meta diurese >= 0,5 ml/kg/h; UR e CR amanhã.",
+                       "2. Hemodinâmico:", "- Noradrenalina para meta PAM >= 65 mmHg;", "- Lactato de controle em 6 h.",
+                       "3. Renal:", "- Meta diurese >= 0,5 ml/kg/h;", "- UR e CR amanhã.",
                        "4. Profilaxias: TEV: Enoxaparina 40 mg/dia; LAMG: Pantoprazol 40 mg; cabeceira 30º."],
     "laboratorio_anterior": ["HB: 11,2 => 10,8 g/dl | HT: 33 => 32 % | PLAQ: 210.000 => 180.000 /mm3",
                              "LEUCO: 16.200 => 18.400 /mm3 (seg 82% / bast 6%)",
@@ -64,6 +64,40 @@ BLOCOS_99 = {
                              "Gaso arterial (01/01 05:40): pH 7,31 / pCO2 34 / pO2 78 / HCO3 17 / BE -8 / SatO2 94 / "
                              "Lactato 3,1"],
 }
+
+FIXOS = ("internacao", "problemas", "historia", "antecedentes", "muc", "alergia", "peso_kg", "altura_cm",
+         "dispositivos", "uso", "exames_complementares")
+# o leito do contrato (plano, seção 2), com todas as formas de dispositivo, os prévios e o hemocomponente
+LEITO_DO_CONTRATO = {
+    "leito": "99", "nome": "PACIENTE FICTÍCIO DE EXEMPLO", "idade_sexo": "60M", "admissao_uti": "30/12/2025",
+    "internacao": "re-internação em UTI",
+    **{campo: BLOCOS_99[campo] for campo in ("problemas", "historia", "antecedentes", "muc", "alergia", "peso_kg",
+                                             "altura_cm")},
+    "dispositivos": [{"nome": "IOT"},
+                     {"nome": "CVC", "sitio": "VJID", "inicio": "01/01/26"},
+                     {"nome": "Cateter arterial", "sitio": "radial E", "inicio": "01/01/26"},
+                     {"nome": "SVD", "inicio": "28/12", "fim": "30/12/25"},
+                     {"nome": "SNE", "inicio": "30/12/25", "troca": {"nome": "SNG", "data": "01/01/26"}},
+                     "Outros - AVP em MSE (20G)"],
+    "uso": {**BLOCOS_99["uso"],
+            "antibioticos_previos": [{"nome": "Ceftriaxona", "inicio": "28/12/25", "fim": "30/12/25"}],
+            "hemocomponentes": [{"item": "02CH", "data": "31/12/25"}]},
+    "exames_complementares": ["Exames Externos:", "- RX de tórax (30/12/25): consolidação em base direita.",
+                              "=> Demais achados: derrame pleural pequeno."],
+}
+
+
+def ida_e_volta(leito):
+    """{"texto" | "word": (o leito relido, avisos)}: o motor escreve a evolução e o leitor lê de volta."""
+    plantao = {"meta": EXEMPLO["meta"], "leitos": [leito]}
+    preparado, _ = motor.preparar(plantao)
+    with tempfile.TemporaryDirectory() as tmp:
+        evo = Path(tmp) / "evo.docx"
+        gerar_docx.gerar_evolucoes(plantao, evo)
+        linhas = {"texto": motor.build(preparado)[0].splitlines(), "word": EA.linhas_do_arquivo(evo)}
+    lidos = {meio: EA.ler(x) for meio, x in linhas.items()}
+    return {meio: (leitos[leito["leito"]], [a for a in avisos if "não reconhecido — " not in a])
+            for meio, (leitos, avisos) in lidos.items()}
 
 
 def ler(*linhas, titulo="EVOLUÇÃO DIURNA UTI 2 01/01/26"):
@@ -107,6 +141,31 @@ class IdaEVolta(unittest.TestCase):
                          [x for x in secoes["Laboratório:"] if not x.startswith("CLCR")])
         for campo in ("nome", "peso_kg", "altura_cm"):  # o peso e a altura passam de um dia para o outro
             self.assertEqual(leitos["99"].get(campo), l.get(campo), campo)
+
+    def test_o_leito_do_contrato_vai_ao_motor_e_volta_com_os_mesmos_blocos(self):
+        for leito in (LEITO_DO_CONTRATO, dict(EXEMPLO["leitos"][0], **{c: BLOCOS_99[c] for c in FIXOS
+                                                                       if c in BLOCOS_99})):
+            for meio, (lido, avisos) in ida_e_volta(leito).items():
+                with self.subTest(meio, internacao=leito.get("internacao")):
+                    self.assertEqual({c: lido.get(c) for c in FIXOS}, {c: leito.get(c) for c in FIXOS})
+                    self.assertEqual((lido["uso_nao_lido"], avisos), ([], []))
+
+    def test_historia_sem_rotulo_volta_como_historia(self):  # o Word do motor não tem linha em branco entre os blocos
+        historia = ["Chegou do PS com febre.", "Evoluiu com hipotensão."]
+        for meio, (lido, avisos) in ida_e_volta(dict(LEITO_DO_CONTRATO, historia=historia)).items():
+            with self.subTest(meio):
+                self.assertEqual((lido["problemas"], lido["historia"]), (LEITO_DO_CONTRATO["problemas"], historia))
+                self.assertTrue(any("Chegou do PS" in a for a in avisos), avisos)
+
+    def test_a_fixture_e_o_texto_que_o_motor_escreve(self):
+        eventos = ["Febre de 38,2 ºC às 09 h; hipotensão às 15-17 h com início de noradrenalina às 13 h.",
+                   "Oligúria transitória à tarde; diurese recuperada à noite."]
+        leito = dict(EXEMPLO["leitos"][0], **{c: BLOCOS_99[c] for c in FIXOS + ("exame_fisico",) if c in BLOCOS_99},
+                     laboratorio=BLOCOS_99["laboratorio_anterior"], evolucao=eventos,
+                     impressao=BLOCOS_99["impressao_anterior"], conduta=BLOCOS_99["plano_anterior"])
+        preparado, _ = motor.preparar({"meta": EXEMPLO["meta"], "leitos": [leito]})
+        da_fixture = ANTERIOR.read_text(encoding="utf-8").split("\n7 - SEGUNDO")[0]
+        self.assertEqual(motor.build(preparado)[0].strip(), da_fixture.strip())
 
     def test_quebra_de_linha_dentro_do_paragrafo_do_word_separa_as_linhas(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -190,6 +249,12 @@ class BlocosFixos(unittest.TestCase):
     def test_problemas_com_a_numeracao_automatica_do_word(self):  # o número da lista não vem no texto do parágrafo
         l, _ = ler("Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:", "Sepse", "=> urinária", "HAP")
         self.assertEqual(l["problemas"], ["Sepse", "=> urinária", "HAP"])
+
+    def test_problema_sem_numero_no_meio_da_lista_numerada_fica_nos_problemas(self):
+        l, avisos = ler("Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:", "1. Sepse", "LRA",
+                        "=> KDIGO I", "2. HAS", "- controlada", "HMA: febre.")
+        self.assertEqual((l["problemas"], l["historia"], avisos),
+                         (["Sepse", "LRA", "=> KDIGO I", "HAS", "- controlada"], ["HMA: febre."], []))
 
     def test_texto_sem_rotulo_depois_dos_problemas_fica_na_historia_e_avisa(self):
         l, avisos = ler("Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:", "1. Sepse", "",

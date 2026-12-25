@@ -76,8 +76,12 @@ Plano terapêutico e Condutas:
 - ATB: Tazocin 4,5 g EV 6/6 h + Azitromicina 500 mg EV 1x/dia (D2, I: 30/12);
 - Colher hemoculturas 2 amostras;
    => Se nova febre ou piora clínica: escalonar conforme culturas.
-2. Hemodinâmico: Noradrenalina para meta PAM >= 65 mmHg; lactato de controle em 6 h.
-3. Renal: meta diurese >= 0,5 ml/kg/h; UR e CR amanhã.
+2. Hemodinâmico:
+- Noradrenalina para meta PAM >= 65 mmHg;
+- Lactato de controle em 6 h.
+3. Renal:
+- Meta diurese >= 0,5 ml/kg/h;
+- UR e CR amanhã.
 4. Profilaxias: TEV: Enoxaparina 40 mg/dia; LAMG: Pantoprazol 40 mg; cabeceira 30º.
 
 7 - SEGUNDO PACIENTE FICTÍCIO

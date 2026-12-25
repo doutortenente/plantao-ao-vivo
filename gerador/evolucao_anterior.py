@@ -338,6 +338,7 @@ def _secao_da_linha(linha, secao, documento):
 def _ler_leito(linhas, dados, avisar):
     """Preenche `dados` com as linhas de um leito (sem o cabeçalho)."""
     secao, branco, soltas, com_o_retrato = "cabecalho", False, [], []
+    lista_numerada = False  # já apareceu problema com o número escrito
     lista_de_alergias = False  # "Alergias:" sozinho na linha: as linhas de baixo são os itens
     fila = deque((x, False) for x in linhas)
     while fila:
@@ -405,10 +406,17 @@ def _ler_leito(linhas, dados, avisar):
             if not linha:
                 continue
         if secao == "problemas":
-            if depois_do_branco and dados["problemas"] and not re.match(r"=>|\d{1,2}\s*[.)–-]", linha):
+            # o Word do motor não tem linha em branco entre os blocos: ali, o fim da lista numerada é a linha sem número,
+            # salvo se a seguinte volta à lista
+            na_lista = NUMERO_DA_LISTA.match(linha)
+            seguinte = next((x.strip() for x, _ in fila if x.strip()), "")
+            saiu_da_lista = depois_do_branco or (lista_numerada and not MARCADOR.match(linha)
+                                                 and not re.match(r"=>|\d{1,2}\s*[.)–-]", seguinte))
+            if saiu_da_lista and dados["problemas"] and not na_lista and not linha.startswith("=>"):
                 avisar(f"texto sem rótulo depois dos problemas; ficou na história: '{linha}'")
                 secao = "historia"
             else:
+                lista_numerada = lista_numerada or bool(na_lista)
                 linha = NUMERO_DA_LISTA.sub("", linha)
         elif secao == "chegada":
             if not depois_do_branco:
