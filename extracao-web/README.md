@@ -39,6 +39,8 @@ Cada página lida gasta o limite de uso do Claude de quem usa.
    - o suporte de O2 é o último da janela; a troca vai para as pendências;
    - volume em linha sem hora legível entra no total das 24 h; sinal vital sem hora vai para as
      pendências e, nas 24 h, conta nos flags críticos com a marca "hora ilegível";
+   - o rótulo da coluna Endovenoso vai para as pendências, para conferir a droga da bomba;
+   - o mesmo valor da mesma coleta, lido em duas páginas, entra uma vez na série do laboratório;
    - segmentados e bastões acompanham o LEUCO da mesma coleta (sem data, contam como da atual); os de outra coleta vão
      para as pendências;
    - a gasometria sem tipo na folha é classificada pelo pO2, e a venosa vai para as pendências.
@@ -50,23 +52,22 @@ Segue o contrato versão 2 (`gerador/schema-plantao.md`). A página preenche:
 - `meta`: contrato, unidade, data (a da prescrição; sem ela, a da folha + 1 dia, com aviso), turno, janela e, em 12 h,
   `recorte`;
 - em cada leito: número, nome, idade e sexo, `hd`, `alergia`, `dieta`, `evacuacao`, `vitais`, `sup_o2`, `ganhos`,
-  `perdas`, `conferencia_enfermagem`, `outros_balanco` (rótulo das bombas), `laboratorio`, `avisos` (as pendências) e
-  `prescricao_lida`.
+  `perdas`, `conferencia_enfermagem`, `laboratorio`, `avisos` (as pendências) e `prescricao_lida`.
 
 Quem monta o plantão completa:
 
 | Campo | De onde vem |
 |---|---|
 | `problemas`, `historia`, `antecedentes`, `muc`, `dispositivos`, `uso`, `exames_complementares`, `fontes`, peso e altura | evolução ou admissão anterior, lida por `gerador/evolucao_anterior.py` |
-| `infusoes_continuas` | diluição da prescrição; a vazão é a série da bomba em `ganhos`. O rótulo da bomba sai de `outros_balanco` |
+| `infusoes_continuas` | diluição da prescrição; a vazão é a série da bomba em `ganhos` (item `EV <rótulo>`); o rótulo também está nas pendências |
 | `admissao_uti`, `exame_fisico`, `evolucao`, `impressao`, `conduta` | evolução anterior e fatos do plantão |
 | `ficha` | `prescricao_lida` e a série de 72 h |
 
 ## Mudar a página
 
 `tests/test_pagina.py` abre a página no Chromium com leituras simuladas (`tests/pagina/teste_pagina.js`) e compara o
-bloco com o do motor, linha a linha, e os limiares e o dicionário do balanço com os do código. Precisa de node e
-playwright; sem eles, é pulado.
+bloco com o do motor, linha a linha, e os limiares e o dicionário do balanço com os do código. Precisa de node,
+playwright e Chromium; sem eles, é pulado. Página com erro reprova.
 
 ```
 python3 -m unittest discover -s tests -p test_pagina.py

@@ -723,7 +723,6 @@ function linhasBalanco(leito){
   if (leito.evacuacao || c.evacuacao) out.push("Evacuação: " + [leito.evacuacao, c.evacuacao ? fmtMl(c.evacuacao) + " ml" : ""].filter(Boolean).join(", "));
   if (c.diurese !== null) out.push("Diurese: " + fmtMl(c.diurese) + " ml");
   c.outras.forEach(function(o){ out.push(o[0] + ": " + fmtMl(o[1]) + " ml"); });
-  out = out.concat(leito.outros_balanco || []);
   if (leito.ganhos.length || leito.perdas.length) out.push("BH: " + (c.bh < 0 ? "- " : "+ ") + fmtMl(Math.abs(c.bh)) + " ml");
   return out;
 }
@@ -766,12 +765,12 @@ function dataOrd(d, ref){
   if (!m[3] && mes * 100 + dia > (ref.getUTCMonth() + 1) * 100 + ref.getUTCDate()) ano--;
   return Date.UTC(ano, mes - 1, dia, Number(m[4] || 0), Number(m[5] || 0));
 }
+function temHora(d){ var m = String(d || "").match(DATA_COLETA); return !!(m && m[4]); }
 /* a mesma coleta escrita de dois jeitos: o ano pode faltar; se falta a hora em uma delas, vale o dia */
 function mesmaColeta(a, b, ref){
   var oa = dataOrd(a, ref), ob = dataOrd(b, ref);
   if (oa === null || ob === null) return a === b;
-  var comHora = [a, b].every(function(d){ return String(d).match(DATA_COLETA)[4]; });
-  return comHora ? oa === ob : Math.floor(oa / 86400000) === Math.floor(ob / 86400000);
+  return temHora(a) && temHora(b) ? oa === ob : Math.floor(oa / 86400000) === Math.floor(ob / 86400000);
 }
 /* valor como o motor escreve: vírgula decimal, sem zero à direita (CR, K e MG guardam uma casa), milhar com ponto */
 function labValor(k, v){
@@ -824,12 +823,16 @@ function montaLabs(exList, gasoList, ref, pend){
     });
   });
   ordem.forEach(function(k){
-    var s = map[k].serie;
+    /* o mesmo valor da mesma coleta entra uma vez; entre as duas escritas, fica a que traz a hora */
+    var lidos = map[k].serie, s = [];
+    lidos.filter(function(x){ return temHora(x.data); }).concat(lidos.filter(function(x){ return !temHora(x.data); })).forEach(function(x){
+      if (!s.some(function(y){ return y.valor === x.valor && mesmaColeta(y.data, x.data, ref); })) s.push(x);
+    });
+    s.sort(function(a, b){ return a.o - b.o; });
     if (s.every(function(x){ return dataOrd(x.data, ref) !== null; })){
       s.sort(function(a, b){ return (dataOrd(a.data, ref) - dataOrd(b.data, ref)) || (a.o - b.o); });
     }
-    var seen = {};
-    map[k].serie = s.filter(function(x){ var key = (x.data || "") + "|" + x.valor; return seen[key] ? false : (seen[key] = true); });
+    map[k].serie = s;
   });
   var usados = {}, linhas = [];
   function tem(k){ usados[k] = 1; return !!(map[k] && map[k].serie.length); }
@@ -968,7 +971,7 @@ function buildBed(P, jan, janTxt, ref){
     if (r.conflito) pend.push("Balanço: valores diferentes entre páginas para " + key.replace(/_/g, " ") + " (" + r.conflito.join(" / ") + ").");
     return r.v;
   }
-  var ganhos = [], perdas = [], bics = [], dvaNomes = [], conf = {};
+  var ganhos = [], perdas = [], dvaNomes = [], conf = {};
   /* dieta: a da prescrição (digitada) vale mais que a das colunas da folha (manuscrita) */
   var dieta = firstVal(P.presc, "dieta_prescrita").v || (P.bal.length ? bf("dieta") : null);
   var evac = P.bal.length ? bf("evacuacao") : null;
@@ -978,8 +981,8 @@ function buildBed(P, jan, janTxt, ref){
       var map = COLUNA[c.coluna] || [null, /perda/i.test(c.coluna) ? "p" : "g"];
       var rot = c.rotulo ? String(c.rotulo).trim() : "";
       if (c.coluna === "Endovenoso" && rot){
-        bics.push(rot);
         if (VASOATIVA.test(rot)){ dvaNomes.push(rot); pend.push("BIC \"" + rot + "\": rótulo manuscrito compatível com vasoativa; confirmar a droga e a dose."); }
+        else pend.push("BIC \"" + rot + "\": rótulo da coluna Endovenoso; conferir o que corre na bomba.");
       }
       var nome = !map[0] ? (rot || "?") : (c.coluna === "Dreno/SVD" && /svd/i.test(rot) ? "diurese (SVD)" : map[0] + (rot ? " " + rot : ""));
       var lado = classifica(nome), serie = {}, ileg = [], semHora = 0, nSemHora = 0;
@@ -1004,8 +1007,7 @@ function buildBed(P, jan, janTxt, ref){
     });
   });
   var leito = {leito: P.leito || "?", nome: nomes[0] || "?", idade_sexo: (String(idade).replace(/\D/g, "") + sexo.charAt(0)) || "?",
-    dieta: dieta || undefined, vitais: vitais, sup_o2: sup, ganhos: ganhos, perdas: perdas, evacuacao: evac || undefined,
-    outros_balanco: bics.length ? ["BIC: " + bics.join(" · ")] : undefined};
+    dieta: dieta || undefined, vitais: vitais, sup_o2: sup, ganhos: ganhos, perdas: perdas, evacuacao: evac || undefined};
   if (P.bal.length){
     if (jan === "24"){
       var rod = firstVal(P.bal, "rodape").v || {};

@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -31,17 +32,53 @@ def _node_env():
 
 
 ENV = _node_env()
+SEM_CHROMIUM = 77  # saída do teste_pagina.js quando o navegador não abre
+
+
+def ler_pagina(pagina, env):
+    """As saídas da página nos cenários. Só o Chromium que não abre pula o teste; página quebrada reprova."""
+    r = subprocess.run(["node", str(RAIZ / "tests" / "pagina" / "teste_pagina.js"), str(pagina)], env=env,
+                       capture_output=True, text=True, timeout=120)
+    if r.returncode == SEM_CHROMIUM:
+        raise unittest.SkipTest(f"Chromium não abriu: {r.stderr[-300:]}")
+    if r.returncode:
+        raise AssertionError(f"a página falhou nos cenários: {r.stderr[-1000:]}")
+    return json.loads(r.stdout)
+
+
+@unittest.skipUnless(ENV, "sem node + playwright")
+class Leitura(unittest.TestCase):
+    def resultado(self, pagina, env):
+        try:
+            ler_pagina(pagina, env)
+        except unittest.SkipTest:
+            return "pulado"
+        except AssertionError:
+            return "reprovado"
+        return "lido"
+
+    def test_pagina_quebrada_reprova(self):
+        if self.resultado(PAGINA, ENV) == "pulado":
+            self.skipTest("Chromium não abriu")
+        inteira = PAGINA.read_text(encoding="utf-8")
+        inicio = "function linhasVitais("
+        self.assertEqual(inteira.count(inicio), 1)
+        corpo = inteira.index("{", inteira.index(inicio)) + 1
+        for erro in ('throw new Error("quebrada");', "var = ;"):
+            with self.subTest(erro), tempfile.TemporaryDirectory() as pasta:
+                quebrada = Path(pasta) / "pagina.html"
+                quebrada.write_text(inteira[:corpo] + erro + inteira[corpo:], encoding="utf-8")
+                self.assertEqual(self.resultado(quebrada, ENV), "reprovado")
+
+    def test_sem_chromium_pula(self):
+        self.assertEqual(self.resultado(PAGINA, dict(ENV, CHROMIUM="/nao/existe/chromium")), "pulado")
 
 
 @unittest.skipUnless(ENV, "sem node + playwright")
 class Pagina(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        r = subprocess.run(["node", str(RAIZ / "tests" / "pagina" / "teste_pagina.js"), str(PAGINA)], env=ENV,
-                           capture_output=True, text=True, timeout=120)
-        if r.returncode:
-            raise unittest.SkipTest(f"Chromium não abriu: {r.stderr[-300:]}")
-        cls.saida = json.loads(r.stdout)
+        cls.saida = ler_pagina(PAGINA, ENV)
         cls.bed = cls.saida["completo"]["beds"][0]
         cls.plantao = json.loads(cls.saida["completo"]["json"])
 
@@ -71,8 +108,7 @@ class Pagina(unittest.TestCase):
 
     def test_bloco_da_pagina_igual_ao_motor(self):
         bloco = self.bloco("completo")
-        self.assertIn("dreno penrose: 20 ml", bloco)  # a perda com o nome da folha
-        self.assertEqual(bloco[-2:], ["BIC: NORA", "BH: + 1.056 ml"])
+        self.assertEqual(bloco[-2:], ["dreno penrose: 20 ml", "BH: + 1.056 ml"])  # a perda com o nome da folha
 
     def test_linha_do_paciente_igual_a_do_motor(self):
         texto, _ = motor.build(self.plantao)
@@ -161,6 +197,23 @@ class Pagina(unittest.TestCase):
         self.assertIn("LEUCO: 18.400 /mm3 (bast 6%)", self.bloco("dif_leuco_sem_data"))
         self.assertIn("SEG 82% (01/01) fora da linha do LEUCO", self.pendencias("dif_leuco_sem_data"))
 
+    def test_a_mesma_coleta_escrita_de_dois_jeitos_entra_uma_vez_na_serie(self):
+        bloco = self.bloco("lab_repetido")
+        self.assertEqual(bloco[bloco.index("Laboratório:") + 1:], [
+            "HB: 11,2 => 10,8 g/dl | PLAQ: 180.000 => 180.000 /mm3",  # 05:40 e 18:00 são duas coletas
+            "UR: 72 => 58 mg/dl | CR: 1,3 => 1,7 mg/dl",
+            "Outros: PCR 180"])
+
+    def test_rotulo_do_endovenoso_so_nas_pendencias(self):
+        self.assertEqual(self.bloco("rotulos_ev"), ["Balanço 24 h:", "Dieta: VO", "BH: + 156 ml"])
+        leito = json.loads(self.saida["rotulos_ev"]["json"])["leitos"][0]
+        self.assertNotIn("outros_balanco", leito)
+        self.assertEqual([g["nome"] for g in leito["ganhos"]], ["EV SF", "EV NORA"])
+        pend = self.pendencias("rotulos_ev")
+        self.assertIn('BIC "SF"', pend)
+        self.assertIn('BIC "NORA": rótulo manuscrito compatível com vasoativa', pend)
+        self.assertEqual(self.saida["rotulos_ev"]["beds"][0]["flags"], ["BIC compatível com vasoativa: NORA"])
+
     def test_dx_e_spo2_ilegiveis(self):
         bloco = self.bloco("dx_ilegivel")
         self.assertIn("SpO2: ? - ? % (AA)", bloco)
@@ -190,17 +243,23 @@ class Pagina(unittest.TestCase):
         """A diluição da prescrição entra em `infusoes_continuas`; a vazão é a série que a página pôs em `ganhos`."""
         leito = dict(self.plantao["leitos"][0], infusoes_continuas=[{"droga": "Noradrenalina", "ampolas": 4,
                                                                      "diluente_ml": 234}], peso_kg=70)
-        del leito["outros_balanco"]
         linhas = self.do_motor({"meta": self.plantao["meta"], "leitos": [leito]})
         self.assertEqual(linhas[-3:], ["BH: + 1.056 ml", "Infusões:", "-- Noradrenalina: 0,05 mcg/kg/min"])
+        self.assertEqual(self.erros_do_validador(self.plantao["meta"], leito), [])
 
-    def test_json_no_contrato(self):
-        """O que a página lê + os blocos fixos da evolução anterior + a ficha = plantão que o validador aceita."""
+    def erros_do_validador(self, meta, leito):
+        """O que a página lê + os blocos fixos da evolução anterior + a ficha, no validador."""
         leitos, _ = evolucao_anterior.ler(FIXOS.read_text(encoding="utf-8").splitlines())
         anterior = leitos["99"]
         fixos = {c: anterior[c] for c in ("problemas", "historia", "antecedentes", "muc", "dispositivos", "uso",
                                           "exames_complementares")}
-        fontes = {"blocos_fixos": {"documento": anterior["documento"], "data": anterior["data"]}}
+        self.assertEqual(set(leito) & set(fixos), set())  # a página não lê os blocos fixos
+        completo = dict(fixos, **leito, dia_uti="D3 UTI",
+                        fontes={"blocos_fixos": {"documento": anterior["documento"], "data": anterior["data"]}},
+                        ficha={"infusoes": [], "sistemas": [], "vigiar": [], "lab": []})
+        return validar.validar({"meta": meta, "leitos": [completo]})[0]
+
+    def test_json_no_contrato(self):
         for cenario in ("completo", "laboratorio"):
             with self.subTest(cenario):
                 plantao = json.loads(self.saida[cenario]["json"])
@@ -209,11 +268,7 @@ class Pagina(unittest.TestCase):
                                         "janela": "24 h", "data_prescricao": "01/01"})
                 self.assertEqual(list(leito["vitais"]["PAS"]), list(motor.SLOTS))  # horas na ordem da folha
                 self.assertEqual(leito["vitais"]["SpO2"]["23"], "?")
-                self.assertEqual(set(leito) & set(fixos), set())  # a página não lê os blocos fixos
-                completo = dict(fixos, **leito, fontes=fontes, dia_uti="D3 UTI",
-                                ficha={"infusoes": [], "sistemas": [], "vigiar": [], "lab": []})
-                erros, _ = validar.validar({"meta": meta, "leitos": [completo]})
-                self.assertEqual(erros, [])
+                self.assertEqual(self.erros_do_validador(meta, leito), [])
 
 
 if __name__ == "__main__":

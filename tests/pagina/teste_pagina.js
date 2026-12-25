@@ -106,11 +106,27 @@ const CENARIOS = {
   dif_hora_so_no_leuco: [leuco([["01/01/2026 05:40", "18400"]], [["01/01", "82"]], [["01/01 5h40", "6"]]), "24"],
   dif_outra_coleta: [leuco([["31/12", "16200"], ["01/01", "18400"]], [["31/12", "80"], [null, "82"]], [["31/12", "9"]]), "24"],
   dif_leuco_sem_data: [leuco([[null, "18400"]], [["01/01", "82"]], [[null, "6"]]), "24"],
+  // a mesma coleta em duas páginas, com a data escrita de dois jeitos; coleta de outra hora continua na série
+  lab_repetido: [[
+    ["HB", [["31/12", "11,2"], ["01/01", "10,8"]]], ["HB", [["01/01/2026", "10,8"]]],
+    ["PLAQ", [["01/01", "180000"], ["01/01 05:40", "180.000"], ["01/01/26 18:00", "180.000"]]],
+    ["UR", [["01/01", "58"], ["01/01 05:40", "72"], ["01/01 18:00", "58"]]],
+    ["PCR", [["01/01/2026 5h40", "180"], ["01/01 05:40", "180"]]],
+    ["CR", [[null, "1,3"], ["01/01", "1,7"], [null, "1,3"]]],
+  ].map(([nome, serie]) => pagina("labs", Object.assign({}, labs, { gasometrias: [],
+    exames: [{ nome, unidade: null, serie: serie.map(([data, valor]) => ({ data, valor })) }] }))), "24"],
+  rotulos_ev: [[balCom([
+    { coluna: "Endovenoso", rotulo: "SF", celulas: cel(horas, "10") },
+    { coluna: "Endovenoso", rotulo: "NORA", celulas: cel(horas, "3") },
+  ])], "24"],
   dx_ilegivel: [[svCom(horas.map((h) => afericao(h, { dx: "?", spo2: "?", suporte: "AA" })))], "24"],
 };
 
+const SEM_CHROMIUM = 77;  // código de saída só para o navegador que não abre; test_pagina.py pula o teste com ele
+
 (async () => {
-  const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+  const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
+    .catch((e) => { console.error(e); process.exit(SEM_CHROMIUM); });
   const page = await browser.newPage();
   await page.route(/^https?:/, (r) => r.abort());  // sem rede: fontes e pdf.js não carregam, e não precisam
   await page.goto("file://" + path.resolve(process.argv[2]), { waitUntil: "domcontentloaded" });
