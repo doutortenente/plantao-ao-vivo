@@ -33,7 +33,7 @@ Um arquivo por plantão. É o que a leitura das fontes entrega e o que o motor (
 | `turno` | "diurno" ou "noturno" | sim | Título da evolução e nome do arquivo. |
 | `data_prescricao` | texto preenchido | sim | "dd/mm", no título PRESCRIÇÃO da ficha-cola. |
 | `janela` | texto |  | Janela pedida. Padrão: "24 h". |
-| `recorte` | texto |  | Recorte de turno pedido por ele ("noturno"): a `janela` sai como está escrita. |
+| `recorte` | texto |  | Recorte de turno pedido por ele ("noturno"). O título: docs/BRIEFING.md, parte 7. |
 | `horas_balanco` | número de 1 a 24 |  | Horas que o balanço cobre. Sem o campo, o motor conta pelas células. |
 
 ### Cada leito (`leitos[]`)
@@ -168,8 +168,8 @@ Cada dado leva de onde e de quando veio:
 | Dado | Onde fica a origem |
 |---|---|
 | Sinais vitais, balanço e bombas | a hora da folha, na chave da série |
-| Gasometria | o tipo, a data e a hora da coleta, no rótulo da linha: `Gaso arterial (01/01 05:40): …` |
-| Laboratório | a série por coleta, anterior => atual |
+| Gasometria | o tipo, a data e a hora da coleta, no rótulo da linha (`docs/BRIEFING.md`, parte 8) |
+| Laboratório | a série por coleta (`docs/BRIEFING.md`, parte 8) |
 | Dispositivo, antibiótico, hemocomponente | as datas do objeto |
 | Exame complementar | a data entre parênteses, na linha |
 | Cada bloco | `fontes`: documento, data e hora |
@@ -213,8 +213,8 @@ Vêm da evolução anterior e passam para o dia só com o que mudou.
 ## Séries por hora e janela
 
 `{"07": 146, "09": [120, 118], "11": "?"}`: a chave é a hora da folha (07, 09 … 23, 01, 03, 05); duas leituras na
-mesma hora viram lista. Com a hora, o motor confere a janela, põe no título a que a folha cobre (sinais vitais e balanço
-separados, quando diferem) e conta as horas do débito urinário.
+mesma hora viram lista. Com a hora, o motor confere a janela, conta as horas do débito urinário e escreve o título do
+bloco (`docs/BRIEFING.md`, parte 7).
 
 - Lista sem hora (`[146, 126]`): vale para as contas; a janela fica sem conferir, com aviso.
 - Só o resumo: `{"max": 94, "min": 71, "flag": 2}`, ou `"flag": {"> 100": 2}` quando o sinal tem dois limiares.
@@ -238,8 +238,8 @@ rodapé da folha e só confere.
 `laboratorio`) e, em VM, o peso predito e o VC alvo da ficha-cola. Onde cada um sai na evolução: `docs/BRIEFING.md`,
 partes 3, 7 e 8.
 
-Sem o peso, ou com `"?"`, essas contas ficam de fora. Em terapia de substituição renal, o KDIGO pelo débito também. O
-débito fica sem conta, com aviso, quando a diurese é 0 ou tem célula ilegível.
+Sem o peso, ou com `"?"`, essas contas ficam de fora. Quando o débito e o KDIGO ficam sem conta mesmo com o peso:
+`docs/BRIEFING.md`, parte 7.
 
 ## Bombas (`infusoes_continuas`)
 

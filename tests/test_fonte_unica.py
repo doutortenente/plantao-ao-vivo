@@ -87,7 +87,9 @@ def verificar_guia(texto, caminho):
     docs/formato-entrega.md."""
     diz = "forma do texto que sai ({}): tire e aponte a parte do docs/BRIEFING.md"
     return achados([(r"-- [A-ZÀ-Ú]\w+:|\bPeso: \d|\bApenas\b|sem\s+vazão\s+na\s+folha|=\s*D[01]\b|D0\b|sai \"Não\.\""
-                     r"|uma ordem por linha|na linha da diurese|última linha do laboratório", diz),
+                     r"|uma ordem por linha|na linha da diurese|última linha do laboratório"
+                     r"|sai\s+como\s+está\s+escrita|KDIGO\s+pelo\s+débito\s+também|débito\s+fica\s+sem\s+conta|põe\s+no\s+título"
+                     r"|\bGaso\s+(?:arterial|venosa)\s+\(|\banterior\s*=>\s*atual", diz),
                     (r"·\s*\d+(?:,\d+)? ml/h\s*·|\b3 a 7\b|somadas\s+em\s+Diurese|\bem\s+Evac\.",
                      "forma da ficha-cola ({}): tire e aponte docs/formato-entrega.md")], texto, caminho)
 
@@ -240,7 +242,9 @@ class Verificadores(unittest.TestCase):
         self.assertEqual(verificar_guia(APONTA + "`(I: 30/12)`: o motor põe o D (BRIEFING, parte 5).\n", DOC), [])
         for trecho in ("`-- Noradrenalina: 0 => 0,08 mcg/kg/min`", "(`Peso: 70 kg | Altura: 172 cm`)", "sai \"Apenas\"",
                        "sem vazão\nna folha", "início = D0", "`admissao_uti` = D1", "[] sai \"Não.\".",
-                       "uma ordem por linha (\"- …;\")"):
+                       "uma ordem por linha (\"- …;\")", "a `janela` sai como está escrita",
+                       "Em diálise, o KDIGO pelo débito também.", "O\ndébito fica sem conta, com aviso",
+                       "põe no título a que a folha cobre", "`Gaso arterial (01/01 05:40): …`", "anterior => atual"):
             with self.subTest(trecho):
                 self.assertEqual(len(verificar_guia(APONTA + trecho + "\n", DOC)), 1)
 

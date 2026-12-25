@@ -20,7 +20,7 @@
         "turno": {"$ref": "#/$defs/turno", "description": "Título da evolução e nome do arquivo."},
         "data_prescricao": {"$ref": "#/$defs/preenchido", "description": "\"dd/mm\", no título PRESCRIÇÃO da ficha-cola."},
         "janela": {"type": "string", "description": "Janela pedida. Padrão: \"24 h\"."},
-        "recorte": {"type": "string", "description": "Recorte de turno pedido por ele (\"noturno\"): a `janela` sai como está escrita."},
+        "recorte": {"type": "string", "description": "Recorte de turno pedido por ele (\"noturno\"). O título: docs/BRIEFING.md, parte 7."},
         "horas_balanco": {"$ref": "#/$defs/horas", "description": "Horas que o balanço cobre. Sem o campo, o motor conta pelas células."}
       }
     },
