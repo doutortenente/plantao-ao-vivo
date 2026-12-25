@@ -279,6 +279,19 @@ class TipoDaGaso(unittest.TestCase):
         self.assertEqual(linhas, ["Gaso arterial (05/12 00:34): pH 7,40 / pO2 90,0"])
         self.assertTrue(any("HCO3 22,0" in a and "fora do bloco" in a for a in avisos), avisos)
 
+    def test_bicarbonato_e_lactato_do_soro_nao_abrem_linha_de_gasometria(self):
+        linhas, avisos = labs.ler_laudo("BICARBONATO : 22\nLACTATO : 2,1\nData da Coleta: 05/12/2026 06:00\n")
+        self.assertEqual(linhas, ["Outros: Lactato 2,1"])
+        self.assertEqual(len(avisos), 1, avisos)
+        self.assertIn("HCO3 22 fora do bloco GASOMETRIA", avisos[0])
+
+    def test_gasometria_sem_titulo_pede_ph_pco2_ou_po2(self):
+        for item, linha in (("pH : 7,31", "Gaso (?): pH 7,31 / HCO3 22 / Lactato 2,1"),
+                            ("pCO2 : 34", "Gaso (?): pCO2 34 / HCO3 22 / Lactato 2,1"),
+                            ("pO2 : 78", "Gaso arterial (?): pO2 78 / HCO3 22 / Lactato 2,1")):
+            with self.subTest(item=item):
+                self.assertEqual(labs.ler_laudo(item + "\nHCO3 : 22\nLac : 2,1\n")[0], [linha])
+
 
 class Outros(unittest.TestCase):
     def test_serie_quando_ha_valor_anterior(self):

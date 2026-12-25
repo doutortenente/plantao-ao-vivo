@@ -136,8 +136,8 @@ def _ler(texto):
     """(valores, gasometrias, soltos, avisos, repetidos) do laudo.
 
     gasometrias = [{tipo, coleta, valores}], uma por bloco GASOMETRIA, na ordem da coleta; sem bloco, os itens de gaso
-    soltos no texto são uma. soltos = itens de GASO fora de bloco. repetidos = avisos de sigla com valores diferentes
-    em blocos diferentes: valem para `valores`, que guarda um só."""
+    soltos no texto são uma quando há pH, pCO2 ou pO2 entre eles. soltos = itens de GASO fora de bloco. repetidos =
+    avisos de sigla com valores diferentes em blocos diferentes: valem para `valores`, que guarda um só."""
     valores, avisos, repetidos, ignorar = {}, [], [], False
     bloco, lidos, fora = None, 0, []
     gasos, soltos = [], {}
@@ -219,7 +219,7 @@ def _ler(texto):
         avisos.append(f"lab: bloco {nome} sem \"Data da Coleta\" depois dos valores; ficaram de fora "
                       f"{', '.join(dict.fromkeys(fora))}: ler no PDF")
     gasos = [g for g in gasos if g["valores"]]
-    if not gasos and set(soltos) - {"Lactato"}:  # laudo de gasometria sem o título; só o lactato é exame do soro
+    if not gasos and soltos.keys() & {"pH", "pCO2", "pO2"}:  # sem o título; HCO3 e lactato há também no soro
         gasos, soltos = [{"tipo": None, "coleta": None, "valores": soltos, "ordem": ()}], {}
     avulsos = [f"{k} {v}" for k, v in soltos.items() if k != "Lactato"]
     if avulsos:
