@@ -76,6 +76,24 @@ class Conferencia(unittest.TestCase):
         self.assertIn(f"uso: 2 de 5 idênticas, 3 em outra forma: {n['Antibi']} (D do antibiótico), "
                       f"{n['NPT']} (espaço), {n['TNE']} (ponto final)", tela)
 
+    def test_titulo_com_texto_a_mais_e_diferente(self):
+        for titulo in ("EVOLUÇÃO DIURNA UTI 2 01/01/27 REVISADA", "EVOLUÇÃO DIURNA 01/01/27 - UTI 2 (2)",
+                       "EVOLUÇÃO MÉDICA DIURNA UTI 2 01/01/27"):
+            with self.subTest(titulo):
+                texto = GOLDEN.replace("EVOLUÇÃO DIURNA UTI 2 01/01/27", titulo)
+                [r] = self.conferir(texto)
+                self.assertEqual([(b.nome, [x for x, _ in b.diferentes]) for b in r.blocos if not b.igual],
+                                 [("cabeçalho", [2])])
+                self.assertEqual((r.exigido, rodar(self.pasta)[0]), (True, 1))
+
+    def test_espaco_e_ponto_a_mais_no_titulo_saem_listados(self):
+        for titulo, motivos in (("EVOLUÇÃO DIURNA  UTI 2 01/01/27", ["espaço"]),
+                                ("EVOLUÇÃO DIURNA UTI 2 01/01/27.", ["ponto final"]),
+                                ("EVOLUÇÃO DIURNA -  01/01/27 - UTI 2", ["espaço", "ordem do título"])):
+            with self.subTest(titulo):
+                [r] = self.conferir(GOLDEN.replace("EVOLUÇÃO DIURNA UTI 2 01/01/27", titulo))
+                self.assertEqual([m for _, _, m in r.blocos[0].refeitas], [motivos])
+
     def test_d_do_antibiotico_que_a_origem_traz_e_conferido(self):
         texto = GOLDEN.replace("(D2, I: 30/12/26 - Atual)\nNPT", "(D9, I: 30/12/26 - Atual)\nNPT")
         [r] = self.conferir(texto)

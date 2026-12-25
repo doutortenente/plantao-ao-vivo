@@ -258,6 +258,20 @@ class FormasDele(unittest.TestCase):
                          {"nome": "Amicacina", "inicio": "04/04/25", "fim": "05/05/25"},
                          {"nome": "Teicoplanina", "inicio": "28/12/25", "fim": "01/01/26"}]})
 
+    def test_curso_unico_ou_em_uso_nao_vira_antibiotico_previo(self):  # só a lista com "//" é de cursos encerrados
+        for linha in ("Antibióticos: Em uso de Meropenem (02/02/25 a 03/03/25)", "Antibióticos: Meropenem (02/02/25 a "
+                      "03/03/25)", "Antibióticos: Meropenem (02/02 a 03/03/25) // Em uso de Amicacina (04/04 a 05/05/25)"):
+            with self.subTest(linha):
+                l, avisos = ler("Uso:", linha)
+                self.assertEqual((l["uso"], l["uso_nao_lido"]), ({}, [linha]))
+                self.assertTrue(any(linha in a for a in avisos), avisos)
+
+    def test_retirado_com_travessao_sai_igual_e_fica_fora_da_ficha(self):
+        for linha in ("SVD – Não (VJID - 02/02/25 a 03/03/25)", "IOT – Não (02/02/25 a ?)"):
+            with self.subTest(linha):
+                l = self.confere("Dispositivos:", [linha])
+                self.assertEqual(motor.fixos.disp_da_ficha(l), "")
+
     def test_itens_do_uso_na_mesma_linha(self):
         self.confere("Uso:", ["Drogas Vasoativas: Não || Sedação: Não || NPT: Não || TNE: Sim", "Antibióticos: Não.",
                               "=> Prévios: Ceftriaxona + Claritromicina (30/12/25 Apenas).",

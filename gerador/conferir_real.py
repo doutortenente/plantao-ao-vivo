@@ -42,15 +42,24 @@ DO_DIA = ("sinais vitais e balanço", "laboratório", "exame físico", "eventos"
 FIXOS = ("cabeçalho", "abertura", "antecedentes", "dispositivos", "uso", "exames complementares")
 REFEITOS_NO_DIA = ("sinais vitais e balanço", "eventos", "chegada")  # o leitor larga de propósito
 CAMPOS_FIXOS = [c for c in evolucao_anterior.NO_CONTRATO if c not in ("exame_fisico", "plano_anterior")] + ["fontes"]
-TITULO = re.compile(r"^(EVOLU[CÇ][AÃ]O|ADMISS[AÃ]O)\b")
 DIA_DE_UTI = re.compile(r"\bem\s+0*(\d+)\s*[º°ªo]\s*dia\b")
 ATB_EM_USO = re.compile(r"\((?:D\s?(?P<d>\d+|\?),?\s*)?(?:D?I:\s*)?(?P<inicio>\d\d/\d\d/\d\d|\?)\s*-\s*Atual\)")
 
 
+PARTES_DO_TITULO = (r"^EVOLUÇÃO\b", r"\bDIURN[AO]\b|\bNOTURN[AO]\b", r"\bUTI \d+\b", r"\b\d\d/\d\d/\d\d\b")
+
+
 def _titulo_em_ordem(linha):
-    """O título com turno, UTI e data na ordem do motor; sem um dos três, ou outra linha, volta como está."""
-    achados = [re.search(rx, linha) for rx in (r"\bDIURN[AO]\b|\bNOTURN[AO]\b", r"\bUTI \d+\b", r"\d\d/\d\d/\d\d")]
-    return "EVOLUÇÃO " + " ".join(m.group() for m in achados) if TITULO.match(linha) and all(achados) else linha
+    """O título com turno, UTI e data na ordem do motor. Volta como está quando falta um deles, quando sobra mais que os
+    separadores ou quando há espaço repetido, que é outro motivo."""
+    partes, resto = [], linha
+    for rx in PARTES_DO_TITULO:
+        m = re.search(rx, linha)
+        if not m:
+            return linha
+        partes.append(m.group())
+        resto = resto.replace(m.group(), "", 1)
+    return linha if re.search(r"[^\s|/,–—-]", resto) or "  " in linha else " ".join(partes)
 
 
 # o que o motor escreve do jeito dele sem mudar o que a linha diz: motivo e a forma comum aos dois lados

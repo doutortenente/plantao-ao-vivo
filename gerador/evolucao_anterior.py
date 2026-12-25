@@ -346,9 +346,12 @@ def _ler_uso(linha, dados, avisar):
         item = linha[ini:fim].strip()
         m = ROTULO_DO_USO.match(_norm(item))
         chave = m and m.lastgroup
-        novos = {chave: _ler_item_do_uso(chave, item[m.end():])} if m else {None: None}
-        if chave == "antibioticos" and novos[chave] is None:  # "Antibióticos: A (<período>) // B (<período>)"
-            novos = {"antibioticos": [], "antibioticos_previos": _previos(item[m.end():])}
+        valor = item[m.end():] if m else ""
+        novos = {chave: _ler_item_do_uso(chave, valor)} if m else {None: None}
+        # "Antibióticos: A (<período>) // B (<período>)": só a lista com "//" é de cursos encerrados
+        so_previos = chave == "antibioticos" and "//" in valor and not re.search(r"\bem uso\b", valor, re.I)
+        if so_previos and novos[chave] is None:
+            novos = {"antibioticos": [], "antibioticos_previos": _previos(valor)}
         if None in novos.values() or set(novos) & set(dados["uso"]):
             dados["uso_nao_lido"].append(item)
             avisar(f"linha do Uso fora da forma, passar para `uso` na mão: '{item}'")

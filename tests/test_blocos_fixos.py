@@ -264,6 +264,13 @@ class Dispositivos(unittest.TestCase):
         self.assertEqual(F.disp_da_ficha({"dispositivos": itens + ["PICC - Não."]}),
                          "SNG 01/01  ·  TQT 31/12  ·  Outros - AVP em MSE (20G)")
 
+    def test_retirado_em_texto_fica_fora_da_ficha_com_qualquer_traco(self):
+        for linha in ("SVD - Não (VJID - 04/04/25-05/05/25)", "SVD – Não (VJID - 04/04/25 a 05/05/25)",
+                      "IOT — Não (04/04/25 a ?)", "IOT – Nao (04/04 - 05/05/25)"):
+            with self.subTest(linha):
+                self.assertEqual(F.disp_da_ficha({"dispositivos": [linha, "Outros – AVP em MSE (20G)"]}),
+                                 "Outros – AVP em MSE (20G)")
+
     def test_linha_da_ficha_com_o_texto_antigo(self):
         self.assertEqual(F.disp_da_ficha({"dispositivos": "CVC VJID 01/01  ·  SVD 30/12"}), "CVC VJID 01/01  ·  SVD 30/12")
         self.assertEqual(F.disp_da_ficha({}), "")

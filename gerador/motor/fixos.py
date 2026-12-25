@@ -203,7 +203,7 @@ def disp_da_ficha(leito):
     presentes = []
     for d in _itens_de_dispositivo(leito):
         if not isinstance(d, dict):
-            if not re.search(r"\s-\s*Não\b", str(d), re.I):
+            if not re.search(r"\s[-–—]\s*N[ãa]o\b", str(d), re.I):
                 presentes.append(str(d).strip())
         elif d.get("troca"):
             presentes.append(f"{d['troca']['nome']} {_curta(d['troca'].get('data'))[:5]}")
