@@ -27,7 +27,20 @@ TITULOS, APOIO_DO_CARTAO = ("Entrada e saída", "Passos", "Erros e retomada"), "
 PARTES = ("Entra", "Sai", "Contrato", "Libera")
 ESQUEMA = "gerador/contrato/plantao.schema.json"
 COMANDO = re.compile(r"(?:python3|node|bash|curl) +\S|(?:await +)?[\w.]+\(")  # no terminal ou na aba do Chrome
-RODA_ARQUIVO = re.compile(r"(?<![\w./-])(?:python3|node|bash)[ \t]+((?:-\S+[ \t]+)*)[\"']?([^\s`\"';)]+)")
+PROGRAMA = re.compile(r"(?<![\w./-])(python3|node|bash)(?=[ \t])")
+# palavra do terminal: com aspas, com <marcador de várias palavras> ou solta; o operador (&& ; | > 2>&1) encerra
+PALAVRA = re.compile(r"""[ \t]+(?!\d+[<>])((?:"[^"\n]*"|'[^'\n]*'|<[^<>\n]+>|[^\s`"'\\;&|()<>])+)""")
+# opção que dispensa o arquivo: módulo, código na linha ou entrada padrão
+SEM_ARQUIVO = {"python3": re.compile(r"-[a-zA-VYZ]*[cm].*"),
+               "node": re.compile(r"-e|-p|-pe|--eval|--print"),
+               "bash": re.compile(r"-[a-zA-Z]*[cs][a-zA-Z]*")}
+COM_VALOR = {"python3": re.compile(r"-[a-zA-VYZ]*[WX]"),  # a palavra seguinte é o valor da opção
+             "node": re.compile(r"-r|--require|--import|-C|--conditions|--test-name-pattern|--test-reporter"),
+             "bash": re.compile(r"[-+][a-zA-Z]*[oO]|--rcfile|--init-file")}
+CERCA = (r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?P<cerca>`{3,}(?=[^`\n]*$)|~{3,})"
+         r"[^\n]*\n.*?(?:^[ \t]*(?P=cerca)[`~]*[ \t]*$|\Z)")
+MESMO_PARAGRAFO = r"\n(?![ \t]*(?:\n|\Z|(?:[-*+]|\d+[.)]|#{1,6})[ \t]|\|[^\n]*\|[ \t]*$|`{3}|~{3}))"
+CODIGO = re.compile(rf"{CERCA}|(?<!`)(?P<crase>`+)(?!`)(?:[^\n]|{MESMO_PARAGRAFO})+?(?<!`)(?P=crase)(?!`)", re.S | re.M)
 
 EXTENSOES = r"\.(?:md|py|js|ts|tsx|html|sh|ya?ml|json|toml|sql|txt|csv|docx|xlsx|pdf|png|jpe?g)$"
 CODIGO_OU_DOC = r"[^.].*\.(?:md|py|js|ts|html|sh|ya?ml)$"  # nome solto: json, txt, docx, pdf... são dado do plantão
@@ -289,21 +302,37 @@ def verificar_entrada_e_saida(linha, linhas, caminho, raiz):
     return faltas
 
 
+def arquivo_do_comando(programa, resto):
+    """O arquivo que o programa roda; None quando roda módulo, código na linha, entrada padrão ou só opções."""
+    pos, e_valor = 0, False
+    while m := PALAVRA.match(resto, pos):
+        pos, palavra = m.end(), re.sub("[\"']", "", m.group(1))
+        if e_valor:
+            e_valor = False
+        elif palavra == "-" or SEM_ARQUIVO[programa].fullmatch(palavra):
+            return None
+        elif palavra[:1] in ("-", "+"):
+            e_valor = bool(COM_VALOR[programa].fullmatch(palavra))
+        else:
+            return palavra
+    return None
+
+
 def verificar_comandos(texto, caminho, raiz):
     """Todo python3, node e bash em crase ou em bloco de código roda um arquivo que existe."""
     faltas = []
-    for codigo in re.finditer(r"```.*?```|`[^`\n]+`", texto, re.S):
-        for m in RODA_ARQUIVO.finditer(codigo.group()):
-            opcoes, alvo = m.group(1).split(), m.group(2).replace("${CLAUDE_SKILL_DIR}/", "")
-            if re.search(r"[<$]", alvo) or alvo == "-" or alvo.startswith("~/"):  # marcador, variável, stdin, casa
-                continue
-            if {"-m", "-c", "-e"} & {*opcoes}:  # módulo ou código na linha
+    for trecho in CODIGO.finditer(texto):
+        # a linha que continua na seguinte vira uma só, com o mesmo tamanho: a posição segue valendo
+        codigo = trecho.group().replace("\\\n", "  ") if trecho["cerca"] else trecho.group().replace("\n", " ")
+        for m in PROGRAMA.finditer(codigo):
+            alvo = (arquivo_do_comando(m.group(1), codigo[m.end():]) or "").replace("${CLAUDE_SKILL_DIR}/", "")
+            if not alvo or re.search(r"[<$]", alvo) or alvo.startswith("~/"):  # marcador, variável, casa
                 continue
             nomes = [alvo]
             if "*" in alvo:  # o terminal troca o glob pelos arquivos que casam
                 nomes = [nome for base in (raiz, caminho.parent) for nome in glob.glob(alvo, root_dir=base)]
             if not any(existe_arquivo(nome, caminho, raiz) for nome in nomes):
-                n = linha_de(texto, codigo.start() + m.start())
+                n = linha_de(texto, trecho.start() + m.start())
                 faltas.append(f"{caminho}:{n}: {alvo} não existe: acerte o arquivo do comando")
     return faltas
 
@@ -654,6 +683,53 @@ class Cartao(unittest.TestCase):
             with self.subTest(alvo):
                 self.acusa(self.verificar("código 0 |", f"código 0; `node {alvo}` |"), "SKILL.md:17:",
                            f" {alvo} não existe")
+
+    def test_comando_sem_arquivo(self):
+        for comando in ("node --test", "node --test && <comando>", "node --test; <comando>", "node --test 2>&1",
+                        "node --test > <saída>", "node --test \\| tee <saída>", "python3 --version", "python3 <<'EOF'",
+                        "bash -lc 'ls <pasta>'", "bash -euo pipefail -c 'ls <pasta>'", "bash -s", "python3 -Bc 'x = 1'",
+                        "python3 -W ignore -m json.tool <saída>", "node -pe '1 + 1'", "node --eval '1 + 1'"):
+            with self.subTest(comando):
+                self.assertEqual(self.verificar("código 0 |", f"código 0; `{comando}` |"), [])
+
+    def test_comando_com_opcao_de_valor(self):
+        for opcoes, certo, errado in (("python3 -W ignore", "gerador/conta.py", "gerador/nada.py"),
+                                      ("python3 -B -X dev", "gerador/conta.py", "gerador/nada.py"),
+                                      ("python3 -W <regra do aviso>", "gerador/conta.py", "gerador/nada.py"),
+                                      ("bash -o pipefail", "scripts/soma.py", "scripts/nada.sh"),
+                                      ("bash -euo pipefail", "scripts/soma.py", "scripts/nada.sh"),
+                                      ("bash -e", "scripts/soma.py", "scripts/nada.sh"),
+                                      ("node --require ./<módulo>", "tests/conta.test.js", "tests/nada.js"),
+                                      ("node -r <módulo> --test", "tests/conta.test.js", "tests/nada.js"),
+                                      ("node --test &&  python3", "gerador/conta.py", "gerador/nada.py"),
+                                      ("bash -lc 'cd <pasta>; python3", "gerador/conta.py'", "gerador/nada.py'")):
+            with self.subTest(opcoes):
+                self.assertEqual(self.verificar("código 0 |", f"código 0; `{opcoes} {certo}` |"), [])
+                self.acusa(self.verificar("código 0 |", f"código 0; `{opcoes} {errado}` |"), "SKILL.md:17:",
+                           f" {errado.rstrip(chr(39))} não existe")
+
+    def test_comando_em_crase_partida_em_duas_linhas(self):
+        certo = "`python3 gerador/conta.py\n   <entrada>`"
+        for texto, linha in ((f"3. Rodar {certo} e `python3 gerador/nada.py`.", 29),
+                             ("3. Rodar `python3\n   gerador/nada.py <entrada>`.", 28),
+                             ("3. Rodar ``python3 gerador/nada.py``.", 28),
+                             ("3. Uma crase ` solta.\n4. Rodar `python3 gerador/nada.py`.", 29),
+                             ("3. Uma crase ` solta.\n\n   Rodar `python3 gerador/nada.py`.", 30)):
+            with self.subTest(texto):
+                self.acusa(self.verificar("\n## Erros", f"{texto}\n\n## Erros"), f"SKILL.md:{linha}:",
+                           "gerador/nada.py não existe")
+        self.assertEqual(self.verificar("\n## Erros", f"3. Rodar {certo}.\n\n## Erros"), [])
+
+    def test_comando_em_bloco_de_codigo(self):
+        for antes, depois in (("~~~bash\n", "\n~~~"), ("~~~~\n~~~\n", "\n~~~~"), ("   ```bash\n", "\n   ```"),
+                              ("3. ```bash\n", "\n   ```"), ("````\n```\n", "\n````"),
+                              ("~~~\nnode --test\n", "\n~~~"), ("~~~\npython3 \\\n  -B \\\n", "\n~~~")):
+            for arquivo, faltas in (("gerador/conta.py", 0), ("gerador/nada.py", 1)):
+                with self.subTest(antes, arquivo=arquivo):
+                    comando = f"  {arquivo}" if "\\" in antes else f"python3 {arquivo}"
+                    texto = f"{antes}{comando}{depois}\n\nVer `<saída>`.\n"
+                    problemas = verificar_comandos(texto, self.skill, self.raiz)
+                    self.assertEqual(len(problemas), faltas, problemas)
 
     def test_link_que_nao_abre(self):
         self.acusa(self.verificar("references/mapa.md", "references/outro.md"), "SKILL.md:37:", "references/outro.md")
