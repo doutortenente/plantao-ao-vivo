@@ -85,7 +85,8 @@ A dose sai do motor, com vazão, diluição e peso (`infusoes_continuas`). Sem p
 | Glicemia de jejum abaixo de 40 mg/dl | `critical_alert` |
 | Variação do SOFA sem `sofa_baseline` | `delta_unavailable` |
 
-Vão pela sonda, triturados: paracetamol, dipirona, metformina, captopril e omeprazol em comprimido.
+Sem marca na via oral com SNE: paracetamol, dipirona, metformina, captopril e omeprazol em comprimido, que vão
+triturados pela sonda.
 
 ## Datas
 

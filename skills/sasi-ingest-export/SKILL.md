@@ -51,7 +51,9 @@ Exportação sem dado no chat: peça o JSON do painel ou a folha do leito.
    `ts_inferred: true` e aviso.
 5. **Calcular** com o motor (seção abaixo).
 6. **Auditar** cada valor pelas faixas de `references/03-clinical-sanity-checks.md`.
-7. **Montar o JSON** pelo contrato de `references/01-schema-eventos-clinicos.md`; exemplo inteiro em
+7. **Escrever `impressao` e `conduta`:** um item da lista por problema ou por ordem, como mandam as partes 11 e 12 de
+   `docs/BRIEFING.md`, seção "As doze partes".
+8. **Montar o JSON** pelo contrato de `references/01-schema-eventos-clinicos.md`; exemplo inteiro em
    `assets/payload-example.json`. Cultura vai em `culturas` e laudo de imagem, em `laudos_imagem`; o exemplo de
    documento só com eles está no contrato. Conferir que o arquivo abre: `python3 -m json.tool payload.json`.
 

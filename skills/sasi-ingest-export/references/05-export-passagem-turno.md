@@ -11,7 +11,7 @@ do banco; tarefas, do array `pendencias`. Campo sem fonte: a linha fica de fora.
 PASSAGEM - Leito <LL> UTI <n> - <dd/mm/aa> <TURNO>
 <NOME>, <idade> anos, <peso> kg | UTI <N>º dia | DH <N>º | HD: <hipóteses>
 Alergias: <agentes | Nega>
-SOFA <total> (<+n | -n> em 24 h) | Gravidade: <gravidade>
+SOFA <total> (<+n | -n> em 24 h) | qSOFA <n> | Gravidade: <gravidade>
 
 POR SISTEMA (pior valor em 24 h)
 Neuro: <GCS ou RASS> | <sedação em uso>
@@ -31,6 +31,7 @@ SE PIORAR
 <sinal com número>: <ação com dose ou meta>
 ```
 
+- **qSOFA:** o da fonte (evolução, painel ou o que ele ditou). Fonte sem qSOFA: o item sai da linha.
 - **Pior valor:** PAM e SpO2, o menor; FC e creatinina, o maior; dose de droga vasoativa, a atual.
 - **Droga vasoativa:** `Nora 0,20 em desmame`, `Vaso 0,04 em escalada`. Dose em mcg/kg/min (vasopressina, UI/min), sem
   escrever a unidade. Tendência em palavra.
@@ -43,7 +44,8 @@ SE PIORAR
 ## Dias pelo motor
 
 `python3 gerador/motor/evolucao.py --file leito.json`, com a data do plantão, a admissão na UTI (`data_adm` no banco)
-e o início de cada antibiótico:
+e o início de cada antibiótico (`data_inicio` no banco). As duas colunas do banco são ISO (`2025-12-30`); passe para o
+formato do motor: `meta.data` e `admissao_uti` em `dd/mm/aaaa`, `inicio` em `dd/mm/aa`.
 
 ```json
 {

@@ -13,8 +13,8 @@ Sinais e forma dos números: `docs/BRIEFING.md`, seção "Sinais".
    - `ACM` e `SN` ficam escritos na linha.
 3. **Bloco** de cada droga, pela tabela.
 4. **Segurança:** drogas contra o diagnóstico e entre si.
-5. **Conferir:** dose estranha ou leitura duvidosa vai no fim, com o que está escrito na folha. Na linha da droga, o
-   trecho ilegível é `?`.
+5. **Conferir:** dose estranha ou leitura duvidosa vai no rodapé `CONFERIR`, com o que está escrito na folha. Na linha
+   da droga, o trecho ilegível é `?`.
 
 | Bloco | O que entra |
 |---|---|
@@ -35,7 +35,7 @@ fica como alerta: a linha da prescrição segue igual. Sem achado, escreva:
 
 ## Saída
 
-Só o texto abaixo. Bloco sem droga fica de fora, com o título.
+O texto que ele cola é só o deste bloco. Bloco de sistema sem droga fica de fora, com o título.
 
 ```text
 DIAGNÓSTICO: <diagnóstico | não consta>
@@ -66,7 +66,7 @@ Suspensos: <droga; droga>
 
 SEGURANÇA
 - <achado | Nenhum risco imediato detectado com base nos dados fornecidos.>
-
-CONFERIR
-- <linha e o que está em dúvida>
 ```
+
+Depois do bloco, fora dele, vem o rodapé `CONFERIR`, com `- <linha e o que está em dúvida>`. Sem nada a
+conferir, o rodapé fica de fora.

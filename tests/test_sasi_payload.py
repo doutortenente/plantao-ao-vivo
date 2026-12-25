@@ -137,5 +137,34 @@ class RegraNoBriefing(unittest.TestCase):
         self.assertIn("Tazocin (D2, I: 30/12/25 - Atual)", saida)
 
 
+class RegraEscritaOndeSeUsa(unittest.TestCase):
+    """O que o agente precisa saber está no passo em que ele usa."""
+
+    def test_impressao_e_conduta_apontam_o_briefing(self):
+        ingestao = " ".join(secao((SKILL / "SKILL.md").read_text(encoding="utf-8"), "Ingestão").split())
+        self.assertRegex(ingestao, r'`impressao` e `conduta`[^.]*`docs/BRIEFING\.md`, seção "As doze partes"')
+
+    def test_qsofa_no_cabecalho_da_passagem_com_a_fonte(self):
+        passagem = referencia("05-export-passagem-turno.md")
+        modelo = re.search(r"```text\n(.*?)```", passagem, re.S).group(1)
+        self.assertRegex(modelo, r"(?m)^SOFA .*\| qSOFA <n> \| Gravidade")
+        self.assertRegex(passagem.replace(modelo, ""), r"(?m)^- \*\*qSOFA:\*\*.*fonte")
+
+    def test_passagem_diz_o_formato_das_datas_do_motor(self):
+        texto = " ".join(secao(referencia("05-export-passagem-turno.md"), "Dias pelo motor").split())
+        self.assertRegex(texto, r"`meta\.data` e `admissao_uti` em `dd/mm/aaaa`")
+        self.assertRegex(texto, r"`inicio` em `dd/mm/aa`")
+
+    def test_droga_triturada_fica_sem_a_marca_da_sonda(self):
+        texto = " ".join(secao(referencia("03-clinical-sanity-checks.md"), "Coerência entre valores").split())
+        self.assertRegex(texto, r"Sem marca[^.:]*: paracetamol, dipirona, metformina, captopril e omeprazol em comprimido")
+
+    def test_conferir_fica_fora_do_bloco_da_prescricao(self):
+        saida = secao(referencia("07-export-prescricao-ordenada.md"), "Saída")
+        bloco = re.search(r"```text\n(.*?)```", saida, re.S).group(1)
+        self.assertNotIn("CONFERIR", bloco)
+        self.assertRegex(" ".join(saida.replace(bloco, "").split()), r"`CONFERIR`.*Sem nada a conferir")
+
+
 if __name__ == "__main__":
     unittest.main()
