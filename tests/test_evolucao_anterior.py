@@ -305,6 +305,33 @@ class BlocosFixos(unittest.TestCase):
                 self.assertEqual(l["antecedentes"][-1], "Tabagista.")
                 self.assertTrue(any("Tabagista" in a for a in avisos), avisos)
 
+    def test_alergia_com_o_agente_antes_dos_dois_pontos_fica_inteira_e_chega_ao_alerta(self):
+        for linhas, valor in ((["Alergia a dipirona: urticária"], "Alergia a dipirona: urticária"),
+                              (["Alergias (dipirona): choque anafilático"], "Alergias (dipirona): choque anafilático"),
+                              (["Alergia a dipirona:"], "Alergia a dipirona:"),
+                              (["ALERGIA A DIPIRONA:"], "ALERGIA A DIPIRONA:"),
+                              (["Alergia a dipirona:", "- urticária", "- edema"], "Alergia a dipirona: urticária; edema"),
+                              (["Alergia a contraste iodado, AAS e dipirona: urticária"],
+                               "Alergia a contraste iodado, AAS e dipirona: urticária"),
+                              (["Peso: 70 kg | Alergia a dipirona: urticária"], "Alergia a dipirona: urticária")):
+            for antes in ("HMA: febre.", "1. Sepse"):
+                with self.subTest(linhas, antes=antes):
+                    l, avisos = ler("Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:", antes, *linhas,
+                                    "Dispositivos:", "IOT - Não.")
+                    self.assertEqual(l["alergia"], valor)
+                    self.assertTrue(any(linhas[0].split(" | ")[-1] in a for a in avisos), avisos)
+                    _, do_motor = motor.build({"leito": "05", "alergia": l["alergia"],
+                                               "terapias": ["Dipirona 1 g EV 6/6 h"]})
+                    self.assertTrue(any("ALERTA: alergia" in a and "dipirona prescrito" in a for a in do_motor), do_motor)
+
+    def test_rotulo_de_alergia_so_com_qualificador_conhecido_sai(self):
+        for rotulo in ("Alergias medicamentosas:", "Alergias conhecidas:", "Alergias referidas:", "Alergia (medicamentosa):",
+                       "Alergias medicamentosas conhecidas:", "ALERGIAS E RESTRIÇÕES:", "Alergia a medicamentos:"):
+            for linhas in ([rotulo + " Dipirona"], [rotulo, "- Dipirona"]):
+                with self.subTest(linhas):
+                    l, avisos = ler("HMA: febre.", *linhas, "Dispositivos:", "IOT - Não.")
+                    self.assertEqual((l["alergia"], avisos), ("Dipirona", []))
+
     def test_a_lista_de_alergias_chega_inteira_na_checagem(self):  # com " | ", o "Nega outras" esconde a dipirona
         l, _ = ler("Alergias:", "- Nega outras", "- Dipirona")
         _, avisos = motor.build({"leito": "05", "alergia": l["alergia"], "terapias": ["Dipirona 1 g EV 6/6 h"]})
@@ -337,6 +364,21 @@ class BlocosFixos(unittest.TestCase):
                 l, avisos = ler("AP: HAS.", linha)
                 self.assertEqual(l["antecedentes"], ["AP: HAS."])
                 self.assertTrue(any(trecho in a for a in avisos), avisos)
+
+    def test_parentese_do_peso_so_sai_sem_aviso_se_for_a_fonte_da_medida(self):
+        for linha in ("Peso: 70 kg (balança, leito, 30/10/2026)", "Peso: 70 kg (estimado pela altura do joelho)",
+                      "Peso: 70 kg (referido pela filha) | Altura (estimada): 170 cm", "Peso: 70 kg (IMC 24)",
+                      "Peso: 70 kg | Peso predito: 46 kg (VC 6 - 8 ml/kg: 276 - 368 ml)"):
+            with self.subTest(linha):
+                l, avisos = ler("AP: HAS.", linha)
+                self.assertEqual((l["peso_kg"], l["antecedentes"], avisos), (70, ["AP: HAS."], []))
+        for linha in ("Peso: 70 kg (alérgico a dipirona)", "Peso: 70 kg (alérgico a dipirona) | Altura: 170 cm",
+                      "Peso: 70 kg (balança; alérgico a dipirona)", "Peso: 70 kg | IMC 24 (alérgico a dipirona)"):
+            with self.subTest(linha):
+                l, avisos = ler("AP: HAS.", linha)
+                self.assertEqual((l["peso_kg"], l["antecedentes"]), (70, ["AP: HAS."]))
+                self.assertTrue(any("linha do peso com texto que não foi lido" in a and "alérgico a dipirona" in a
+                                    for a in avisos), avisos)
 
     def test_rotulo_na_linha_do_peso_abre_o_bloco_dele(self):
         for linha, campos in (
@@ -573,20 +615,24 @@ def sem_destino(linhas):
     """As linhas que não estão em bloco nenhum da saída, nem em aviso, nem numa seção largada de propósito."""
     leitos, avisos = EA.ler(linhas)
     textos, campos = list(avisos), set()
+    do_peso = _palavras(" ".join(a for a in avisos if "linha do peso" in a))  # o aviso cita só o que não foi lido
     for l in leitos.values():
         textos += [x for v in l.values() if isinstance(v, list) for x in v if isinstance(x, str)]
         textos += [l.get("alergia", ""), l["nome"]]
         campos |= _palavras(json.dumps([l["dispositivos"], l["uso"], l.get("peso_kg"), l.get("altura_cm")],
                                        ensure_ascii=False))
-    perdidas, largando = [], False
+    perdidas, largando, passou_dos_fixos = [], False, False
     for linha in (x.strip() for x in linhas):
-        largando = bool(linha) and (largando or linha in SECOES_LARGADAS)
+        passou_dos_fixos = passou_dos_fixos or linha in ("Dispositivos:", "Uso:")
+        largando = bool(linha) and (largando or passou_dos_fixos and linha in SECOES_LARGADAS)
         if not linha or largando or linha in TITULOS or ESTRUTURA.match(linha) or LINHAS_LARGADAS.match(linha):
             continue
         for item in linha.split(" || "):  # itens do Uso na mesma linha
             conteudo = re.sub(r"^(\d{1,2}\s*[.)-]\s+|- )", "", item)
-            conteudo = re.sub(r"^(Dispositivos|Exames Complementares|Alergias|ALERGIAS): ", "", conteudo)
-            if not any(conteudo in t for t in textos) and not (COM_CAMPO.match(item) and _palavras(item) <= campos):
+            conteudo = re.sub(r"^(Dispositivos|Exames Complementares|Alergias( medicamentosas)?|ALERGIAS): ", "", conteudo)
+            item = re.sub(r"\| IMC \d+", "", item)  # conta, sai de propósito
+            lidas = campos | (do_peso if item.startswith(("Peso", "Altura")) else set())
+            if not any(conteudo in t for t in textos) and not (COM_CAMPO.match(item) and _palavras(item) <= lidas):
                 perdidas.append(item)
     return perdidas
 
@@ -613,6 +659,8 @@ class Conservacao(unittest.TestCase):
             fim = next(i for i, x in enumerate(linhas) if x.strip() in SECOES_LARGADAS)
             for solta in [["Frase solta fictícia."], ["", "Frase solta fictícia."], ["1 - Frase solta fictícia."],
                           ["Sinais vitais estáveis na frase fictícia."], ["Laboratório normal na frase fictícia."],
+                          ["Alergia a droga fictícia: urticária"], ["Alergia a droga fictícia:"],
+                          ["Peso: 70 kg (frase solta fictícia)"],
                           *([x, "Frase solta fictícia."] for x in SUBTITULOS)]:
                 for i in range(2, fim):
                     with self.subTest(nome, solta=solta, antes_de=linhas[i]):
@@ -649,6 +697,19 @@ class Conservacao(unittest.TestCase):
                                                          "Manter dieta"],
             "exames numa linha depois dos vitais": [*fim, *vitais, "Exames Complementares: - RX (01/01/26): normal."],
             "linha sem rótulo": ["Convênio fictício", "Chegou de ambulância.", *fim],
+            "agente no rótulo da alergia": ["HMA: tosse.", "Alergia a dipirona: urticária", *fim],
+            "agente entre parênteses no rótulo": ["HMA: tosse.", "Alergias (dipirona): choque anafilático", *fim],
+            "agente e nada depois dos dois-pontos": ["HMA: tosse.", "ALERGIA A DIPIRONA:", *fim],
+            "agente no rótulo depois das alergias": ["Alergias medicamentosas: AAS", "Alergia a dipirona: urticária", *fim],
+            "texto entre parênteses no peso": ["AP: HAS.", "Peso: 70 kg (alérgico a dipirona)", *fim],
+            "texto entre parênteses no IMC": ["AP: HAS.", "Peso: 70 kg | IMC 24 (alérgico a dipirona)", *fim],
+            "texto entre parênteses antes do valor": ["AP: HAS.", "Altura: 170 cm | Peso (alérgico a dipirona): 70 kg", *fim],
+            "eventos sem Dispositivos nem Uso": ["HMA: febre.", "Eventos das últimas 24 h:", "Parada revertida.",
+                                                 "Exame físico:", "BEG"],
+            "vitais e eventos sem Dispositivos nem Uso": ["HMA: febre.", *vitais, "Evolução / Eventos 24 h:",
+                                                          "Parada revertida.", "", "Exame físico:", "BEG"],
+            "título do laboratório com notícia": [*fim, *vitais, "Laboratório 30/12 com potássio 6,8 na urgência:",
+                                                  "CR: 1,2 mg/dl"],
             "medida sem valor": ["AP: HAS.", "Composição corporal:", *fim],
         }
         for nome, linhas in casos.items():
@@ -688,6 +749,20 @@ class Conservacao(unittest.TestCase):
                                     "FC: 90 - 80 bpm", "Laboratório:", "HB: 10 g/dl", "Terapias vigentes:", "Dieta oral",
                                     "Exame físico:", "BEG", eventos, "Sem intercorrências.")
                     self.assertEqual(avisos, [])
+
+    def test_sem_dispositivos_nem_uso_o_que_se_larga_da_historia_vira_aviso(self):
+        for titulo in ("Eventos das últimas 24 h:", "Sinais vitais + balanço 24 h:"):
+            with self.subTest(titulo):
+                l, avisos = ler("HMA: febre.", titulo, "Parada revertida.", "Exame físico:", "BEG")
+                self.assertEqual((l["historia"], l["exame_fisico"]), (["HMA: febre."], ["BEG"]))
+                self.assertEqual(len(avisos), 1, avisos)
+                self.assertIn(f"'{titulo}'; 'Parada revertida.'", avisos[0])
+        _, avisos = ler("Alergias: Nega", "Eventos das últimas 24 h:", "Parada revertida.", "Exame físico:", "BEG")
+        self.assertTrue(any("'Parada revertida.'" in a for a in avisos), avisos)
+        # o Word do motor sem Dispositivos: os sinais vitais vêm logo depois das alergias
+        self.assertEqual(ler("Alergias: Nega", "Sinais vitais + balanço 24 h:", "FC: 90 - 80 bpm")[1], [])
+        # os eventos depois do exame físico já não são da história
+        self.assertEqual(ler("HMA: febre.", "Exame físico:", "BEG", "Evolução / Eventos 24 h:", "Sem queixas.")[1], [])
 
     def test_frase_com_sinais_vitais_nao_fecha_o_bloco(self):
         exames = ["- a", "Sinais vitais estáveis durante a TC.", "Sinais vitais 2 h depois da TC estáveis.",

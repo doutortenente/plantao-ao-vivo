@@ -20,9 +20,10 @@ plantão copia dela, nas formas do contrato (gerador/schema-plantao.md).
 
 Leitos: linha "LEITO 99 …", "02 - NOME" ou "7 - NOME". Toda linha tem destino: um bloco; um aviso que a cita; ou, sem
 aviso, o que muda a cada plantão: sinais vitais + balanço, eventos e terapias vigentes, só depois de os blocos fixos
-acabarem, o retrato e os sinais vitais da chegada na admissão, e a linha CLCR, que o motor calcula. Linha sem destino
-vira aviso no fim da leitura. Vira aviso também o bloco do dia que abre antes de Dispositivos/Uso ("Condutas:" no meio
-da HMA) ou que traz "AP:", "Alergias:".
+acabarem (sem Dispositivos nem Uso no documento, o que vem logo depois da história vira aviso), o retrato e os sinais
+vitais da chegada na admissão, e a linha CLCR, que o motor calcula. Linha sem destino vira aviso no fim da leitura. Vira
+aviso também o bloco do dia que abre antes de Dispositivos/Uso ("Condutas:" no meio da HMA) ou que traz "AP:",
+"Alergias:".
 
 Uso: python3 gerador/evolucao_anterior.py anterior.docx   → JSON {"leitos": {...}, "avisos": [...]}
 """
@@ -81,6 +82,9 @@ EVENTOS_COM_JANELA = re.compile(r"\beventos\b(?:[^a-z]|\b(?:[dn]as|ultimas)\b)*\
 # laboratório com rótulo e resultado, no meio dos sinais vitais ou dos eventos: "Laboratório com melhora." é prosa
 ROTULO_DO_LABORATORIO = re.compile(r"(?:laboratorio|exames laboratoriais)\b"
                                    r"(?:\([^)]*\)|[^:.(]|(?<=\d):(?=\d)){0,40}:(?!\d)")
+# título do laboratório com mais que data, hora e turno
+LABORATORIO_COM_TEXTO = re.compile(r"\D*\d(?!(?:[\W\d_]|\b(?:h|hs|horas|e|a|as|às|de|do|dia|plant[aã]o|diurno|noturno|manh[aã]"
+                                   r"|tarde|noite|coleta|colhido)\b)*$)", re.I)
 # rótulos dos blocos de texto que ele mantém de um dia para o outro
 ADMISSAO = re.compile(r"^admissao\b[^:\d(]{0,30}(\([^)]*\))?\s*(:(?!\d)|$)")
 RETRATO_DA_CHEGADA = re.compile(r"^admissao\s*(\((\?|[^)]*\d)[^)]*\)\s*:|:?$)")  # "Admissão (<data>): ..."
@@ -89,8 +93,11 @@ ROTULOS = {
                            r"|re-?admissao\b[^:\d(]{0,30}(\([^)]*\))?\s*(:(?!\d)|$))"),
     "antecedentes": re.compile(r"^(ap\s*:|antecedentes\b[^:]{0,40}(:|$))"),
     "muc": re.compile(r"^(muc\s*:|(medicacao|medicacoes|medicamentos?)\b[^:]{0,40}\bdomiciliar(es)?\b[^:]{0,20}(:|$))"),
-    "alergia": re.compile(r"^alergias?\b[^:]{0,25}:"),
+    "alergia": re.compile(r"^alergias?\b[^:]{0,60}:"),
 }
+# só este rótulo sai da linha; em "Alergia a dipirona: urticária" o agente vem antes dos dois-pontos: a linha fica inteira
+ALERGIA_SEM_AGENTE = re.compile(r"^alergias?(?:\s*\(?\b(?:medicamentosas?|conhecidas?|referidas?|e restricoes"
+                                r"|a (?:medicamentos|medicacoes))\b\)?)*\s*:")
 TEXTO_LIVRE = ("cabecalho", "problemas", "historia", "antecedentes", "muc", "alergia", "chegada")
 BLOCOS_FIXOS = TEXTO_LIVRE + ("dispositivos", "uso", "exames_complementares")
 BLOCOS_DO_DIA = ("laboratorio_anterior", "exame_fisico", "impressao_anterior", "plano_anterior")
@@ -102,15 +109,20 @@ NUMERO_DA_LISTA = re.compile(r"^\d{1,2}\s*[.)–-](?!\d)\s*")  # "10-12 dias de 
 # linha que o motor acrescenta ao Laboratório: é conta, não resultado de exame
 CONTA_DO_MOTOR = re.compile(r"^CLCR \(Cockcroft-Gault\):")
 # linha do peso, nos antecedentes ou (evoluções de antes de 24/12/2026) nos sinais vitais. A fonte entre parênteses
-# depois do kg, o peso predito e o IMC se largam. No exame, no plano e no laboratório, "Peso:" é texto dele e é copiado
+# (FONTE), o peso predito e o IMC se largam; outro texto entre parênteses vira aviso. No exame, no plano e no
+# laboratório, "Peso:" é texto dele e é copiado
 LINHA_DO_PESO = re.compile(r"(?:^|(?:\||//)\s*)((?:composicao corporal|peso(?:\s+aprox\w*\.?)?|altura)\s*:.*)$")
 # outra forma ("Peso habitual: 80 kg há 3 meses", "Altura 2 m de queda") pode ser história: fica como está, com aviso
 PESO_EM_OUTRA_FORMA = re.compile(r"(?:^|(?:\||//)\s*)((?:composicao corporal|peso|altura)\b"
                                  r"[^|]*?(?::|\d\s*(?:kg|cm|m)\b).*)$")
+FONTE = (r"\((?:[^\w()]|\d|\b(?:aprox\w*|estimad[oa]|aferid[oa]|referid[oa]|informad[oa]|medid[oa]|calculad[oa]|atual"
+         r"|balan[cç]a|leito|maca|altura|joelho|f[oó]rmula|visual|fam[ií]lia|familiar(?:es)?|filh[oa]|espos[oa]"
+         r"|acompanhante|paciente|prontu[aá]rio|admiss[aã]o|enfermagem|nutri[cç][aã]o|uti|ps|vc|kg|ml|cm|m|h|e|em|[ao]"
+         r"|d[aeo]|n[ao]|pel[ao]|por|segundo|conforme)\b)*\)")
 PESO_CALCULADO = re.compile(r"\b(?:Peso (?:predito|ideal)|IMC)\b\s*:?\s*"
-                            r"(?:(?:\d+(?:[.,]\d+)?|\?)\s*(?:kg(?:/m[2²])?)?(?:\s*\([^)]*\))?)?", re.I)
-QUALIFICADOR = r"(?:\s+(?:aprox\w*|estimad[oa]|aferid[oa]|referid[oa]|atual)\.?|\s*\([^)]*\))?"
-PESO = re.compile(rf"\bpeso\b{QUALIFICADOR}\s*:?\s*(\d+(?:[.,]\d+)?)\s*kg\b(?:\s*\([^)]*\))?", re.I)
+                            rf"(?:(?:\d+(?:[.,]\d+)?|\?)\s*(?:kg(?:/m[2²])?)?(?:\s*{FONTE})?)?", re.I)
+QUALIFICADOR = rf"(?:\s+(?:aprox\w*|estimad[oa]|aferid[oa]|referid[oa]|atual)\.?|\s*{FONTE})?"
+PESO = re.compile(rf"\bpeso\b{QUALIFICADOR}\s*:?\s*(\d+(?:[.,]\d+)?)\s*kg\b(?:\s*{FONTE})?", re.I)
 ALTURA = re.compile(rf"\baltura\b{QUALIFICADOR}\s*:?\s*(\d+(?:[.,]\d+)?)\s*(?:cm|m)?\b", re.I)
 # o que sobra da linha do peso e só fala da medida ("(estimada)", "? kg"): vira aviso, sem ir para bloco nenhum
 SO_DA_MEDIDA = re.compile(r"\([^)]*\)|\b(?:kg|cm|m|aprox\w*|estimad[oa]|aferid[oa]|referid[oa])\b|[\W\d_]", re.I)
@@ -364,7 +376,8 @@ def _secao_da_linha(linha, secao, documento):
         for chave, rx in ROTULOS.items():
             m = rx.match(base)
             if m:
-                return chave, linha[m.end():].strip() if chave == "alergia" else linha
+                rotulo = chave == "alergia" and ALERGIA_SEM_AGENTE.match(base)
+                return chave, linha[rotulo.end():].strip() if rotulo else linha
     return None, linha
 
 
@@ -399,6 +412,7 @@ def _ler_leito(linhas, dados, avisar):
     lidas = []  # [texto, destino]
     a_largar = []  # as de `lidas` que mudam a cada plantão; bloco fixo que abre depois mostra que era cedo para largar
     largar, origem, tem_retrato = False, None, False
+    da_historia = False  # as de `a_largar` vêm logo depois do texto livre
     passou_do_texto = False  # já abriu Dispositivos, Uso ou Exames Complementares
     lista_numerada = False  # já apareceu problema com o número escrito
     passou_dos_fixos = False  # já abriu Dispositivos ou Uso, que vêm antes de todo bloco do dia
@@ -492,15 +506,20 @@ def _ler_leito(linhas, dados, avisar):
                     origem = secao
                 largar = _muda_a_cada_plantao(titulo, origem, dados["documento"], passou_do_texto)
                 if largar:
+                    # o Word do motor sem Dispositivos vai do peso e das alergias direto para os sinais vitais
+                    seguem_as_alergias = origem in ("cabecalho", "alergia") and SINAIS_VITAIS.match(_norm(titulo))
+                    da_historia = da_historia or origem in TEXTO_LIVRE and not seguem_as_alergias
                     origem = "fora"
             else:
-                destinar("título" if not linha else None)
+                # "Laboratório 30/12 com potássio 6,8:" diz mais que o título: fica sem destino
+                so_titulo = not linha and not (nova == "laboratorio_anterior" and LABORATORIO_COM_TEXTO.match(titulo))
+                destinar("título" if so_titulo else None)
                 passou_do_texto = passou_do_texto or nova in ("dispositivos", "uso", "exames_complementares")
                 # na admissão os Exames Complementares vêm depois dos sinais vitais
                 if nova in BLOCOS_FIXOS and (nova, dados["documento"]) != ("exames_complementares", "admissão"):
                     a_largar.clear()
             secao, depois_do_branco = nova, False
-            lista_de_alergias = nova == "alergia" and not linha and "alergia" not in dados
+            lista_de_alergias = nova == "alergia" and titulo.endswith(":") and "alergia" not in dados
             if not linha:
                 if largar and nova == "fora":
                     a_largar.append(lidas[-1])
@@ -530,16 +549,19 @@ def _ler_leito(linhas, dados, avisar):
             avisar(f"texto sem rótulo depois do retrato da chegada; ficou na história: '{linha}'")
             secao = "historia"
         elif secao == "alergia":
+            if nova and "alergia" not in dados:
+                if not ALERGIA_SEM_AGENTE.match(_norm(titulo)):
+                    avisar(f"o rótulo da alergia traz mais que o rótulo; a linha ficou inteira, conferir: '{linha}'")
+                dados["alergia"] = linha
+                destinar("alergia")
+                continue
             if _titulo(linha) or ("alergia" in dados and depois_do_branco):
                 lista_de_alergias = False
             if lista_de_alergias:
                 # "; ", e não " | ": é como a checagem de alergia separa "Nega outras" do que o paciente tem
-                dados["alergia"] = "; ".join(
-                    x for x in (dados.get("alergia"), MARCADOR.sub("", linha).rstrip(" ;,")) if x)
-                destinar("alergia")
-                continue
-            if nova and "alergia" not in dados:
-                dados["alergia"] = linha
+                ja_lido = dados.get("alergia", "")
+                separador = " " if ja_lido.endswith(":") else "; "  # "Alergia a dipirona:" e, embaixo, a reação
+                dados["alergia"] = separador.join(x for x in (ja_lido, MARCADOR.sub("", linha).rstrip(" ;,")) if x)
                 destinar("alergia")
                 continue
             avisar(f"texto depois das alergias; ficou nos antecedentes: '{linha}'")
@@ -571,7 +593,8 @@ def _ler_leito(linhas, dados, avisar):
             if secao in ("exame_fisico", "laboratorio_anterior") and _titulo(linha):
                 avisar(f"título não reconhecido, ficou como texto em {secao}: '{linha}'")
             guardar(secao, linha)
-    for lida in a_largar:
+    # sem Dispositivos nem Uso, nada mostra que a história tinha acabado: o que se largou dela fica sem destino
+    for lida in a_largar if passou_dos_fixos or not da_historia else ():
         lida[1] = lida[1] or "largada"
     for sem_destino, trecho in groupby(lidas, key=lambda x: x[1] is None):
         if sem_destino:
