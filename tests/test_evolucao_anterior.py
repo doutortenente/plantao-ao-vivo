@@ -406,6 +406,36 @@ class BlocosFixos(unittest.TestCase):
                 self.assertEqual((l["exames_complementares"], l["laboratorio_anterior"]), (bloco, ["HB: 10 g/dl"]))
                 self.assertTrue(any(titulo in a for a in avisos), avisos)
 
+    def test_sinais_vitais_sem_dois_pontos_no_fim_fecham_os_exames_complementares(self):
+        for vitais in (["Sinais vitais + balanço 24 h: PAS: 132 - 88 mmHg | FC: 90 - 80 bpm"],
+                       ["Sinais vitais + balanço 24 h", "FC: 90 - 80 bpm"], ["SINAIS VITAIS 24 H", "FC: 90 - 80 bpm"]):
+            with self.subTest(vitais):
+                l, avisos = ler("Exames Complementares:", "- RX de tórax (30/12/25): normal.", *vitais,
+                                "Laboratório:", "HB: 10 => 9 g/dl", "Exame físico:", "BEG")
+                self.assertEqual((l["exames_complementares"], l["laboratorio_anterior"], l["exame_fisico"]),
+                                 (["- RX de tórax (30/12/25): normal."], ["HB: 10 => 9 g/dl"], ["BEG"]))
+                self.assertTrue(any(vitais[0] in a for a in avisos), avisos)
+
+    def test_sinais_vitais_na_historia_e_no_plano_continuam_texto(self):
+        l, _ = ler("HMA: dispneia.", "Sinais vitais estáveis na chegada.", "Condutas:", "Sinais vitais de 2/2 h")
+        self.assertEqual((l["historia"], l["plano_anterior"]),
+                         (["HMA: dispneia.", "Sinais vitais estáveis na chegada."], ["Sinais vitais de 2/2 h"]))
+
+    def test_laboratorio_so_dentro_dos_exames_complementares_avisa_que_o_anterior_ficou_vazio(self):
+        l, avisos = ler("Exames Complementares:", "- RX de tórax (30/12/25): normal.", "Laboratório:",
+                        "HB: 10 => 9 g/dl", "Exame físico:", "BEG")
+        self.assertEqual(l["exames_complementares"][1:], ["Laboratório:", "HB: 10 => 9 g/dl"])
+        self.assertEqual(len([a for a in avisos if "laboratorio_anterior ficou vazio" in a]), 1, avisos)
+        _, avisos = ler("Exames Complementares:", "Laboratório:", "HB: 9 g/dl", "Sinais vitais + balanço 24 h:",
+                        "Laboratório:", "HB: 10 g/dl")
+        self.assertFalse(any("ficou vazio" in a for a in avisos), avisos)
+
+    def test_laboratorio_numa_linha_so_depois_dos_sinais_vitais_avisa(self):
+        for vitais in ("Sinais vitais + balanço 24 h:", "Sinais vitais + balanço 24 h: FC: 90 - 80 bpm"):
+            with self.subTest(vitais):
+                _, avisos = ler("Exames Complementares:", "- RX (30/12/25): normal.", vitais, "Laboratório: HB: 10 g/dl")
+                self.assertTrue(any("Laboratório: HB: 10 g/dl" in a for a in avisos), avisos)
+
     def test_titulo_desconhecido_depois_dos_sinais_vitais_avisa(self):
         _, avisos = ler("Sinais vitais + balanço 24 h:", "PAS: 132 - 88 mmHg", "", "Hipóteses:", "Sepse")
         self.assertTrue(any("Hipóteses:" in a for a in avisos), avisos)
@@ -469,6 +499,20 @@ class LeitoDeUmDigito(unittest.TestCase):
                 leitos, _ = EA.ler(["05 - FULANO", "EVOLUÇÃO DIURNA UTI 2 01/01/26", *linhas])
                 self.assertEqual(list(leitos), ["05"])
                 self.assertEqual({c: leitos["05"].get(c) for c in campos}, campos)
+
+    def test_linha_com_cara_de_leito_antes_de_titulo_que_nao_abre_avisa(self):
+        for titulo in ("EVOLUÇÃO", "Evolução diurna Uti 2 01/01/26"):
+            with self.subTest(titulo):
+                leitos, avisos = EA.ler(["05 - FULANO", "EVOLUÇÃO DIURNA UTI 2 01/01/26", "Condutas:", "1. Dieta", "",
+                                         "7 - CICLANO", "", titulo, "Exame físico:", "BEG"])
+                self.assertEqual(list(leitos), ["05"])
+                self.assertEqual(len([a for a in avisos if a.startswith("L05:") and "'7 - CICLANO'" in a]), 1, avisos)
+        _, avisos = EA.ler(["7 - CICLANO", "EVOLUÇÃO", "BEG"])  # sem leito nenhum antes
+        self.assertTrue(any("'7 - CICLANO'" in a for a in avisos), avisos)
+
+    def test_leito_aberto_e_lista_comum_nao_dao_o_aviso_de_leito(self):
+        _, avisos = EA.ler(["7 - CICLANO", "EVOLUÇÃO DIURNA UTI 2 01/01/26", "Condutas:", "1 - DIETA", "2 - SEDAÇÃO"])
+        self.assertFalse(any("cara de leito" in a for a in avisos), avisos)
 
     def test_lista_numerada_com_hifen_nao_e_leito(self):
         l, _ = ler("Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:", "1 - DPOC", "2 - HAS",

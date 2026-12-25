@@ -157,6 +157,11 @@ def tem_dose(txt):
     return bool(DOSE.search(txt))
 
 
+def _linha_seguinte(linhas, i):
+    """A primeira linha com texto depois da linha i, ou ""."""
+    return next((x.strip() for x in linhas[i + 1:] if x.strip()), "")
+
+
 def _leito(linhas, i, secao):
     """(número com 2 dígitos, onde ele acaba) se a linha i abre um leito, senão None."""
     m = LEITO.match(linhas[i])
@@ -165,7 +170,7 @@ def _leito(linhas, i, secao):
     m = LEITO_UM_DIGITO.match(linhas[i])
     if not m:
         return None
-    seguinte = next((x.strip() for x in linhas[i + 1:] if x.strip()), "")
+    seguinte = _linha_seguinte(linhas, i)
     abre = TITULO_COMPLETO.match(seguinte) or (secao != "problemas" and ABERTURA.match(seguinte))
     return (m.group(1).zfill(2), m.end(1)) if abre else None
 
@@ -314,6 +319,8 @@ def _secao_da_linha(linha, secao, documento):
             return None, linha  # laboratório da admissão: título de grupo
         # "Exames Externos:" dentro dos Exames Complementares é título de grupo e fica; sozinho, abre o bloco e fica
         return titulo, linha if titulo == "exames_complementares" and "complementares" not in base else ""
+    if secao in ("dispositivos", "uso", "exames_complementares") and re.match(r"sinais vitais\b", base):
+        return "fora", linha  # sem ":" no fim, ou o bloco numa linha só. No texto livre pode ser a história
     if secao in BLOCOS_FIXOS:
         m = re.match(r"(dispositivos|exames complementares)\s*:\s*(?=\S)", base)
         if m:
@@ -434,16 +441,22 @@ def _ler_leito(linhas, dados, avisar):
                 avisar(f"dispositivo fora da forma, ficou como texto: '{linha}'")
             dados["dispositivos"].append(d or linha)
         elif secao == "fora":
-            if depois_do_branco and _titulo(linha):  # sem a linha em branco é item do bloco ("Infusões:")
+            if nova:
+                avisar(f"sinais vitais sem ':' no fim do título; daqui até o próximo título não foi lido: '{linha}'")
+            # sem a linha em branco, título é item do bloco ("Infusões:"); o laboratório nunca é
+            elif depois_do_branco and _titulo(linha) or re.match(r"(laboratorio|exames laboratoriais)\b", _norm(linha)):
                 avisar(f"título não reconhecido, a seção não foi lida: '{linha}'")
         else:
             if secao == "laboratorio_anterior" and CONTA_DO_MOTOR.match(linha):
                 continue
             if secao in ("exame_fisico", "laboratorio_anterior") and _titulo(linha):
                 avisar(f"título não reconhecido, ficou como texto em {secao}: '{linha}'")
-            if secao == "exames_complementares" and _titulo(linha) == "laboratorio_anterior":
-                avisar(f"laboratório dentro dos Exames Complementares, ficou nesse bloco: '{linha}'")
             dados[secao].append(linha)
+    vazio = "" if dados["laboratorio_anterior"] else \
+        "; laboratorio_anterior ficou vazio, passar na mão se for o do dia anterior"
+    for linha in dados["exames_complementares"]:
+        if _titulo(linha) == "laboratorio_anterior":
+            avisar(f"laboratório dentro dos Exames Complementares, ficou nesse bloco: '{linha}'{vazio}")
     if "alergia" not in dados:
         for linha in dados["historia"] + dados["antecedentes"] + dados["muc"]:
             if re.search(r"\balergi", _norm(linha)):
@@ -467,7 +480,13 @@ def ler(linhas):
         if achado:
             inicios.append((i, *achado))
             secao = None
-        elif ABERTURA.match(linha.strip()):
+            continue
+        seguinte = _linha_seguinte(linhas, i)
+        if LEITO_UM_DIGITO.match(linha) and TITULO_DO_DOCUMENTO.search(seguinte):
+            onde = f"L{inicios[-1][1]}: " if inicios else ""
+            avisos.append(f"{onde}linha com cara de leito antes de '{seguinte}' não abriu leito, conferir: "
+                          f"'{linha.strip()}'")
+        if ABERTURA.match(linha.strip()):
             secao = "problemas"
         elif linha.strip() and not re.match(r"\s*(=>|\d{1,2}\s*[.)–-])", linha):
             secao = None
