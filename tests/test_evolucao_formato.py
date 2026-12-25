@@ -350,7 +350,19 @@ class Bloco(unittest.TestCase):
                     "extubado 27/12 em VNI, 28/12: IOT, VNI suspensa",
                     "27/12 extubado em VNI; em 28/12, IOT, VNI suspensa",
                     "extubado 31/12 em VNI, IOT 01/01, VNI suspensa", "extubado 27/12 em VNI, IOT hoje, VNI suspensa",
-                    "extubado 27/12 em VNI, evoluiu para intubação 28/12"):
+                    "extubado 27/12 em VNI, evoluiu para intubação 28/12",
+                    # o tubo citado antes da saída que o motivou
+                    *(f"{volta} {depois} {saida}{data}" for volta in ("re-IOT", "IOT", "reintubado", "reintubação",
+                                                                     "necessitou de IOT", "IOT desde 28/12")
+                      for depois, saida in (("após", "extubação"), ("após a", "extubação"), ("pós", "extubação"),
+                                            ("após", "extubação acidental"), ("24 h após", "autoextubação"),
+                                            ("após ser", "extubado"), ("por", "extubação acidental"))
+                      for data in ("", " 27/12", " em 27/12")),
+                    "IOT 27/12 após extubação acidental", "IOT pós-extubação acidental 27/12",
+                    "reintubado pós-extubação 27/12", "IOT 27/12, após extubação acidental",
+                    "reintubado por falha da VNI após extubação 27/12", "falha da VNI, re-IOT após extubação 27/12",
+                    "re-IOT após extubação 27/12, PCV, VNI suspensa", "reintubado (extubado 27/12 em cateter)",
+                    "reintubado em razão de extubação acidental 27/12", "re-IOT no dia seguinte à extubação acidental 27/12"):
             with self.subTest(sup):
                 r = M.compute_leito(dict(self.LEITO, sup_o2=sup, **self.CORPO))
                 self.assertEqual(secao(r, "vitais")[-1], f"Sup O2: {sup}")
@@ -368,7 +380,20 @@ class Bloco(unittest.TestCase):
                     "TOT, PCV, em preparo de extubação para máscara", "IOT, TRE hoje, extubação 30/12 em VNI",
                     "IOT, plano: extubação 30/12 em VNI", "IOT, extubação hoje para cateter", "IOT, VNI após extubação",
                     "IOT, PCV; após extubação, VNI", "IOT, extubação será realizada em VNI",
-                    "IOT, risco de extubação acidental, máscara reservada", "IOT, extubação não realizada, VNI reservada"):
+                    "IOT, risco de extubação acidental, máscara reservada", "IOT, extubação não realizada, VNI reservada",
+                    # a data sozinha não prova a extubação
+                    "IOT, desmame p/ extubação 28/12", "IOT, pensar em extubação 28/12", "IOT, extubação 28/12?",
+                    "VM PSV 10, extubação 28/12", "IOT, extubação indicada 28/12", "IOT, proposta de extubação 28/12",
+                    "IOT, extubação (28/12)", "IOT, extubação 28/12, VNI reservada", "IOT, extubação 28/12; VNI se falha",
+                    "IOT, desmame p/ extubação 28/12 em VNI", "IOT, extubação indicada 28/12 para VNI",
+                    "IOT, extubação 28/12? VNI", "IOT, extubação 28/12 a confirmar, VNI",
+                    "IOT, extubação 28/12 a ser realizada para VNI", "IOT, extubação 28/12 em cateter 2 L/min se TRE ok",
+                    "IOT, proposta de extubação 28/12 em VNI",
+                    # a extubação que falhou
+                    "IOT, extubação 27/12 sem sucesso", "IOT, extubação mal sucedida 27/12",
+                    "IOT, extubação 27/12 com falha", "IOT, extubação realizada 27/12 sem sucesso",
+                    "IOT, extubação 27/12, sem sucesso, VNI", "IOT, extubação 27/12 em VNI sem sucesso",
+                    "IOT, extubado 27/12 sem sucesso"):
             with self.subTest(sup):
                 r = M.compute_leito(dict(self.LEITO, sup_o2=sup, **self.CORPO))
                 self.assertEqual(secao(r, "vitais")[-1], f"Sup O2: {sup}")
@@ -389,6 +414,15 @@ class Bloco(unittest.TestCase):
                     "IOT, extubação realizada, cateter 2 L/min", "IOT, extubação acidental hoje, máscara 5 L/min",
                     "IOT, autoextubação hoje, máscara 5 L/min", "IOT, extubação ontem, cateter 2 L/min",
                     "IOT, TRE ok. Extubação 30/12, cateter 2 L/min", "IOT ontem, extubado 30/12, cateter 2 L/min",
+                    "IOT, extubação acidental 27/12", "IOT, autoextubação 27/12", "IOT, extubação (27/12), cateter 2 L/min",
+                    "IOT, extubação 27/12, falha da VNI, CNAF 50 L/min", "cateter 2 L/min, extubação 27/12, IOT por 5 dias",
+                    "IOT, VNI após extubação 27/12", "IOT 22/12, VNI em PSV após extubação 27/12",
+                    "IOT, extubação 27/12, cateter 2 L/min, VNI se necessário", "reintubado, extubação acidental hoje, cateter",
+                    "IOT por 5 dias, cateter 2 L/min após extubação 27/12",
+                    "IOT, após extubação 27/12, VNI", "IOT 22/12, após extubação 27/12, cateter 2 L/min",
+                    "IOT por 5 dias, após ser extubado, AA", "reintubado 28/12, depois de extubado 31/12, cateter 2 L/min",
+                    "não necessitou de IOT após extubação 27/12, cateter 2 L/min",
+                    "IOT, extubação 27/12, máscara com reservatório 10 L/min",
                     # intubação que não foi feita
                     "CNAF, limiar baixo para intubação", "CNAF, baixo limiar para IOT", "CNAF, baixo limiar de intubação",
                     "CNAF, critérios de intubação ausentes",

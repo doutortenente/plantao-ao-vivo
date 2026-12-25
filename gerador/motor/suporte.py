@@ -4,7 +4,8 @@
 O texto conta a história do tubo em ordem ("extubado 27/12 em VNI, re-IOT 28/12"). Vale a última situação descrita:
   - saída do tubo ("extubado", "saiu da VM") que aconteceu: a negada ("não foi extubado"), a futura ("será extubado",
     "aguarda extubação") e a condicional ("se extubado") não contam. O substantivo "extubação" só conta com prova:
-    "após extubação", "extubação realizada", "autoextubação", data passada sem plano na oração. Na dúvida, fica VM;
+    "após extubação", "extubação realizada", "autoextubação", ou data com o suporte novo e sem plano na oração. A que
+    falhou ("sem sucesso") não conta, nem a que explica o tubo de agora ("re-IOT após extubação 27/12"). Na dúvida, VM;
   - depois da saída, o tubo citado de novo é volta ("re-IOT", "reintubado", "necessitou de IOT", "IOT desde 28/12"), a
     não ser que seja o tubo antigo: com a duração ("IOT por 5 dias"), com data anterior à da saída ou seguido do suporte
     novo ("extubado, IOT 28/12, cateter"). Tubo com data posterior à da saída é volta, com qualquer resto. O suporte que
@@ -34,7 +35,8 @@ _O2 = re.compile(rf"{AR_AMBIENTE}|\bcateter\b(?!\s+{_DISPOSITIVO})|\bCN\b|\b[óo
                  rf"\b{_SEM_TUBO}", re.I)
 _FALHOU = re.compile(r"\b(?:falh\w+|fal[êe]ncia|fracasso|intoler\w+|n[ãa]o\s+toler\w+|refrat[áa]ri\w+"
                      r"|sem\s+(?:resposta|melhora))"
-                     rf"\s+(?:(?:ao?|à|com|em|d[aeo]|n[ao])\s+)?(?:{_O2.pattern})", re.I)
+                     rf"\s+(?:(?:ao?|à|com|em|d[aeo]|n[ao])\s+)?(?:{_O2.pattern})"
+                     rf"|(?:{_O2.pattern})\s+(?:reservad[oa]|suspens[oa]|se|caso)\b", re.I)
 
 # o que o texto cita e o paciente não usa: a saída do suporte sem tubo, o período fechado, o que passou
 _FORA_DE_USO = re.compile(
@@ -69,8 +71,8 @@ _NAO_SAIU = re.compile(
     r"|(?:a|para|vai|pode|poder[áa]|deve|dever[áa]|aguarda\w*|(?<!depois )(?<!acaba )(?<!acabou )de)\s+ser\s+"
     r"|(?<!-)(?:se|quando|caso)\s+(?:for\s+)?"
     # antes de "extubação"
-    r"|(?:aguarda\w*|program\w+|planej\w+|previs[ãa]o|avaliar|falha|falhou|tentativa|crit[ée]rios?|condi[çc][õo]es|para"
-    r"|risco|evitar|prevenir|sem)"
+    r"|(?:aguarda\w*|program\w+|planej\w+|previs[ãa]o|avaliar|falha|falhou|tentativa|crit[ée]rios?|condi[çc][õo]es"
+    r"|para|p/|risco|evitar|prevenir|sem)"
     r"\s+(?:de\s+|da\s+|na\s+|a\s+|para\s+)?)$", re.I)
 _SAIDA_FUTURA = re.compile(r"[^,;.]*\b(?:amanh[ãa]|programad|previst|planejad)", re.I)
 
@@ -80,7 +82,18 @@ _REALIZADA = re.compile(r"\s+(?:(?!n[ãa]o\b|ser)\w+\s+)?"
                         r"(?:realizad|efetuad|efetivad|ocorrid|acidental|bem[\s-]+sucedid)", re.I)
 _PLANO = re.compile(r"(?<!-)\b(?:se|caso|quando|conforme|TRE|plan[oe]\w*|prepar\w*|program\w*|previst\w*|previs[ãa]o"
                     r"|avaliar|posterg\w*|adiad\w*|suspens\w*|cancelad\w*|protocol\w*|aguard\w*|poss[íi]vel|prov[áa]vel|amanh[ãa]"
-                    r"|tentar|tentativa|candidat\w*|crit[ée]rios?|condi[çc][õo]es|meta|objetivo|n[ãa]o)\b", re.I)
+                    r"|tentar|tentativa|pensar|confirmar|definir|a\s+ser|propo[sr]\w*|indica\w*"
+                    r"|candidat\w*|crit[ée]rios?|condi[çc][õo]es|meta|objetivo|n[ãa]o)\b", re.I)
+
+# "28/12?", com a dúvida na data; e a extubação que não deu certo
+_EM_DUVIDA = re.compile(rf"\s*\(?(?:em\s+)?(?:{_DATA}|hoje|ontem)?\)?\s*\?(?![?/\d])", re.I)
+_NAO_DEU_CERTO = r"(?:sem\s+(?:sucesso|[êe]xito)|mal[\s-]*sucedid[oa]|falhou|fracassou|frustrad[oa])\b"
+_EXTUBACAO_FALHOU = re.compile(rf"[^,;.]*(?:\b{_NAO_DEU_CERTO}|(?<!sem )\b(?:falha|insucesso|fracasso)\b"
+                               rf"|,\s*{_NAO_DEU_CERTO})", re.I)
+# o que liga o tubo de agora à saída anterior: "re-IOT 24 h após a extubação", "reintubado por autoextubação"
+_MOTIVO = re.compile(r"\b(?:(?:p[óo]s|ap[óo]s|depois)[\s-]+"
+                     r"(?:(?:an?|d[ae]|uma|nova|ser|ter|sido|\d+|h|horas?|d|dias?)\s+)*"
+                     r"|(?:por|devido(?:\s+[aà])?)\s+(?:uma\s+)?)$", re.I)
 
 _VOLTA = re.compile(r"\bre[\s-]?(?:[IT]OT|[ie]ntuba)|\bnov[oa]\s+(?:[IT]OT|intuba|tubo)"
                     r"|\b(?:volt|retorn|necessi|precis|requer|evolu)\w*\b[^,;.]*?" + rf"{_INVASIVO}"
@@ -130,24 +143,60 @@ def _oracao(m):
     return re.split(corte, m.string[:m.start()])[-1] + m.group(0) + re.split(corte, m.string[m.end():])[0]
 
 
+def _invasivos(txt):
+    """Os tubos e ventiladores citados no texto, sem a modalidade que é da VNI ("VNI em PSV")."""
+    return [m for m in _CITA_VM.finditer(txt)
+            if not (re.fullmatch(_MODALIDADE, m.group(0), re.I) and NAO_INVASIVA.search(txt[:m.start()]))]
+
+
+def _explica_o_tubo(m):
+    """A saída vem depois do tubo que ela motivou: "re-IOT após extubação 27/12", "reintubado (extubado 27/12)"."""
+    antes, depois = m.string[:m.start()], m.string[m.end():]
+    inicio = max((c.end() for c in re.finditer(r"[;.](?=\s|$)", antes)), default=0)
+    voltas = list(_VOLTA.finditer(antes, inicio))
+    motivo = _MOTIVO.search(antes) or re.search(r"\(\s*$", antes)
+    if not motivo and voltas and re.search(r"extuba[çc]", m.group(0), re.I):  # "re-IOT no dia seguinte à extubação"
+        motivo = re.compile(r"(?!\s+e\s)[^,(]*$").match(antes, voltas[-1].end())
+    tubos = voltas + [t for t in _invasivos(antes) if t.start() >= inicio
+                      and not re.fullmatch(r"ventila[çc][ãa]o", t.group(0), re.I)]
+    if not motivo or not tubos:
+        return False
+    tubo = max(tubos, key=lambda t: t.end())
+    entre = antes[tubo.end():motivo.start()]
+    if _cita_o2(antes[tubo.end():]) or _antes(_quando(tubo), _quando(m)):
+        return False
+    if voltas:
+        return True
+    if motivo.group(0).startswith("(") or _TUBO_ANTIGO.match(entre) and entre.rstrip().endswith(","):
+        return False  # "IOT 22/12 (extubado)", "IOT por 5 dias, após ser extubado"
+    return not (entre.rstrip().endswith(",") and _cita_o2(depois))  # "IOT, após extubação 27/12, VNI"
+
+
 def _extubacao_feita(m):
     """O substantivo "extubação" fala do que aconteceu; o resto é plano ("IOT, extubação em VNI")."""
     antes, depois = m.string[:m.start()], m.string[m.end():]
+    if _EXTUBACAO_FALHOU.match(_FALHOU.sub(" ", depois)) or _EM_DUVIDA.match(depois):
+        return False
     if re.match(r"auto", m.group(0), re.I) or _REALIZADA.match(depois):
         return True
-    if _quando(m) not in (None, _HOJE) and not _PLANO.search(_oracao(m)):
+    apos, o2, vm = _APOS.search(antes), _O2.search(antes), _invasivos(antes)
+    if apos and (not vm or o2 and o2.start() < vm[0].start()):
         return True
-    o2, vm = _O2.search(antes), _CITA_VM.search(antes)
-    return bool(_APOS.search(antes)) and (not vm or bool(o2) and o2.start() < vm.start())
+    if _quando(m) in (None, _HOJE) or _PLANO.search(_FALHOU.sub(" ", _oracao(m))):
+        return False
+    # a data só prova com o suporte sem tubo: depois dela, antes sem tubo, ou "IOT, VNI após extubação 27/12"
+    return _cita_o2(depois) or bool(o2 and not vm) or bool(apos and _cita_o2(antes[vm[-1].end():]))
 
 
 def _saiu(m):
-    """A saída do tubo achada no texto aconteceu."""
+    """A saída do tubo achada no texto aconteceu, e o texto não fala do tubo que veio depois dela."""
     antes, depois = m.string[:m.start()], m.string[m.end():]
-    if _NAO_SAIU.search(antes) or _SAIDA_FUTURA.match(depois):
+    if _NAO_SAIU.search(antes) or _SAIDA_FUTURA.match(depois) or _explica_o_tubo(m):
         return False
     if re.search(r"extuba[çc]", m.group(0), re.I):
         return _extubacao_feita(m)
+    if re.match(rf"[^,;.]*\b{_NAO_DEU_CERTO}", depois, re.I) and not _cita_o2(depois):
+        return False
     if "extub" not in m.group(0).lower() and re.search(_TUBO, antes, re.I):  # só o ventilador saiu
         return _cita_o2(depois)
     return True
