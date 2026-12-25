@@ -527,6 +527,7 @@ class ForaDosDocumentos(unittest.TestCase):
     """Ordens dele de 25/12/2026: documento, skill, esquema e código citam só o que está no repositório e em uso. Os
     planos são registro."""
     PLANOS = "docs/superpowers/plans/"
+    PLANO_RODADA_2 = PLANOS + "2026-12-25-skills-clinicas-rodada-2.md"
 
     def achados(self, padrao, fora):
         try:
@@ -564,7 +565,9 @@ class ForaDosDocumentos(unittest.TestCase):
         self.assertEqual(achados, [])
 
     def test_tipo_do_repositorio_sem_citacao(self):
-        achados = self.achados(r"reposit[óo]rio[^.|]{0,60}\bp[úu]blico|\b(?:para|do) o? ?CI\b(?=[.;,])", ("tests/",))
+        """O plano da rodada 2 cita a ordem com as palavras dela; o da rodada 1 é cobrado como os documentos."""
+        achados = self.achados(r"reposit[óo]rio[^.|]{0,60}\bp[úu]blico|\b(?:para|do) o? ?CI\b(?=[.;,])",
+                               (self.PLANO_RODADA_2, "tests/"))
         self.assertEqual(achados, [])
 
 
