@@ -12,7 +12,7 @@ vírgula entre aspas ("1,8"), sem separador de milhar. "180.000" pode ser milhar
   lactato_mg_dl                             sai `lactato` em mmol/L
   pas, pad, pam                             sai `pam_calculada`; pam a mais de 15 mmHg dela vai para revisão
 
-Unidades: cr "mg/dl" ou "µmol/L"; plaq e leuco "/µL", "/mm3" ou "×10³/µL".
+Unidades: cr "mg/dl" ou "µmol/L"; plaq e leuco "/µL", "/mm3" ou ×10³ ("×10³/µL", "10^3/mm3", "mil/mm³").
 
 Saída: os valores, mais `requires_review` (os campos a marcar), `missing`, `plaq_unit_ambiguous` e `warnings` (para
 source.warnings). Sem `--json`, lê a entrada padrão. Código 2: entrada fora da forma; a mensagem cita o campo.
@@ -63,8 +63,9 @@ def _divisor(campo, v):
     if v is None:
         return None
     chave = str(v).lower().replace(" ", "")
-    for de, para in (("µ", "u"), ("μ", "u"), ("×", "x"), ("³", "^3")):
+    for de, para in (("µ", "u"), ("μ", "u"), ("×", "x"), ("³", "^3"), ("mm^3", "mm3")):
         chave = chave.replace(de, para)
+    chave = re.sub(r"^(?:x?10[\^*]?3|mil)/(?:ul|mm3)$", "x10^3/ul", chave)
     if chave not in UNIDADES[campo]:
         raise Recusada(f"`{campo}`: {v!r} fora da lista ({', '.join(UNIDADES[campo])})")
     return UNIDADES[campo][chave]

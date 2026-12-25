@@ -18,8 +18,8 @@ código delas.
 ## Como montar
 
 1. **Um achado por número**: nome, valor, unidade e, entre parênteses, a origem. Só número da fonte ou da saída do script.
-2. **Estimativa escrita no achado**: "diâmetro da VSVE estimado", com `lvot_estimado: true`; "PVC estimada pela VCI", com
-   `pvc_fonte` "PAD estimada VCI".
+2. **Estimativa escrita no achado**: quando a saída do script trouxer `lvot_estimado: true`, o achado diz "diâmetro da
+   VSVE estimado"; quando trouxer `pvc_fonte` "PAD estimada VCI", diz "PVC estimada pela VCI".
 3. **Avisos do script** (`flags` e `warnings`): vão para `source.warnings`.
 4. **`confidence_overall`**: medida direta limpa, perto de 0,95; estimativa ou janela ruim, perto de 0,7; valor inferido,
    abaixo de 0,6.

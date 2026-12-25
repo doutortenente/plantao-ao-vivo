@@ -21,7 +21,8 @@ Pedido: foto do laudo e "lê pra mim".
 
 1. Fonte: modo B. Da foto saem FEVE por Simpson, volumes, diástole graduada, PSAP e valvas, só o que está escrito.
 2. FEVE gravemente reduzida abre a nota como emergência.
-3. Com pedido de salvar, sai também o payload dos eventos de eco.
+3. Com pedido de salvar, sai também o JSON do eco para o banco (`references/modelo-da-nota.md`, seção "Payload do
+   banco").
 
 ## 3. SAM no pós-operatório
 

@@ -210,6 +210,18 @@ class Conversoes(unittest.TestCase):
         self.confere({"leuco": 800, "leuco_unidade": "/µL"}, {"leuco": 0.8})
         self.confere({"leuco": 800}, {"leuco": 800, "requires_review": ["leuco"]}, avisos=1)
 
+    def test_unidade_na_grafia_da_fonte(self):
+        for campo in ("plaq", "leuco"):
+            for unidade in ("/mm3", "/mm³", "/mm^3", "/ mm³", "/µL", "/μL", "/uL"):
+                with self.subTest(campo=campo, unidade=unidade):
+                    self.confere({campo: 180000, f"{campo}_unidade": unidade}, {campo: 180})
+            for unidade in ("×10³/µL", "x10^3/uL", "x10³/mm³", "x10^3/mm3", "10^3/uL", "10³/mm³", "x103/mm3", "10*3/uL",
+                            "mil/mm3", "mil/mm³", "mil/µL"):
+                with self.subTest(campo=campo, unidade=unidade):
+                    self.confere({campo: "7,35", f"{campo}_unidade": unidade}, {campo: 7.35})
+                    self.confere({campo: "180.000", f"{campo}_unidade": unidade}, {campo: 180})
+        self.assertIn("`plaq_unidade`", converter({"plaq": 180, "plaq_unidade": "10^6/mm3"}, codigo=2))
+
     def test_p_f_so_na_arterial_e_com_fio2(self):
         self.confere({"po2": 100, "fio2": 40, "gaso": "arterial"}, {"pf_ratio": 250})
         self.confere({"po2": 100, "fio2": "0,4", "gaso": "arterial"}, {"pf_ratio": 250})
@@ -315,6 +327,19 @@ class Eco(unittest.TestCase):
             self.assertEqual(set(laudo), do_laudo)
             for achado in laudo["achados"]:  # valor sem código: também em source.warnings
                 self.assertTrue(any(achado in a for a in payload["source"]["warnings"]), achado)
+
+    def test_exemplo_da_nota_manda_o_json_e_nao_eventos_de_eco(self):
+        exemplos = " ".join((self.NOTA.parent / "exemplos.md").read_text(encoding="utf-8").split())
+        self.assertNotIn("eventos de eco", exemplos)
+        self.assertRegex(exemplos, r'JSON do eco para o banco[^.]*modelo-da-nota\.md`, seção "Payload do banco"')
+        self.assertIn("## Payload do banco", self.NOTA.read_text(encoding="utf-8"))
+
+    def test_campos_do_script_sao_da_saida_e_nao_do_json(self):
+        """`lvot_estimado` e `pvc_fonte` dizem o que escrever no achado; o JSON do banco não tem essas chaves."""
+        texto = self.ECO.read_text(encoding="utf-8")
+        item = next(i for i in re.split(r"\n(?=\d\. )", secao(texto, "Como montar")) if i.startswith("2."))
+        self.assertRegex(" ".join(item.split()), r"saída do script trouxer `lvot_estimado: true`.*`pvc_fonte`")
+        self.assertNotRegex(json.dumps(exemplo_json(texto)), "lvot_estimado|pvc_fonte")
 
     def test_documentos_do_eco_gravam_pelo_mcp(self):
         for arq in (self.ECO, self.NOTA):
