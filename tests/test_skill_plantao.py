@@ -18,6 +18,7 @@ sys.path.insert(0, str(RAIZ / "gerador"))
 import contrato  # noqa: E402
 import evolucao_anterior  # noqa: E402
 import labs_72h  # noqa: E402
+import validar  # noqa: E402
 
 SKILL = (RAIZ / "skills" / "plantao" / "SKILL.md").read_text(encoding="utf-8")
 MESMA_CHAVE = "a mesma chave"
@@ -117,6 +118,39 @@ class Peso(unittest.TestCase):
         item = [i for i in itens("5. Prescrição") if i.startswith("Peso e altura")]
         self.assertEqual(len(item), 1)
         self.assertIn("sem perguntar", item[0])
+
+
+class Bombas(unittest.TestCase):
+    """Passo 5: a droga da tabela do motor vai em `infusoes_continuas`; a de fora, na linha manual da ficha."""
+
+    def erros(self, mudar):
+        plantao = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+        mudar(plantao["leitos"][0])
+        return validar.validar(plantao)[0]
+
+    def test_o_item_separa_a_droga_de_fora_da_tabela(self):
+        item = [i for i in itens("5. Prescrição") if "`infusoes_continuas`" in i]
+        self.assertEqual(len(item), 1)
+        for trecho in ("da tabela do motor", "gerador/schema-plantao.md", "fora da tabela", "`ficha.infusoes`"):
+            self.assertIn(trecho, item[0])
+
+    def test_o_validador_cobra_a_mesma_separacao(self):
+        bomba = {"droga": "Esmolol", "ampolas": 1, "diluente_ml": 240, "ml_h": 5}
+        erros = self.erros(lambda leito: leito["infusoes_continuas"].append(bomba))
+        self.assertEqual(len(erros), 1, erros)
+        self.assertIn("fora da tabela", erros[0])
+        manual = ["DVA", ["Esmolol 2.500 mg/250 ml · 5 ml/h"]]
+        self.assertEqual(self.erros(lambda leito: leito["ficha"]["infusoes"].append(manual)), [])
+
+
+class Material(unittest.TestCase):
+    def test_a_ultima_linha_do_sync_fala_da_rodada(self):
+        item = itens("1. Trazer e arrumar o material")[0]
+        self.assertRegex(item, r"última linha diz se a rodada ficou completa; ler também as linhas `AVISO`")
+
+    def test_a_pagina_de_extracao_nao_e_o_readme(self):
+        passo = " ".join(SKILL.split("\n## 6. JSON do plantão\n")[1].split("\n## ")[0].split())
+        self.assertIn("página de extração (descrita em `extracao-web/README.md`)", passo)
 
 
 if __name__ == "__main__":

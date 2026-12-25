@@ -25,8 +25,8 @@ raiz do repositório.
 
 1. O material chega em `000_PLANTÂO_AO_VIVO/<plantão>/`, no OneDrive. No Tijolão (Desktop Commander), rodar
    `python3 ~/.local/bin/plantao_sync.py -v`: desce tudo para `~/Downloads/DOCS-E-RASCUNHOS-PLANTOES/<plantão>/`, com
-   as páginas dos PDFs escaneados em `<plantão>/paginas-jpg/`. A última linha diz se o material está inteiro; o que
-   fazer com cada `FALHA` e `AVISO` está em `sync/README.md`, "Como ler o resultado".
+   as páginas dos PDFs escaneados em `<plantão>/paginas-jpg/`. A última linha diz se a rodada ficou completa; ler também
+   as linhas `AVISO`. O que fazer com cada `FALHA` e `AVISO` está em `sync/README.md`, "Como ler o resultado".
 2. Páginas grandes: ler as de `paginas-jpg/` com `read_multiple_files`, 4 por chamada.
 3. `python3 gerador/preparar.py <pasta do material> --saida saida/preparo`. Ele lê os arquivos soltos da pasta; material
    em subpasta: rodar na subpasta, com outra `--saida`. Sai:
@@ -90,8 +90,9 @@ Ler as imagens pela skill `skills/controles-vitais-janela/SKILL.md` e transcreve
 1. Ler todas as páginas com o que está à mão: riscado, "suspenso", "modificado". Dose como está escrita.
 2. `ficha.infusoes` e `ficha.sistemas` levam a prescrição inteira, um item por linha (blocos em
    `docs/formato-entrega.md`). As checagens de segurança do motor leem dali.
-3. Droga vasoativa, sedação e bloqueador em bomba: só em `infusoes_continuas`, com a diluição da prescrição; a vazão vem
-   da folha e o motor escreve a linha da ficha.
+3. Droga em bomba da tabela do motor (`gerador/schema-plantao.md`, "Bombas"): só em `infusoes_continuas`, com a diluição
+   da prescrição; a vazão vem da folha e o motor escreve a linha da ficha. Droga em bomba fora da tabela: na linha manual
+   da ficha, em `ficha.infusoes`, com a diluição e a vazão.
 4. Pôr `uso` de acordo com a prescrição de hoje: nomes e datas.
 5. Peso e altura vêm só das fontes, sem perguntar a ele: folha, prescrição, evolução anterior, admissão e laudo de eco.
    Sem fonte, o leito sai sem as contas por peso, com um item no Conferir.
@@ -107,8 +108,8 @@ Montar `<plantão>/trabalho/plantao.json` no contrato, com `meta.contrato: 2`. A
 - `alertas`: frases curtas para o chat; `avisos`: dúvida de leitura. Ilegível é `"?"` no campo;
 - `fontes`: documento, data e hora de cada bloco.
 
-JSON colado da página `extracao-web/README.md`: aproveitar vitais, células, laboratório e `avisos`; montar a `ficha` a
-partir de `prescricao_lida`; os blocos fixos vêm do passo 2.
+JSON colado da página de extração (descrita em `extracao-web/README.md`): aproveitar vitais, células, laboratório e
+`avisos`; montar a `ficha` a partir de `prescricao_lida`; os blocos fixos vêm do passo 2.
 
 ## 7. Gerar e conferir
 
