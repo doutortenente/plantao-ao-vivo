@@ -16,13 +16,9 @@ caminho é `skills/exames-lab`: mesmo leitor, mesmas linhas.
 
 ## Como chamar
 
-1. Montar o pedido, um item por leito, com os nomes que ele mandou ou os do JSON do plantão:
-   - `nome`: completo, como no laudo (o acento é livre);
-   - `desde`: o dia da admissão na internação atual (`admissao_uti` do JSON do plantão). Na re-internação, o dia da
-     volta;
-   - `dia_uti`, no lugar de `desde`: o dia de UTI de hoje (`6` ou `"D6"`); o código calcula a admissão.
-
-   Os outros campos estão em `n8n/exames/README.md`, seção "Pedido".
+1. Montar o pedido, um item por leito, com os nomes que ele mandou ou os do JSON do plantão. Os campos estão em
+   `n8n/exames/README.md`, seção "Pedido". Aqui vale também `dia_uti` no lugar de `desde`: o dia de UTI de hoje (`6` ou
+   `"D6"`), e o código calcula a admissão.
 2. Rodar na aba do site, com `javascript_exec`:
 
 ```js
@@ -51,13 +47,12 @@ Na aba, o trabalho é rodar esse trecho e ler o painel ou um laudo.
 
 ## O que volta
 
-Por leito, o painel traz só os itens das linhas do Laboratório, do período desde a internação atual, prontos para
-`leito.laboratorio`. Embaixo de cada leito vêm Coletas, Culturas, Pendentes e Avisos; no topo,
-"Avisos gerais" quando a busca veio incompleta. A última linha do painel é o JSON da série de 72 h: gravar em
-`<plantão>/trabalho/labs-site.json`.
+Por leito, o painel traz só os itens das linhas do Laboratório, do período desde a internação atual. Embaixo de cada
+leito vêm Coletas, Culturas, Pendentes e Avisos; no topo, "Avisos gerais" quando a busca veio incompleta. A última linha
+do painel é o JSON da série de 72 h: gravar em `<plantão>/trabalho/labs-site.json`.
 
-`n8n/exames/README.md` diz o resto: os itens de cada linha ("O que volta"), o destino de cada parte no JSON do plantão e
-o comando da série de 72 h ("Do leitor ao plantão") e o que fazer com cada aviso ("Avisos").
+O destino de cada parte no JSON do plantão e o comando da série de 72 h estão em `n8n/exames/README.md`, seção "Do
+leitor ao plantão"; os avisos, na seção "Avisos".
 
 ## Quando a leitura para
 

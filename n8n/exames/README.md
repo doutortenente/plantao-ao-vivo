@@ -20,7 +20,7 @@ cada skill diz como chamar o seu.
 |---|---|---|
 | `leito` | paciente | Número do leito. A série de 72 h da ficha precisa dele. |
 | `nome` | paciente | Nome completo, como no laudo. Só entra laudo de nome igual; o acento é livre. |
-| `desde` | paciente | Dia da admissão na internação atual, em AAAA-MM-DD ou DD/MM/AAAA. Só entra coleta desse dia em diante; a busca alcança 365 dias. |
+| `desde` | paciente | Dia da admissão na internação atual (`admissao_uti` do JSON do plantão), em AAAA-MM-DD ou DD/MM/AAAA. Na re-internação, o dia da volta. Só entra coleta desse dia em diante; a busca alcança 365 dias. |
 | `dia_uti` | paciente, só no navegador | Dia de UTI de hoje, no lugar de `desde` (admissão = D1). |
 | `ate` | pedido, opcional | Último dia da busca, em AAAA-MM-DD. Padrão: hoje. |
 | `referencia` | pedido, opcional | Data e hora ISO que valem como "agora". Padrão: agora, ou o fim do dia de `ate` quando ele já passou. |
@@ -87,8 +87,12 @@ python3 gerador/labs_72h.py <pasta dos laudos> --json
 
 `--por-coleta` dá um ponto por coleta, para o cálcio de 8/8 h; `--leito 08` limita ao leito.
 
-Laudo em PDF e o site fora do alcance: `python3 gerador/motor/labs.py laudo.pdf --anterior "<linhas do Laboratório da
-evolução anterior>"` escreve as linhas.
+Laudo em PDF e o site fora do alcance: o comando abaixo escreve as linhas. Em `--anterior` vai o Laboratório da evolução
+anterior, um argumento entre aspas por linha:
+
+```bash
+python3 gerador/motor/labs.py laudo.pdf --anterior "<linha 1>" "<linha 2>" "<linha 3>"
+```
 
 Os dois comandos que partem do PDF usam o leitor `gerador/motor/labs.py`: conferir cada valor com o PDF; na divergência,
 vale o PDF.

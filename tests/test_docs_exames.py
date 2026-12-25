@@ -5,8 +5,10 @@ Rodar: python3 -m unittest discover -s tests -p test_docs_exames.py
 """
 import json
 import re
+import shlex
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -64,6 +66,18 @@ class FonteUnicaDosExames(unittest.TestCase):
             for p in (NAVEGADOR, LAB):
                 with self.subTest(termo=termo, skill=p.parent.name):
                     self.assertNotIn(termo, ler(p))
+
+    def test_definicao_dos_campos_mora_so_na_tabela_do_pedido(self):
+        pedido = secao(ler(README), "Pedido")
+        for termo in ("Na re-internação, o dia da volta", "`admissao_uti`"):
+            with self.subTest(termo=termo, arquivo="README"):
+                self.assertIn(termo, pedido)
+        for p in (NAVEGADOR, LAB):
+            texto = " ".join(ler(p).split())  # a frase pode quebrar de linha
+            self.assertIn('`n8n/exames/README.md`, seção "Pedido"', texto)
+            for termo in ("re-internação", "`admissao_uti`", "- `nome`:", "- `desde`:", "diz o resto"):
+                with self.subTest(termo=termo, skill=p.parent.name):
+                    self.assertNotIn(termo, texto)
 
     def test_cada_skill_diz_quando_como_e_o_que_volta(self):
         for p in (NAVEGADOR, LAB):
@@ -127,6 +141,20 @@ class ReadmeBateComOCodigo(unittest.TestCase):
         self.assertIn("material do plantão", serie)
         self.assertIn("skills/exames-navegador", serie)
         self.assertIn("skills/exames-navegador", secao(ler(LAB), "O que volta"))
+
+    def test_laboratorio_anterior_vai_uma_linha_por_argumento(self):
+        """O comando do README, com linhas no lugar dos marcadores, traz o anterior de todas elas."""
+        comando = re.search(r"python3 gerador/motor/labs\.py laudo\.pdf[^`]*", ler(README)).group()
+        args = shlex.split(comando)
+        marcadores = args[args.index("--anterior") + 1:]
+        linhas = ["PLAQ: 100.000 /mm3", "LEUCO: 10.000 /mm3", "UR: 40 mg/dl"]
+        # um marcador só = as linhas todas no mesmo argumento
+        anterior = linhas if len(marcadores) == len(linhas) else ["\n".join(linhas)]
+        r = subprocess.run([sys.executable, args[1], "tests/fixtures/laudo-ficticio.txt", "--anterior", *anterior],
+                           capture_output=True, text=True, timeout=60, cwd=RAIZ)
+        for serie in ("PLAQ: 100.000 => 180.000", "LEUCO: 10.000 => 18.400", "UR: 40 => 72"):
+            with self.subTest(serie):
+                self.assertIn(serie, r.stdout)
 
     def test_janelas_e_versao(self):
         texto = ler(README)
