@@ -6,6 +6,7 @@ Verificadores prova cada um com uma skill fictícia certa e uma errada; a classe
 nas skills do repositório. A classe Cartao prova o cartão do estágio com uma skill mínima.
 Rodar: python3 -m unittest discover -s tests -p test_skills.py
 """
+import glob
 import json
 import os
 import re
@@ -209,7 +210,7 @@ def secoes_do_corpo(texto):
             cerca = "" if m and m.group(1).startswith(cerca) and ln.strip() == m.group(1) else cerca
         elif m:
             cerca = m.group(1)
-        elif titulo := re.match(r"##\s+(.*?)\s*$", ln):
+        elif titulo := re.match(r" {0,3}##\s+(.*?)\s*$", ln):
             secoes.append((n, titulo.group(1), []))
         elif secoes:
             secoes[-1][2].append((n, ln))
@@ -294,9 +295,14 @@ def verificar_comandos(texto, caminho, raiz):
     for codigo in re.finditer(r"```.*?```|`[^`\n]+`", texto, re.S):
         for m in RODA_ARQUIVO.finditer(codigo.group()):
             opcoes, alvo = m.group(1).split(), m.group(2).replace("${CLAUDE_SKILL_DIR}/", "")
-            if "<" in alvo or alvo.startswith("~/") or {"-m", "-c", "-e"} & {*opcoes}:  # marcador, casa, módulo, código
+            if re.search(r"[<$]", alvo) or alvo == "-" or alvo.startswith("~/"):  # marcador, variável, stdin, casa
                 continue
-            if not existe_arquivo(alvo, caminho, raiz):
+            if {"-m", "-c", "-e"} & {*opcoes}:  # módulo ou código na linha
+                continue
+            nomes = [alvo]
+            if "*" in alvo:  # o terminal troca o glob pelos arquivos que casam
+                nomes = [nome for base in (raiz, caminho.parent) for nome in glob.glob(alvo, root_dir=base)]
+            if not any(existe_arquivo(nome, caminho, raiz) for nome in nomes):
                 n = linha_de(texto, codigo.start() + m.start())
                 faltas.append(f"{caminho}:{n}: {alvo} não existe: acerte o arquivo do comando")
     return faltas
@@ -570,6 +576,8 @@ class Cartao(unittest.TestCase):
         apoio = CARTAO.index("## Arquivos de apoio")
         trocado = CARTAO[:passos] + CARTAO[erros:apoio] + CARTAO[passos:erros] + CARTAO[apoio:]
         for caso, texto, linha in (("a mais", CARTAO + "\n## Outro\n", 39),
+                                   ("com um espaço", CARTAO + "\n ## Outro\n", 39),
+                                   ("com três espaços", CARTAO + "\n   ## Outro\n", 39),
                                    ("no meio", CARTAO.replace("## Passos", "## Outro\n\n## Passos"), 19),
                                    ("faltando", CARTAO[:passos] + CARTAO[erros:], 19),
                                    ("fora de ordem", trocado, 19),
@@ -578,6 +586,7 @@ class Cartao(unittest.TestCase):
             with self.subTest(caso):
                 self.acusa(self.verificar(texto=texto), f"SKILL.md:{linha}:",
                            "Entrada e saída, Passos, Erros e retomada, Arquivos de apoio")
+        self.assertEqual(titulos_do_cartao("# Estágio\n\n    ## bloco de código\n"), [])
 
     def test_arquivos_de_apoio_so_com_pasta_de_apoio(self):
         sem_apoio = CARTAO.replace(APOIO, "").replace("${CLAUDE_SKILL_DIR}/scripts/soma.py", "gerador/conta.py")
@@ -606,7 +615,8 @@ class Cartao(unittest.TestCase):
 
     def test_contrato_cita_arquivo_que_existe(self):
         contrato = "`gerador/contrato/plantao.schema.json`"
-        for errado in ("gerador/contrato/plantao.schema.json", "o esquema", "`gerador/contrato`", "`/etc/hostname`"):
+        for errado in ("gerador/contrato/plantao.schema.json", "o esquema", "`gerador/contrato`", "`/etc/hostname`",
+                       "`gerador/contrato/*.json`"):
             with self.subTest(errado):
                 self.acusa(self.verificar(contrato, errado), "SKILL.md:16:", "Contrato")
         for certo in ("`references/mapa.md`", "`references/mapa.md#campos`", f"`<marcador>` e {contrato}"):
@@ -634,6 +644,16 @@ class Cartao(unittest.TestCase):
                            f" {alvo} não existe")
         self.acusa(self.verificar("\npython3 scripts/soma.py", "\npython3 scripts/nada.py"), "SKILL.md:26:",
                    "scripts/nada.py não existe")
+
+    def test_comando_com_glob_entrada_padrao_ou_variavel(self):
+        for comando in ("node --test tests/*.test.js", "python3 scripts/*.py", "python3 - <<'EOF'", "python3 -B -",
+                        'python3 "$W/x.py"', "python3 $SKILL_DIR/x.py", "bash ${PASTA}/*.sh"):
+            with self.subTest(comando):
+                self.assertEqual(self.verificar("código 0 |", f"código 0; `{comando}` |"), [])
+        for alvo in ("tests/*.spec.js", "gerador/contrat*", "/etc/host*"):  # nada, só pasta, fora do repositório
+            with self.subTest(alvo):
+                self.acusa(self.verificar("código 0 |", f"código 0; `node {alvo}` |"), "SKILL.md:17:",
+                           f" {alvo} não existe")
 
     def test_link_que_nao_abre(self):
         self.acusa(self.verificar("references/mapa.md", "references/outro.md"), "SKILL.md:37:", "references/outro.md")
