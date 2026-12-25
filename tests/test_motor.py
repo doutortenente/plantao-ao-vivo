@@ -10,6 +10,11 @@ sys.path.insert(0, str(RAIZ / "gerador" / "motor"))
 import evolucao as m  # noqa: E402
 
 
+def secao(r, qual):
+    """Linhas da seção pelo id ("vitais", "laboratorio"…); [] se ela não saiu."""
+    return next((linhas for i, _, linhas in r["secoes"] if i == qual), [])
+
+
 class Classificacao(unittest.TestCase):
     def test_evacuacao_nao_cai_em_ev(self):
         self.assertEqual(m.classify("evacuação"), "perda")
@@ -36,7 +41,7 @@ class Balanco(unittest.TestCase):
         r = m.compute_leito(leito)
         self.assertEqual(r["balanco"]["perda_total"], 920)
         self.assertTrue(any("folha diz 960" in a for a in r["avisos"]))
-        txt = "\n".join(r["secoes"][0][1])
+        txt = "\n".join(secao(r, "vitais"))
         self.assertIn("BH: - 217,5 ml", txt)
         self.assertNotIn("960", txt)  # divergência nunca entra no bloco
 
@@ -83,7 +88,7 @@ class Vitais(unittest.TestCase):
     def test_separador_e_flags(self):
         leito = {"leito": "1", "nome": "X", "sup_o2": "AA",
                  "vitais": {"PAD": [60, 49, 47], "SpO2": [96, 91, "?"], "Dx": [120, "< 20", 250]}}
-        linhas = m.compute_leito(leito)["secoes"][0][1]
+        linhas = secao(m.compute_leito(leito), "vitais")
         self.assertIn("PAD: 60 - 47 mmHg [2x < 50]", linhas)
         self.assertIn("SpO2: 96 - 91 % (AA) [1x < 92]", linhas)
         self.assertIn("Dx: 250 / 120 / < 20 mg/dl [1x > 180] [1x < 70]", linhas)
@@ -92,13 +97,28 @@ class Vitais(unittest.TestCase):
     def test_vm_em_linha_propria(self):
         leito = {"leito": "1", "nome": "X", "sup_o2": "VM por TQT, PCV, PEEP 7, FiO2 40 %",
                  "vitais": {"SpO2": [95, 97], "Dx": [140]}}
-        linhas = m.compute_leito(leito)["secoes"][0][1]
+        linhas = secao(m.compute_leito(leito), "vitais")
         self.assertIn("SpO2: 97 - 95 %", linhas)
         self.assertEqual(linhas[-1], "Sup O2: VM por TQT, PCV, PEEP 7, FiO2 40 %")
 
+    def test_outra_perda_com_o_nome_da_folha(self):
+        leito = {"leito": "1", "nome": "X", "ganhos": [{"nome": "soro EV", "ml": 450}],
+                 "perdas": [{"nome": "resíduo gástrico", "ml": 50}], "outros_balanco": ["PVC: 8 mmHg"]}
+        r = m.compute_leito(leito)
+        self.assertEqual(secao(r, "vitais"), ["resíduo gástrico: 50 ml", "PVC: 8 mmHg", "BH: + 400 ml"])
+        self.assertEqual(r["celulas"]["balanco"][0], ("Resíduo gástrico", "50 ml"))  # a grade da ficha não muda
+
+    def test_infusoes_depois_do_bh_so_com_as_doses(self):
+        dados = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+        linhas = secao(m.compute_leito(dados["leitos"][0], dados["meta"]), "vitais")
+        self.assertEqual(linhas[-3:], ["BH: + 400 ml", "Infusões:", "-- Noradrenalina: 0 => 0,08 => 0,05 mcg/kg/min"])
+
+    def test_sem_bomba_nao_tem_infusoes(self):
+        self.assertNotIn("Infusões:", secao(m.compute_leito({"leito": "1", "vitais": {"PAS": [120]}}), "vitais"))
+
     def test_titulos_do_briefing(self):
         r = m.compute_leito({"leito": "1", "nome": "X", "laboratorio": ["HB: 9"], "conduta": ["1. X: y"]})
-        titulos = [t for t, _ in r["secoes"]]
+        titulos = [t for _, t, _ in r["secoes"]]
         self.assertIn("Laboratório:", titulos)
         self.assertIn("Plano terapêutico e Condutas:", titulos)
 
@@ -107,7 +127,7 @@ class Exemplo(unittest.TestCase):
     def test_exemplo_roda(self):
         dados = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
         txt, avisos = m.build(dados)
-        self.assertIn("LEITO 99", txt)
+        self.assertTrue(txt.startswith("99 - PACIENTE FICTÍCIO DE EXEMPLO\nEVOLUÇÃO DIURNA UTI 2 01/01/26\n"), txt[:90])
         self.assertIn("BH: + 400 ml", txt)
 
 
@@ -162,7 +182,7 @@ class CelulasDaGrade(unittest.TestCase):
                                         "balanco": [("Diurese", "100 ml"), ("BH", "+400 ml")]})
         for linha in ("SpO2: 96 - 95 % (cateter | FC: 3 L/min)", "Dieta: SNE | água: 200 ml 6/6 h",
                       "PVC: 8 | SF 0,9%: 20 ml/h"):  # na evolução, o texto continua inteiro
-            self.assertIn(linha, r["secoes"][0][1])
+            self.assertIn(linha, secao(r, "vitais"))
 
 
 if __name__ == "__main__":

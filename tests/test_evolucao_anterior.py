@@ -23,7 +23,7 @@ class LerEvolucao(unittest.TestCase):
             leitos, avisos = EA.ler(EA.linhas_do_arquivo(evo))
         l = EXEMPLO["leitos"][0]
         # o Word sai com o texto limpo pelo motor (05/12/2026); o leitor devolve esse texto
-        secoes = dict(motor.compute_leito(l, EXEMPLO["meta"])["secoes"])
+        secoes = {titulo: linhas for _, titulo, linhas in motor.compute_leito(l, EXEMPLO["meta"])["secoes"]}
         self.assertEqual(avisos, [])
         self.assertEqual(leitos["99"]["exame_fisico"], secoes["Exame físico:"])
         self.assertEqual(leitos["99"]["plano_anterior"], secoes["Plano terapêutico e Condutas:"])

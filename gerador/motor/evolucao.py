@@ -14,6 +14,7 @@ O que o motor garante
   - Item de balanço fora do dicionário não entra na conta e vira aviso.
   - Valor ilegível ("?") não entra no Máx - Mín e vira aviso.
   - Nada de explicação dentro do bloco clínico: observação vai para os avisos.
+  - Blocos fixos (cabeçalho, abertura, antecedentes, dispositivos, uso, exames complementares): fixos.py.
   - Cruzamentos de segurança (checagens.py): alergia × prescrição, TEV, duplicidade, droga
     suspensa no plano anterior. Saem como "ALERTA: …" no topo dos avisos.
   - Dias (preparar): ATB escrito "(I: 30/12)" ou "(D?, I: 30/12)" vira "(D2, I: 30/12)" — dia de
@@ -28,8 +29,10 @@ Uso
 
 Entrada (por leito) — ver gerador/schema-plantao.md para o contrato completo
   {
-    "leito": "01", "nome": "Fulano de Tal", "iniciais": "FT",
-    "dia_internacao": "4º", "turno": "diurno",
+    "leito": "01", "nome": "Fulano de Tal", "idade_sexo": "60M", "dia_uti": "D4 UTI",
+    "problemas": [...], "historia": [...], "antecedentes": [...], "muc": [...], "alergia": "nega",
+    "dispositivos": [{"nome": "CVC", "sitio": "VJID", "inicio": "01/01/26"}, ...],
+    "uso": {"dva": [...], ...}, "exames_complementares": [...],
     "vitais": {"PAS": [146, 126, "?", 122], "PAD": {"max": 94, "min": 71, "flag": 0}, ...},
     "sup_o2": "AA" | "VM por TQT, PCV, PEEP 7, FiO2 40 %",
     "dieta": "geral VO",
@@ -37,7 +40,7 @@ Entrada (por leito) — ver gerador/schema-plantao.md para o contrato completo
     "perdas": [{"nome": "diurese", "serie": [200, 300]}, {"nome": "UF", "ml": 1880}],
     "conferencia_enfermagem": {"ganhos": 1840, "perdas": 1300, "bh": 540},
     "evacuacao": "ausente (última 08/10)",
-    "outros_balanco": ["Noradrenalina: 7 => 5 => 2,5 ml/h"],
+    "outros_balanco": ["PVC: 8 mmHg"],
     "laboratorio": ["HB: 13,4 => 13,2 g/dl | HT: 39,9 => 40,4 %", ...],
     "terapias": [...], "exame_fisico": [...], "evolucao": [...],
     "impressao": [...], "conduta": [...],
@@ -47,7 +50,6 @@ Entrada (por leito) — ver gerador/schema-plantao.md para o contrato completo
 
 import argparse
 import copy
-import datetime as dt
 import json
 import re
 import sys
@@ -56,7 +58,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bic  # noqa: E402
 import checagens  # noqa: E402
+import fixos  # noqa: E402
 import peso as PESO  # noqa: E402
+from fixos import com_recuo, ler_data  # noqa: E402
 
 # ── Dicionário canônico de balanço hídrico ──────────────────────────────────
 # Radical curto (<= 3 letras) só casa com PALAVRA INTEIRA ("ev", "sf", "ch", "uf"),
@@ -105,6 +109,9 @@ UNID = {"PAS": "mmHg", "PAD": "mmHg", "PAM": "mmHg", "FC": "bpm", "FR": "rpm",
 ORDEM_VITAIS = ["PAS", "PAD", "PAM", "FC", "FR", "SpO2", "TAX", "Dx"]
 
 TITULOS = {
+    "dispositivos": "Dispositivos:",
+    "uso": "Uso:",
+    "exames_complementares": "Exames Complementares:",
     "vitais": "Sinais vitais + balanço",
     "laboratorio": "Laboratório:",
     "terapias": "Terapias vigentes:",
@@ -329,10 +336,9 @@ def _eh_vm(sup):
 
 
 def _sup_linha_propria(sup):
-    """'Sup O2:' em linha própria depois do Dx: VM e também VNI/BiPAP/CPAP (05/12/2026: "TQT em BiPAP" e "CNAF ·
-    VNI" entre parênteses no fim do SpO2 deixavam a linha ilegível). AA, cateter, máscara e CNAF sozinho continuam
-    entre parênteses. O peso predito e o VC alvo seguem só para VM (`_eh_vm`)."""
-    return _eh_vm(sup) or (bool(sup) and bool(re.search(r"\b(VNI|BiPAP|CPAP)\b", sup, re.I)))
+    """'Sup O2:' em linha própria depois do Dx: VM, VNI, BiPAP, CPAP e alto fluxo. AA, cateter e máscara ficam entre
+    parênteses no SpO2. O peso predito e o VC alvo seguem só para VM (`_eh_vm`)."""
+    return _eh_vm(sup) or bool(re.search(r"\b(VNI|BiPAP|CPAP|CNAF|CAF|HFNC)\b|alto\s+fluxo", sup or "", re.I))
 
 
 # ── texto do laboratório e do exame físico (05/12/2026: "melhore a formatação … qualidade do texto") ─────────────
@@ -343,15 +349,22 @@ _GASO = (("pH", r"ph"), ("pCO2", r"pco2"), ("pO2", r"po2"), ("HCO3", r"hco3-?"),
 # Decimais: "9,70" => "9,7", "137,0" => "137"; CR, K e MG guardam uma casa ("1,0").
 _LAB_PADRAO = re.compile(r"^(HB|HT|PLAQ|LEUCO|UR|CR|NA|K|MG|CAI|P)\s*:", re.I)
 _UMA_CASA = {"CR", "K", "MG"}
+_ELETROLITO = re.compile(r"^(NA|K|MG|CAI|P)\s*:", re.I)
+# rótulo da gaso: o tipo do laudo ("Gaso A", "Gasometria venosa"), o que mais vier e a data com a hora da coleta
+_ROTULO_GASO = re.compile(r"(?i)^Gaso(?:metria)?\s*(arterial|venosa|a|v)?\b\s*((?:[^:(]|:(?=\d\d\b))*?)\s*(\([^)]*\))?\s*"
+                          r":(?!\d\d\b)\s*(.*)$")
+PO2_ARTERIAL = 60  # mmHg: acima disso, a gaso sem o tipo no laudo é arterial
 
 
 def _gaso_limpa(linha):
-    # o rótulo fica como veio, com a data e a hora da coleta: "Gaso (05/12 00:34):", "Gaso A (05/12 00:34):"
-    m = re.match(r"(?i)^(Gaso(?:metria)?\b[^:(]*(?:\([^)]*\))?\s*:)\s*(.*)$", linha)
+    """(linha, aviso ou None): "Gaso arterial (05/12 00:34): pH … / Lactato …", com os 7 itens. A data e a hora da
+    coleta ficam sempre no rótulo. O tipo é o do laudo; sem ele, sai do pO2, e a venosa vira aviso."""
+    m = _ROTULO_GASO.match(linha)
     if not m:
-        return linha
+        return linha, None
+    escrito, resto, coleta, corpo = m.groups()
     achados = {}
-    for item in re.split(r"\s+[/|]\s+", m.group(2).strip()):
+    for item in re.split(r"\s+[/|]\s+", corpo.strip()):
         km = re.match(r"^([^\s:=]+)\s*[:=]?\s*(.+)$", item.strip())
         if not km:
             continue
@@ -360,9 +373,20 @@ def _gaso_limpa(linha):
             if nome not in achados and re.fullmatch(padrao, chave):
                 achados[nome] = km.group(2).strip()
                 break
-    if not achados:
-        return linha
-    return m.group(1) + " " + " / ".join(f"{n} {achados[n]}" for n, _ in _GASO if n in achados)
+    tipo, aviso = {"a": "arterial", "v": "venosa"}.get((escrito or "")[:1].lower()), None
+    if not tipo:
+        onde = " ".join(x for x in ("Gaso", resto, coleta) if x)
+        po2 = re.match(r"\d+(?:,\d+)?", achados.get("pO2", ""))
+        if not po2:
+            aviso = f"{onde}: sem o tipo no laudo e sem pO2 legível: conferir se é arterial ou venosa"
+        elif float(po2.group(0).replace(",", ".")) > PO2_ARTERIAL:
+            tipo = "arterial"
+        else:
+            tipo = "venosa"
+            aviso = f"{onde}: sem o tipo no laudo, saiu venosa pelo pO2 {po2.group(0)}: conferir"
+    if achados:
+        corpo = " / ".join(f"{n} {achados[n]}" for n, _ in _GASO if n in achados)
+    return " ".join(x for x in ("Gaso", tipo, resto, coleta) if x) + ": " + corpo, aviso
 
 
 def _sem_zeros(rotulo, txt):
@@ -375,17 +399,39 @@ def _sem_zeros(rotulo, txt):
 
 
 def lab_limpo(linha):
-    """Linha do bloco Laboratório como a evolução imprime: Gaso com os 7 itens; HB/LEUCO/UR sem zero à direita."""
+    """Uma linha do Laboratório como a evolução imprime: Gaso com o tipo e os 7 itens; HB/LEUCO/UR sem zero à direita;
+    LEUCO com o percentual colado, "(seg 82% / bast 6%)"."""
     linha = re.sub(r"\s+", " ", str(linha)).strip()
     if linha.lower().startswith("gaso"):
-        return _gaso_limpa(linha)
+        return _gaso_limpa(linha)[0]
     if not _LAB_PADRAO.match(linha):
         return linha
     partes = []
     for seg in linha.split(" | "):
         m = re.match(r"^([A-Za-z0-9]+)(\s*:\s*)(.*)$", seg)
+        if m and m.group(1).upper() == "LEUCO":
+            seg = re.sub(r"\b((?:seg|bast)\s+[\d,?]+)\s+%", r"\1%", seg)
+            m = re.match(r"^([A-Za-z0-9]+)(\s*:\s*)(.*)$", seg)
         partes.append(m.group(1) + m.group(2) + _sem_zeros(m.group(1).upper(), m.group(3)) if m else seg)
     return " | ".join(partes)
+
+
+def laboratorio_limpo(linhas):
+    """(linhas do Laboratório, avisos). UR e CR ficam numa linha e os eletrólitos na de baixo, mesmo que venham
+    juntos."""
+    out, avisos = [], []
+    for linha in linhas:
+        linha = re.sub(r"\s+", " ", str(linha)).strip()
+        if linha.lower().startswith("gaso"):
+            avisos.append(_gaso_limpa(linha)[1])
+        linha = lab_limpo(linha)
+        partes = linha.split(" | ")
+        renais = [p for p in partes if re.match(r"(UR|CR)\s*:", p, re.I)]
+        if renais and any(_ELETROLITO.match(p) for p in partes):
+            out += [" | ".join(renais), " | ".join(p for p in partes if p not in renais)]
+        else:
+            out.append(linha)
+    return out, [a for a in avisos if a]
 
 
 # Exame físico copiado da evolução anterior: rótulos como ele escreveu (são os do prontuário daquele paciente); o
@@ -416,11 +462,15 @@ def _partes_fora_de_parenteses(txt, sep=";"):
 
 def conduta_limpa(linhas):
     """Plano como o BRIEFING manda (05/12/2026, "quebra de linhas"): item com uma ordem fica na linha do tema; com
-    duas ou mais ("2. Tema: a; b."), cada ordem vai para o seu "- ". Profilaxias ficam numa linha só."""
+    duas ou mais ("2. Tema: a; b."), cada ordem vai para o seu "- ". Profilaxias ficam numa linha só. A contingência
+    ("=> Se febre: …") é subitem da ordem de cima e fica inteira."""
     out, profilaxia = [], False
     for l in (re.sub(r"\s+", " ", str(x)).strip() for x in linhas):
         if re.match(r"^\d+\.\s", l):
             profilaxia = bool(re.match(r"^\d+\.\s*Profilaxia", l, re.I))
+        if l.startswith("=>"):
+            out.append(com_recuo(l))
+            continue
         if l.startswith("- ") and profilaxia:  # os "- " das Profilaxias também ficam numa linha só
             out.append(l)
             continue
@@ -446,30 +496,37 @@ def conduta_limpa(linhas):
     return out
 
 
+def impressao_numerada(linhas):
+    """Cada problema com o seu número; "=>" é subitem do problema de cima e não conta."""
+    out, n = [], 0
+    for l in linhas:
+        if str(l).strip().startswith("=>"):
+            out.append(com_recuo(l))
+            continue
+        n += 1
+        out.append(l if re.match(r"^\d+\.", l) else f"{n}. {l}")
+    return out
+
+
 # ── peso: o que depende dele (peso.py e bic.py fazem a conta; aqui só o texto) ───────────────────────────────────
 def _calc_peso(leito, vm):
-    """Linha 'Peso: …' do bloco e os dados para a ficha. Sem peso -> (None, {}, [])."""
+    """(dados do peso para as contas e a ficha-cola, avisos). Sem peso -> ({}, []). A linha "Peso: …" da evolução sai
+    nos antecedentes (fixos.py); o peso predito e o VC alvo, só na ficha."""
     kg, altura = PESO.medidas(leito)
     if kg is None:
-        return None, {}, []
+        return {}, []
     avisos = []
     idade, sexo = PESO.idade_sexo(leito.get("idade_sexo"))
-    p = {"kg": kg, "altura_cm": altura}
-    dados = {"peso": p, "idade": idade, "sexo": sexo, "pp": None, "vc": None}
-    partes = [f"Peso: {_fmt(kg)} kg"]
+    dados = {"peso": {"kg": kg, "altura_cm": altura}, "idade": idade, "sexo": sexo, "pp": None, "vc": None}
     if not sexo:
         avisos.append("`idade_sexo` fora do formato \"90F\": peso predito e ClCr não calculados")
-    if p["altura_cm"]:
-        partes.append(f"Altura: {_fmt(p['altura_cm'])} cm")
-        if sexo:
-            dados["pp"] = PESO.peso_predito(sexo, p["altura_cm"])
-            if vm:
-                dados["vc"] = PESO.vc(dados["pp"])
-                partes.append(f"Peso predito: {_fmt(round(dados['pp']))} kg "
-                              f"(VC 6 - 8 ml/kg: {dados['vc'][0]} - {dados['vc'][1]} ml)")
-    elif vm:
+    if altura and sexo:
+        dados["pp"] = PESO.peso_predito(sexo, altura)
+        if vm:
+            dados["vc"] = PESO.vc(dados["pp"])
+    elif vm and not altura:
         avisos.append("em VM sem `altura_cm`: peso predito e VC alvo (6 - 8 ml/kg) não calculados")
-    return " | ".join(partes), dados, avisos
+    return dados, avisos
 
 
 def _peso_altura(leito):
@@ -574,27 +631,22 @@ def _calc_clcr(lab, dados, trs=False):
 
 # ── montagem por leito (estrutura usada pelo texto E pelo gerador .docx) ────
 def compute_leito(leito, meta=None):
-    """Tudo o que se tira de um leito: `secoes` (as linhas da evolução), `celulas` (as células da grade da ficha-cola,
-    não as da folha), avisos e contas.
+    """Tudo o que se tira de um leito: `cabecalho` ([linha do paciente, título]), `secoes` (as linhas da evolução),
+    `celulas` (as células da grade da ficha-cola, não as da folha), avisos e contas.
+
+    `secoes`: [(id, título, linhas), …], na ordem da evolução: abertura e antecedentes (título None), dispositivos,
+    uso, exames_complementares, vitais, laboratorio, exame_fisico, evolucao, impressao, conduta. Seção sem linha fica de
+    fora, menos `evolucao`: sem fonte, sai o título para ele escrever.
 
     `celulas["vitais"]`: {"PAS": {"valor": "132 - 88", "flags": ["1x < 90"]}, …}, sem unidade, na ordem da folha.
     `celulas["balanco"]`: [(nome, valor), …], na ordem do bloco, com unidade ("1.450 ml"); o BH leva o sinal colado
     ("+400 ml"; na evolução, "+ 400 ml") e a evacuação é o texto dela. Toda perda que entra na conta do BH está ali:
     as de diurese somadas em "Diurese", as fecais em "Evacuação", as outras com o nome inteiro. Dieta, suporte de O2,
-    `outros_balanco`, peso, débito urinário e bombas não são célula da grade.
+    `outros_balanco`, débito urinário e bombas não são célula da grade.
 
     `peso_altura`: ("70 kg", "?"), o peso e a altura do cabeçalho da ficha-cola; "?" no que falta ou não se lê."""
     meta = meta or {}
     avisos = list(leito.get("avisos", []))
-    nome = leito.get("nome") or leito.get("iniciais", "?")
-    ini = leito.get("iniciais")
-    cab = f"LEITO {leito.get('leito', '?')} — {nome}" + (f" ({ini})" if ini and ini != nome else "")
-    if leito.get("dia_internacao") or leito.get("dia_uti"):
-        cab += f" — {leito.get('dia_uti') or 'DH ' + leito['dia_internacao']}"
-    data, turno = meta.get("data", ""), leito.get("turno") or meta.get("turno", "")
-    if data or turno:
-        cab += f" — {data} {turno}".rstrip()
-
     vitais = leito.get("vitais", {})
     jan, av_jan = janela_efetiva(leito, meta)
     jan_bal = janela_do_balanco(leito, meta, jan)
@@ -603,12 +655,12 @@ def compute_leito(leito, meta=None):
     cel_vitais, cel_balanco = {}, []
 
     def item_balanco(nome_item, valor):
-        """O item do balanço entra na evolução e na grade de uma vez: nenhum fica só num lado."""
+        """O item do balanço entra na evolução e na grade de uma vez: nenhum fica só num lado. Na evolução, o nome é o
+        que a folha dá; na grade, com a inicial maiúscula."""
         linhas.append(f"{nome_item}: {valor}")
-        cel_balanco.append((nome_item, str(valor).strip()))
+        cel_balanco.append((nome_item[:1].upper() + nome_item[1:], str(valor).strip()))
 
     sup = leito.get("sup_o2")
-    vm = _eh_vm(sup)
     propria = _sup_linha_propria(sup)
     for nm in ORDEM_VITAIS:
         if nm not in vitais:
@@ -630,10 +682,8 @@ def compute_leito(leito, meta=None):
             linhas.append(f"Sup O2: {sup}")
     if sup and propria and "Dx" not in vitais:
         linhas.append(f"Sup O2: {sup}")
-    l_peso, dados, av = _calc_peso(leito, vm)
+    dados, av = _calc_peso(leito, _eh_vm(sup))
     avisos += av
-    if l_peso:
-        linhas.append(l_peso)
 
     bal = calc_balanco(leito.get("ganhos"), leito.get("perdas"))
     avisos += bal["avisos"]
@@ -660,7 +710,7 @@ def compute_leito(leito, meta=None):
         if evac_ml:
             txt = (txt + ", " if txt else "") + f"{_fmt(evac_ml)} ml"
         item_balanco("Evacuação", txt)
-    outras = [(n[:1].upper() + n[1:], ml) for n, ml in bal["itens_perda"]
+    outras = [(n, ml) for n, ml in bal["itens_perda"]
               if not re.search(r"diur|urin|svd|evacua|fezes", n, re.I)]
     debito, trs = None, _em_trs(leito)
     if any(DIURESE.search(n) for n, _ in bal["itens_perda"]):
@@ -672,16 +722,16 @@ def compute_leito(leito, meta=None):
                 linhas.append(l_deb)
     for n, ml in outras:
         item_balanco(n, f"{_fmt(ml)} ml")
-    infusoes, av = _calc_infusoes(leito, dados)
-    avisos += av
-    for it in infusoes:
-        linhas.append(it["evolucao"])
     linhas += leito.get("outros_balanco", [])
     if tem_bal:
         b = bal["balanco"]
         sinal, bh = "+" if b >= 0 else "-", f"{_fmt(abs(b))} ml"
         linhas.append(f"BH: {sinal} {bh}")  # fora do item_balanco: na grade, o sinal vai colado
         cel_balanco.append(("BH", sinal + bh))
+    infusoes, av = _calc_infusoes(leito, dados)
+    avisos += av
+    if infusoes:
+        linhas += ["Infusões:"] + [it["evolucao"] for it in infusoes]
 
     if tem_bal and not any(nm in (vitais or {}) for nm in ORDEM_VITAIS):
         # 05/12/2026 L02: a página dos sinais vitais não veio e o título dizia "Sinais vitais 24 h" sem vital nenhum
@@ -690,36 +740,38 @@ def compute_leito(leito, meta=None):
         titulo = f"{TITULOS['vitais']} {jan}:"
     else:
         titulo = f"Sinais vitais {jan} + balanço {jan_bal}:"
-    secoes = [(titulo, linhas)]
+    data = meta.get("data")
+    avisos += fixos.avisos(leito, data)
+    secoes = [("abertura", None, fixos.abertura(leito)), ("antecedentes", None, fixos.antecedentes(leito)),
+              ("dispositivos", TITULOS["dispositivos"], fixos.dispositivos(leito)),
+              ("uso", TITULOS["uso"], fixos.uso(leito, data)),
+              ("exames_complementares", TITULOS["exames_complementares"], fixos.exames_complementares(leito)),
+              ("vitais", titulo, linhas)]
     clcr = None
     # 21/11/2026: a evolução sai sem "Terapias vigentes" (a ficha-cola já traz a prescrição). O campo `terapias`
     # continua no JSON: o motor conta os dias de ATB nele e as checagens o leem.
     for chave in ("laboratorio", "exame_fisico", "evolucao", "impressao", "conduta"):
-        cont = leito.get(chave)
-        if not cont:
-            if chave == "evolucao":  # 05/12/2026: as 6 seções sempre; sem fonte, o título fica para ele escrever
-                secoes.append((TITULOS[chave], []))
-            continue
-        if isinstance(cont, str):
-            cont = cont.split("\n")
-        cont = list(cont)
+        cont = leito.get(chave) or []
+        cont = [c for c in (cont.split("\n") if isinstance(cont, str) else cont) if str(c).strip()]
         if chave == "laboratorio":
-            cont = [lab_limpo(c) for c in cont]
+            cont, av = laboratorio_limpo(cont)
+            avisos += av
         if chave == "exame_fisico":
             cont = [exame_limpo(c) for c in cont]
         if chave == "conduta":
             cont = conduta_limpa(cont)
         if chave == "impressao":
-            cont = [c if re.match(r"^\d+\.", c) else f"{i}. {c}" for i, c in enumerate(cont, 1)]
-        if chave == "laboratorio" and dados:
+            cont = impressao_numerada(cont)
+        if chave == "laboratorio" and cont and dados:
             l_clcr, clcr, av = _calc_clcr(cont, dados, trs)
             avisos += av
             if l_clcr:
                 cont.append(l_clcr)
-        secoes.append((TITULOS[chave], cont))
+        secoes.append((chave, TITULOS[chave], cont))
+    secoes = [sec for sec in secoes if sec[2] or sec[0] == "evolucao"]
     avisos = checagens.checar(leito) + avisos  # alergia × prescrição, TEV, duplicidade, suspenso: no topo
-    return {"cabecalho": cab, "secoes": secoes, "avisos": avisos, "balanco": bal, "janela": jan,
-            "janela_balanco": jan_bal,
+    return {"cabecalho": list(fixos.cabecalho(leito, meta)), "secoes": secoes, "avisos": avisos, "balanco": bal,
+            "janela": jan, "janela_balanco": jan_bal,
             "peso": dados.get("peso"), "peso_altura": _peso_altura(leito), "pp": dados.get("pp"),
             "vc": dados.get("vc"), "debito": debito, "clcr": clcr, "infusoes": infusoes,
             "celulas": {"vitais": cel_vitais, "balanco": cel_balanco}}
@@ -740,9 +792,9 @@ def compactar(linhas):
 
 def render_leito(leito, meta=None):
     r = compute_leito(leito, meta)
-    L = [r["cabecalho"]]
-    for i, (titulo, linhas) in enumerate(r["secoes"]):
-        L += ["", titulo] + (compactar(linhas) if i == 0 else linhas)
+    L = list(r["cabecalho"])
+    for qual, titulo, linhas in r["secoes"]:
+        L += [""] + ([titulo] if titulo else []) + (compactar(linhas) if qual == "vitais" else linhas)
     return "\n".join(L), r["avisos"]
 
 
@@ -849,33 +901,16 @@ def janela_do_balanco(leito, meta, jan):
 
 
 # ── dias de ATB e de UTI ─────────────────────────────────────────────────────
-ATB_DIA = re.compile(r"\((?:D(\?|\d+),\s*)?I:\s*(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\)")
+ATB_DIA = re.compile(r"\((?:D(\?|\d+),\s*)?I:\s*(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?(\s*-\s*Atual)?\)", re.I)
 D_SOLTO = re.compile(r"\(D(\?|\d+)\)")  # "(D3)" sem a data de início: o motor não recalcula, só confere
 # campos de texto do leito por onde o D do ATB passa (todos, para a evolução e a ficha não se contradizerem)
 TEXTOS_LEITO = ("terapias", "conduta", "evolucao", "impressao")
 TEXTOS_FICHA = ("vigiar", "exames")
 
 
-def ler_data(txt, ref=None):
-    """'01/01/2026' ou '30/12' (ano tirado de ref: a data mais recente que não passa de ref)."""
-    m = re.match(r"^\s*(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?", str(txt or ""))
-    if not m:
-        return None
-    d, mes, ano = int(m.group(1)), int(m.group(2)), m.group(3)
-    if ano:
-        ano = int(ano) + (2000 if len(ano) == 2 else 0)
-    elif ref:
-        ano = ref.year if (mes, d) <= (ref.month, ref.day) else ref.year - 1
-    else:
-        return None
-    try:
-        return dt.date(ano, mes, d)
-    except ValueError:
-        return None
-
-
 def dias_atb(texto, data, calculados=None):
-    """Escreve o D de cada ATB '(D?, I: dd/mm)' pela data do plantão. Devolve (texto, avisos).
+    """Escreve o D de cada ATB '(D?, I: dd/mm)' ou '(D?, I: dd/mm/aa - Atual)' pela data do plantão. Devolve (texto,
+    avisos).
 
     Trecho (entre ";") que diz "suspenso" não é recontado: o D final de um ATB suspenso fica como está.
     Início sem ano que daria mais de 60 dias (ex.: 20/10 num plantão de 19/10 = D364) não é escrito: fica o texto
@@ -901,7 +936,7 @@ def dias_atb(texto, data, calculados=None):
         g = checagens.droga_antes(trecho, m.start())
         if calculados is not None and g:
             calculados[g] = n
-        return f"(D{n}, I: {d}/{mes}" + (f"/{ano}" if ano else "") + ")"
+        return f"(D{n}, I: {d}/{mes}" + (f"/{ano}" if ano else "") + (m.group(5) or "") + ")"
 
     def talvez(m):
         # o ATB está suspenso se a ordem de suspender está na mesma oração dele (entre ";", ", " ou ". ")
@@ -1041,7 +1076,16 @@ def build(payload):
 DEMO = {
     "meta": {"unidade": "UTI 4", "data": "27/06/2026", "turno": "diurno", "janela": "24 h"},
     "leitos": [{
-        "leito": "01", "nome": "Paciente Demonstração", "iniciais": "PD", "dia_internacao": "5º",
+        "leito": "01", "nome": "Paciente Demonstração", "idade_sexo": "60M", "dia_uti": "D5 UTI",
+        "problemas": ["IC descompensada", "=> Fração de ejeção reduzida", "HAS"],
+        "historia": ["HMA: dispneia progressiva há 3 dias."], "antecedentes": ["AP: HAS."],
+        "muc": ["MUC: Carvedilol 25 mg 12/12 h."], "alergia": "nega", "peso_kg": 70, "altura_cm": 172,
+        "dispositivos": [{"nome": "IOT"}, {"nome": "CVC", "sitio": "VJID", "inicio": "23/06/26"},
+                         {"nome": "Cateter arterial"}, {"nome": "SVD", "inicio": "23/06", "fim": "25/06/26"},
+                         {"nome": "SNE/SNG"}],
+        "uso": {"dva": [], "sedacao": [], "antibioticos": [{"nome": "Ceftriaxona", "inicio": "24/06/26"}],
+                "npt": False, "tne": False},
+        "exames_complementares": ["- RX de tórax (23/06/26): congestão peri-hilar."],
         "sup_o2": "AA", "dieta": "geral hipossódica",
         "vitais": {
             "PAS": [139, 131, 120, 110, 101, 97, 105], "PAD": [84, 80, 72, 66, 61, 49, 63],
@@ -1055,7 +1099,7 @@ DEMO = {
         "perdas": [{"nome": "evacuação", "ml": 100}],
         "conferencia_enfermagem": {"bh": -200},
         "evacuacao": "1x pastosa",
-        "laboratorio": ["HB: 9,8 -> 9,5 g/dl | HT: 29 -> 28 %", "CR: 6,4 -> 3,5 mg/dl"],
+        "laboratorio": ["HB: 9,8 => 9,5 g/dl | HT: 29 => 28 %", "CR: 6,4 => 3,5 mg/dl"],
         "terapias": ["CV: Carvedilol 25 mg VO manhã; AAS 100 mg VO almoço."],
         "exame_fisico": ["Neurológico: ECG 15."],
         "evolucao": ["Sem instabilidade no período."],

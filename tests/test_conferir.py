@@ -105,6 +105,8 @@ class Paginas(unittest.TestCase):
             erros, _, pngs = C.conferir(evo, cola, 1)
             self.assertEqual(erros, [])
             self.assertTrue(pngs)
+            self.assertFalse(evo.with_suffix(".pdf").exists())  # a evolução se entrega só em Word
+            self.assertTrue((Path(tmp) / "paginas" / "evo.pdf").exists())
             erros, _, _ = C.conferir(evo, cola, 2)
             self.assertTrue(any("1 folha por leito" in e for e in erros))
 
