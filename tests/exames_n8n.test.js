@@ -218,6 +218,38 @@ test('lactato sérico avulso vai para Outros e não abre linha de gasometria', (
   assert.deepEqual(p.avisos, []);
 });
 
+test('coletas: o lactato de Outros leva a hora do sérico, sem misturar com o da gasometria', () => {
+  const gaso = (quando, v) => linhasDe('GASOMETRIA ARTERIAL', quando, [['pH', '7,40'], ['pO2', '90,0'], ['Lactato', v]]);
+  const serico = (quando, v) => linhasDe('LACTATO', quando, [['Lactato', v]]);
+  const p = responder(serico('2030-01-10T00:20', '2,1').concat(gaso('2030-01-10T05:40', '1,6')));
+  assert.ok(p.laboratorio.includes('Outros: Lactato 2,1'));
+  assert.deepEqual(p.coletas.Lactato, { atual: '10/01 00:20', anterior: null });
+  assert.deepEqual(p.coletas.pH, { atual: '10/01 05:40', anterior: null });
+  // sem sérico na janela, o lactato das linhas é o da gasometria
+  const g = responder(serico('2030-01-07T00:20', '2,1').concat(gaso('2030-01-10T05:40', '1,6')));
+  assert.ok(!g.laboratorio.some((l) => l.startsWith('Outros')));
+  assert.deepEqual(g.coletas.Lactato, { atual: '10/01 05:40', anterior: null });
+});
+
+// laudo de gasometria no formato do leitor: um bloco por lista de "rótulo : valor"
+const laudoGaso = (...blocos) => paraBanco({ id_doc: '7', paciente: NOME, leito: '09' },
+  blocos.map((itens) => ['GASOMETRIA ARTERIAL', ...itens, 'Data da Coleta: 10/01/2030 05:40:00'].join('\n')).join('\n'), '', '').valores;
+
+test('gaso: analito repetido no bloco não vira segunda gasometria; fica o primeiro, com aviso se divergir', () => {
+  const p = responder(laudoGaso(['pH : 7,40', 'pO2 : 90,0', 'SO2% : 95', 'SO2 : 96']));
+  assert.deepEqual(p.laboratorio, ['Gaso arterial (10/01 05:40): pH 7,40 / pO2 90,0 / SatO2 95']);
+  assert.equal(p.avisos.length, 1);
+  assert.match(p.avisos[0], /10\/01 05:40.*SatO2.*95.*96.*primeiro/);
+  const igual = responder(laudoGaso(['pH : 7,40', 'pO2 : 90,0', 'SO2% : 95', 'SO2 : 95']));
+  assert.deepEqual([igual.laboratorio, igual.avisos], [['Gaso arterial (10/01 05:40): pH 7,40 / pO2 90,0 / SatO2 95'], []]);
+});
+
+test('gaso: dois blocos com pH, mesmo título e mesma coleta, são duas gasometrias', () => {
+  const p = responder(laudoGaso(['pH : 7,40', 'pO2 : 90,0'], ['pH : 7,30', 'pO2 : 80,0']));
+  assert.deepEqual(p.laboratorio, ['Gaso arterial (10/01 05:40): pH 7,40 / pO2 90,0', 'Gaso arterial (10/01 05:40): pH 7,30 / pO2 80,0']);
+  assert.deepEqual(p.avisos, []);
+});
+
 test('Outros: série anterior => atual quando há valor anterior', () => {
   const p = responder([].concat(linhasDe('PROTEÍNA C REATIVA', '2030-01-09T00:20', [['PCR', '120,0']]),
     linhasDe('PROTEÍNA C REATIVA', '2030-01-10T00:20', [['PCR', '80,0']]),

@@ -142,7 +142,7 @@ def _ler(texto):
     bloco, lidos, fora = None, 0, []
     gasos, soltos = [], {}
     data_antes = False                     # o bloco aberto teve a "Data da Coleta" antes dos valores
-    ultima_coleta = None
+    topo, datas, leu = None, set(), False  # "Data da Coleta" antes de tudo; todas as datas; já leu algum analito
     for linha in texto.splitlines():
         sem = unicodedata.normalize("NFD", linha.upper())
         sem = "".join(c for c in sem if unicodedata.category(c) != "Mn")
@@ -155,8 +155,7 @@ def _ler(texto):
         # valor dele (a data pode vir antes dos valores, conforme o laboratório; a de antes também é a dele)
         if TITULO_GASO.match(sem):
             bloco, lidos, fora, data_antes = "gaso", 0, [], False
-            gasos.append({"tipo": _tipo_do_titulo(sem), "coleta": None, "valores": {}, "ordem": (),
-                          "antes": ultima_coleta, "datas_depois": 0})
+            gasos.append({"tipo": _tipo_do_titulo(sem), "coleta": None, "valores": {}, "ordem": ()})
         elif TITULO_URINA.match(sem):
             bloco, lidos, fora, data_antes = "urina", 0, [], False
         elif bloco and TITULO_SORO.match(sem):  # começou outro exame: o que o gasômetro tinha a mais fica de fora
@@ -166,9 +165,9 @@ def _ler(texto):
             continue
         elif "DATA DA COLETA" in sem:
             c = COLETA.search(linha)
-            ultima_coleta = c or ultima_coleta
-            if gasos:
-                gasos[-1]["datas_depois"] += 1
+            datas.add(_ordem(c) if c else None)
+            if not bloco and not leu:
+                topo = topo or c
             if bloco == "gaso" and c and not gasos[-1]["coleta"]:
                 gasos[-1].update(coleta=_rotulo_coleta(c), ordem=_ordem(c))
             if bloco and lidos:
@@ -185,6 +184,7 @@ def _ler(texto):
         sigla = _chave(m.group(1))
         if not sigla:
             continue
+        leu = True
         if bloco:
             lidos += 1
             if bloco == "urina" or sigla not in GASO:
@@ -220,15 +220,13 @@ def _ler(texto):
                       f"{', '.join(dict.fromkeys(fora))}: ler no PDF")
     gasos = [g for g in gasos if g["valores"]]
     if not gasos and set(soltos) - {"Lactato"}:  # laudo de gasometria sem o título; só o lactato é exame do soro
-        gasos, soltos = [{"tipo": None, "coleta": None, "valores": soltos, "ordem": (), "antes": None,
-                          "datas_depois": 0}], {}
+        gasos, soltos = [{"tipo": None, "coleta": None, "valores": soltos, "ordem": ()}], {}
     avulsos = [f"{k} {v}" for k, v in soltos.items() if k != "Lactato"]
     if avulsos:
         avisos.append(f"lab: {', '.join(avulsos)} fora do bloco GASOMETRIA: não entra em linha nenhuma, ler no PDF")
     for g in gasos:
-        c = g["antes"]
-        if not g["coleta"] and c and not g["datas_depois"]:  # uma "Data da Coleta" só, no topo do laudo: é a dela
-            g.update(coleta=_rotulo_coleta(c), ordem=_ordem(c))
+        if not g["coleta"] and topo and len(datas) == 1:  # uma data só no laudo, no topo: é a dela
+            g.update(coleta=_rotulo_coleta(topo), ordem=_ordem(topo))
             avisos.append(f"lab: gasometria sem \"Data da Coleta\" própria; o rótulo usa a do topo do laudo "
                           f"({g['coleta']}): conferir no PDF")
         if "?" in (g["coleta"] or "?"):

@@ -34,6 +34,7 @@ function chaveTexto(s) {
 
 const daMaquina = (r) => /máquina/.test(String(r.obs || ''));
 const daGaso = (r) => chaveTexto(r.grupo).startsWith('GASOMETRIA');
+// "#2", "#3"...: mesmo exame repetido no mesmo laudo, grupo e coleta (paraBanco, em ler_laudo.js)
 const sufixo = (r) => (String(r.chave || '').match(/#\d+$/) || [''])[0];
 const porNome = (r) => SIGLA_NOME[chaveTexto(r.grupo) + '|' + chaveTexto(r.exame)] || '';
 const siglaDe = (r) => r.sigla || porNome(r);
@@ -74,16 +75,25 @@ function tipoGaso(titulo, pO2, quando) {
   return { tipo: 'venosa', aviso: 'gasometria de ' + quando + ' sem o tipo no título do laudo e com pO2 ' + pO2 + ' (até ' + PO2_ARTERIAL + ' mmHg): saiu como venosa, conferir' };
 }
 
-// uma linha por gasometria (coleta + título do laudo) colhida a partir de janelaIni (ms), da mais velha para a mais nova
+// uma linha por gasometria (coleta + título do laudo) colhida a partir de janelaIni (ms), da mais velha para a mais nova.
+// O mesmo título repetido na coleta só é outra gasometria quando o pH também se repete; sem pH, é analito repetido no bloco
 function gasometrias(linhas, janelaIni) {
   const chaveGaso = (r) => chaveTexto(r.grupo) + sufixo(r);
+  const numero = (r) => Number(sufixo(r).slice(1)) || 1;
+  const meus = semRepetir(linhas.filter((x) => Date.parse(x.coleta) >= janelaIni), (x) => siglaDe(x) + '|' + chaveGaso(x))
+    .sort((a, b) => Date.parse(a.coleta) - Date.parse(b.coleta) || chaveTexto(a.grupo).localeCompare(chaveTexto(b.grupo)) || numero(a) - numero(b));
+  const comPH = new Set(meus.filter((r) => siglaDe(r) === 'pH').map((r) => r.coleta + '|' + chaveGaso(r)));
   const grupos = new Map();
-  for (const r of semRepetir(linhas.filter((x) => Date.parse(x.coleta) >= janelaIni), (x) => siglaDe(x) + '|' + chaveGaso(x))) {
-    const k = r.coleta + '|' + chaveGaso(r);
-    if (!grupos.has(k)) grupos.set(k, { titulo: r.grupo, quando: dataBr(r.coleta), valores: {} }); // data e hora da coleta no rótulo, sempre
-    grupos.get(k).valores[siglaDe(r)] = r.valor;
-  }
   const out = { linhas: [], avisos: [] };
+  for (const r of meus) {
+    const propria = r.coleta + '|' + chaveGaso(r);
+    const k = comPH.has(propria) ? propria : r.coleta + '|' + chaveTexto(r.grupo);
+    if (!grupos.has(k)) grupos.set(k, { titulo: r.grupo, quando: dataBr(r.coleta), valores: {} }); // data e hora da coleta no rótulo, sempre
+    const { quando, valores } = grupos.get(k);
+    const s = siglaDe(r);
+    if (!(s in valores)) valores[s] = r.valor;
+    else if (valores[s] !== r.valor) out.avisos.push('gasometria de ' + quando + ': ' + s + ' aparece com ' + valores[s] + ' e ' + r.valor + ' no laudo, ficou o primeiro');
+  }
   for (const g of grupos.values()) {
     const { tipo, aviso } = tipoGaso(g.titulo, g.valores.pO2, g.quando);
     if (aviso) out.avisos.push(aviso);
@@ -141,12 +151,15 @@ function montarPaciente(p, linhasBrutas, extras) {
   const linhas = linhasBrutas.map((r) => Object.assign({}, r, { coleta: isoTxt(r.coleta), liberado: r.liberado ? isoTxt(r.liberado) : null }))
     .filter((r) => Date.parse(r.coleta) <= refMs);
   const comSigla = linhas.filter((x) => siglaDe(x) && !daMaquina(x));
-  const S = porSigla(comSigla);
+  const S = porSigla(comSigla.filter((x) => !daGaso(x)));
+  const G = porSigla(comSigla.filter(daGaso));
   const gaso = gasometrias(comSigla.filter(daGaso), janelaIni);
   avisos.push(...gaso.avisos);
   const coletas = {};
-  for (const k of Object.keys(S)) {
-    const s = S[k];
+  for (const k of new Set(Object.keys(S).concat(Object.keys(G)))) {
+    // o lactato existe nos dois: vale o sérico quando ele está na janela (linha Outros); senão, o da gasometria
+    const doSoro = S[k] && (!G[k] || Date.parse(S[k][S[k].length - 1].coleta) >= janelaIni);
+    const s = doSoro ? S[k] : G[k];
     coletas[k] = { atual: dataBr(s[s.length - 1].coleta), anterior: s.length > 1 ? dataBr(s[s.length - 2].coleta) : null };
   }
   const todas = semRepetir(linhas, chaveSerie);
@@ -190,7 +203,7 @@ function montarPaciente(p, linhasBrutas, extras) {
     }
   }
   return {
-    leito: p.leito, nome: p.nome, desde: p.desde, laboratorio: laboratorio(porSigla(comSigla.filter((x) => !daGaso(x))), janelaIni, gaso.linhas), coletas, culturas,
+    leito: p.leito, nome: p.nome, desde: p.desde, laboratorio: laboratorio(S, janelaIni, gaso.linhas), coletas, culturas,
     pendentes: ex.pendentes || [], avisos, exames: [...series.values()].map((s) => Object.assign({}, s, { serie: s.serie.join(' | ') })),
   };
 }

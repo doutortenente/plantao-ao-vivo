@@ -181,6 +181,30 @@ class Gasometria(unittest.TestCase):
         self.assertTrue(any("topo do laudo" in a for a in avisos), avisos)
         self.assertFalse(any("ficaram de fora" in a for a in avisos), avisos)
 
+    def test_segunda_gaso_sem_data_nao_herda_a_hora_da_primeira(self):  # a hora sairia inventada
+        venosa = "GASOMETRIA VENOSA\npH : 7,30\npO2 : 38\n"
+        for arterial in ("GASOMETRIA ARTERIAL\npH : 7,40\npO2 : 90\nData da Coleta: 05/12/2026 00:34\n",
+                         "GASOMETRIA ARTERIAL\nData da Coleta: 05/12/2026 00:34\npH : 7,40\npO2 : 90\n"):
+            for topo in ("", "Data da Coleta: 04/12/2026 23:00\n"):  # data própria na 1ª: a do topo não vale para a 2ª
+                with self.subTest(arterial=arterial, topo=topo):
+                    linhas, avisos = labs.ler_laudo(topo + arterial + venosa)
+                    self.assertEqual(linhas, ["Gaso arterial (05/12 00:34): pH 7,40 / pO2 90",
+                                              "Gaso venosa (?): pH 7,30 / pO2 38"])
+                    self.assertEqual(len(avisos), 1, avisos)
+                    self.assertIn("sem a hora da coleta", avisos[0])
+
+    def test_gaso_sem_data_nao_herda_a_hora_do_hemograma(self):
+        linhas, avisos = labs.ler_laudo("HEMOGRAMA\nHEMOGLOBINA : 10,2\nData da Coleta: 05/12/2026 06:00\n"
+                                        "GASOMETRIA ARTERIAL\npH : 7,40\n")
+        self.assertEqual(linhas, ["HB: 10,2 g/dl", "Gaso arterial (?): pH 7,40"])
+        self.assertTrue(any("sem a hora da coleta" in a for a in avisos), avisos)
+
+    def test_coleta_unica_no_topo_vale_para_as_duas_gasometrias(self):
+        linhas, avisos = labs.ler_laudo("Data da Coleta: 05/12/2026 00:34\nGASOMETRIA ARTERIAL\npH : 7,40\n"
+                                        "GASOMETRIA VENOSA\npH : 7,30\n")
+        self.assertEqual(linhas, ["Gaso arterial (05/12 00:34): pH 7,40", "Gaso venosa (05/12 00:34): pH 7,30"])
+        self.assertEqual(sum("topo do laudo" in a for a in avisos), 2, avisos)
+
     def test_data_antes_dos_valores_e_sem_titulo_seguinte_avisa(self):
         txt = ("GASOMETRIA ARTERIAL\nData da Coleta: 05/12/2026 00:34\npH : 7,40\nHEMOGLOBINA : 10,2\n"
                "Data da Coleta: 05/12/2026 06:00\n")
