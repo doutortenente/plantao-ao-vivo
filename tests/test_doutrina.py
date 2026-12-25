@@ -14,11 +14,11 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "gerador" / "motor"))
 import evolucao as motor  # noqa: E402
 
-# textos que ensinam o formato (amostras OCR e o histórico de decisões ficam de fora)
+# textos que ensinam o formato (amostras OCR e o histórico de decisões ficam de fora; .claude traz links para skills/
+# e, na pasta principal, as cópias de trabalho)
 DOUTRINA = [p for p in RAIZ.rglob("*.md")
-            if "amostras" not in p.parts and p.name != "DECISOES.md" and ".git" not in p.parts]
-LIMIARES_EM = [RAIZ / "docs" / "BRIEFING.md", RAIZ / "skills" / "controles-vitais-janela" / "SKILL.md",
-               RAIZ / "extracao-web" / "README.md"]
+            if not {"amostras", ".git", ".claude"} & set(p.relative_to(RAIZ).parts) and p.name != "DECISOES.md"]
+BRIEFING = RAIZ / "docs" / "BRIEFING.md"  # o único .md com os limiares (tests/test_fonte_unica.py)
 
 
 def ler(p):
@@ -26,13 +26,11 @@ def ler(p):
 
 
 class Doutrina(unittest.TestCase):
-    def test_limiares_do_motor_estao_nos_docs(self):
-        numeros = {re.sub(r"[<> ]", "", lab) for regras in motor.LIMIARES.values() for _, _, lab in regras}
-        for p in LIMIARES_EM:
-            txt = ler(p)
-            for n in numeros:
-                self.assertRegex(txt, r"[<>]\s*`?\s*" + re.escape(n) + r"\b",
-                                 f"{p.relative_to(RAIZ)} não tem o limiar {n} do motor (LIMIARES)")
+    def test_limiares_do_motor_estao_no_briefing(self):
+        txt = ler(BRIEFING)
+        for n in {re.sub(r"[<> ]", "", lab) for regras in motor.LIMIARES.values() for _, _, lab in regras}:
+            self.assertRegex(txt, r"[<>]\s*`?\s*" + re.escape(n) + r"\b",
+                             f"{BRIEFING.relative_to(RAIZ)} não tem o limiar {n} do motor (LIMIARES)")
 
     def test_rodape_nao_e_verdade(self):
         for p in DOUTRINA:
