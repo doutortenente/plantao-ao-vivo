@@ -102,16 +102,19 @@ class SuspeitasDoPendente(unittest.TestCase):
     def test_varios_arquivos_de_evolucao_ficam_todos_no_json(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp); ent = tmp / "entrada"; ent.mkdir()
+            texto = (RAIZ / "tests" / "fixtures" / "evolucao-anterior-ficticia.txt").read_text(encoding="utf-8")
+            texto = texto.split("\n7 - ")[0]  # só o leito 99
             for leito in ("98", "99"):
-                dados = copy.deepcopy(EXEMPLO); dados["leitos"][0]["leito"] = leito
-                gerar_docx.gerar_evolucoes(dados, ent / f"evolucao-leito{leito}.docx")
+                (ent / f"evolucao-leito{leito}.txt").write_text(texto.replace("99 - ", f"{leito} - ", 1), encoding="utf-8")
             preparar.preparar(ent, tmp / "preparo")
             lidos = json.loads((tmp / "preparo" / "evolucao_anterior.json").read_text(encoding="utf-8"))
             self.assertEqual(sorted(lidos), ["98", "99"])
-            for leito in ("98", "99"):  # de quem é cada leito, e o resto como antes
+            for leito in ("98", "99"):  # de quem é cada leito e os blocos do contrato
                 self.assertEqual(lidos[leito]["nome"], "PACIENTE FICTÍCIO DE EXEMPLO")
-                self.assertEqual(set(lidos[leito]), {"nome", "exame_fisico", "plano_anterior", "laboratorio_anterior",
-                                                     "peso_kg", "altura_cm"})
+                self.assertEqual(set(lidos[leito]), {
+                    "nome", "documento", "data", "problemas", "historia", "antecedentes", "muc", "alergia", "peso_kg",
+                    "altura_cm", "dispositivos", "uso", "uso_nao_lido", "exames_complementares", "exame_fisico",
+                    "plano_anterior", "laboratorio_anterior", "impressao_anterior"})
 
     def test_mesmo_leito_em_dois_arquivos_de_evolucao_vira_aviso(self):
         with tempfile.TemporaryDirectory() as tmp:

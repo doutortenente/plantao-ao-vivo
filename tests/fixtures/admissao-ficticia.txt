@@ -11,33 +11,44 @@ Admissão (01/01/26): chegou do PS em BIC de noradrenalina, sonolento, PAM 66 mm
 HPMA: febre e disúria há 3 dias; procurou o PS em 31/12/25.
 
 Antecedentes: HAS, DM2.
+Peso: 70 kg | Altura: 1,65 m.
 
 Medicamentos de uso domiciliar: losartana 50 mg 12/12h; metformina 850 mg 12/12h.
 
 ALERGIAS: nega
 
 Dispositivos:
-CVC - VJID (01/01)
-SVD - (31/12)
+IOT - Não.
+CVC - Sim (VJID - 01/01/26)
+Cateter arterial - Não.
+SVD - Sim (31/12/25)
+SNE/SNG - Não.
 
 Uso:
-Drogas Vasoativas: noradrenalina
-Antibióticos: ceftriaxona 2 g EV 1x/dia (I: 31/12)
+Drogas Vasoativas: Noradrenalina
+Sedação: Não.
+Antibióticos: Sim - Ceftriaxona (D1, I: 31/12/25 - Atual)
+NPT: Não.
+TNE: Não.
 
 Sinais Vitais admissão:
 PA: 98 x 50 (66) mmHg
 FC: 112 bpm
 SpO2: 95%, aa
 
-Exame Físico Geral:
-- Geral: REG, desidratado +/4+.
-- Sistema Cardiovascular: RCR 2T, TEC 4 s.
+Exame físico:
+- Pele e mucosas: REG, desidratado +/4+.
+- Sistema Nervoso Central: sonolento, ECG 14.
+- Sistema CardioVascular: RCR 2T, TEC 4 s.
+- Sistema Respiratório: MV+ bilateral, sem ruídos adventícios.
+- Sistema Digestório: abdome flácido, indolor.
+- MMSS | MMII: sem edema, panturrilhas livres.
 
 Exames Complementares:
-- Urina I (01/01): leucocitúria, nitrito positivo.
+- Urina I (01/01/26): leucocitúria, nitrito positivo.
 
 Plano terapêutico e Condutas:
 1. Infeccioso:
-- Mantida ceftriaxona; urocultura e hemoculturas colhidas.
+- Mantida ceftriaxona 2 g EV 1x/dia; urocultura e hemoculturas colhidas.
 2. Hemodinâmico: noradrenalina para meta PAM >= 65 mmHg.
 3. Profilaxias: TEV: enoxaparina 40 mg SC 1x/dia; LAMG: pantoprazol 40 mg EV; cabeceira 30º.

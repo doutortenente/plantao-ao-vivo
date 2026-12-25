@@ -11,7 +11,7 @@ O plano não se parte entre páginas.
 Uso:
   python3 gerador/gerar_admissao.py nota.txt saida/            # nome DD-MM-AA-utiN-admissao-leitoLL.docx (do cabeçalho)
   python3 gerador/gerar_admissao.py nota.txt saida/x.docx      # nome escolhido
-Depois de gerar: PDF, nº de páginas e a conferência (fonte, tamanho, cor, "(revisar)", "?" e reticências).
+Depois de gerar: PDF, nº de páginas e a conferência (fonte, tamanho, cor, dose no Uso, "(revisar)", "?" e reticências).
 """
 import argparse
 import re
@@ -21,13 +21,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import estilo as E  # noqa: E402
+import evolucao_anterior  # noqa: E402
 
 from docx import Document  # noqa: E402
 from docx.oxml.ns import qn  # noqa: E402
 from docx.shared import Cm, Pt  # noqa: E402
 
 PLANO = "Plano terapêutico e Condutas:"
-SECOES = ("Dispositivos:", "Uso:", "Sinais Vitais admissão:", "Exame Físico Geral:",
+SECOES = ("Dispositivos:", "Uso:", "Sinais Vitais admissão:", "Exame físico:", "Exame Físico Geral:",
           "Exames Complementares:", PLANO)
 EM_LINHA = re.compile(r"^(Admissão \([^)]*\):|HPMA:|Antecedentes:|Medicamentos de uso domiciliar:|ALERGIAS:)")
 
@@ -83,10 +84,10 @@ def gerar(txt, saida, margem=E.MARGEM_ADMISSAO_VERTICAL):
 
 
 def nome_do_cabecalho(txt):
-    """'02 - NOME' + 'ADMISSÃO UTI 2 - 10-10-26' -> '10-10-26-uti2-admissao-leito02.docx'."""
+    """'02 - NOME' + 'ADMISSÃO UTI 2 - 10-10-26' (ou '10/10/26 NOTURNO') -> '10-10-26-uti2-admissao-leito02.docx'."""
     linhas = [l for l in Path(txt).read_text(encoding="utf-8").splitlines() if l.strip()][:2]
     m1 = re.match(r"^\s*(\d{1,3})\s*[-–—]", linhas[0]) if linhas else None
-    m2 = re.search(r"UTI\s*(\d+)\s*[-–—]\s*(\d{2})-(\d{2})-(\d{2,4})", linhas[1]) if len(linhas) > 1 else None
+    m2 = re.search(r"UTI\s*(\d+)\s*[-–—]\s*(\d{2})[-/](\d{2})[-/](\d{2,4})", linhas[1]) if len(linhas) > 1 else None
     if not (m1 and m2):
         return None
     return f"{m2.group(2)}-{m2.group(3)}-{m2.group(4)[-2:]}-uti{m2.group(1)}-admissao-leito{m1.group(1).zfill(2)}.docx"
@@ -96,7 +97,12 @@ def conferir_admissao(docx):
     """Erros de fonte/tamanho/cor/texto + nº de páginas (ou None sem LibreOffice)."""
     import conferir
     erros, _ = conferir.conferir_docx(docx, {E.CORPO})
+    secao = None
     for txt in conferir._texto_paragrafos(Document(str(docx))):
+        if txt.strip() in SECOES:
+            secao = txt.strip()
+        elif secao == "Uso:" and evolucao_anterior.tem_dose(txt):
+            erros.append(f"{Path(docx).name}: no Uso ficam nome e data; a dose vai no Plano: {txt[:80]}")
         if re.search(r"(?<![\w])\?(?![\w])|\.\.\.|…|\[ \]|não informado", txt):
             erros.append(f"{Path(docx).name}: na admissão, campo sem dado fica só com o rótulo: {txt[:80]}")
     n = None

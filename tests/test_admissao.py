@@ -30,9 +30,35 @@ class Admissao(unittest.TestCase):
         self.assertAlmostEqual(s.top_margin.cm, 2.5, places=2)
         negritos = [r.text for p in doc.paragraphs for r in p.runs if r.bold]
         for esperado in ("98 - PACIENTE FICTÍCIO DE ADMISSÃO", "ADMISSÃO UTI 2 - 01-01-26", "HPMA:", "ALERGIAS:",
-                         "Dispositivos:", "FC:", "- Urina I (01/01):", "1. Infeccioso:", "2. Hemodinâmico:"):
+                         "Dispositivos:", "FC:", "- Urina I (01/01/26):", "1. Infeccioso:", "2. Hemodinâmico:"):
             self.assertIn(esperado, negritos)
-        self.assertNotIn("Mantida ceftriaxona; urocultura e hemoculturas colhidas.", negritos)
+        self.assertNotIn("- Mantida ceftriaxona 2 g EV 1x/dia; urocultura e hemoculturas colhidas.", negritos)
+
+    def test_titulo_do_exame_nas_duas_formas(self):
+        for titulo in ("Exame físico:", "Exame Físico Geral:"):
+            with self.subTest(titulo), tempfile.TemporaryDirectory() as tmp:
+                nota = Path(tmp) / "n.txt"
+                nota.write_text(NOTA.read_text(encoding="utf-8").replace("Exame físico:", titulo), encoding="utf-8")
+                GA.gerar(nota, Path(tmp) / "a.docx")
+                paragrafos = Document(str(Path(tmp) / "a.docx")).paragraphs
+                self.assertEqual([[r.bold for r in p.runs] for p in paragrafos if p.text == titulo], [[True]])
+                # a linha do exame não herda o negrito dos rótulos dos sinais vitais
+                self.assertEqual([r.bold for p in paragrafos if p.text.startswith("- Pele") for r in p.runs], [False])
+
+    def test_dose_no_uso_e_erro(self):  # a dose do antibiótico mora no Plano
+        with tempfile.TemporaryDirectory() as tmp:
+            nota = Path(tmp) / "n.txt"
+            nota.write_text(NOTA.read_text(encoding="utf-8").replace("Sim - Ceftriaxona (", "Sim - Ceftriaxona 2 g EV ("),
+                            encoding="utf-8")
+            GA.gerar(nota, Path(tmp) / "a.docx")
+            erros, _ = GA.conferir_admissao(Path(tmp) / "a.docx")
+        self.assertEqual(len([e for e in erros if "Uso" in e and "Ceftriaxona 2 g EV" in e]), 1, erros)
+
+    def test_nome_do_arquivo_com_barra_e_turno_no_titulo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            nota = Path(tmp) / "n.txt"
+            nota.write_text("7 - FULANO\nADMISSÃO UTI 2 - 31/12/25 NOTURNO\n", encoding="utf-8")
+            self.assertEqual(GA.nome_do_cabecalho(nota), "31-12-25-uti2-admissao-leito07.docx")
 
     def test_nome_do_arquivo_pelo_cabecalho(self):
         self.assertEqual(GA.nome_do_cabecalho(NOTA), "01-01-26-uti2-admissao-leito98.docx")
