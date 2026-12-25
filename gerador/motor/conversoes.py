@@ -12,7 +12,8 @@ vírgula entre aspas ("1,8"), sem separador de milhar. "180.000" pode ser milhar
   lactato_mg_dl                             sai `lactato` em mmol/L
   pas, pad, pam                             sai `pam_calculada`; pam a mais de 15 mmHg dela vai para revisão
 
-Unidades: cr "mg/dl" ou "µmol/L"; plaq e leuco "/µL", "/mm3" ou ×10³ ("×10³/µL", "10^3/mm3", "mil/mm³").
+Unidades: cr "mg/dl" ou "µmol/L"; plaq e leuco "/µL", "/mm3" ou ×10³ ("×10³/µL", "10^3/mm3", "mil/mm³"). A unidade
+escrita decide a conta; em plaq e leuco, o número fora da grandeza dela vai para revisão.
 
 Saída: os valores, mais `requires_review` (os campos a marcar), `missing`, `plaq_unit_ambiguous` e `warnings` (para
 source.warnings). Sem `--json`, lê a entrada padrão. Código 2: entrada fora da forma; a mensagem cita o campo.
@@ -32,6 +33,7 @@ GASO = ("arterial", "venosa")
 GOTAS_POR_ML, MICROGOTAS_POR_ML = 20, 60
 LACTATO_MMOL = Decimal("0.111")  # mg/dl -> mmol/L
 PAM_TOLERANCIA = 15
+MIL_MAX = 1000  # plaquetas ou leucócitos em ×10³/µL a partir daqui: o número contradiz a unidade
 
 
 class Recusada(ValueError):
@@ -109,13 +111,17 @@ def converter(dados):
     for campo, nome, ate, acima in (("plaq", "plaquetas", 1000, 10000), ("leuco", "leucócitos", 100, 1000)):
         if campo not in x:
             continue
-        por = unidade[f"{campo}_unidade"] or (1 if x[campo] < ate else 1000 if x[campo] > acima else None)
+        escrita = unidade[f"{campo}_unidade"]
+        por = escrita or (1 if x[campo] < ate else 1000 if x[campo] > acima else None)
         saida[campo] = _original(x[campo] / (por or 1))
         if por is None:
             if campo == "plaq":
                 saida["plaq_unit_ambiguous"] = True
             revisar.append(campo)
             avisos.append(f"{nome} {dados[campo]} sem unidade: ficou o valor da fonte")
+        elif (escrita == 1 and x[campo] >= MIL_MAX) or (escrita == 1000 and x[campo] < ate):
+            revisar.append(campo)
+            avisos.append(f"{nome} {dados[campo]} não combina com a unidade {dados[f'{campo}_unidade']}: confira na fonte")
 
     if "gaso" in dados and dados["gaso"] not in GASO:
         raise Recusada(f"`gaso`: {dados['gaso']!r} fora da lista ({', '.join(GASO)})")

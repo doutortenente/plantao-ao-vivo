@@ -19,7 +19,7 @@ python3 gerador/motor/conversoes.py --json '<JSON>'
 - Os valores saem com o nome do evento e na unidade do banco. `requires_review` lista os eventos a marcar; `missing` e
   `plaq_unit_ambiguous` vão para o evento, e `warnings`, para `source.warnings`.
 - Unidade escrita na fonte vai junto, em `cr_unidade`, `plaq_unidade` ou `leuco_unidade`. Sem ela, o script decide pela
-  grandeza do número.
+  grandeza do número. Plaquetas ou leucócitos que não combinam com a unidade escrita saem em `requires_review`.
 - Código 2 é entrada recusada: a mensagem cita o campo. Acertar pela fonte e rodar de novo.
 - `source_text` guarda o valor e a unidade da fonte. Os campos estão no começo do script.
 

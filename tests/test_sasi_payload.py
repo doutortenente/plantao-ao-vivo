@@ -278,6 +278,20 @@ class Conversoes(unittest.TestCase):
         self.assertIn("confira a unidade", erro)
         self.assertNotIn("0500", erro)
 
+    def test_valor_fora_da_grandeza_da_unidade_escrita_vai_para_revisao(self):
+        """A unidade escrita decide a conta; o número que não combina com ela sai marcado e com aviso."""
+        for campo, valor, unidade, sai in (("plaq", "180000", "10^3/uL", 180000), ("plaq", 1000, "×10³/µL", 1000),
+                                           ("leuco", 14500, "mil/mm³", 14500), ("leuco", 1000, "×10³/µL", 1000),
+                                           ("plaq", 180, "/mm3", 0.18), ("leuco", "14,5", "/µL", 0.0145)):
+            with self.subTest(campo=campo, valor=valor, unidade=unidade):
+                dados = {campo: valor, f"{campo}_unidade": unidade}
+                self.confere(dados, {campo: sai, "requires_review": [campo]}, avisos=1)
+                self.assertIn(f"{valor} não combina com a unidade {unidade}", converter(dados)["warnings"][0])
+        self.confere({"plaq": 999, "plaq_unidade": "×10³/µL"}, {"plaq": 999})
+        self.confere({"leuco": 180, "leuco_unidade": "×10³/µL"}, {"leuco": 180})
+        self.confere({"plaq": 1000, "plaq_unidade": "/mm3"}, {"plaq": 1})
+        self.confere({"leuco": 100, "leuco_unidade": "/mm3"}, {"leuco": 0.1})
+
     def test_creatinina_em_umol_com_milhar_e_recusada(self):
         for valor in ("1.200", "1,200"):
             with self.subTest(valor):
