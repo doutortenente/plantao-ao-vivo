@@ -38,7 +38,6 @@ python3 gerador/labs_72h.py --valores labs-site.json --json          # série de
 python3 gerador/validar.py <plantao.json>                            # só valida
 python3 gerador/gerar_docx.py <plantao.json> --saida saida/          # evolução + ficha-cola
 python3 gerador/gerar_admissao.py nota.txt saida/                    # admissão
-python3 gerador/motor/evolucao.py --demo                             # exemplo do motor, no terminal
 python3 gerador/conferir_real.py <pasta do plantão>                  # confere contra as evoluções reais
 python3 -m unittest discover -s tests                                # testes
 ```

@@ -61,7 +61,7 @@ se confirmaram. Cada uma ganhou um teste que falhou antes do conserto e passa de
 
 - [x] Merge na `main` em 08/11/2026, a pedido dele, com o CI vermelho (item seguinte).
 - [x] **CI vermelho**: verde desde 28/11/2026, com o runner fixo no ubuntu-24.04 (`testes.yml`). Histórico: em 07/11/2026 o `ubuntu-latest` do GitHub virou Ubuntu 26.04 com
-  LibreOffice 26.2.6. A `main` de 02/11 e esta sessão usavam o 24.2.7. Lá a ficha do exemplo, sem ajuste e com a
+  LibreOffice 26.2.6. A `main` de 02/11 e esta sessão usavam o 24.2.7. Lá a ficha, sem ajuste e com a
   folga de 1,5 cm, passa de 1 folha, e `tests/test_gerador.py` (`test_sem_ajuste_gera_os_dois`) falha. A `main`
   de antes passa no mesmo runner. Causa provável: o ☐ dos quadros do exame não existe na Times e vem de uma fonte
   de reserva. Simulado aqui com a DejaVu Sans no lugar da FreeSerif (8,1 pt contra 6,8 pt de largura a 9 pt), a

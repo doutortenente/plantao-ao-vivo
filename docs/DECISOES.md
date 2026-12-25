@@ -134,9 +134,9 @@ Origem: `doutortenente/claude-workspace`. O que estava desatualizado ou errado e
    dizia "some as células, nunca o total escrito". Vale o BRIEFING. Corrigidos a skill, o exemplo dela e a skill
    `plantao`. Caso real que mostrou o erro: L10 de 11/10/2026, UF diurno
    920 ml pelas células, 960 ml no rodapé.
-3. **Separador do Máx - Mín.** Skill e motor usavam "–"; BRIEFING e exemplo usam " - ". Padronizado " - ".
+3. **Separador do Máx - Mín.** Skill e motor usavam "–"; o BRIEFING usa " - ". Padronizado " - ".
 4. **Sup O2.** Skill: "na linha do SpO2 com ` | `". BRIEFING: AA/cateter entre parênteses; VM em linha própria.
-   Vale o BRIEFING (skill, exemplo e motor corrigidos).
+   Vale o BRIEFING (skill e motor corrigidos).
 5. **`(revisar)` dentro do bloco.** Skill e templates mandavam marcar no valor; o BRIEFING proíbe explicação no bloco.
    Agora vai para o rodapé "Conferir".
 6. **Janela.** BRIEFING dizia `[12 h / 6 h]`; vale 24 h.

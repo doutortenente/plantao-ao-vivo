@@ -556,6 +556,13 @@ class ForaDosDocumentos(unittest.TestCase):
                                (self.PLANOS, "tests/", "gerador/exemplo/", ".gitignore"))
         self.assertEqual(achados, [])
 
+    def test_plantao_de_exemplo_sem_citacao_em_prosa(self):
+        """O documento também não cita o exemplo sem o caminho: "a ficha do exemplo", "--demo" do motor."""
+        achados = self.achados(
+            r"\b(?:d[oe]|no|BRIEFING e|skill,)\s+exemplo\b|exemplo\s+do\s+motor|evolucao\.py\s+--dem[o]",
+            (self.PLANOS, "tests/", "skills/", "gerador/"))
+        self.assertEqual(achados, [])
+
     def test_tipo_do_repositorio_sem_citacao(self):
         achados = self.achados(r"reposit[óo]rio[^.|]{0,60}\bp[úu]blico|\b(?:para|do) o? ?CI\b(?=[.;,])", ("tests/",))
         self.assertEqual(achados, [])
