@@ -1,112 +1,130 @@
 ---
 name: plantao
 description: >
-  ATALHO DE PLANTÃO ("/plantao", "novo plantão", "manda bala" com material do plantão).
-  Dr. Nicolas envia evoluções anteriores (docx/txt), folhas de controle (scan PDF),
-  prescrições (scan PDF) e laudos de laboratório (PDF). A skill transcreve, passa
-  as séries cruas ao motor determinístico, e devolve DOIS Word: a evolução do dia
-  (só os blocos que mudam) e a ficha-cola (1 folha paisagem por leito). USE SEMPRE
-  que ele mandar esse material no início de um plantão, mesmo sem citar "skill".
-  ZERO ALUCINAÇÃO: ilegível = `?` e vai para o rodapé; divergência entre fontes é
-  listada, nunca resolvida por palpite.
+  Monta a entrega do plantão da UTI a partir do material do dia: a evolução completa de cada paciente, em Word, e a
+  ficha-cola de 1 folha por leito, em Word e PDF. Lê a evolução anterior, as folhas de controle, a prescrição e os
+  exames, monta o JSON do plantão, gera, confere e escreve o rascunho do chat. Use quando o Dr. Nicolas mandar o
+  material do plantão (evoluções anteriores, folhas de controle, prescrições, laudos ou o JSON da página de extração),
+  com ou sem texto junto, ou disser "novo plantão", "manda bala", "/plantao", "faz as evoluções" ou "ficha-cola", e
+  também quando ele pedir correção de uma entrega já feita. Nota de admissão de leito novo é da skill admissao-uti.
 ---
 
-# plantao — evolução + ficha-cola a partir do material do plantão
+# plantao: do material do dia à evolução e à ficha-cola
 
-> Reescrita em 11/10/2026 (repositório `plantao-ao-vivo`). A versão de 18/07/2026 entregava `.md` no OneDrive e
-> confiava no rodapé da folha de balanço; as duas coisas mudaram (ver `docs/DECISOES.md`).
-> Doutrina de transcrição: `skills/controles-vitais-janela`. Formato do texto: `docs/BRIEFING.md`.
-> Formato dos Word: `docs/formato-entrega.md`. Conta: `gerador/motor/evolucao.py`.
+O agente lê as fontes e preenche um JSON; o motor (`gerador/motor/`) faz a conta e escreve o texto. Os comandos rodam na
+raiz do repositório.
 
-## Entrada
+| Para saber | Abrir |
+|---|---|
+| Formato do texto da evolução: ordem, formas, sinais, o que entra | `docs/BRIEFING.md` |
+| Os dois Word, a ficha-cola e os nomes de arquivo | `docs/formato-entrega.md` |
+| Cada campo do JSON, com exemplo | `gerador/schema-plantao.md` e `gerador/exemplo/plantao-exemplo.json` |
+| Leitura da folha de controle | `skills/controles-vitais-janela/SKILL.md` |
 
-- O material chega pelo OneDrive (`000_PLANTÂO_AO_VIVO/<plantão>/`). Antes de ler, rodar no Tijolão
-  `python3 ~/.local/bin/plantao_sync.py -v`: desce para `~/Downloads/DOCS-E-RASCUNHOS-PLANTOES/<plantão>/`, com as
-  páginas dos PDFs escaneados em `paginas-jpg/`. Ler as páginas pelo Desktop Commander (`read_multiple_files`, 4 por
-  vez); PDF de 20 MB não passa pela ponte de arquivos. Ler o fim da saída do sync (tabela em
-  `sync/README.md`, "Como ler o resultado"). Com `FALHA descer`, `FALHA listar` ou `FALHA rodada`, o material pode não
-  estar inteiro: rodar de novo; persistindo, dizer no chat o que faltou. `AVISO descer` na pasta do plantão: ela não
-  desceu, pedir no chat o nome `DD-MM-AA-…`. `FALHA páginas`: dizer qual PDF não foi lido. `FALHA arquivar` e
-  `FALHA subir` não impedem a leitura.
-  `sync: NÃO rodou`: esperar e repetir. Sem linha final `sync: …`, o script instalado é o antigo: procurar `ERRO` na
-  saída do `-v`.
-- Evoluções anteriores (docx ou txt, um leito após o outro; ou o PDF escaneado das evoluções dele: ler as páginas).
-- Folhas de controle: 2 páginas por leito (sinais vitais + balanço), modelo Beneficência Portuguesa.
-- Prescrições do dia (eletrônica impressa + anotação à mão).
-- Laboratório: direto do Banco de Resultados (passo 2), sem ele baixar PDF. Laudo em PDF só se ele mandar.
+## 1. Trazer e arrumar o material
 
-Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
-- **JSON da página `extracao-web`:** se ele colar o "JSON do plantão", usar os vitais, as células, o laboratório e as
-  pendências (`avisos`). Montar o bloco `ficha` a partir de `prescricao_lida` e completar evolução e plano.
+1. O material chega em `000_PLANTÂO_AO_VIVO/<plantão>/`, no OneDrive. No Tijolão (Desktop Commander), rodar
+   `python3 ~/.local/bin/plantao_sync.py -v`: desce tudo para `~/Downloads/DOCS-E-RASCUNHOS-PLANTOES/<plantão>/`, com
+   as páginas dos PDFs escaneados em `<plantão>/paginas-jpg/`. A última linha diz se o material está inteiro; o que
+   fazer com cada `FALHA` e `AVISO` está em `sync/README.md`, "Como ler o resultado".
+2. Páginas grandes: ler as de `paginas-jpg/` com `read_multiple_files`, 4 por chamada.
+3. `python3 gerador/preparar.py <pasta do material> --saida saida/preparo`. Ele lê os arquivos soltos da pasta; material
+   em subpasta: rodar na subpasta, com outra `--saida`. Sai:
+   - `manifest.json`: o inventário leito × documentos e os avisos;
+   - `evolucao_anterior.json`: os blocos do passo 2, por leito;
+   - `controles/`: cada página inteira (150 dpi) e em duas metades (300 dpi); `prescricao/`: as páginas (200 dpi);
+     `labs/`: o texto dos laudos.
+4. Fechar o inventário: cada leito com evolução ou admissão anterior, folha de controle, prescrição e exames. O que
+   falta, e número de leito que difere entre dois documentos, vai para o chat.
 
-## Passo a passo
+## 2. Blocos fixos, da evolução anterior
 
-0. **Preparar.** Pôr o material em `entrada/` e rodar `python3 gerador/preparar.py entrada/ --saida saida/preparo`:
-   classifica os arquivos, conta páginas, gera os PNG das folhas de controle (150 dpi e metades a 300 dpi), o texto
-   dos laudos e `manifest.json` com o inventário leito × documentos e os avisos (leito sem lab, nº de folhas).
-1. **Evolução anterior.** `python3 gerador/evolucao_anterior.py anterior.docx` devolve, por leito, `exame_fisico`
-   (cópia literal), `plano_anterior`, `laboratorio_anterior`, `peso_kg` e `altura_cm` para o JSON, e o `nome` de quem
-   é a evolução: só copiar se for o do paciente de hoje; nome que coincide só em parte, ou ausente, não se copia até
-   alguém confirmar. Leito não reconhecido = ler na mão.
-   **Inventário.** Listar leitos pelas evoluções. Conferir que cada leito tem folha de controle, prescrição e lab.
-   Leito sem lab do dia → dizer no chat. Número de leito divergente entre folha e prescrição → dizer no chat.
-2. **Laboratório** (29/11/2026: do Banco de Resultados). No Claude in Chrome, `skills/exames-navegador`; no Tijolão,
-   `skills/exames-lab` (n8n). Os dois usam o leitor calibrado em laudos reais e devolvem, por leito, as linhas do
-   Laboratório do BRIEFING presas à data da coleta (série `anterior => atual`; UR e CR na linha dos eletrólitos, que
-   vão sem série; amostra da máquina de diálise fora). `leito.laboratorio` = essas linhas, como estão. Ficha-cola:
-   gravar o JSON do painel em `$W/labs-site.json` (`$W` = `<plantão>/trabalho`) e rodar
-   `python3 gerador/labs_72h.py --valores $W/labs-site.json --json` (`ficha.lab_titulo` e `ficha.lab`, série de 72 h
-   com eletrólitos). Sem o site, laudo em PDF:
-   `python3 gerador/motor/labs.py laudo.pdf --anterior "<linhas de Laboratório da evolução
-   anterior>"` (BETA: conferir contra o PDF; divergência vale o PDF e vai para o Conferir) e
-   `python3 gerador/labs_72h.py <pasta dos labs> --json` (`--por-coleta` para cálcio 8/8 h e afins).
-3. **Folhas de controle.** Ler os PNG que o `preparar.py` gerou (150 dpi visão geral, metades a 300 dpi).
-   Transcrever as 12 aferições (07 h a 05 h) **com a hora** (`{"07": 146, "09": 126, …}`) — **janela 24 h é o padrão**,
-   e o motor confere pelas horas (faltou o diurno = ALERTA). Balanço: transcrever as CÉLULAS, também com a hora.
-4. **Prescrição.** Ler cada página; incorporar o manuscrito (riscado, "suspenso", "modificado"). Doses só como
-   escritas. A ficha leva TODOS os itens, um por linha, por sistema (pele, tópicos e sintomáticos também); o que é
-   ACM ("a critério médico", a princípio suspenso) vai no bloco ACM; IBP vai em PROFILAXIA (TEV + LAMG). Cada bomba da tabela das calculadoras (DVA, sedação, BNM) vai para `infusoes_continuas` com a diluição
-   da prescrição (droga, ampolas, diluente): a dose por kg é do motor. Peso: o Claude CAÇA no material, como os
-   outros dados-chave (folha de controle, prescrição, evolução anterior, admissão, laudo de EcoTT): nunca pede ao
-   Dr. Não achou
-   em lugar nenhum: o leito sai sem conta por kg e isso vai uma vez para o Conferir. Pôr o plano da evolução anterior em `plano_anterior`: o motor alerta sozinho o que ele mandou suspender
-   e continua prescrito, além de alergia × prescrição, TEV e duplicidade (`ALERTA:` no topo do Conferir). Alerta de
-   alergia vai para o chat na hora, antes de terminar os arquivos.
-5. **JSON do plantão.** Montar um arquivo no contrato `gerador/schema-plantao.md`, com:
-   vitais (séries), células de balanço, laboratório, terapias, exame físico (copiado da evolução anterior), eventos
-   24 h, impressão, plano, até 3 alertas para o chat e o bloco `ficha` de cada leito (obrigatório: hipóteses
-   diagnósticas (campo JSON `hd` no leito — na ficha imprime **HD:**), dispositivos, alergia, prescrição em
-   infusões/terapias + por sistemas, 3 a 7 pendências tiradas do plano das evoluções anteriores dele e das condutas
-   que ele ditar, exames e lab de 72 h).
-   Cabeçalho da ficha-cola (gerador): `Idade`/`Sexo` legíveis a partir de `idade_sexo`; `Peso`/`Altura` sempre
-   (`peso_kg` e `altura_cm`; ver `docs/formato-entrega.md`). Balanço da ficha sem Ganhos.
-   Em TNE, a linha DIETA leva a água pela sonda (volume e frequência, sem os horários).
-   ATB com `(I: dd/mm)`: o motor escreve o D (início = D0). Dia de UTI pela `admissao_uti` (admissão = D1).
-   Peso, débito em ml/kg/h, KDIGO pelo débito, ClCr, dose das bombas e VC alvo: o motor escreve (contrato, seções
-   "Peso" e "Bombas"). Janela recortada: `horas_balanco` com as horas que o balanço cobre.
-6. **Gerar.** `python3 gerador/gerar_docx.py plantao.json --saida saida/` → evolução + ficha-cola (+ PDFs).
-   Antes de gerar ele roda `gerador/validar.py`: campo obrigatório faltando, item de balanço fora do dicionário do
-   motor ou `(revisar)` no texto = não gera (código 2); corrigir o JSON e gerar de novo. Os avisos vão para o Conferir.
-   O gerador roda `gerador/conferir.py` no fim: 1 folha por leito, Times New Roman, tamanhos aprovados, sem cor,
-   sem `(revisar)`, sem travessão entre números. Saída ≠ 0 = não entregar. Olhar TODOS os PNG de `saida/paginas/`.
-7. **Responder no chat.** O gerador escreve o rascunho em `saida/mensagem.md` (1ª linha com o que saiu e quantos
-   itens conferir, alertas sem repetir os já dados no mesmo plantão, Conferir por leito, conduta com metas
-   numéricas): partir dele.
-   Mandar os arquivos (.docx + .pdf da ficha). Correção de entrega: a versão anterior fica em `saida/historico/` e o
-   gerador mostra o diff por leito — mudar só o que ele apontou.
+Fonte: o `evolucao_anterior.json` do passo 1 ou, para um arquivo só,
+`python3 gerador/evolucao_anterior.py <anterior.docx ou .txt>`. O leitor lê evolução e nota de admissão. Evolução em PDF
+escaneado: ler as páginas e preencher os mesmos campos.
 
-## Regras
+| Do leitor | No JSON |
+|---|---|
+| `nome` | a mesma chave, depois de conferir que é o paciente de hoje no leito; nome ausente ou que bate só em parte: confirmar com ele antes de copiar |
+| `problemas`, `historia`, `antecedentes`, `muc`, `alergia`, `peso_kg`, `altura_cm` | a mesma chave |
+| `dispositivos`, `uso`, `exames_complementares`, `internacao`, `admissao_uti` | a mesma chave |
+| `exame_fisico`, `plano_anterior` | a mesma chave |
+| `documento`, `data` | `fontes.blocos_fixos` |
+| `uso_nao_lido` | cada linha passa para o item dela em `uso`, na mão |
+| `laboratorio_anterior` | fora do JSON: é o `--anterior` do passo 3 |
+| `impressao_anterior` | fora do JSON: é a base da `impressao` de hoje |
 
-- O médico não roda comando: o Claude executa tudo.
-- Nada de `(revisar)` dentro do bloco colável. Dúvida → rodapé.
-- Exame físico: copiar o da evolução anterior (o `evolucao_anterior.py` copia literal); só tirar o que ficou falso
-  (ex.: droga suspensa).
-- Plano: verbo de comando, contingência ("se X → Y"), meta numérica, profilaxias. Raso = refaz.
-- Supabase: fora do fluxo padrão. Só se o operador pedir.
-- OneDrive: entrada e saída pelo `plantao_sync.py`, que o Claude roda no começo e de novo depois da entrega (sem
-  timer; `sync/README.md`). A entrega vai também para `<plantão>/outputs/` no Tijolão; arquivo refeito com sufixo
-  `-v2`, `-v3`. Depois da entrega, ler de novo o fim da saída do sync: `sync: rodada completa`, sem `AVISO subir` na
-  pasta do plantão = subiu. `FALHA subir`, `FALHA listar`, `FALHA rodada` ou esse `AVISO subir`: a entrega pode não ter
-  chegado ao OneDrive, rodar de novo e, persistindo, avisar no chat. `sync: NÃO rodou`: esperar e repetir.
-  `FALHA páginas`, `FALHA arquivar` ou a falta da linha final (script antigo: rodar com `-v` e procurar `ERRO`) não
-  seguram a entrega.
+- **Lidos do documento, na mão**: `idade_sexo` e, quando ele é uma evolução, `admissao_uti`. "Em 2º dia" na evolução de
+  31/12/25 = admissão em 30/12/2025.
+- **O texto dos blocos segue igual.** O motor conta o dia de UTI por `admissao_uti` e o D do antibiótico pelo `inicio`.
+- **Atualizar com as fontes de hoje**: dispositivo posto, retirado (`fim`) ou trocado (`troca`); droga iniciada ou
+  suspensa; antibiótico encerrado, que passa para `antibioticos_previos` com o `fim`; hemocomponente; laudo novo;
+  problema novo ou resolvido; no exame físico, o achado que deixou de valer.
+- **Avisos do leitor** (no `manifest.json` ou na saída do comando): cada um cita a linha que ficou fora da forma. Abrir
+  o documento e pôr a linha no campo dela.
+
+## 3. Laboratório
+
+1. Buscar no Banco de Resultados, com o nome completo e a admissão de cada paciente: no Claude in Chrome,
+   `skills/exames-navegador/SKILL.md`; no Tijolão, `skills/exames-lab/SKILL.md`.
+2. `laboratorio` do leito = as linhas que o leitor devolve, como vêm.
+3. Ficha-cola: gravar o JSON do painel em `<plantão>/trabalho/labs-site.json` e rodar
+   `python3 gerador/labs_72h.py --valores <labs-site.json> --json`: saem `ficha.lab_titulo` e `ficha.lab` de cada leito.
+4. Só com o laudo em PDF: `python3 gerador/motor/labs.py <laudo.pdf> --anterior "<linha 1>" "<linha 2>"` dá as linhas de
+   `laboratorio`, e `python3 gerador/labs_72h.py <pasta dos laudos> --json` dá a série da ficha (nome de cada laudo
+   começando por `LL-`; `--por-coleta` separa as coletas do mesmo dia). Conferir contra o PDF; na divergência, vale o PDF.
+
+## 4. Folha de controle
+
+Ler as imagens pela skill `skills/controles-vitais-janela/SKILL.md` e transcrever cada célula com a hora dela: `vitais`,
+`ganhos`, `perdas`, `sup_o2`, `dieta` e `evacuacao`. O rodapé da folha vai em `conferencia_enfermagem`. A janela é a de
+24 h; recorte de turno, só quando ele pede, em `meta.recorte` e `meta.janela`.
+
+## 5. Prescrição
+
+1. Ler todas as páginas com o que está à mão: riscado, "suspenso", "modificado". Dose como está escrita.
+2. `ficha.infusoes` e `ficha.sistemas` levam a prescrição inteira, um item por linha (blocos em
+   `docs/formato-entrega.md`). As checagens de segurança do motor leem dali.
+3. Droga vasoativa, sedação e bloqueador em bomba: só em `infusoes_continuas`, com a diluição da prescrição; a vazão vem
+   da folha e o motor escreve a linha da ficha.
+4. Pôr `uso` de acordo com a prescrição de hoje: nomes e datas.
+5. Peso e altura: procurar na folha, na prescrição, na evolução anterior, na admissão e no laudo de eco. Sem fonte, o
+   leito sai sem as contas por peso, com um item no Conferir.
+6. Alergia que cruza com droga prescrita: avisar no chat na hora, antes de gerar.
+
+## 6. JSON do plantão
+
+Montar `<plantão>/trabalho/plantao.json` no contrato, com `meta.contrato: 2`. Além dos passos 2 a 5:
+
+- `evolucao`, `impressao` e `conduta` na forma do `docs/BRIEFING.md`: os eventos do período, a leitura com os números de
+  hoje e o plano, que parte do `plano_anterior` e das condutas que ele ditar;
+- `hd` e `ficha.vigiar`: hipóteses e pendências, tiradas do plano anterior e do que ele ditar;
+- `alertas`: frases curtas para o chat; `avisos`: dúvida de leitura. Ilegível é `"?"` no campo;
+- `fontes`: documento, data e hora de cada bloco.
+
+JSON colado da página `extracao-web/README.md`: aproveitar vitais, células, laboratório e `avisos`; montar a `ficha` a
+partir de `prescricao_lida`; os blocos fixos vêm do passo 2.
+
+## 7. Gerar e conferir
+
+`python3 gerador/gerar_docx.py <plantao.json> --saida saida/` valida, gera, ajusta a ficha e confere.
+
+| Código | O que houve | O que fazer |
+|---|---|---|
+| 0 | conferida | seguir |
+| 2 | JSON recusado, ou falta o LibreOffice: nada foi gerado | acertar cada campo que o erro cita e gerar de novo |
+| 3 | um leito passou de 1 folha na ficha | encurtar pendências e exames dele; a prescrição fica inteira |
+| 4 | a conferência achou erro | acertar o que o relatório cita e gerar de novo |
+
+Com 0, abrir todos os PNG de `saida/paginas/` e comparar com as fontes: nome, números, prescrição inteira.
+
+## 8. Entregar
+
+1. Mandar a evolução em `.docx` e a ficha-cola em `.docx` e `.pdf`.
+2. O texto do chat parte do `saida/mensagem.md`: alertas, Conferir por leito e condutas com meta. No Conferir fica só o
+   que depende dele (limite por leito no `CLAUDE.md`).
+3. No Tijolão, copiar a entrega para `<plantão>/outputs/` e rodar o `plantao_sync.py -v` de novo: `sync: rodada completa`
+   sem `AVISO subir` = chegou ao OneDrive.
+
+**Correção de uma entrega**: mudar no JSON só o que ele apontou e gerar na mesma `saida/`. A versão anterior vai para
+`saida/historico/` e o gerador mostra o que mudou em cada leito. O arquivo refeito segue com sufixo `-v2`, `-v3`.
