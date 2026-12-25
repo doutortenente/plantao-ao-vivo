@@ -166,7 +166,7 @@ footer p{margin:0 0 8px;max-width:66ch}
 </main>
 
 <footer class="wrap">
-  <p>Regras: modelo da controles-vitais-janela (exemplo resolvido) e prescrição em 7 blocos do modo D. Ilegível vira <b>?</b>, ausente é omitido; dúvida vai para as pendências, nunca para o bloco. Máx - Mín, contagens e somas das células são feitas pela página, não pelo modelo; o rodapé da folha só confere.</p>
+  <p>Sinais vitais, balanço e laboratório saem como o motor do plantão escreve; a prescrição, em 7 blocos por sistema. Ilegível vira <b>?</b>, ausente é omitido; dúvida vai para as pendências. Máx - Mín, contagens e somas das células são feitas pela página, não pelo modelo; o rodapé da folha só confere.</p>
   <p>Flags críticos fora do bloco: PAM &lt; 65 em 3 ou mais aferições ou PAM ≤ 55; FC &gt; 100 em 3 ou mais com PAM &lt; 65; SpO2 &lt; 92 em 2 ou mais com O2; Dx &gt; 250 em 2 ou mais; BIC compatível com vasoativa. Oligúria por mL/kg/h não é calculada porque a folha não traz peso.</p>
   <p>Cada página lida usa o seu limite de uso do Claude.</p>
 </footer>
@@ -394,7 +394,7 @@ desc,
 "- Colunas da esquerda para a direita: Hora, T, FR, FC, Pressão Arterial (:00h e :30h, formato Sist/Diast (Méd)), Glicemia, Saturação, Dor, PVC, RASS, Suporte (Cateter O2, Nebulização, Modalidade, Peep, FiO2).",
 "- FR e FC podem estar trocadas na caligrafia: número entre 60 e 140 é FC, entre 8 e 35 é FR. Decida pela fisiologia, não pela posição, e registre em \"pendencias\" quando trocar.",
 "- Cada leitura de PA vira {\"pas\",\"pad\",\"pam\"}. A PAM entre parênteses é a mais confiável: se Sist/Diast estiver ilegível e a PAM legível, mantenha a PAM.",
-"- suporte: \"AA\" para ar ambiente; \"1L\", \"2L\" viram \"O2 cateter 1 L/min\", \"O2 cateter 2 L/min\"; o resto, literal.",
+"- suporte: \"AA\" para ar ambiente; \"1L\", \"2L\" viram \"cateter O2 1 L/min\", \"cateter O2 2 L/min\"; alto fluxo, \"CNAF <fluxo> L/min FiO2 <n>%\"; ventilador, com o nome que a folha dá (VM, VNI, BiPAP, CPAP), a modalidade, a Peep e a FiO2 (ex.: \"VM PCV PEEP 8 FiO2 40%\"); o resto, literal.",
 "",
 "REGRAS DO TIPO balanco:",
 "- dieta: tipo de nutrição pelas colunas de ganhos (ex.: VO, SNE, VO + SNE).",
@@ -413,8 +413,9 @@ desc,
 "- safety: aponte só contraindicação clássica e rastreável entre as drogas e o diagnóstico (ex.: betabloqueador em choque cardiogênico; laxante em obstrução intestinal; AINE em IRA; duas drogas que prolongam QT). Sem achado assim, escreva exatamente: \"Nenhum risco imediato detectado com base nos dados fornecidos.\"",
 "",
 "REGRAS DO TIPO labs:",
-"- exames: um por parâmetro, com o nome em abreviatura: HB, HT, PLAQ, LEUCO, SEG, BAST, UR, CR, MG, NA, CAI, K, P, PCR, PH, PCO2, PO2, HCO3, BE, SATO2, LACTATO. Outros exames pelo nome usual em maiúsculas.",
+"- exames: um por parâmetro, com o nome em abreviatura: HB, HT, PLAQ, LEUCO, SEG, BAST, UR, CR, MG, NA, CAI, K, P, PCR, LACTATO (o sérico). Outros exames pelo nome usual em maiúsculas.",
 "- serie: valores em ordem cronológica, o mais antigo primeiro, cada um com a data se houver.",
+"- gasometrias: uma entrada por gasometria, só com ph, pco2, po2, hco3, be, sato2 e lactato; tipo = \"arterial\" ou \"venosa\" como a folha diz, null se não diz; coleta = data e hora da coleta (dd/mm hh:mm). Sódio, potássio, hemoglobina e glicose do gasômetro ficam de fora.",
 "",
 "RESPONDA SOMENTE COM UM JSON. Formato (texto = string; inclua só os campos do tipo da página, mais identificação e pendencias):",
 "{\"tipo\": \"sv|balanco|prescricao|labs|outro\", \"pacientes\": [{",
@@ -424,6 +425,7 @@ desc,
 "  \"rodape\": {\"ganhos_24h\": texto|null, \"perdas_24h\": texto|null, \"diurese_24h\": texto|null, \"bh_24h\": texto|null}, \"evacuacao\": texto|null,",
 "  \"hd\": texto|null, \"alergias\": texto|null, \"dieta_prescrita\": texto|null, \"itens\": [{\"texto\": texto, \"bloco\": texto, \"revisar_ocr\": booleano}], \"suspensos\": [texto], \"procedimentos\": [texto], \"recomendacoes\": [texto], \"safety\": texto|null,",
 "  \"exames\": [{\"nome\": texto, \"unidade\": texto|null, \"serie\": [{\"data\": texto|null, \"valor\": texto}]}],",
+"  \"gasometrias\": [{\"tipo\": \"arterial\"|\"venosa\"|null, \"coleta\": texto|null, \"ph\": texto|null, \"pco2\": texto|null, \"po2\": texto|null, \"hco3\": texto|null, \"be\": texto|null, \"sato2\": texto|null, \"lactato\": texto|null}],",
 "  \"pendencias\": [texto]",
 "}]}"
   ].join("\n");
@@ -564,8 +566,13 @@ function vol(raw){
   if (/^[-+]?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/.test(s)) return {ok:true, v:parseFloat(s.replace(/\./g, "").replace(",", ".")), raw:s};
   return {ok:false, raw:s, why:"caractere misturado"};
 }
-function horaKey(h){ var v = horaNum(h); return v === null ? null : (v < 10 ? "0" : "") + v; }
-function horaNum(h){ var n = num(h); if (!n || !n.ok) return null; var v = Math.round(n.v); return v === 24 ? 0 : v; }
+/* hora da folha como o motor lê: "7", "07", "7h", "7h30", "07:30"; 24 = 00 */
+function horaNum(h){
+  var m = String(h === null || h === undefined ? "" : h).trim().match(/^(\d{1,2})(?:\s*h(?:\s*\d{2})?|:\d{2})?$/);
+  return m && Number(m[1]) <= 24 ? Number(m[1]) % 24 : null;
+}
+function z2(n){ return (n < 10 ? "0" : "") + n; }
+function horaKey(h){ var v = horaNum(h); return v === null ? null : z2(v); }
 function horaOrd(h){ var v = horaNum(h); return v === null ? 99 : (v < 7 ? v + 24 : v); }
 function naJanela(h, jan){
   if (jan === "24") return true;
@@ -598,7 +605,8 @@ function firstVal(list, key){
   return {v: v, conflito: conflito};
 }
 
-/* limiares do motor (evolucao.LIMIARES, BRIEFING §2); Dx < 70 e TAX > 37,8 desde 11/10/2026 */
+/* sinais na ordem do bloco. lim = LIMIARES e unit = UNID de gerador/motor/evolucao.py; abs = faixa plausível, só para
+   as pendências. tests/test_pagina.py compara os limiares e o dicionário do balanço com os do motor. */
 var VP = [
   {k:"pas", lab:"PAS",  unit:"mmHg", lim:[["<", 90]],              abs:[50,260]},
   {k:"pad", lab:"PAD",  unit:"mmHg", lim:[["<", 50]],              abs:null},
@@ -606,9 +614,30 @@ var VP = [
   {k:"fc",  lab:"FC",   unit:"bpm",  lim:[[">", 100]],             abs:[20,250]},
   {k:"fr",  lab:"FR",   unit:"rpm",  lim:[[">", 20]],              abs:[4,80]},
   {k:"spo2",lab:"SpO2", unit:"%",    lim:[["<", 92]],              abs:[50,100]},
-  {k:"t",   lab:"TAX",  unit:"ºC",   lim:[["<", 35.5], [">", 37.8]], abs:[30,43]}
+  {k:"t",   lab:"TAX",  unit:"ºC",   lim:[["<", 35.5], [">", 37.8]], abs:[30,43]},
+  {k:"dx",  lab:"Dx",   unit:"mg/dl", lim:[[">", 180], ["<", 70]], abs:[20,800]}
 ];
-var DX_LIM = [[">", 180], ["<", 70]];
+var LIMIARES = {};
+VP.forEach(function(p){ LIMIARES[p.lab] = p.lim; });
+
+/* dicionário do balanço (CANON do motor): radical de até 3 letras casa com a palavra inteira; vence o mais longo */
+var CANON = {};
+("dieta nutren diamax proline nutri tne npt enteral parenteral agua água hidrat soro sf sg ringer ev endovenoso " +
+         "bomba bic dil diluic diluiç medicac medicaç hemocomp ch plasma albumina ingesta vo reposic reposiç infus sedac " +
+         "sedaç noradren nora propofol fentanil fenta precedex midazol hemac hemác plaquet crioprec adrenal vasopress " +
+         "dobuta dexmedet bicarb glicose atb antibiot").split(" ").forEach(function(r){ CANON[r] = "ganho"; });
+("diurese diur urin svd sog sng gastric residuo resíduo dreno penrose torax tórax evacuac evacuaç fezes fistula " +
+         "fístula vomito vômito emese aspirado sangramento uf drenag hemovac colostom ileostom cvvhdf hemodiafil " +
+         "ultrafiltr hemodial dialise diálise").split(" ").forEach(function(r){ CANON[r] = "perda"; });
+function classifica(nome){
+  var s = String(nome).trim().toLowerCase(), palavras = s.match(/[a-zà-ú0-9]+/g) || [], melhor = null;
+  Object.keys(CANON).forEach(function(r){
+    var casa = r.length <= 3 ? palavras.indexOf(r) !== -1 : s.indexOf(r) !== -1;
+    if (casa && (!melhor || r.length > melhor.length)) melhor = r;
+  });
+  return melhor ? CANON[melhor] : null;
+}
+
 function flagsTxt(vals, lim){
   return lim.map(function(l){
     var c = vals.filter(function(v){ return passa(v, l[0], l[1]); }).length;
@@ -637,19 +666,81 @@ function horasTxt(list){
   return hs.join(", ");
 }
 
-function linhaVital(p, vals, pend){
-  if (!vals.length) return null;
-  var leg = vals.filter(function(x){ return x.n.ok; });
+/* leitura sem número e valor fora do plausível: a dúvida vai para as pendências */
+function confereVital(p, vals, pend){
   var ileg = vals.filter(function(x){ return !x.n.ok; });
-  if (ileg.length){
-    var mist = ileg.filter(function(x){ return x.n.why !== "ilegível"; }).map(function(x){ return "\"" + x.n.raw + "\""; });
-    pend.push(p.lab + ": " + ileg.length + " leitura(s) sem número legível (" + horasTxt(ileg) + ")" + (mist.length ? ", lido " + mist.join(", ") : "") + "; ficou fora do Máx - Mín.");
-  }
-  if (!leg.length) return {s: p.lab + ": ? " + p.unit, leg:[]};
-  var mx = leg[0], mn = leg[0];
-  leg.forEach(function(x){ if (x.n.v > mx.n.v) mx = x; if (x.n.v < mn.n.v) mn = x; plausivel(p.lab, x, p.abs, pend); });
-  var base = p.lab + ": " + mx.n.raw + " - " + mn.n.raw + " " + p.unit, fl = flagsTxt(leg.map(function(x){ return x.n.v; }), p.lim);
-  return {s:base + fl, base:base, fl:fl, leg:leg};
+  vals.forEach(function(x){ if (x.n.ok) plausivel(p.lab, x, p.abs, pend); });
+  if (!ileg.length) return;
+  var mist = ileg.filter(function(x){ return x.n.why !== "ilegível"; }).map(function(x){ return "\"" + x.n.raw + "\""; });
+  pend.push(p.lab + ": " + ileg.length + " leitura(s) sem número legível (" + horasTxt(ileg) + ")" + (mist.length ? ", lido " + mist.join(", ") : "") + "; ficou fora da conta.");
+}
+
+/* ------------------------------------------- o bloco, a partir do JSON
+   Escreve as linhas como compute_leito e compactar, de gerador/motor/evolucao.py, sobre o mesmo JSON que a página
+   exporta: o que o bloco mostra é o que o motor vai escrever. */
+function valores(serie){
+  return Object.keys(serie || {}).sort(function(a, b){ return horaOrd(a) - horaOrd(b); })
+    .reduce(function(o, h){ return o.concat(serie[h]); }, []);
+}
+function numeros(serie){ return valores(serie).filter(function(v){ return typeof v === "number"; }); }
+
+/* suporte em linha própria depois do Dx; ar ambiente, cateter e máscara ficam entre parênteses no SpO2 */
+var SUP_PROPRIA = /\bVM\b|ventila|TQT.*(PCV|VCV|PSV)|IOT|\b(VNI|BiPAP|CPAP|CNAF|CAF|HFNC)\b|alto[\s-]*fluxo/i;
+
+function linhasVitais(vitais, sup){
+  var out = [], propria = !!sup && SUP_PROPRIA.test(sup);
+  VP.forEach(function(p){
+    if (!vitais[p.lab]) return;
+    var ns = numeros(vitais[p.lab]).sort(function(a, b){ return b - a; }), val;
+    var txt = ns.map(function(v){ return p.lab === "TAX" ? v.toFixed(1).replace(".", ",") : fmtMl(Math.round(v)); });
+    if (p.lab === "Dx") val = txt.join(" / ") || "? / ?";
+    else val = txt.length ? txt[0] + " - " + txt[txt.length - 1] : "? - ?";
+    out.push(p.lab + ": " + val + " " + p.unit + (p.lab === "SpO2" && sup && !propria ? " (" + sup + ")" : "") + flagsTxt(ns, p.lim));
+  });
+  if (propria) out.push("Sup O2: " + sup);
+  return out;
+}
+
+/* soma das células pelo nome do item, que decide se é ganho ou perda; nome fora do dicionário fica fora da conta */
+function contaBalanco(leito){
+  var c = {ganhos:0, perdas:0, diurese:null, evacuacao:0, outras:[]};
+  leito.ganhos.concat(leito.perdas).forEach(function(it){
+    var lado = classifica(it.nome), ml = it.serie ? numeros(it.serie).reduce(function(a, b){ return a + b; }, 0) : it.ml;
+    if (lado === "ganho"){ c.ganhos += ml; return; }
+    if (lado !== "perda") return;
+    c.perdas += ml;
+    var diurese = /diur|urin|svd/i.test(it.nome), fecal = /evacua|fezes/i.test(it.nome);
+    if (diurese) c.diurese = (c.diurese || 0) + ml;
+    if (fecal) c.evacuacao += ml;
+    if (!diurese && !fecal) c.outras.push([it.nome, ml]);
+  });
+  c.bh = c.ganhos - c.perdas;
+  return c;
+}
+function linhasBalanco(leito){
+  var c = contaBalanco(leito), out = [];
+  if (leito.dieta) out.push("Dieta: " + leito.dieta);
+  if (leito.evacuacao || c.evacuacao) out.push("Evacuação: " + [leito.evacuacao, c.evacuacao ? fmtMl(c.evacuacao) + " ml" : ""].filter(Boolean).join(", "));
+  if (c.diurese !== null) out.push("Diurese: " + fmtMl(c.diurese) + " ml");
+  c.outras.forEach(function(o){ out.push(o[0] + ": " + fmtMl(o[1]) + " ml"); });
+  out = out.concat(leito.outros_balanco || []);
+  if (leito.ganhos.length || leito.perdas.length) out.push("BH: " + (c.bh < 0 ? "- " : "+ ") + fmtMl(Math.abs(c.bh)) + " ml");
+  return out;
+}
+
+/* título com a janela que a folha cobre: "24 h" só com o dia da folha completo; o recorte de 12 h sai como pedido */
+function posicoes(series){  /* 07 h = 0 … 06 h = 23 */
+  return series.reduce(function(o, serie){ return o.concat(Object.keys(serie || {}).map(function(h){ return horaOrd(h) - 7; })); }, []);
+}
+function janelaReal(ini, fim){ return ini <= 1 && fim >= 22 ? "24 h" : z2((ini + 7) % 24) + " - " + z2((fim + 7) % 24) + " h"; }
+function tituloVitais(leito, jan, janTxt){
+  var v = posicoes(Object.keys(leito.vitais).map(function(k){ return leito.vitais[k]; }));
+  var b = posicoes(leito.ganhos.concat(leito.perdas).map(function(it){ return it.serie; }));
+  var jv = janTxt, jb;
+  if (jan === "24" && v.length) jv = janelaReal(Math.min.apply(null, v), Math.max.apply(null, v));
+  jb = jan === "24" && b.length ? janelaReal(Math.min.apply(null, b), Math.max.apply(null, b) + 1) : jv;
+  if (!Object.keys(leito.vitais).length && (leito.ganhos.length || leito.perdas.length)) return "Balanço " + jb + ":";
+  return jb === jv ? "Sinais vitais + balanço " + jv + ":" : "Sinais vitais " + jv + " + balanço " + jb + ":";
 }
 
 /* coluna impressa → nome que o motor conhece (CANON) e lado da conta */
@@ -659,70 +750,104 @@ var COLUNA = {"VO":["ingesta VO","g"], "Dieta":["dieta","g"], "SNE":["dieta SNE"
   "Dreno/SVD":["dreno","p"], "outra (ganho)":[null,"g"], "outra (perda)":[null,"p"]};
 var VASOATIVA = /nora|adren|vaso|dobu|dopa|milri|levosi|nitrop|tridil/i;
 
-var LAB_ALIAS = {HGB:"HB",HEMOGLOBINA:"HB",HEMATOCRITO:"HT",PLAQUETAS:"PLAQ",PLT:"PLAQ",LEUCOCITOS:"LEUCO",LEUC:"LEUCO",SEGMENTADOS:"SEG",BASTONETES:"BAST",UREIA:"UR",CREATININA:"CR",CREAT:"CR",MAGNESIO:"MG",SODIO:"NA",POTASSIO:"K",FOSFORO:"P",CALCIOIONICO:"CAI",CAIONICO:"CAI",LACTATO:"LACTATO",LAC:"LACTATO",PCO2:"PCO2",PO2:"PO2",HCO3:"HCO3",BE:"BE",SBE:"BE",SATO2:"SATO2",PH:"PH"};
-var LAB_UNIT = {HB:"g/dl",HT:"%",PLAQ:"/mm3",LEUCO:"/mm3",UR:"mg/dl",CR:"mg/dl",MG:"mg/dl",NA:"mEq/L",CAI:"mmol/L",K:"mEq/L",P:"mg/dl"};
+var LAB_ALIAS = {HGB:"HB",HEMOGLOBINA:"HB",HEMATOCRITO:"HT",PLAQUETAS:"PLAQ",PLT:"PLAQ",LEUCOCITOS:"LEUCO",LEUC:"LEUCO",SEGMENTADOS:"SEG",BASTONETES:"BAST",UREIA:"UR",CREATININA:"CR",CREAT:"CR",MAGNESIO:"MG",SODIO:"NA",POTASSIO:"K",FOSFORO:"P",CALCIOIONICO:"CAI",CAIONICO:"CAI",LAC:"LACTATO"};
+var LAB_UNIT = {HB:"g/dl",HT:"%",PLAQ:"/mm3",LEUCO:"/mm3",UR:"mg/dl",CR:"mg/dl"};
+var ELETROLITOS = ["NA","K","MG","CAI","P"];
 function labKey(nome){
   var k = String(nome || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9]/g, "");
   return LAB_ALIAS[k] || k;
 }
-function dataOrd(d){
-  var m = String(d || "").match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+/* ordem da coleta: "dd/mm" sem o ano é o dia mais recente que não passa da data do plantão (ref); "hh:mm" desempata */
+function dataOrd(d, ref){
+  var m = String(d || "").match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?:\D+(\d{1,2})(?:\s*[h:]\s*(\d{2}))?)?/);
   if (!m) return null;
-  var y = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : 0;
-  return y * 10000 + Number(m[2]) * 100 + Number(m[1]);
+  var dia = Number(m[1]), mes = Number(m[2]), ano = m[3] ? Number(m[3]) + (m[3].length === 2 ? 2000 : 0) : ref.getUTCFullYear();
+  if (!m[3] && mes * 100 + dia > (ref.getUTCMonth() + 1) * 100 + ref.getUTCDate()) ano--;
+  return Date.UTC(ano, mes - 1, dia, Number(m[4] || 0), Number(m[5] || 0));
+}
+/* valor como o motor escreve: vírgula decimal, sem zero à direita (CR, K e MG guardam uma casa), milhar com ponto */
+function labValor(k, v){
+  var t = v.replace(/\s*%$/, "").replace(/^(\d+)\.(\d{1,2})$/, "$1,$2");
+  if (!LAB_UNIT[k] && ELETROLITOS.concat("SEG", "BAST").indexOf(k) === -1) return t;
+  if ((k === "PLAQ" || k === "LEUCO") && /^\d{4,}$/.test(t)) return fmtMl(Number(t));
+  return t.replace(/\b(\d+),(\d+)\b/g, function(_, i, d){
+    d = d.replace(/0+$/, "");
+    return d ? i + "," + d : (k === "CR" || k === "K" || k === "MG" ? i + ",0" : i);
+  });
 }
 
-function montaLabs(exList){
+/* uma linha por gasometria: tipo, data e hora da coleta no rótulo; o tipo que a folha não diz sai do pO2 */
+var GASO = [["pH","ph"],["pCO2","pco2"],["pO2","po2"],["HCO3","hco3"],["BE","be"],["SatO2","sato2"],["Lactato","lactato"]];
+function linhasGaso(lista, ref, pend){
+  var linhas = [];
+  lista.map(function(g){ return {g:g, o:dataOrd(g.coleta, ref)}; })
+    .sort(function(a, b){ return (a.o === null ? Infinity : a.o) - (b.o === null ? Infinity : b.o) || 0; })
+    .forEach(function(x){
+      var v = {}, m = String(x.g.coleta || "").match(/(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?(?:\D+(\d{1,2})\s*[h:]\s*(\d{2}))?/);
+      GASO.forEach(function(it){
+        var raw = x.g[it[1]];
+        if (raw !== null && raw !== undefined && String(raw).trim() !== "") v[it[0]] = String(raw).trim().replace(/\s*%$/, "").replace(".", ",");
+      });
+      if (!Object.keys(v).length) return;
+      var quando = "(" + (m ? z2(Number(m[1])) + "/" + z2(Number(m[2])) + " " + (m[3] ? z2(Number(m[3])) + ":" + m[4] : "?") : "?") + ")";
+      if (quando.indexOf("?") !== -1) pend.push("Gasometria " + quando + ": sem a hora da coleta; ler na folha.");
+      var tipo = /^\s*art/i.test(x.g.tipo) ? "arterial" : (/^\s*ven/i.test(x.g.tipo) ? "venosa" : "");
+      if (!tipo){
+        var po2 = num(v.pO2);
+        if (!po2 || !po2.ok) pend.push("Gasometria " + quando + ": sem o tipo na folha e sem pO2 legível: conferir se é arterial ou venosa.");
+        else if (po2.v > 60) tipo = "arterial";
+        else { tipo = "venosa"; pend.push("Gasometria " + quando + ": sem o tipo na folha, saiu venosa pelo pO2 " + v.pO2 + ": conferir."); }
+      }
+      var linha = "Gaso " + (tipo ? tipo + " " : "") + quando + ": " + GASO.filter(function(it){ return it[0] in v; }).map(function(it){ return it[0] + " " + v[it[0]]; }).join(" / ");
+      if (linhas.indexOf(linha) === -1) linhas.push(linha);
+    });
+  return linhas;
+}
+
+function montaLabs(exList, gasoList, ref, pend){
   var map = {}, ordem = [];
   exList.forEach(function(e){
     var k = labKey(e.nome);
     if (!k) return;
-    if (!map[k]){ map[k] = {nome:k, unidade:e.unidade || null, serie:[]}; ordem.push(k); }
-    if (!map[k].unidade && e.unidade) map[k].unidade = e.unidade;
-    arr(e.serie).forEach(function(s, i){
-      if (s && s.valor !== null && s.valor !== undefined && String(s.valor).trim() !== "") map[k].serie.push({data:s.data, valor:String(s.valor).trim(), o:map[k].serie.length});
+    if (!map[k]){ map[k] = {nome:k === "LACTATO" ? "Lactato" : String(e.nome).trim(), unidade:null, serie:[]}; ordem.push(k); }
+    if (!map[k].unidade && e.unidade) map[k].unidade = String(e.unidade).trim();
+    arr(e.serie).forEach(function(s){
+      if (s && s.valor !== null && s.valor !== undefined && String(s.valor).trim() !== "") map[k].serie.push({data:s.data || null, valor:labValor(k, String(s.valor).trim()), o:map[k].serie.length});
     });
   });
   ordem.forEach(function(k){
     var s = map[k].serie;
-    if (s.every(function(x){ return dataOrd(x.data) !== null; })){
-      s.sort(function(a, b){ return (dataOrd(a.data) - dataOrd(b.data)) || (a.o - b.o); });
+    if (s.every(function(x){ return dataOrd(x.data, ref) !== null; })){
+      s.sort(function(a, b){ return (dataOrd(a.data, ref) - dataOrd(b.data, ref)) || (a.o - b.o); });
     }
-    var seen = {}, uniq = [];
-    s.forEach(function(x){ var key = (x.data || "") + "|" + x.valor; if (!seen[key]){ seen[key] = 1; uniq.push(x); } });
-    map[k].serie = uniq;
+    var seen = {};
+    map[k].serie = s.filter(function(x){ var key = (x.data || "") + "|" + x.valor; return seen[key] ? false : (seen[key] = true); });
   });
-  function serie(k){
-    var e = map[k]; if (!e || !e.serie.length) return null;
-    var u = e.unidade || LAB_UNIT[k] || "";
-    return (k + ": " + e.serie.map(function(x){ return x.valor; }).join(" => ") + (u ? " " + u : "")).trim();
-  }
-  function atual(k){  /* eletrólito: só o valor atual, sem série (02/11/2026) */
-    var e = map[k]; if (!e || !e.serie.length) return null;
-    var u = e.unidade || LAB_UNIT[k] || "";
-    return (k + ": " + e.serie[e.serie.length - 1].valor + (u ? " " + u : "")).trim();
-  }
   var usados = {}, linhas = [];
-  function grupo(keys, sep){
-    var parts = keys.map(function(k){ usados[k] = 1; return serie(k); }).filter(Boolean);
-    if (parts.length) linhas.push(parts.join(sep));
+  function tem(k){ usados[k] = 1; return !!(map[k] && map[k].serie.length); }
+  function ultimo(k){ return map[k].serie[map[k].serie.length - 1]; }
+  function serie(k){ return map[k].serie.map(function(x){ return x.valor; }).join(" => "); }
+  function comUnidade(k){
+    var u = map[k].unidade;
+    if (!u || u.toLowerCase() === LAB_UNIT[k]) u = LAB_UNIT[k];
+    return k + ": " + serie(k) + " " + u;
   }
-  grupo(["HB","HT","PLAQ"], " | ");
-  usados.LEUCO = usados.SEG = usados.BAST = 1;
-  var leuco = serie("LEUCO");
-  if (leuco){
-    var seg = map.SEG && map.SEG.serie.length ? map.SEG.serie[map.SEG.serie.length - 1].valor : null;
-    var bast = map.BAST && map.BAST.serie.length ? map.BAST.serie[map.BAST.serie.length - 1].valor : null;
-    linhas.push(leuco + (seg || bast ? " ( " + (seg || "?") + "/" + (bast || "?") + " )" : ""));
-  } else {
-    ["SEG","BAST"].forEach(function(k){ var s = serie(k); if (s) linhas.push(s); });
+  function linha(partes){ if (partes.length) linhas.push(partes.join(" | ")); }
+
+  linha(["HB","HT","PLAQ"].filter(tem).map(comUnidade));
+  if (tem("LEUCO")){
+    var dif = [["SEG","seg"],["BAST","bast"]].map(function(d){
+      var mesma = tem(d[0]) ? map[d[0]].serie.filter(function(x){ return x.data === ultimo("LEUCO").data; }) : [];
+      return mesma.length ? d[1] + " " + mesma[mesma.length - 1].valor + "%" : "";
+    }).filter(Boolean);
+    linhas.push(comUnidade("LEUCO") + (dif.length ? " (" + dif.join(" / ") + ")" : ""));
   }
-  /* 02/11/2026: UR e CR seriais na mesma linha dos eletrólitos, que vão sem série */
-  var renal = ["UR","CR"].map(function(k){ usados[k] = 1; return serie(k); })
-    .concat(["NA","K","MG","CAI","P"].map(function(k){ usados[k] = 1; return atual(k); })).filter(Boolean);
-  if (renal.length) linhas.push(renal.join(" | "));
-  grupo(["PH","PCO2","PO2","HCO3","BE","SATO2","LACTATO"], " | ");
-  ordem.forEach(function(k){ if (!usados[k]){ var s = serie(k); if (s) linhas.push(s); } });
+  linha(["UR","CR"].filter(tem).map(comUnidade));
+  linha(ELETROLITOS.filter(tem).map(function(k){ return k + ": " + ultimo(k).valor; }));
+  linhas = linhas.concat(linhasGaso(gasoList, ref, pend));
+  var outros = ordem.filter(function(k){ return !usados[k] && map[k].serie.length; })
+    .map(function(k){ return map[k].nome + " " + serie(k) + (map[k].unidade ? " " + map[k].unidade : ""); });
+  if (outros.length) linhas.push("Outros: " + outros.join(" / "));
   return linhas;
 }
 
@@ -739,7 +864,7 @@ function assemble(){
       var leito = normLeito(pc.leito), nome = pc.nome ? String(pc.nome).trim() : null;
       var key = leito ? "L" + leito : (nome ? "N" + normNome(nome) : "P" + pg.id + "_" + i);
       if (!pts[key]){
-        pts[key] = {key:key, leito:leito, nomes:[], idade:[], sexo:[], unidade:[], datasSV:[], datasRx:[], sv:[], bal:[], presc:[], labs:[], pend:[], src:[]};
+        pts[key] = {key:key, leito:leito, nomes:[], idade:[], sexo:[], unidade:[], datasSV:[], datasRx:[], sv:[], bal:[], presc:[], labs:[], gasos:[], pend:[], src:[]};
         ordem.push(key);
       }
       var P = pts[key];
@@ -753,15 +878,8 @@ function assemble(){
       if (tipo === "sv"){ P.sv.push(pc); if (pc.data_folha) P.datasSV.push(String(pc.data_folha).trim()); }
       else if (tipo === "balanco") P.bal.push(pc);
       else if (tipo === "prescricao"){ P.presc.push(pc); if (pc.data_folha) P.datasRx.push(String(pc.data_folha).trim()); }
-      else if (tipo === "labs") P.labs = P.labs.concat(arr(pc.exames));
+      else if (tipo === "labs"){ P.labs = P.labs.concat(arr(pc.exames)); P.gasos = P.gasos.concat(arr(pc.gasometrias)); }
     });
-  });
-
-  var beds = ordem.map(function(k){ return buildBed(pts[k], jan, janTxt); });
-  beds.sort(function(a, b){
-    var la = a.P.leito && /^\d+$/.test(a.P.leito) ? Number(a.P.leito) : 9999;
-    var lb = b.P.leito && /^\d+$/.test(b.P.leito) ? Number(b.P.leito) : 9999;
-    return la - lb;
   });
 
   function moda(list){
@@ -771,18 +889,26 @@ function assemble(){
   }
   var unidades = [], datas = [], datasRx = [];
   ordem.forEach(function(k){ unidades = unidades.concat(pts[k].unidade); datas = datas.concat(pts[k].datasSV); datasRx = datasRx.concat(pts[k].datasRx); });
+  var data = dataDoPlantao(moda(datasRx), moda(datas));
+  var beds = ordem.map(function(k){ return buildBed(pts[k], jan, janTxt, data || new Date()); });
+  beds.sort(function(a, b){
+    var la = a.P.leito && /^\d+$/.test(a.P.leito) ? Number(a.P.leito) : 9999;
+    var lb = b.P.leito && /^\d+$/.test(b.P.leito) ? Number(b.P.leito) : 9999;
+    return la - lb;
+  });
+
   var sitrep = "SITREP — " + (moda(unidades) || "unidade ?") + " — " + (moda(datas) || "data ?") + " — " + beds.length + (beds.length === 1 ? " LEITO" : " LEITOS") + " — janela " + janTxt;
-  return {beds:beds, gpend:gpend, sitrep:sitrep, jan:jan, janTxt:janTxt, unidade:moda(unidades), dataFolha:moda(datas), dataRx:moda(datasRx)};
+  return {beds:beds, gpend:gpend, sitrep:sitrep, jan:jan, janTxt:janTxt, unidade:moda(unidades), dataFolha:moda(datas), dataRx:moda(datasRx), data:data};
 }
 
-function buildBed(P, jan, janTxt){
+function buildBed(P, jan, janTxt, ref){
   var pend = P.pend.slice(), flags = [], L = [];
   function uniq(list){ var o = []; list.forEach(function(x){ if (o.indexOf(x) === -1) o.push(x); }); return o; }
   var nomes = uniq(P.nomes);
   if (nomes.length > 1 && uniq(nomes.map(normNome)).length > 1) pend.push("Nome diferente entre páginas: " + nomes.join(" / ") + ".");
   var idade = uniq(P.idade)[0] || "", sexo = uniq(P.sexo)[0] || "";
-  var titulo = "LEITO " + (P.leito || "?") + " — " + (nomes[0] || "?") + (idade || sexo ? ", " + idade + sexo : "");
-  L.push(titulo, "");
+  var paciente = (P.leito || "?") + " - " + (nomes[0] || "?"), titulo = paciente + (idade || sexo ? ", " + idade + sexo : "");
+  L.push(paciente, "");
 
   /* sinais vitais */
   var dsv = uniq(P.datasSV);
@@ -790,51 +916,44 @@ function buildBed(P, jan, janTxt){
   var afsAll = [];
   P.sv.forEach(function(pc){ afsAll = afsAll.concat(arr(pc.afericoes)); });
   var semHora = afsAll.filter(function(a){ return horaNum(a.hora) === null; });
-  if (jan !== "24" && semHora.length) pend.push(semHora.length + " linha(s) sem hora legível ficaram fora da janela de 12 h.");
-  var afs = afsAll.filter(function(a){ return naJanela(a.hora, jan); }).sort(function(a, b){ return horaOrd(a.hora) - horaOrd(b.hora); });
+  if (semHora.length) pend.push(semHora.length + " linha(s) sem hora legível ficaram fora do bloco e do JSON: " + semHora.map(function(a){
+    return VP.map(function(p){ return coleta([a], p.k).map(function(x){ return p.lab + " " + x.n.raw; }); }).reduce(function(o, x){ return o.concat(x); }, []).join(", ");
+  }).join(" | ") + ".");
+  var afs = afsAll.filter(function(a){ return horaNum(a.hora) !== null && naJanela(a.hora, jan); }).sort(function(a, b){ return horaOrd(a.hora) - horaOrd(b.hora); });
 
-  var vit = {}, linhasV = [], supVM = null;
+  var vit = {}, vitais = {};
   VP.forEach(function(p){
-    var r = linhaVital(p, coleta(afs, p.k), pend);
-    vit[p.k] = r;
-    if (!r) return;
-    var s = r.s;
-    if (p.k === "spo2"){
-      var sups = [], supIleg = 0;
-      afs.forEach(function(a){
-        var t = a.suporte === null || a.suporte === undefined ? "" : String(a.suporte).trim();
-        if (!t) return;
-        if (t === "?"){ supIleg++; return; }
-        if (!sups.some(function(x){ return x.toLowerCase() === t.toLowerCase(); })) sups.push(t);
-      });
-      /* 11/10/2026: AA/cateter entre parênteses no SpO2; VM em linha própria depois do Dx (BRIEFING §2) */
-      var ehVM = sups.some(function(x){ return /PCV|VCV|PSV|PEEP|FiO2|VM|IOT|TQT/i.test(x); });
-      if (sups.length && !ehVM) s = r.base + " (" + sups.join(" -> ") + ")" + r.fl;  /* como o motor: suporte antes do flag */
-      else if (sups.length && ehVM) supVM = "Sup O2: " + sups.join(" -> ");
-      else if (supIleg) pend.push("Sup O2 ilegível.");
-    }
-    linhasV.push(s);
+    var vals = coleta(afs, p.k);
+    confereVital(p, vals, pend);
+    vit[p.k] = vals.filter(function(x){ return x.n.ok; });
+    vals.forEach(function(x){
+      var h = horaKey(x.hora), val = x.n.ok ? x.n.v : "?";
+      vitais[p.lab] = vitais[p.lab] || {};
+      vitais[p.lab][h] = vitais[p.lab][h] === undefined ? val : [].concat(vitais[p.lab][h], [val]);
+    });
   });
 
-  var dxv = coleta(afs, "dx"), linhaDx = null, dxCnt250 = 0;
-  if (dxv.length){
-    var leg = dxv.filter(function(x){ return x.n.ok; }).sort(function(a, b){ return b.n.v - a.n.v; });  /* como o motor */
-    var ileg = dxv.filter(function(x){ return !x.n.ok; });
-    leg.forEach(function(x){ plausivel("Dx", x, [20, 800], pend); });
-    var partes = leg.map(function(x){ return x.n.raw; }).concat(ileg.map(function(){ return "?"; }));
-    dxCnt250 = leg.filter(function(x){ return x.n.v > 250; }).length;
-    linhaDx = "Dx: " + partes.join(" / ") + " mg/dl" + flagsTxt(leg.map(function(x){ return x.n.v; }), DX_LIM);
-    if (ileg.length) pend.push("Dx: " + ileg.length + " valor(es) ilegível(is) (" + horasTxt(ileg) + ").");
+  /* suporte: vai o atual, o último da janela */
+  var sups = [];
+  afs.forEach(function(a){
+    var t = String(a.suporte === null || a.suporte === undefined ? "" : a.suporte).trim();
+    if (t && (!sups.length || sups[sups.length - 1].toLowerCase() !== t.toLowerCase())) sups.push(t);
+  });
+  var supLidos = sups.filter(function(t){ return t !== "?"; }), sup = supLidos[supLidos.length - 1];
+  if (supLidos.length < sups.length) pend.push("Suporte de O2 com leitura ilegível: conferir o atual na folha.");
+  if (supLidos.length > 1) pend.push("Suporte de O2 mudou na janela (" + supLidos.join(" => ") + "): no bloco vai o último.");
+  if (sup && !SUP_PROPRIA.test(sup) && /\b(PCV|VCV|PSV|SIMV)\b|PEEP/i.test(sup)){
+    pend.push("Suporte \"" + sup + "\" saiu como VM pela modalidade: conferir se é VM ou VNI.");
+    sup = "VM " + sup;
   }
 
-  /* balanço: a conta é a soma das CÉLULAS (BRIEFING §4); o rodapé da folha só confere */
+  /* balanço: a conta é a soma das células; o rodapé da folha só confere */
   function bf(key){
     var r = firstVal(P.bal, key);
     if (r.conflito) pend.push("Balanço: valores diferentes entre páginas para " + key.replace(/_/g, " ") + " (" + r.conflito.join(" / ") + ").");
     return r.v;
   }
-  var linhasB = [], ganhos = [], perdas = [], bics = [], dvaNomes = [], conf = {};
-  var somaG = 0, somaP = 0, diur = null, evacMl = 0, outrasP = [], celIleg = 0;
+  var ganhos = [], perdas = [], bics = [], dvaNomes = [], conf = {};
   /* dieta: a da prescrição (digitada) vale mais que a das colunas da folha (manuscrita) */
   var dieta = firstVal(P.presc, "dieta_prescrita").v || (P.bal.length ? bf("dieta") : null);
   var evac = P.bal.length ? bf("evacuacao") : null;
@@ -848,42 +967,35 @@ function buildBed(P, jan, janTxt){
         if (VASOATIVA.test(rot)){ dvaNomes.push(rot); pend.push("BIC \"" + rot + "\": rótulo manuscrito compatível com vasoativa; confirmar a droga e a dose."); }
       }
       var nome = !map[0] ? (rot || "?") : (c.coluna === "Dreno/SVD" && /svd/i.test(rot) ? "diurese (SVD)" : map[0] + (rot ? " " + rot : ""));
-      if (!map[0] && !rot) pend.push("Balanço: coluna sem rótulo legível (" + c.coluna + "); o motor não soma item sem nome conhecido.");
-      var serie = {}, soma = 0, ileg = [];
+      var lado = classifica(nome), serie = {}, ileg = [], semHora = 0, nSemHora = 0;
+      if (!lado) pend.push("Balanço: item \"" + nome + "\" fora do dicionário do motor: fora da conta; escrever o nome no JSON.");
+      else if (lado !== (map[1] === "g" ? "ganho" : "perda")) pend.push("Balanço: \"" + nome + "\" está na coluna de " + (map[1] === "g" ? "ganhos" : "perdas") + " e conta como " + lado + ": conferir.");
       arr(c.celulas).forEach(function(cel){
-        if (!cel || !naJanela(cel.hora, jan)) return;
-        var n = vol(cel.ml), h = horaKey(cel.hora);
-        if (!n) return;
+        var n = cel ? vol(cel.ml) : null, h = cel ? horaKey(cel.hora) : null;
+        if (!n || (h && !naJanela(cel.hora, jan))) return;
+        if (!n.ok) ileg.push(h ? cel.hora + " h" : "hora ?");
+        if (!h){ if (n.ok){ semHora += n.v; nSemHora++; } return; }
         var val = n.ok ? n.v : "?";
-        if (!n.ok) ileg.push(cel.hora ? cel.hora + " h" : "hora ?"); else soma += n.v;
-        if (h) serie[h] = serie[h] === undefined ? val : [].concat(serie[h], [val]);
+        serie[h] = serie[h] === undefined ? val : [].concat(serie[h], [val]);
       });
-      if (!Object.keys(serie).length && !soma && !ileg.length) return;
-      if (ileg.length){ celIleg += ileg.length; pend.push(nome + ": " + ileg.length + " célula(s) ilegível(is) (" + ileg.join(", ") + "); a soma pode estar subestimada."); }
-      (map[1] === "g" ? ganhos : perdas).push({nome: nome, serie: serie});
-      if (map[1] === "g"){ somaG += soma; return; }
-      somaP += soma;
-      if (/diur|urin|svd/i.test(nome)) diur = (diur || 0) + soma;
-      else if (/evacua/i.test(nome)) evacMl += soma;
-      else outrasP.push([nome.charAt(0).toUpperCase() + nome.slice(1), soma]);
+      if (ileg.length) pend.push(nome + ": " + ileg.length + " célula(s) ilegível(is) (" + ileg.join(", ") + "); a soma pode estar subestimada.");
+      var itens = map[1] === "g" ? ganhos : perdas;
+      if (Object.keys(serie).length) itens.push({nome: nome, serie: serie});
+      /* volume lido em linha sem hora: entra no total das 24 h como item sem série */
+      if (nSemHora){
+        if (jan === "24") itens.push({nome: nome, ml: semHora});
+        pend.push(nome + ": " + nSemHora + " célula(s) sem hora legível (" + fmtMl(semHora) + " ml); " + (jan === "24" ? "entraram no total." : "ficaram fora do recorte de 12 h."));
+      }
     });
   });
+  var leito = {leito: P.leito || "?", nome: nomes[0] || "?", idade_sexo: (String(idade).replace(/\D/g, "") + sexo.charAt(0)) || "?",
+    dieta: dieta || undefined, vitais: vitais, sup_o2: sup, ganhos: ganhos, perdas: perdas, evacuacao: evac || undefined,
+    outros_balanco: bics.length ? ["BIC: " + bics.join(" · ")] : undefined};
   if (P.bal.length){
-    var di = [];
-    if (dieta) di.push("Dieta: " + dieta);
-    /* 02/11/2026: sem "Ingesta hídrica" no bloco (como o motor) */
-    if (di.length) linhasB.push(di.join(" | "));
-    if (evac || evacMl) linhasB.push("Evacuação: " + [evac, evacMl ? fmtMl(evacMl) + " ml" : ""].filter(Boolean).join(", "));
-    if (diur !== null) linhasB.push("Diurese: " + fmtMl(diur) + " ml");
-    outrasP.forEach(function(o){ linhasB.push(o[0] + ": " + fmtMl(o[1]) + " ml"); });
-    if (bics.length) linhasB.push("BIC: " + bics.join(" · "));
-    if (ganhos.length || perdas.length){
-      var bh = somaG - somaP;
-      linhasB.push("BH: " + (bh < 0 ? "- " : "+ ") + fmtMl(Math.abs(bh)) + " ml");
-    }
     if (jan === "24"){
       var rod = firstVal(P.bal, "rodape").v || {};
-      [["ganhos_24h", "Ganhos", somaG, "ganhos"], ["perdas_24h", "Perdas", somaP, "perdas"], ["diurese_24h", "Diurese", diur, "diurese"], ["bh_24h", "BH", somaG - somaP, "bh"]].forEach(function(r){
+      var conta = contaBalanco(leito);
+      [["ganhos_24h", "Ganhos", conta.ganhos, "ganhos"], ["perdas_24h", "Perdas", conta.perdas, "perdas"], ["diurese_24h", "Diurese", conta.diurese, "diurese"], ["bh_24h", "BH", conta.bh, "bh"]].forEach(function(r){
         var n = vol(rod[r[0]]);
         if (!n) return;
         if (!n.ok){ pend.push("Rodapé " + r[1] + " ilegível (\"" + n.raw + "\"): não conferido."); return; }
@@ -893,20 +1005,13 @@ function buildBed(P, jan, janTxt){
     }
   }
 
-  if (linhasV.length || linhaDx || linhasB.length){
-    L.push("Sinais vitais + balanço " + janTxt + ":");
-    /* 29/11/2026: um item por linha, como o motor (motor.compactar); de 02/11 a 28/11 foi uma linha só */
-    var bloco = linhasV.slice();
-    if (linhaDx) bloco.push(linhaDx);
-    if (supVM) bloco.push(supVM);
-    bloco.concat(linhasB).forEach(function(s){ L.push(s); });
-    L.push("");
-  }
+  var linhasSV = linhasVitais(vitais, sup).concat(linhasBalanco(leito));
+  if (linhasSV.length) L = L.concat([tituloVitais(leito, jan, janTxt)], linhasSV, [""]);
   if (P.sv.length && !P.bal.length) pend.push("Sem folha de balanço pareada para este leito.");
   if (P.bal.length && !P.sv.length) pend.push("Sem folha de sinais vitais pareada para este leito.");
 
   /* laboratório */
-  var labs = montaLabs(P.labs);
+  var labs = montaLabs(P.labs, P.gasos, ref, pend);
   if (labs.length){ L.push("Laboratório:"); labs.forEach(function(s){ L.push(s); }); L.push(""); }
 
   /* prescrição */
@@ -951,39 +1056,27 @@ function buildBed(P, jan, janTxt){
   while (L.length && L[L.length - 1] === "") L.pop();
 
   /* flags críticos (fora do bloco) */
-  var pamLeg = vit.pam ? vit.pam.leg : [];
+  var pamLeg = vit.pam;
   var pam65 = pamLeg.filter(function(x){ return x.n.v < 65; }).length;
   var pam55 = pamLeg.filter(function(x){ return x.n.v <= 55; });
   if (pam65 >= 3) flags.push("PAM < 65 em " + pam65 + "x");
   if (pam55.length){ var mnp = Math.min.apply(null, pam55.map(function(x){ return x.n.v; })); flags.push("PAM ≤ 55 (mín " + fmtNum(mnp) + ")"); }
-  var fc100 = vit.fc ? vit.fc.leg.filter(function(x){ return x.n.v > 100; }).length : 0;
+  var fc100 = vit.fc.filter(function(x){ return x.n.v > 100; }).length;
   if (fc100 >= 3 && pam65 >= 1) flags.push("FC > 100 em " + fc100 + "x com PAM < 65");
-  var spo2O2 = vit.spo2 ? vit.spo2.leg.filter(function(x){
+  var spo2O2 = vit.spo2.filter(function(x){
     var sup = x.a && x.a.suporte ? String(x.a.suporte).trim().toUpperCase() : "";
     return x.n.v < 92 && sup && sup !== "AA" && sup !== "?";
-  }).length : 0;
+  }).length;
   if (spo2O2 >= 2) flags.push("SpO2 < 92 em " + spo2O2 + "x com O2");
+  var dxCnt250 = vit.dx.filter(function(x){ return x.n.v > 250; }).length;
   if (dxCnt250 >= 2) flags.push("Dx > 250 em " + dxCnt250 + "x");
   uniq(dvaNomes).forEach(function(n){ flags.push("BIC compatível com vasoativa: " + n); });
 
-  /* JSON do leito no formato do gerador/schema-plantao.md: números crus, por hora; a conta oficial é do motor */
-  var vitais = {};
-  function poe(nome, x, val){
-    var h = horaKey(x.hora); if (!h) return;
-    vitais[nome] = vitais[nome] || {};
-    vitais[nome][h] = vitais[nome][h] === undefined ? val : [].concat(vitais[nome][h], [val]);
-  }
-  VP.concat([{k:"dx", lab:"Dx"}]).forEach(function(p){
-    coleta(afs, p.k).forEach(function(x){ poe(p.lab, x, x.n.ok ? x.n.v : "?"); });
-  });
-  var sups = afs.map(function(a){ return a.suporte ? String(a.suporte).trim() : ""; }).filter(function(t){ return t && t !== "?"; });
-  var leito = {leito: P.leito || "?", nome: nomes[0] || "?", idade_sexo: (String(idade).replace(/\D/g, "") + sexo.charAt(0)) || "?",
-    hd: cab.hd || "?", alergia: cab.alergia || "?", dieta: dieta || undefined,
-    vitais: vitais, sup_o2: sups.length ? sups[sups.length - 1] : undefined, ganhos: ganhos, perdas: perdas,
-    conferencia_enfermagem: Object.keys(conf).length ? conf : undefined, evacuacao: evac || undefined,
-    outros_balanco: bics.length ? ["BIC: " + bics.join(" · ")] : undefined,
+  /* o resto do JSON do leito, no contrato gerador/schema-plantao.md */
+  Object.assign(leito, {hd: cab.hd || "?", alergia: cab.alergia || "?",
+    conferencia_enfermagem: Object.keys(conf).length ? conf : undefined,
     laboratorio: labs.length ? labs : undefined, avisos: uniq(pend),
-    prescricao_lida: Object.keys(prescLida).length ? prescLida : undefined};
+    prescricao_lida: Object.keys(prescLida).length ? prescLida : undefined});
   if (jan !== "24") leito.recorte = {d:"diurno", n:"noturno"}[jan];
 
   return {P:P, titulo:titulo, texto:L.join("\n"), pend:uniq(pend), flags:flags, json:leito};
@@ -994,9 +1087,11 @@ function dataISO(d){
   var m = String(d || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   return m ? new Date(Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1]))) : null;
 }
-function dataBR(dt){
-  function z(n){ return (n < 10 ? "0" : "") + n; }
-  return z(dt.getUTCDate()) + "/" + z(dt.getUTCMonth() + 1) + "/" + dt.getUTCFullYear();
+function dataBR(dt){ return z2(dt.getUTCDate()) + "/" + z2(dt.getUTCMonth() + 1) + "/" + dt.getUTCFullYear(); }
+/* a data da prescrição; sem ela, o dia seguinte ao da folha de controle */
+function dataDoPlantao(rx, folha){
+  var d = dataISO(rx), f = dataISO(folha);
+  return d || (f ? new Date(f.getTime() + 86400000) : null);
 }
 function jsonOrdenado(v, ind){
   ind = ind || "";
@@ -1007,20 +1102,17 @@ function jsonOrdenado(v, ind){
   return "{" + ks.map(function(k){ return "\n" + ind + " " + JSON.stringify(k) + ": " + jsonOrdenado(v[k], ind + " "); }).join(",") + "\n" + ind + "}";
 }
 function plantaoJSON(R){
-  var avisos = [], data = dataISO(R.dataRx);
-  if (!data && dataISO(R.dataFolha)){
-    data = new Date(dataISO(R.dataFolha).getTime() + 86400000);
-    avisos.push("data do plantão deduzida da folha de controle (" + R.dataFolha + " + 1 dia): conferir");
-  }
+  var avisos = [], data = R.data;
+  if (data && !dataISO(R.dataRx)) avisos.push("data do plantão deduzida da folha de controle (" + R.dataFolha + " + 1 dia): conferir");
   var uti = String(R.unidade || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().match(/UTI\D*(\d+)/);
-  var meta = {unidade: uti ? "UTI " + uti[1] : "UTI ?", data: data ? dataBR(data) : "", turno: R.jan === "n" ? "noturno" : "diurno",
+  var meta = {contrato: 2, unidade: uti ? "UTI " + uti[1] : "UTI ?", data: data ? dataBR(data) : "", turno: R.jan === "n" ? "noturno" : "diurno",
               janela: R.jan === "24" ? "24 h" : R.janTxt, data_prescricao: data ? dataBR(data).slice(0, 5) : ""};
   if (R.jan !== "24") meta.recorte = {d:"diurno", n:"noturno"}[R.jan];
   var leitos = R.beds.map(function(b){ return JSON.parse(JSON.stringify(b.json)); });
   if (avisos.length && leitos.length) leitos[0].avisos = avisos.concat(leitos[0].avisos);
   return {meta: meta, leitos: leitos};
 }
-window.__extracao = {S: S, assemble: assemble, plantaoJSON: plantaoJSON, jsonOrdenado: jsonOrdenado};  /* para o teste da página */
+window.__extracao = {S: S, LIMIARES: LIMIARES, CANON: CANON, assemble: assemble, plantaoJSON: plantaoJSON, jsonOrdenado: jsonOrdenado};  /* para o teste da página */
 
 /* --------------------------------------------------------------- saída */
 function assembleAndRender(){

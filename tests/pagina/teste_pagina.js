@@ -1,5 +1,6 @@
 // Teste da página de extração (extracao-web): leituras simuladas → bloco e JSON do plantão.
-// Uso: node tests/pagina/teste_pagina.js <pagina.html>  → imprime {beds, json} em JSON.
+// Uso: node tests/pagina/teste_pagina.js <pagina.html>  → imprime, em JSON, {<cenário>: {beds, json}} e as tabelas da
+// página (limiares e dicionário do balanço).
 // O teste em Python (tests/test_pagina.py) roda o motor sobre o JSON e compara com o bloco da página.
 const { chromium } = require("playwright");
 const path = require("path");
@@ -31,26 +32,83 @@ const rx = Object.assign({}, ident, {
   suspensos: [], procedimentos: [], recomendacoes: [], safety: "Nenhum risco imediato detectado com base nos dados fornecidos.",
 });
 
+const labs = Object.assign({}, ident, {
+  data_folha: null, pendencias: [],
+  exames: [
+    { nome: "HB", unidade: "g/dL", serie: [{ data: "31/12", valor: "11.20" }, { data: "01/01", valor: "10,8" }] },
+    { nome: "PLAQ", unidade: null, serie: [{ data: "01/01", valor: "180000" }, { data: "31/12", valor: "210.000" }] },
+    { nome: "LEUCO", unidade: null, serie: [{ data: "31/12", valor: "16.200" }, { data: "01/01", valor: "18.400" }] },
+    { nome: "SEG", unidade: "%", serie: [{ data: "01/01", valor: "82%" }] },
+    { nome: "BAST", unidade: "%", serie: [{ data: "01/01", valor: "6,0" }] },
+    // fora da ordem e sem o ano: 31/12 vem antes de 01/01
+    { nome: "UR", unidade: "mg/dl", serie: [{ data: "01/01", valor: "72" }, { data: "31/12", valor: "58" }] },
+    { nome: "CR", unidade: null, serie: [{ data: "31/12", valor: "1,30" }, { data: "01/01", valor: "1,7" }] },
+    { nome: "NA", unidade: "mEq/L", serie: [{ data: "31/12", valor: "136" }, { data: "01/01", valor: "138,0" }] },
+    { nome: "K", unidade: null, serie: [{ data: "01/01", valor: "4,8" }] },
+    { nome: "PCR", unidade: null, serie: [{ data: "31/12", valor: "210" }, { data: "01/01", valor: "180" }] },
+    { nome: "LACTATO", unidade: null, serie: [{ data: "01/01", valor: "2,4" }] },
+  ],
+  gasometrias: [
+    { tipo: null, coleta: "01/01/2026 5:40", ph: "7.31", pco2: "34", po2: "78", hco3: "17", be: "-8", sato2: "94%", lactato: "3,1" },
+    { tipo: "venosa", coleta: "31/12 22h10", ph: "7,29", pco2: "48", po2: "38", hco3: "20", be: null, sato2: "?", lactato: null },
+    { tipo: null, coleta: "01/01", ph: "7,30", pco2: "44", po2: "41", hco3: null, be: null, sato2: null, lactato: null },
+    { tipo: null, coleta: "01/01 11:00", ph: "7,33", pco2: "40", po2: null, hco3: null, be: null, sato2: null, lactato: null },
+  ],
+});
+
+const pagina = (tipo, paciente) => ({ label: tipo, status: "ok", data: { tipo, pacientes: [paciente] } });
+const afericao = (hora, resto) => Object.assign({ hora, t: "36,5", fr: "18", fc: "88", pa: [{ pas: "120", pad: "70", pam: "87" }], dx: null, spo2: "96", suporte: null }, resto);
+const svCom = (afericoes) => pagina("sv", Object.assign({}, sv, { afericoes }));
+const balCom = (balanco, resto) => pagina("balanco", Object.assign({}, bal, { balanco, rodape: {}, dieta: "VO", evacuacao: null }, resto));
+const cel = (hs, ml) => hs.map((hora) => ({ hora, ml }));
+const ate19 = horas.slice(0, 7);
+const base = [pagina("sv", sv), pagina("balanco", bal), pagina("prescricao", rx)];
+
+// cada cenário: [páginas lidas, janela marcada]
+const CENARIOS = {
+  completo: [base, "24"],
+  noturno: [base, "n"],
+  laboratorio: [base.concat([pagina("labs", labs)]), "24"],
+  folha_parcial: [[
+    svCom(ate19.map((h, i) => afericao(h, { suporte: i < 3 ? "cateter O2 2 L/min" : "CNAF 50 L/min FiO2 40%" }))),
+    balCom([{ coluna: "VO", rotulo: null, celulas: cel(ate19.slice(0, 6), "100") }, { coluna: "Diurese", rotulo: null, celulas: cel(ate19.slice(0, 6), "80") }]),
+  ], "24"],
+  so_balanco: [[
+    balCom([
+      { coluna: "VO", rotulo: null, celulas: cel(horas, "50") },
+      { coluna: "outra (perda)", rotulo: "fezes", celulas: cel(["9"], "150") },
+      { coluna: "outra (perda)", rotulo: "xyz", celulas: cel(["9"], "70") },
+      { coluna: "Diurese", rotulo: null, celulas: cel(horas, "60,5").concat(cel(["?"], "100")) },
+      { coluna: "Resíduo Gástrico", rotulo: null, celulas: cel(["9"], "50") },
+    ]),
+  ], "24"],
+  so_vitais: [[
+    svCom([
+      afericao("7h", { t: "37", pa: [{ pas: "88.0", pad: "?", pam: "60" }], dx: "?", spo2: "?", suporte: "PCV PEEP 8 FiO2 40%" }),
+      afericao("9:30", { t: "38.2", pa: [{ pas: "110", pad: "?", pam: "70" }], dx: "250", spo2: "?", suporte: "PCV PEEP 8 FiO2 40%" }),
+      afericao("?", { t: "39,9", pa: [{ pas: "60", pad: "?", pam: "40" }], spo2: null }),
+    ].concat(horas.slice(2).map((h) => afericao(h, { pa: [{ pas: "120", pad: "?", pam: "80" }], spo2: "?", suporte: "PCV PEEP 8 FiO2 40%" })))),
+    pagina("prescricao", rx),
+  ], "24"],
+  dx_ilegivel: [[svCom(horas.map((h) => afericao(h, { dx: "?", spo2: "?", suporte: "AA" })))], "24"],
+};
+
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   const page = await browser.newPage();
   await page.route(/^https?:/, (r) => r.abort());  // sem rede: fontes e pdf.js não carregam, e não precisam
   await page.goto("file://" + path.resolve(process.argv[2]), { waitUntil: "domcontentloaded" });
-  const out = await page.evaluate(([sv, bal, rx]) => {
+  const out = await page.evaluate((cenarios) => {
     const X = window.__extracao;
-    X.S.pages = [
-      { id: 1, label: "sv", status: "ok", data: { tipo: "sv", pacientes: [sv] } },
-      { id: 2, label: "bal", status: "ok", data: { tipo: "balanco", pacientes: [bal] } },
-      { id: 3, label: "rx", status: "ok", data: { tipo: "prescricao", pacientes: [rx] } },
-    ];
-    const rodar = () => {
+    const saida = { limiares: X.LIMIARES, canon: X.CANON };
+    for (const [nome, [paginas, janela]] of Object.entries(cenarios)) {
+      X.S.pages = paginas.map((p, i) => Object.assign({ id: i + 1 }, p));
+      document.querySelector(`input[name="jan"][value="${janela}"]`).checked = true;
       const R = X.assemble();
-      return { beds: R.beds.map((b) => ({ texto: b.texto, pend: b.pend, flags: b.flags })), json: X.jsonOrdenado(X.plantaoJSON(R)) };
-    };
-    const h24 = rodar();
-    document.querySelector('input[name="jan"][value="n"]').checked = true;
-    return Object.assign(h24, { noturno: rodar() });
-  }, [sv, bal, rx]);
+      saida[nome] = { beds: R.beds.map((b) => ({ titulo: b.titulo, texto: b.texto, pend: b.pend, flags: b.flags })), json: X.jsonOrdenado(X.plantaoJSON(R)) };
+    }
+    return saida;
+  }, CENARIOS);
   console.log(JSON.stringify(out));
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
