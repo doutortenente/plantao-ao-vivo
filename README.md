@@ -1,108 +1,73 @@
 # plantao-ao-vivo
 
-Material do plantão de UTI → evolução do dia e ficha-cola, em Word, prontos para imprimir.
-
-Repositório independente: tudo que o fluxo precisa está aqui dentro, em arquivos reais (sem symlink).
-Montado em 11/10/2026 a partir de `doutortenente/claude-workspace` (pastas `EXTRACAO-CLINICA-SASI/`,
-`extracao-plantao/`, `skills-que-prestam/01-pacote-skills-medicas/` e `.github/workflows/plantao*`), com as
-correções listadas em `docs/DECISOES.md`.
+Material do plantão de UTI entra; saem a evolução do dia e a ficha-cola em Word, prontas para o prontuário e para a
+impressora. Também sai a nota de admissão do leito novo.
 
 ## O que entra e o que sai
 
 | Entra | Sai |
 |---|---|
-| Evoluções anteriores (docx/txt) | `DD-MM-AA-utiN-evolucoes-<turno>.docx` (ex.: `11-10-26-uti2-evolucoes-diurno.docx`) — por leito, só os 7 blocos que mudam |
-| Folhas de controle (scan PDF) | `DD-MM-AA-utiN-ficha-cola-<turno>.docx` — 1 folha paisagem por leito |
-| Prescrições do dia (scan PDF) | Rodapé "Conferir" (ilegíveis e divergências) — no chat, fora do bloco |
-| Laboratório: direto do Banco de Resultados (skills `exames-navegador` e `exames-lab`) ou laudo em PDF | Alertas e bloco final de conduta — no chat |
+| Evolução ou admissão anterior (`.docx` ou `.txt`) | Evolução do dia, completa, em Word |
+| Folhas de controle e prescrições (PDF escaneado) | Ficha-cola em Word e PDF, 1 folha por leito |
+| Laboratório, do Banco de Resultados ou de laudo em PDF | Rascunho do chat: alertas, "Conferir" e conduta |
 
-## Fluxo
+Nomes dos arquivos e aparência: `docs/formato-entrega.md`. Texto clínico: `docs/BRIEFING.md`.
 
-1. `gerador/preparar.py` arruma a pasta de entrada: inventário, recortes das folhas, labs em texto e evolução
-   anterior. O laboratório vem do Banco de Resultados (`skills/exames-navegador` no Claude in Chrome,
-   `skills/exames-lab` pelo n8n), com o leitor calibrado em laudos reais; PDF solto vai pelo `labs.py`.
-2. O Claude lê o material (skill `skills/plantao/SKILL.md`, doutrina em `skills/controles-vitais-janela/`), ou a
-   página `extracao-web` exporta o JSON.
-3. O Claude monta um JSON no contrato `gerador/schema-plantao.md` com os números **crus** (células, séries).
-   Hipóteses diagnósticas: campo `hd` no leito (`vitais.Dx` continua sendo glicemia).
-4. O motor `gerador/motor/evolucao.py` faz toda a conta e cruza a prescrição
-   (`checagens.py`):
-   - Máx - Mín, flags e balanço pela soma das células;
-   - dias de ATB (início = D0) e de UTI (admissão = D1);
-   - com peso: dose das bombas pela diluição prescrita (`bic.py`, tabela e contas do app
-     calculadoras-uti), débito urinário em ml/kg/h com KDIGO pelo débito, ClCr de Cockcroft-Gault e, em VM, peso
-     predito e VC alvo (`peso.py`).
-5. `gerador/gerar_docx.py` gera os dois Word.
-   - Antes de gerar, valida o JSON (`validar.py`).
-   - Ajusta a ficha-cola para 1 folha por leito.
-   - Depois confere os dois Word (`conferir.py`), guarda a versão anterior e rascunha a mensagem do chat
-     (`entrega.py`).
+## Pipeline
 
 ```
-python3 gerador/preparar.py entrada/ --saida saida/preparo     # opcional
-python3 gerador/gerar_docx.py plantao.json --saida saida/       # saída ≠ 0 = não entregar
-python3 gerador/gerar_admissao.py nota.txt saida/               # admissão (A4)
-python3 gerador/validar.py plantao.json                         # só validar
+material => JSON do plantão => validação => motor => Word => conferência
 ```
 
-O que falta e os achados ainda não conferidos: `docs/PENDENTE.md`.
+1. **Extração.** `gerador/preparar.py` arruma a pasta de entrada; `gerador/evolucao_anterior.py` lê os blocos fixos da
+   evolução ou da admissão anterior; `skills/exames-navegador` e `skills/exames-lab` trazem o laboratório. O Claude lê
+   as folhas e a prescrição (`skills/controles-vitais-janela`).
+2. **Contrato.** O Claude monta o JSON com os números crus. Campos: `gerador/schema-plantao.md`; esquema:
+   `gerador/contrato/plantao.schema.json`. `gerador/validar.py` recusa o que está fora.
+3. **Motor** (`gerador/motor/`): máximo e mínimo, contagem de limiar, balanço pela soma das células, dias, dose das
+   bombas, débito urinário, CLCR, checagens de segurança e o texto da evolução.
+4. **Produtos.** `gerador/gerar_docx.py` gera a evolução e a ficha-cola, confere as duas e escreve
+   `saida/mensagem.md`. `gerador/gerar_admissao.py` gera a admissão.
 
-## Estrutura
+## Comandos
 
 ```
-CLAUDE.md                       instruções para o Claude rodar o plantão (leia primeiro)
-docs/
-  BRIEFING.md                   formato do texto clínico — fonte única
-  formato-entrega.md            como ficam os dois Word
-  DECISOES.md                   decisões do operador e correções feitas neste repo
-  PENDENTE.md                   o que ficou em aberto entre sessões (ler antes de continuar)
-  instrucoes-projeto.md         texto das instruções do projeto no claude.ai (versionado)
-skills/
-  plantao/                      orquestrador do plantão
-  controles-vitais-janela/      transcrição das folhas de controle (+ referências e amostras)
-  sasi-ingest-export/           ingest SASI e templates
-  hemodinamica-calculada/       calculadora hemodinâmica por eco (scripts/calc_hemo.py)
-  admissao-uti/                 nota de admissão
-  analise-ecott/                leitura de ecocardiograma
-  exames-lab/                   Hermes chama o fluxo n8n de exames (labs da internação, presos à data da coleta)
-  exames-navegador/             o mesmo fluxo na aba do Chrome dele (Claude in Chrome), sem n8n e sem PDF baixado
-n8n/
-  exames/                       fluxo "Exames - Banco de Resultados": leitor do laudo, resposta, fluxo exportado e
-                                navegador.js (o fluxo rodando na página do site)
-gerador/
-  motor/                        o MOTOR: conta e texto (evolucao.py, bic.py, labs.py, peso.py, checagens.py)
-  gerar_docx.py                 gera evolução + ficha-cola (chama validar, conferir e entrega)
-  ficha_cola.py                 a ficha-cola (modelo de 12/10/2026) e o ajuste em 1 folha
-  estilo.py                     fonte, tamanhos, cinzas, fios e margens (tokens do design system)
-  validar.py / conferir.py      antes de gerar / depois de gerar
-  entrega.py                    histórico, diff por leito e rascunho do chat (mensagem.md)
-  preparar.py                   pasta de entrada: inventário, recortes, labs em texto
-  labs_72h.py                   laboratório seriado de 72 h para a ficha-cola (BETA)
-  evolucao_anterior.py          exame físico, plano e labs da evolução de ontem
-  gerar_admissao.py             nota de admissão em A4
-  office.py                     LibreOffice com perfil próprio por processo
-  schema-plantao.md             contrato do JSON
-  exemplo/plantao-exemplo.json  caso fictício para teste
-  requirements.txt
-extracao-web/                   página-artefato que lê os scans no navegador e exporta o JSON (ver README dela)
-sync/                           OneDrive ↔ Tijolão pelo rclone, rodado pelo Claude sob demanda (ver README dela)
-.github/workflows/              testes.yml (a cada push e PR)
-docs/superpowers/               desenhos e planos de implementação
-tests/                          motor, checagens, dias, janela, validar, conferir, gerador, página, doutrina…
+python3 gerador/preparar.py entrada/ --saida saida/preparo           # arruma a entrada
+python3 gerador/evolucao_anterior.py anterior.docx                   # blocos fixos, em JSON
+python3 gerador/labs_72h.py --valores labs-site.json --json          # série de 72 h da ficha-cola
+python3 gerador/validar.py plantao.json                              # só valida
+python3 gerador/gerar_docx.py plantao.json --saida saida/            # evolução + ficha-cola
+python3 gerador/gerar_admissao.py nota.txt saida/                    # admissão
+python3 gerador/motor/evolucao.py --demo                             # exemplo do motor, no terminal
+python3 -m unittest discover -s tests                                # testes
 ```
+
+Para experimentar: `python3 gerador/gerar_docx.py gerador/exemplo/plantao-exemplo.json --saida saida/`. Código de
+saída 0 = pronto; os outros estão em `docs/formato-entrega.md`.
+
+## Onde fica cada coisa
+
+| Assunto | Arquivo |
+|---|---|
+| Como o Claude roda o plantão | `CLAUDE.md` e `skills/plantao/SKILL.md` |
+| Texto da evolução e da admissão | `docs/BRIEFING.md` |
+| Word, nomes de arquivo e ficha-cola | `docs/formato-entrega.md` |
+| Campos do JSON | `gerador/schema-plantao.md` |
+| Decisões, com data | `docs/DECISOES.md` |
+| O que está em aberto | `docs/PENDENTE.md` |
+| Instruções do projeto no claude.ai | `docs/instrucoes-projeto.md` |
+| Mapa dos arquivos | `PROJECT_ANATOMY.md` |
+
+As skills ficam em `skills/<nome>/`, com link em `.claude/skills/<nome>` para o Claude Code carregar.
 
 ## Requisitos
 
-- Python 3.10+ e `pip install -r gerador/requirements.txt` (python-docx).
+- Python 3.10 ou mais novo e `pip install -r gerador/requirements.txt`.
 - LibreOffice (`soffice`) e poppler-utils (`pdfinfo`, `pdftoppm`, `pdftotext`) para o ajuste da ficha-cola, a
-  conferência e o preparo. Sem LibreOffice, `--sem-ajuste` gera os Word, mas a conferência dá erro: sem PDF não se
-  contam as folhas.
-- Testes: `python3 -m unittest discover -s tests`. Os testes em JavaScript do leitor de exames (n8n e navegador)
-  precisam de node 18+; o da página `extracao-web`, de node e playwright. Sem eles, são pulados.
+  conferência e o preparo.
+- Testes: `pip install jsonschema`; node 18 ou mais novo para o leitor de exames; node com playwright para a página
+  `extracao-web`. O teste sem a ferramenta dele é pulado.
 
-## Dados de paciente
-
-Os plantões do dia não são versionados: a pasta `saida/`, os Word gerados e os JSON de plantão (`DD-MM-AA-utiN-plantao.json`)
-estão no `.gitignore`. O único JSON versionado é o exemplo fictício. As amostras OCR em
-`skills/controles-vitais-janela/references/amostras/` são folhas reais de 2026 (as mesmas do `claude-workspace`),
-mantidas como referência de layout.
+Os arquivos de cada plantão (`entrada/`, `saida/`, JSON e Word) ficam fora do repositório, pelo `.gitignore`. O exemplo
+versionado é fictício; as amostras de `skills/controles-vitais-janela/references/amostras/` são folhas reais de 2026,
+guardadas como referência de layout.

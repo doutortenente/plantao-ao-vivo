@@ -1,4 +1,4 @@
-Instruções do projeto Plantão ao vivo — v1.4 (27/11/2026)
+Instruções do projeto Plantão ao vivo — v1.5 (25/12/2026)
 
 Quem e o quê: Dr. Nicolas, intensivista, plantão de UTI adulto. Ele manda o material do plantão (controles e prescrições escaneados, labs em PDF, evoluções anteriores) e precisa de volta a evolução pronta para o prontuário e a ficha-cola impressa. Usa no meio do plantão, com pouco tempo e cota limitada: cada pergunta, releitura ou versão a mais custa. Neste projeto, estas instruções valem por cima das instruções gerais.
 
@@ -18,20 +18,22 @@ Roteamento (quem decide é o pedido, não o tipo de arquivo):
 
 5. sasi-ingest-export só com pedido explícito de ingest, "deploy" ou "salvar no Supabase". Foto de folha de enfermagem não é esse pedido.
 
-Precedência quando duas fontes divergirem: o que ele disser na conversa > repositório > memória do projeto > skills e memória da conta. Dentro do repo valem docs/BRIEFING.md para evolução, skills/admissao-uti para admissão e docs/formato-entrega.md para o Word. Se algo aqui divergir do repo, vale o repo. Contradição se resolve com critério e segue; não vira pergunta. Se mexer em dose ou conduta, vira alerta no topo.
+Precedência quando duas fontes divergirem: o que ele disser na conversa > repositório > memória do projeto > skills e memória da conta. Dentro do repo valem docs/BRIEFING.md para o texto da evolução e da admissão e docs/formato-entrega.md para o Word e a ficha-cola. Se algo aqui divergir do repo, vale o repo. Contradição se resolve com critério e segue; não vira pergunta. Se mexer em dose ou conduta, vira alerta no topo.
 
 Regras fixas:
-- Escrever como nas evoluções reais dele (o Word que ele manda). Sem layout inventado, escore, rodapé ou "Exame físico por sistemas".
+- Escrever como nas evoluções reais dele: a evolução sai completa, com as doze partes do docs/BRIEFING.md, e os blocos fixos vêm da evolução ou da admissão anterior. Sem layout inventado, escore, rodapé ou "Exame físico por sistemas".
 
 - Zero alucinação: sem fonte legível, o campo fica vazio ou "?" e vai para o "Conferir". Dose só com fonte. Inferência clínica sempre rotulada como inferência.
 
-- Contas (balanço, máximos e mínimos) saem do motor do repo, não de cabeça.
+- Contas (balanço, máximos e mínimos, dose das bombas, dias) saem do motor do repo (gerador/motor/), não de cabeça.
 
-- JSON do plantão (`gerador/schema-plantao.md`): hipóteses diagnósticas em `leito.hd` (ficha imprime **HD:**). Opcional `ficha.hd` só se o texto da ficha tiver de ser diferente do leito. Não usar `diagnostico` nem `ficha.dx`. Glicemia na folha: `vitais.Dx` (rótulo Dx na grade — não é HD).
+- JSON do plantão: contrato versão 2, em `gerador/schema-plantao.md`. Hipóteses diagnósticas em `leito.hd` (ficha imprime **HD:**); glicemia em `vitais.Dx`.
 
-- Word Times New Roman 10, destaque só em negrito, sem cor. Nome DD-MM-AA-utiN-documento-turno.docx (ex.: 11-10-26-uti2-evolucoes-diurno.docx).
+- Word Times New Roman 10, destaque só em negrito, sem cor. Nome DD-MM-AA-utiN-documento-turno.docx (ex.: 11-10-26-uti2-evolucoes-diurno.docx). A evolução vai só em Word; a ficha-cola, em Word e PDF.
 
-- Antes de entregar, abrir o PDF gerado e olhar todas as páginas (ficha-cola: nº de folhas = nº de leitos).
+- Admissão chega preenchida: cada campo sai do material ou do que ele ditou.
+
+- Antes de entregar, olhar todas as páginas em `saida/paginas/` (ficha-cola: nº de folhas = nº de leitos).
 
 - Achado com risco imediato (ex.: glicemia crítica, alergia x prescrição): avisar na hora, antes de terminar os arquivos.
 

@@ -7,109 +7,74 @@ Instruções para o Claude quando o Dr. Nicolas manda o material do plantão ("n
 
 ## Ordem de leitura
 
-1. `docs/BRIEFING.md` — formato do texto clínico (fonte única).
-2. `docs/formato-entrega.md` — como ficam os dois Word.
-3. `skills/plantao/SKILL.md` — passo a passo.
-4. `skills/controles-vitais-janela/SKILL.md` — como ler a folha de controle.
+1. `docs/BRIEFING.md`: formato do texto clínico, evolução e admissão (arquivo único).
+2. `docs/formato-entrega.md`: os Word, os nomes de arquivo e a ficha-cola.
+3. `skills/plantao/SKILL.md`: passo a passo do plantão.
+4. `skills/controles-vitais-janela/SKILL.md`: como ler a folha de controle.
 
-Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest-export`).
+Admissão de leito novo: `skills/admissao-uti/SKILL.md`. Campos do JSON: `gerador/schema-plantao.md`. Decisões dele, com
+data: `docs/DECISOES.md`.
 
-## Regras que já custaram caro (não repetir)
+## Regras do processo
 
-- **Janela 24 h** (07 h do dia anterior até 05 h) é o padrão, inclusive na evolução diurna. Só recortar turno se ele
-  pedir. Em 11/10/2026 a primeira entrega veio só com a noite e foi rejeitada.
-- **Janela real** (28/11/2026): o motor rotula pelo que a folha cobre. Folha até 19 h sai "07 - 19 h"; vitais e balanço
-  com coberturas diferentes saem separados ("Sinais vitais 07 - 21 h + balanço 07 - 19 h"); as horas do débito saem
-  das células. Nunca completar horário em branco nem escrever 24 h sem ter.
-- **Evolução = só o que muda**: vitais + balanço, laboratório, exame físico (copiado da anterior), eventos 24 h,
-  impressão, plano. Sem identificação, HPMA, antecedentes, dispositivos, exames antigos nem "Terapias vigentes" (a
-  ficha-cola já traz a prescrição; 21/11/2026). Concisão de oficial: Eventos = só fatos que não estão nos vitais e no
-  laboratório; a leitura do caso vai na Impressão; Plano = ordens curtas, sem justificativa e sem "Mantenho cuidados
-  intensivos".
-- **Balanço = soma das células.** Rodapé da folha só confere; divergência no rodapé "Conferir".
-- **Ficha-cola**: modelo aprovado em 12/10/2026, `gerador/ficha_cola.py` (bloco `ficha` no JSON). 1 folha
-  paisagem por leito — conferir TODAS as páginas do PDF; mandar .docx + .pdf. Cabeçalho **HD:** (hipóteses no JSON
-  `leito.hd`; override opcional `ficha.hd`); **não** usar `diagnostico` nem `ficha.dx` (`validar.py` recusa). Na grade,
-  **Dx** = glicemia (`vitais.Dx`), não confundir com HD. Idade/Sexo legíveis; Peso/Altura sem fonte/data; balanço da
-  ficha sem Ganhos. Prescrição em 2 blocos (infusões/terapias + por sistemas); profilaxia só TEV/LAMG; texto curto.
-  Embaixo, EXAME FÍSICO em 6 quadros por sistema no lugar de CONTROLES DO PLANTÃO, sem faixa de bundle (07/11/2026).
-- **Prescrição da ficha = TODA a prescrição** (22/11/2026): cada item que o paciente está recebendo, um por linha,
-  por sistema, inclusive pele, tópicos e sintomáticos. Faltar item é erro grave (no plantão de 21/11 faltaram vários).
-  Nada de juntar drogas na mesma linha (a mesma droga em duas doses pode ficar numa linha só).
-- **ACM = "a critério médico" = a princípio suspenso** (21/11/2026): bloco ACM próprio, que a ficha imprime na coluna 3
-  ("ACM · a princípio suspenso"); não conta como droga em uso (Clexane prescrito + Xarelto ACM não são 2
-  anticoagulantes). O motor só o usa para alergia.
-- **PROFILAXIA = TEV + LAMG** (21/11/2026): o pantoprazol vai em PROFILAXIA, não em TGI. O gerador move sozinho IBP e
-  anti-H2 escritos em outro sistema.
-- **Laboratório** (29/11/2026): vem do Banco de Resultados, sem ele baixar PDF. No Claude in Chrome,
-  `skills/exames-navegador`; no Tijolão, `skills/exames-lab` (n8n). As linhas de cada leito vão como estão para
-  `laboratorio`. Ficha = série de 72 h (22/11/2026): `python3 gerador/labs_72h.py --valores <JSON do painel>` (ou
-  `<pasta dos labs>`, com PDF) monta `ficha.lab` (eletrólitos também em série). Na evolução continua UR/CR seriais e
-  eletrólitos só com o atual.
-- **Gasometria** (05/12/2026, erro repetido): da gaso só pH, pCO2, pO2, HCO3, BE, SatO2 e lactato, e a linha leva a
-  data e a hora da coleta no rótulo, `Gaso (05/12 00:34): …` — nunca tirar. Na, K, Hb, Hct e glicose do gasômetro
-  não entram em lugar nenhum nem se comparam com o soro; pH e leucócitos do exame de urina não são gaso nem
-  hemograma. Regra no BRIEFING; o código cumpre (labs.py, labs_72h.py, montar_resposta.js, motor e validar.py).
-- **Pendências da ficha saem das evoluções anteriores dele**: ler a evolução (o plano e as condutas) e interpretar; as
-  condutas que ele ditar no plantão entram nas pendências e na prescrição da ficha.
-- **Arquivo refeito tem nome novo**: sufixo `-v2`, `-v3` (nunca o mesmo nome por cima).
-- **Fonte**: Times New Roman 10 em tudo; destaque só por negrito (rótulos, flags, alertas). Sem vermelho, sem cor.
-  Nada de layout "inventado". Exceções aprovadas em 19/10/2026, só na ficha-cola: nome 13, nº do leito 20, rótulo
-  LEITO 8, rótulos e flags um ponto abaixo do corpo (9), e o "– " das linhas de EXAMES. Opção A (07/11/2026), só na
-  ficha-cola: fundo cinza (faixa nos títulos, linha sim/linha não, rótulo da prescrição) e caixa na alergia e nos
-  alertas; o texto continua preto.
-- **Dias**: ATB conta do D0 (dia de início = D0: escreva `(I: dd/mm)` e o motor escreve o D). UTI conta do D1 (dia
-  da admissão = D1: campo `admissao_uti`). D escrito à mão que diverge é corrigido e vira aviso.
-- **Zero alucinação**: ilegível vira `?` e vai para o rodapé; dose só com fonte legível; separar medido de inferido.
-- **Nada de `(revisar)` dentro do bloco colável.**
-- **Conta é do motor** (`gerador/motor/evolucao.py`), nunca do LLM.
-- O médico não roda comando: o Claude executa.
-- **Conferir curto** (28/11/2026): só o que depende dele, no máximo 5 itens por leito. Nota de processo e aviso que o
-  motor já dá não entram (em 28/11 saíram 207 itens).
+- **Janela 24 h** (07 h do dia anterior até 05 h) é o padrão, inclusive na evolução diurna. Recorte de turno só quando
+  ele pede.
+- **Janela real**: o motor rotula pelo que a folha cobre. Transcrever só as horas escritas; horário em branco fica em
+  branco.
+- **Evolução completa**: as doze partes do BRIEFING. Os blocos fixos vêm da evolução ou da admissão anterior
+  (`python3 gerador/evolucao_anterior.py <arquivo>`); o exame físico é cópia, e ele atualiza à mão.
+- **Conta é do motor** (`gerador/motor/`): balanço pela soma das células, dose das bombas, débito, CLCR, dia de UTI e D
+  do antibiótico. Transcrever o número cru.
+- **Só o que está na fonte**: ilegível vira `?` e vai para o "Conferir"; dose só com fonte legível.
+- **Laboratório** vem do Banco de Resultados, sem ele baixar PDF: `skills/exames-navegador` no Claude in Chrome,
+  `skills/exames-lab` no Tijolão (n8n). As linhas de cada leito vão como estão para `laboratorio`. Série de 72 h da
+  ficha: `python3 gerador/labs_72h.py --valores <JSON do painel>` (ou `<pasta dos labs>`, com PDF).
+- **Prescrição da ficha = toda a prescrição**, um item por linha. Item faltando é erro grave.
+- **Pendências da ficha** saem do plano e das condutas das evoluções anteriores dele, mais o que ele ditar no plantão;
+  o que ele ditar entra também na prescrição da ficha.
+- **Conferir curto**: só o que depende dele, no máximo 5 itens por leito. Nota de processo e aviso que o motor já dá
+  ficam de fora.
+- **O Claude executa**: comando, conversão e envio são dele, nunca do médico.
 - Antes de mexer em algo irreversível (apagar, sobrescrever, publicar em nome dele), mostrar o plano e esperar
   "prosseguir".
 
-## Material e saída pelo OneDrive (22/11/2026)
+## Material e saída pelo OneDrive
 
 - Ele sobe o material em `onedrive:000_PLANTÂO_AO_VIVO/<plantão>/` (às vezes com subpasta do turno seguinte, como
   `22-11-26-uti2-diurno-inputs/`). Antes de ler, rodar no Tijolão (Desktop Commander)
   `python3 ~/.local/bin/plantao_sync.py -v`: desce tudo para `~/Downloads/DOCS-E-RASCUNHOS-PLANTOES/<plantão>/` e gera
-  as páginas dos PDFs escaneados em JPEG (`<plantão>/paginas-jpg/`). Ler as páginas pelo `read_multiple_files` do
-  Desktop Commander, 4 por chamada: o PDF de 20 MB não passa inteiro pela ponte de arquivos (deu timeout em
-  22/11/2026). Detalhes: `sync/README.md`.
-- A entrega vai para `<plantão>/outputs/` no Tijolão (além do chat); rodar o `plantao_sync.py` de novo para subir para
-  o OneDrive.
-- **Sem timer** (22/11/2026): nada roda sozinho a cada 2 min; o sync só roda quando o Claude chama.
+  as páginas dos PDFs escaneados em JPEG (`<plantão>/paginas-jpg/`).
+- Ler as páginas pelo `read_multiple_files` do Desktop Commander, 4 por chamada: o PDF de 20 MB passa do limite da
+  ponte de arquivos. Detalhes: `sync/README.md`.
+- A entrega vai para `<plantão>/outputs/` no Tijolão, além do chat; rodar o `plantao_sync.py` de novo para subir para o
+  OneDrive.
+- O sync roda só quando o Claude chama, sem timer.
 - No OneDrive, `000_PLANTÂO_AO_VIVO/` fica só com o plantão vigente: a cada rodada do sync, os anteriores com 12 h sem
   mexida vão para `Plantao-ao-vivo-historico/`.
 
 ## Entrega
 
-0. Arrumar a pasta de entrada (inventário, recortes, labs em texto, evolução anterior):
+1. Arrumar a pasta de entrada (inventário, recortes, labs em texto, evolução anterior):
    `python3 gerador/preparar.py entrada/ --saida saida/preparo`.
-1. Gerar: `python3 gerador/gerar_docx.py <plantao.json> --saida saida/`. Na ordem:
-   - motor.preparar calcula os dias de ATB e de UTI;
-   - validar.py: erro = não gera;
-   - saem a evolução e a ficha-cola, ajustada a 1 folha por leito;
-   - conferir.py checa fonte, tamanho, cor, texto proibido e 1 folha por leito, e faz os PNG em `saida/paginas/`;
-   - `saida/mensagem.md` traz o rascunho do chat; a versão anterior vai para `saida/historico/`.
+2. Gerar: `python3 gerador/gerar_docx.py <plantao.json> --saida saida/`. Ele valida o JSON, faz a conta, gera a evolução
+   e a ficha-cola, confere os dois e escreve `saida/mensagem.md`; a versão anterior vai para `saida/historico/`. Só
+   entrega com código 0 (os outros códigos: `docs/formato-entrega.md`).
+3. Olhar TODOS os PNG de `saida/paginas/`.
+4. Mandar a evolução em `.docx` e a ficha-cola em `.docx` e `.pdf`. No chat, partir do `mensagem.md`: alertas críticos
+   uma vez só, no topo; "Conferir"; bloco final de conduta com metas numéricas. Alerta já dado no mesmo plantão, numa
+   rodada entregue, sai do rascunho; plantão novo traz todos de novo.
 
-   Saída ≠ 0 = não entregar.
-2. Olhar TODOS os PNG das páginas.
-3. Mandar os dois `.docx` (e o `.pdf` da ficha). No chat, partir do `mensagem.md`: alertas críticos uma vez só (os
-   `ALERTA:` de segurança no topo), rodapé "Conferir", bloco final de conduta com metas numéricas. O `mensagem.md`
-   só deixa de repetir alerta já dado no MESMO plantão e numa rodada entregue; plantão novo traz todos de novo.
-
-Admissão: `python3 gerador/gerar_admissao.py nota.txt saida/`. Sai em A4, margens 1,25 / 1,34 / 2,5 cm, com o nome
-`DD-MM-AA-utiN-admissao-leitoLL.docx`.
+Admissão: `python3 gerador/gerar_admissao.py nota.txt saida/`.
 
 ## Git
 
-Mudança de código entra por branch + PR com CI; o merge na `main` só com o "prosseguir" dele (decisão de
-19/10/2026). Mensagem `tipo(escopo): o que mudou`. Nunca versionar JSON de plantão real nem os Word gerados
-(`.gitignore`). O que ficou em aberto entre sessões está em `docs/PENDENTE.md`: ler antes de continuar.
+Mudança de código entra por branch + PR com CI; o merge na `main` só com o "prosseguir" dele. Mensagem
+`tipo(escopo): o que mudou`. JSON de plantão real e Word gerado ficam fora do repositório (`.gitignore`). O que ficou em
+aberto entre sessões está em `docs/PENDENTE.md`: ler antes de continuar.
 
 ## Agent skills
+
+As oito skills do plantão ficam em `skills/<nome>/`; o Claude Code as carrega pelos links de `.claude/skills/<nome>`.
 
 ### Issue tracker
 
@@ -122,4 +87,4 @@ Os cinco rótulos padrão: `needs-triage`, `needs-info`, `ready-for-agent`, `rea
 
 ### Domain docs
 
-Single-context: um `CONTEXT.md` e `docs/adr/` na raiz. Ver `docs/agents/domain.md`.
+Single-context. Ver `docs/agents/domain.md`.

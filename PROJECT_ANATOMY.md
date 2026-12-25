@@ -1,124 +1,85 @@
-# Project Anatomy: plantao-ao-vivo
-Generated: 2026-11-29 | 117 files | ~256.9K tokens if all read
+# Mapa do repositório
 
-## Structure
-| Path | Lines | ~Tokens | Type |
-|------|-------|---------|------|
-| gerador/motor/evolucao.py | 916 | 10.7K | source |
-| gerador/ficha_cola.py | 807 | 8.9K | source |
-| skills/hemodinamica-calculada/scripts/calc_hemo.py | 588 | 6.0K | source |
-| gerador/validar.py | 481 | 6.1K | source |
-| gerador/motor/checagens.py | 368 | 4.5K | source |
-| n8n/exames/navegador.js | 347 | 4.7K | source |
-| n8n/exames/ler_laudo.js | 343 | 4.0K | source |
-| tests/test_peso_integracao.py | 313 | 4.0K | source |
-| tests/test_checagens.py | 312 | 4.2K | source |
-| gerador/labs_72h.py | 257 | 2.9K | source |
-| gerador/gerar_docx.py | 249 | 2.9K | source |
-| gerador/motor/bic.py | 249 | 3.3K | source |
-| tests/test_ficha_exame.py | 237 | 2.7K | source |
-| gerador/preparar.py | 230 | 2.8K | source |
-| sync/plantao_sync.py | 213 | 2.3K | source |
-| tests/exames_navegador.test.js | 212 | 3.1K | source |
-| tests/test_bic.py | 202 | 2.8K | source |
-| gerador/motor/labs.py | 179 | 2.3K | source |
-| tests/test_validar.py | 179 | 2.4K | source |
-| n8n/exames/montar_resposta.js | 175 | 2.4K | source |
-| gerador/conferir.py | 152 | 1.6K | source |
-| tests/test_dias.py | 150 | 2.0K | source |
-| tests/test_janela.py | 141 | 1.8K | source |
-| tests/test_labs_72h.py | 138 | 2.0K | source |
-| gerador/gerar_admissao.py | 134 | 1.5K | source |
-| tests/test_preparar.py | 132 | 1.8K | source |
-| gerador/entrega.py | 122 | 1.3K | source |
-| tests/test_conferir.py | 121 | 1.3K | source |
-| gerador/evolucao_anterior.py | 119 | 1.2K | source |
-| tests/exames_n8n.test.js | 118 | 1.8K | source |
-| gerador/motor/peso.py | 117 | 993 | source |
-| tests/test_motor.py | 115 | 1.4K | source |
-| tests/test_pagina.py | 96 | 1.1K | source |
-| tests/test_evolucao_compacta.py | 88 | 1.1K | source |
-| tests/test_labs.py | 87 | 1.1K | source |
-| tests/test_doutrina.py | 85 | 1.0K | source |
-| tests/test_evolucao_anterior.py | 83 | 880 | source |
-| tests/test_ficha_cabecalho.py | 83 | 794 | source |
-| tests/test_peso.py | 81 | 926 | source |
-| tests/test_entrega.py | 78 | 1.0K | source |
-| tests/test_ficha_prescricao.py | 73 | 852 | source |
-| tests/test_admissao.py | 67 | 771 | source |
-| tests/test_gerador.py | 63 | 686 | source |
-| gerador/estilo.py | 57 | 780 | source |
-| tests/pagina/teste_pagina.js | 56 | 857 | source |
-| tests/test_ficha_agua.py | 52 | 572 | source |
-| tests/test_sync.py | 47 | 527 | source |
-| gerador/office.py | 28 | 261 | source |
-| tests/test_exames_n8n.py | 19 | 168 | source |
-| tests/test_exames_navegador.py | 19 | 172 | source |
-| n8n/exames/fluxo-exames-banco-de-resultados.json | 784 | 12.1K | config |
-| gerador/exemplo/plantao-exemplo.json | 315 | 2.0K | config |
-| skills/sasi-ingest-export/assets/payload-example.json | 254 | 1.5K | config |
-| .github/workflows/testes.yml | 35 | 257 | config |
-| .gitignore | 17 | 65 | config |
-| skills/controles-vitais-janela/references/amostras/prescricao-uti2-2026-06-21.md | 1421 | 6.7K | docs |
-| skills/controles-vitais-janela/references/amostras/sinais-uti2-2026-06-21.md | 426 | 3.2K | docs |
-| skills/controles-vitais-janela/SKILL.md | 339 | 3.9K | docs |
-| skills/sasi-ingest-export/SKILL.md | 300 | 4.6K | docs |
-| skills/sasi-ingest-export/references/06-api-automation-prompts.md | 273 | 2.3K | docs |
-| skills/sasi-ingest-export/references/01-schema-eventos-clinicos.md | 266 | 2.1K | docs |
-| skills/sasi-ingest-export/references/02-extraction-dictionary.md | 237 | 2.7K | docs |
-| skills/admissao-uti/SKILL.md | 206 | 2.9K | docs |
-| skills/hemodinamica-calculada/references/01-formulas-cutoffs.md | 175 | 2.0K | docs |
-| gerador/schema-plantao.md | 174 | 3.3K | docs |
-| skills/sasi-ingest-export/references/03-clinical-sanity-checks.md | 167 | 2.3K | docs |
-| skills/sasi-ingest-export/references/00-estilo-texto-clinico.md | 159 | 2.0K | docs |
-| docs/DECISOES.md | 158 | 3.2K | docs |
-| skills/analise-ecott/SKILL.md | 158 | 2.5K | docs |
-| docs/PENDENTE.md | 147 | 2.7K | docs |
-| docs/BRIEFING.md | 143 | 2.0K | docs |
-| skills/hemodinamica-calculada/SKILL.md | 141 | 2.0K | docs |
-| skills/sasi-ingest-export/references/05-export-passagem-turno.md | 126 | 1.4K | docs |
-| docs/superpowers/plans/2026-11-29-exames-navegador.md | 123 | 1.7K | docs |
-| extracao-web/README.md | 117 | 1.7K | docs |
-| skills/analise-ecott/references/01-modo-A-pocus.md | 116 | 1.0K | docs |
-| README.md | 114 | 1.8K | docs |
-| skills/analise-ecott/references/02-modo-B-laudo-formal.md | 114 | 1.0K | docs |
-| skills/analise-ecott/references/03-red-flags.md | 110 | 1.2K | docs |
-| CLAUDE.md | 109 | 2.0K | docs |
-| n8n/exames/README.md | 108 | 1.5K | docs |
-| skills/analise-ecott/references/05-nota-template.md | 108 | 960 | docs |
-| skills/hemodinamica-calculada/references/04-schema-supabase.md | 107 | 1.0K | docs |
-| skills/plantao/SKILL.md | 107 | 2.3K | docs |
-| skills/hemodinamica-calculada/references/02-estimativa-vsve.md | 100 | 953 | docs |
-| docs/formato-entrega.md | 94 | 1.9K | docs |
-| skills/sasi-ingest-export/references/04-export-evolucao-template.md | 93 | 1.1K | docs |
-| skills/exames-navegador/SKILL.md | 89 | 1.2K | docs |
-| skills/sasi-ingest-export/references/07-export-prescricao-ordenada.md | 82 | 961 | docs |
-| docs/PLANO-N8N.md | 79 | 1.1K | docs |
-| skills/hemodinamica-calculada/references/03-perfis-choque-conduta.md | 72 | 1.0K | docs |
-| skills/analise-ecott/references/04-protocolos-focados.md | 69 | 760 | docs |
-| skills/controles-vitais-janela/references/mapa-folha.md | 66 | 703 | docs |
-| docs/superpowers/specs/2026-11-29-exames-navegador-design.md | 63 | 1.0K | docs |
-| skills/sasi-ingest-export/references/08-p0-banco-10ago.md | 63 | 977 | docs |
-| skills/controles-vitais-janela/references/exemplo-resolvido.md | 61 | 494 | docs |
-| skills/controles-vitais-janela/references/amostras/folha-uti2-2026-05-10.md | 55 | 527 | docs |
-| sync/README.md | 50 | 622 | docs |
-| docs/instrucoes-projeto.md | 48 | 985 | docs |
-| skills/exames-lab/SKILL.md | 32 | 326 | docs |
-| gerador/requirements.txt | 6 | 78 | docs |
-| extracao-web/extracao-controles-labs-prescricao.html | 1088 | 15.5K | other |
-| tests/fixtures/laudo-n8n-ficticio.txt | 147 | 835 | other |
-| tests/fixtures/admissao-ficticia.txt | 43 | 287 | other |
-| tests/fixtures/laudo-ficticio.txt | 29 | 319 | other |
+O que cada arquivo faz, para ir direto ao que interessa. Visão geral e comandos: `README.md`.
 
-## Summary
-- Source: 54 files, ~133.6K tokens
-- Config: 6 files, ~17.9K tokens
-- Docs: 53 files, ~88.5K tokens
-- Other: 4 files, ~16.9K tokens
+## Código
 
-## Heaviest files (read these with offset/limit)
-1. extracao-web/extracao-controles-labs-prescricao.html — 1088 lines (~15.5K tokens)
-2. n8n/exames/fluxo-exames-banco-de-resultados.json — 784 lines (~12.1K tokens)
-3. gerador/motor/evolucao.py — 916 lines (~10.7K tokens)
-4. gerador/ficha_cola.py — 807 lines (~8.9K tokens)
-5. skills/controles-vitais-janela/references/amostras/prescricao-uti2-2026-06-21.md — 1421 lines (~6.7K tokens)
+| Arquivo | Papel |
+|---|---|
+| `gerador/preparar.py` | extração: classifica a pasta de entrada, recorta as folhas, põe os laudos em texto |
+| `gerador/evolucao_anterior.py` | extração: blocos fixos da evolução ou da admissão anterior |
+| `gerador/labs_72h.py` | extração: série de 72 h do laboratório para a ficha-cola |
+| `gerador/contrato/plantao.schema.json` | contrato: esquema do JSON do plantão, versão 2 |
+| `gerador/contrato.py` | contrato: valida a estrutura e escreve a tabela de campos do guia |
+| `gerador/schema-plantao.md` | contrato: guia dos campos |
+| `gerador/validar.py` | fronteira: estrutura e regras de conteúdo, antes de gerar |
+| `gerador/motor/__init__.py` | motor: a interface (`import motor`) |
+| `gerador/motor/evolucao.py` | motor: sinais vitais, limiares, balanço, dias, janela e o texto das doze partes |
+| `gerador/motor/fixos.py` | motor: cabeçalho, abertura, antecedentes, dispositivos, uso e exames complementares |
+| `gerador/motor/bic.py` | motor: dose das bombas pela diluição |
+| `gerador/motor/peso.py` | motor: peso predito, volume corrente, CLCR, débito urinário e KDIGO pelo débito |
+| `gerador/motor/checagens.py` | motor: alertas de alergia, TEV, duplicidade e item suspenso |
+| `gerador/motor/labs.py` | leitura de laudo em PDF solto (beta) |
+| `gerador/gerar_docx.py` | produto: comando que gera evolução e ficha-cola |
+| `gerador/ficha_cola.py` | produto: a ficha-cola e o ajuste em 1 folha |
+| `gerador/gerar_admissao.py` | produto: nota de admissão |
+| `gerador/entrega.py` | produto: a rodada inteira, histórico, diferença por leito e `mensagem.md` |
+| `gerador/conferir.py` | produto: confere os Word e gera as páginas em PNG |
+| `gerador/estilo.py` | fonte, tamanhos, cinzas, fios e margens |
+| `gerador/office.py` | conversão para PDF no LibreOffice |
+| `gerador/requirements.txt` | dependências do Python e do sistema |
+| `gerador/exemplo/plantao-exemplo.json` | plantão fictício para teste e demonstração |
+
+## Exames, página e sincronização
+
+| Arquivo | Papel |
+|---|---|
+| `n8n/exames/README.md` | o leitor do Banco de Resultados: como funciona e o que devolve |
+| `n8n/exames/ler_laudo.js` | lê o texto do laudo, preso à data da coleta |
+| `n8n/exames/montar_resposta.js` | monta as linhas do laboratório por paciente |
+| `n8n/exames/navegador.js` | o mesmo fluxo na aba do Chrome |
+| `n8n/exames/fluxo-exames-banco-de-resultados.json` | o fluxo do n8n, exportado (784 linhas) |
+| `extracao-web/README.md` | a página que lê as folhas no navegador |
+| `extracao-web/extracao-controles-labs-prescricao.html` | a página (mais de mil linhas: ler por trechos) |
+| `sync/README.md` | OneDrive e Tijolão: quando roda e como ler o resultado |
+| `sync/plantao_sync.py` | o sync, pelo rclone |
+
+## Skills
+
+| Pasta | Para quê |
+|---|---|
+| `skills/plantao/` | o plantão, do material à entrega |
+| `skills/admissao-uti/` | nota de admissão do leito novo |
+| `skills/controles-vitais-janela/` | leitura da folha de controle |
+| `skills/exames-navegador/` | laboratório pelo Claude in Chrome |
+| `skills/exames-lab/` | laboratório pelo n8n, no Tijolão |
+| `skills/analise-ecott/` | leitura de ecocardiograma |
+| `skills/hemodinamica-calculada/` | hemodinâmica por eco, com a calculadora |
+| `skills/sasi-ingest-export/` | banco SASI, só com pedido explícito |
+
+## Documentos
+
+| Arquivo | Assunto |
+|---|---|
+| `CLAUDE.md` | processo do plantão para o Claude |
+| `docs/BRIEFING.md` | texto da evolução e da admissão |
+| `docs/formato-entrega.md` | Word, nomes de arquivo e ficha-cola |
+| `docs/DECISOES.md` | decisões com data e pontos em aberto da forma |
+| `docs/PENDENTE.md` | o que ficou em aberto entre sessões |
+| `docs/instrucoes-projeto.md` | instruções do projeto no claude.ai |
+| `docs/PLANO-N8N.md` | plano do que ainda pode ir para o n8n |
+| `docs/agents/` | issues, rótulos e documentos de domínio para as skills de engenharia |
+| `docs/superpowers/` | desenhos e planos de implementação |
+
+## Testes
+
+`tests/`, um arquivo por assunto, rodados pelo `.github/workflows/testes.yml` a cada push e PR. Os que guardam o formato:
+
+| Arquivo | Guarda |
+|---|---|
+| `tests/golden/evolucao-exemplo.txt` | a evolução do exemplo, como o motor escreve |
+| `tests/test_evolucao_completa.py` | cada linha da evolução na forma e na ordem |
+| `tests/test_documentos_nucleo.py` | BRIEFING igual ao motor, caminhos citados e este mapa |
+| `tests/test_fonte_unica.py` | cada regra do formato em um arquivo só |
+| `tests/test_skills.py` | frontmatter, tamanho, caminhos e links das skills |
+| `tests/test_doutrina.py` | documentos de acordo com o motor |

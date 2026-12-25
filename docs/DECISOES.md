@@ -8,11 +8,11 @@
 | 10/10/2026 | Ficha-cola tem de trazer TODOS os sinais vitais e o balanço, não versão resumida. |
 | 10/10/2026 | Ficha-cola = 1 folha por leito (paisagem); evolução pode ter mais de uma página. |
 | 11/10/2026 | Sinais vitais em 24 h, não só o turno noturno. |
-| 11/10/2026 | Evolução só com o que importa (7 blocos); sem repetir identificação, história, dispositivos, exames antigos. |
+| 11/10/2026 | Evolução só com o que importa (7 blocos); sem repetir identificação, história, dispositivos, exames antigos. **Trocada em 24/12/2026: evolução completa, com doze partes.** |
 | 11/10/2026 | Times New Roman 10, negrito mantido, visual limpo. |
 | 11/10/2026 | Repositório próprio `plantao-ao-vivo`, independente, sem symlinks. |
 | 11/10/2026 | Admissão com skill própria (`admissao-uti`), no padrão das evoluções reais dele: sem escore, sem rodapé, sem "Exame físico por sistemas"; entrega em Word Times New Roman 10. |
-| 12/10/2026 | O projeto do claude.ai sincroniza o `plantao-ao-vivo`; as instruções do projeto ficam versionadas em `docs/instrucoes-projeto.md` (v1.0; hoje v1.4, de 27/11/2026). |
+| 12/10/2026 | O projeto do claude.ai sincroniza o `plantao-ao-vivo`; as instruções do projeto ficam versionadas em `docs/instrucoes-projeto.md` (v1.0; hoje v1.5, de 25/12/2026). |
 | 19/10/2026 | Admissão em A4 (não Carta), margens 1,25 / 1,34 / 2,5 cm. Gerador em `gerador/gerar_admissao.py`. |
 | 19/10/2026 | ATB: dia de início = D0 (iniciou ontem: ontem D0, hoje D1). UTI: dia da admissão = D1. O motor calcula os dois (`preparar` em `gerador/motor/evolucao.py`). |
 | 19/10/2026 | Plantão roda no projeto do claude.ai (hooks do Claude Code não valem lá): as regras viram script, teste e CI. |
@@ -32,8 +32,54 @@
 | 12/10/2026 | Ficha-cola: modelo novo aprovado (`gerador/ficha_cola.py`) — hipóteses no cabeçalho (hoje rótulo **HD:** e JSON `hd`; na época imprimia como Dx), prescrição em 2 blocos (infusões/terapias + por sistemas), controles em grade, PDF junto. Profilaxia só TEV/LAMG. Folha que estoura no Word = erro grave. |
 | 29/11/2026 | Evolução: sinais vitais + balanço com um item por linha (ele desfez à mão a linha única nos leitos 02 e 03 de 28/11); o débito urinário fica na linha da diurese. |
 | 29/11/2026 | Laboratório do plantão direto do Banco de Resultados, sem ele baixar PDF: skill `exames-navegador` (Claude in Chrome, na sessão dele, com o leitor do fluxo n8n) ou `exames-lab` (n8n). Série de 72 h da ficha pelo `labs_72h.py --valores`. |
+| 28/11/2026 | Janela real: o motor rotula pelo que a folha cobre; sinais vitais e balanço com coberturas diferentes saem com janelas separadas. |
+| 28/11/2026 | "Conferir" curto: só o que depende dele, no máximo 5 itens por leito (naquele plantão saíram 207). |
+| 05/12/2026 | Gasometria só com pH, pCO2, pO2, HCO3, BE, SatO2 e lactato, com a data e a hora da coleta no rótulo. |
+| 05/12/2026 | Eventos sem fonte: só o título, e ele escreve à mão. Espaçamento enxuto na evolução, para não sobrar folha com 2 ou 3 linhas. |
+| 13/12/2026 | Admissão chega preenchida, sem rótulo vazio para ele completar. |
+| 15/12/2026 | Gasometria com o tipo, arterial ou venosa: pO2 > 60 mmHg = arterial. Entram só os sete itens. |
+| 20/12/2026 | Admissão chega preenchida (segunda vez que ele pede). |
 | 23/12/2026 | Peso e altura são dois números do leito (`peso_kg` e `altura_cm`), sem fonte e sem data, como na evolução real dele. Sai o bloco `peso` com fonte e data (01/11/2026) e o aviso de peso antigo; o validador recusa o bloco antigo. |
 | 23/12/2026 | A esteira (`esteira/`, desativada desde 27/11/2026) sai do repositório, com os testes e o SDK `anthropic` que só ela usava. |
+| 24/12/2026 | Evolução completa, nas doze partes das evoluções reais dele, com os blocos fixos (problemas, história, dispositivos, uso, exames) levados da evolução anterior. Troca a evolução de 7 blocos de 11/10. |
+| 24/12/2026 | Correções dos 8 prints: `Não.` sem comentário no Uso; antibiótico no Uso sem dose, via e intervalo; bomba só com a série de doses, sem diluição nem ml/h; peso e altura uma vez, junto dos antecedentes. |
+| 24/12/2026 | Da leitura das evoluções reais dele: Infusões depois do BH; alto fluxo na linha `Sup O2:`; UR e CR numa linha e eletrólitos na de baixo; gasometria com o tipo no rótulo. |
+| 24/12/2026 | Evolução só em Word. O PDF entregue é o da ficha-cola. |
+| 24/12/2026 | Sigla com a grafia conferida (KDIGO); erro que vem do texto anterior é corrigido na passagem. |
+| 24/12/2026 | Formatação visual do Word (espaçamento e negrito) parada por ordem dele: fica para a rodada seguinte. |
+| 25/12/2026 | Contrato do JSON na versão 2 (`meta.contrato: 2`): esquema em `gerador/contrato/plantao.schema.json`, guia em `gerador/schema-plantao.md`, com a tabela de campos gerada do esquema. |
+| 25/12/2026 | Motor em `gerador/motor/` (estava em `skills/sasi-ingest-export/scripts/`); `build_passagem.py` virou `evolucao.py`. |
+| 25/12/2026 | Skills em `skills/<nome>/`, com link em `.claude/skills/<nome>` para o Claude Code carregar. São oito, com os mesmos nomes. |
+| 25/12/2026 | Uma regra, um arquivo: texto no `docs/BRIEFING.md`, Word e ficha-cola no `docs/formato-entrega.md`, campos no `gerador/schema-plantao.md`, datas aqui. `tests/test_fonte_unica.py` confere. |
+
+## Forma da evolução: o que o plano de 25/12/2026 fechou
+
+A especificação dele deixava estes pontos sem regra. A forma completa está no `docs/BRIEFING.md`; o plano, em
+`docs/superpowers/plans/2026-12-25-skills-clinicas.md` (seção 3).
+
+- **Uso**: um item por linha, drogas unidas por ` + `. Antibióticos com o mesmo início dividem o parêntese; com inícios
+  diferentes, cada um leva o seu. Prévios unidos por ` // `; curso de um dia, `Apenas`. Hemocomponentes por último.
+- **Dispositivos**: sem sítio, só a data; o retirado fica com o período; a troca vai no fim da linha.
+- **Subitem `=>`**: três espaços no texto, recuo de parágrafo no Word.
+- **Peso**: depois dos antecedentes e antes das medicações. Peso predito e VC, só na ficha-cola.
+- **Gasometria**: o tipo é o do título do laudo; sem título, vale o pO2; sem pO2, a linha sai sem o tipo. Os dois
+  últimos casos dão aviso.
+- **Eventos**: sem fonte, só o título; com fonte e sem evento, uma frase curta.
+- **Admissão**: linha sem fonte em nenhum documento fica de fora da nota e vai para o "Conferir".
+- **Plano**: uma ordem na linha do sistema; duas ou mais, uma por linha. Profilaxias numa linha só.
+
+### Em aberto (esperam a palavra dele)
+
+O código faz hoje o que está escrito; cada ponto muda se ele disser.
+
+1. Cateter e máscara de O2 ficam entre parênteses no SpO2; só alto fluxo, VM, VNI, BiPAP e CPAP vão para `Sup O2:`.
+2. O colchete `[KDIGO n pelo débito]` fica na linha do débito urinário.
+3. Droga por kg em bomba, sem peso, sai com a vazão em ml/h.
+4. Rótulo `Alergias:` fixo e itens do Uso um por linha.
+5. Testes com dado fictício: dado real de plantão fica fora do repositório.
+6. Página `extracao-web`: alinhada ao bloco do motor, sem ler os blocos fixos (quem preenche é o
+   `gerador/evolucao_anterior.py`).
+7. Formatação visual do Word: rodada seguinte.
 
 ## Correções feitas ao montar este repositório (11/10/2026)
 
@@ -128,7 +174,7 @@ Pedido do Dr. Nicolas no plantão de 01/11:
 2. Sem "Ingesta hídrica" no bloco. Até 10/11/2026 os Ganhos da ficha vinham do motor; desde 11/11/2026 a grade de
    balanço da ficha não traz Ganhos.
 3. UR e CR seriais na mesma linha dos eletrólitos; eletrólitos (NA, K, MG, CAI, P) sem série, só o valor atual
-   (`labs.py`).
+   (`labs.py`). **Trocado em 24/12/2026: UR e CR numa linha, eletrólitos na de baixo; eles continuam sem série.**
 4. Valores seriais com " => " no lugar de " -> " (labs e vazão/dose das bombas). Leitura da CR (`peso.py`) e do
    peso da véspera (`evolucao_anterior.py`) aceitam o formato novo e o antigo.
 5. Ficha-cola sem aferição de glicemia e sem escala de correção (`ficha_cola.sem_glicemia`; insulina em horário

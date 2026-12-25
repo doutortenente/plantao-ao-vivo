@@ -2,20 +2,8 @@
 
 O que ficou em aberto entre sessões. Quem continuar o trabalho lê isto primeiro e risca o que fechar.
 
-Estado em 29/11/2026:
-- PR [#21](https://github.com/doutortenente/plantao-ao-vivo/pull/21) (janela real da folha, agentes de extração e
-  clínico) aberto, à espera do "prosseguir".
-- Branch `feat/exames-navegador`, em PR empilhado no #21 (entra depois dele): exames do Banco de Resultados no
-  navegador e os docs errados corrigidos. Ver a seção 10.
-- CI verde na `main` desde 28/11/2026 (runner fixo no ubuntu-24.04, LibreOffice 24.2, igual ao Tijolão).
-
-Antes: o PR #18 (plantões de 21 e 22/11, sync do OneDrive) entrou na `main` em 22/11/2026; o contrato `hd` (#14) em
-11/11/2026; o PR #2 (automações de 19/10) em 21/10/2026.
-
-## 1. ~~Merge na `main`~~
-
-~~Só com o "prosseguir" do Dr. Nicolas (decisão de 19/10/2026).~~ Feito em 21/10/2026, com o "prosseguir" dele e o
-CI verde. Os achados da seção 2 ficam para um PR seguinte.
+Estado em 25/12/2026: a refatoração do bloco de skills clínicas (seção 11) está em branch, à espera da revisão e do
+"prosseguir". Os números das seções são fixos: outros arquivos citam por eles.
 
 ## 2. ~~Achados da revisão final ainda não conferidos (lente do gerador)~~
 
@@ -41,11 +29,9 @@ se confirmaram. Cada uma ganhou um teste que falhou antes do conserto e passa de
 - [x] `gerar_admissao.py`, baixa: gerar de novo apagava a admissão anterior. Agora Word e PDF anteriores vão para
   `historico/`.
 
-## 3. Lente da página de extração
+## 3. Página de extração
 
-Não rodou até o fim. Ainda falta revisar `extracao-web/extracao-controles-labs-prescricao.html` contra o motor:
-mesma conta, mesmos limiares, nenhuma marca de dúvida no bloco. O teste `tests/test_pagina.py` cobre o caso do
-exemplo e passa.
+- [ ] A página `extracao-web` não lê os blocos fixos da evolução: quem preenche é o `gerador/evolucao_anterior.py`.
 
 ## 4. Com o Dr. Nicolas (uma vez só)
 
@@ -53,7 +39,8 @@ exemplo e passa.
   calibrado (exames-lab e exames-navegador). O `labs.py` só fica para PDF solto; calibrar se voltar a ser usado.
 - Apagar ou atualizar as skills da conta claude.ai com o mesmo nome das do repositório (`sasi-ingest-export`,
   `admissao-uti`), que competem com elas.
-- O `api/tokens.md` do design system se regenera ao abrir a página do artefato.
+- O arquivo de tokens do design system se regenera ao abrir a página do artefato.
+- Trocar o texto das instruções do projeto no claude.ai pelo de `docs/instrucoes-projeto.md` (v1.5).
 
 ## 5. Peso e bombas (PR `claude/peso-doses-por-kg`, 01/11/2026)
 
@@ -63,7 +50,6 @@ exemplo e passa.
   ajuste.
 - [ ] A página `extracao-web` não lê o peso nem monta `infusoes_continuas`. O Claude completa no chat; sem eles,
   tudo sai como antes (sem nada por kg).
-- [ ] A nota de admissão (`gerar_admissao.py`) não escreve a linha "Peso:": o peso do 1º dia entra no JSON à mão.
 
 ## 6. Ficha-cola opção A (branch `claude/bold-thompson-sqdlc1`, 07/11/2026)
 
@@ -138,6 +124,17 @@ em que ele está logado (mesmo leitor e mesma resposta; sem senha, sem PDF baixa
 série da ficha a partir do painel. Testado no site real: 8 leitos, 29 laudos, nenhum aviso, 14 s. Docs errados
 corrigidos (vitais um item por linha, esteira desativada, PROJECT_ANATOMY, caminhos quebrados).
 
-- [ ] Merge: depois do #21, com o "prosseguir" dele. Até lá a skill carrega o código pelo commit de reserva.
 - [ ] Salvar a skill na conta do claude.ai (cartão desta sessão), para o Claude in Chrome achar fora do projeto.
 - [ ] A página `extracao-web` não usa os exames do site.
+
+## 11. Skills clínicas (25/12/2026)
+
+Feito: evolução completa no motor e no Word, contrato versão 2, motor em `gerador/motor/`, leitor dos blocos fixos da
+evolução e da admissão anterior, e uma regra por arquivo nos documentos e nas skills. Plano:
+`docs/superpowers/plans/2026-12-25-skills-clinicas.md`.
+
+- [ ] Merge na `main`, com o "prosseguir" dele.
+- [ ] **Rodada seguinte: formatação visual do Word da evolução** (espaçamento e negrito, que ele chamou de "aleatório"
+  em 24/12/2026).
+- [ ] Os pontos em aberto da forma: `docs/DECISOES.md`, "Em aberto (esperam a palavra dele)".
+- [ ] Rodar um plantão real inteiro com a evolução completa e comparar com a versão que ele salvar.

@@ -108,9 +108,9 @@ para os testes JS, Python 3 unittest.
 ### Task 5: docs errados
 
 **Files:** `docs/BRIEFING.md`, `docs/formato-entrega.md`, `docs/DECISOES.md`, `docs/PENDENTE.md`, `README.md`,
-`PROJECT_ANATOMY.md`, `CLAUDE.md`, `skills/plantao/SKILL.md`, `skills/plantao/agentes/extracao.md`,
+`PROJECT_ANATOMY.md`, `CLAUDE.md`, `skills/plantao/SKILL.md`,
 `skills/exames-lab/SKILL.md`, `n8n/exames/README.md`, `docs/PLANO-N8N.md`, `skills/sasi-ingest-export/SKILL.md`,
-`skills/analise-ecott/SKILL.md`, `skills/sasi-ingest-export/scripts/labs.py`, `gerador/schema-plantao.md`.
+`skills/analise-ecott/SKILL.md`, `gerador/motor/labs.py`, `gerador/schema-plantao.md`.
 
 - [ ] Corrigir cada item da lista da spec, com a data e a fonte.
 - [ ] `python3 -m unittest tests.test_doutrina` passa.
