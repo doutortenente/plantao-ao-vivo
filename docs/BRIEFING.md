@@ -11,7 +11,7 @@ prontuário: só dado clínico, na voz dele, de intensivista para intensivista.
 ## Sinais
 
 Marcador entre `< >` é o que muda; `<A|B>` é escolha; o resto do padrão é literal. `<série>` é um valor ou a série dele
-no tempo, `anterior => atual`.
+no tempo, `anterior => atual`. `...` no fim: mais itens iguais, com o mesmo separador.
 
 | Sinal | Uso |
 |---|---|
@@ -98,7 +98,7 @@ Antibióticos: Sim - <antibiótico> (D<n>, I: <dd/mm/aa> - Atual) + <antibiótic
    => Prévios: <antibiótico> (<dd/mm/aa> a <dd/mm/aa>) // <antibiótico> (<dd/mm/aa> Apenas)
 NPT: <Não|Sim>.
 TNE: <Não|Sim>.
-Hemocomponentes: <nn>CH (<dd/mm/aa>)
+Hemocomponentes: <nn>CH (<dd/mm/aa>) + ...
 ```
 
 - Um item por linha, só nome e datas. Dose, via e intervalo do antibiótico: no Plano. Dose da droga em bomba: em
@@ -135,7 +135,8 @@ SpO2: <máx> - <mín> % [<N>x <limite>]
 TAX: <máx> - <mín> ºC [<N>x <limite>]
 Dx: <valor> / <valor> / <valor> / <valor> mg/dl [<N>x <limite>]
 Sup O2: <suporte atual e parâmetros>
-Dieta: <tipo, via e vazão>
+Dieta: <tipo e via>
+Dieta: <TNE|NPT> <via> <valor> ml/h (<produto>)
 Evacuação: <texto>
 Diurese: <valor> ml | Débito urinário: <valor> ml/kg/h em <N> h
 Diurese: <valor> ml | Débito urinário: <valor> ml/kg/h em <N> h [KDIGO <n> pelo débito]
@@ -165,21 +166,24 @@ Laboratório:
 HB: <série> g/dl | HT: <série> % | PLAQ: <série> /mm3
 LEUCO: <série> /mm3 (seg <valor>% / bast <valor>%)
 UR: <série> mg/dl | CR: <série> mg/dl
-NA: <valor> | K: <valor> | MG: <valor> | CAI: <valor>
+NA: <valor> | K: <valor> | MG: <valor> | CAI: <valor> | P: <valor>
 Gaso <arterial|venosa> (<dd/mm hh:mm>): pH <valor> / pCO2 <valor> / pO2 <valor> / HCO3 <valor> / BE <valor> / SatO2 <valor> / Lactato <valor>
 Gaso (<dd/mm hh:mm>): pH <valor> / pCO2 <valor>
-Outros: <exame> <série> / <exame> <série>
+Outros: <exame> <série> <unidade> / ...
 CLCR (Cockcroft-Gault): <valor> ml/min
 ```
 
 - As linhas vêm prontas do leitor de exames (`skills/exames-navegador`, `skills/exames-lab`) e entram como estão.
-- Eletrólitos (NA, K, MG, CAI, P): só o valor atual, na linha de baixo de UR e CR.
+- Item sem valor sai da linha; os outros mantêm a ordem.
+- Eletrólitos: só o valor atual, na linha de baixo de UR e CR.
 - Zero à direita sai (42,0 => 42), menos em CR, K e MG, que ficam com uma casa (1,0).
 - Gasometria: só os sete itens, nesta ordem, com o tipo, a data e a hora da coleta no rótulo. O resto que o gasômetro
-  imprime (Na, K, Hb, Hct, glicose) fica fora da evolução e da ficha-cola. Hora que o laudo não traz: `(<dd/mm> ?)`.
+  imprime (Na, K, Hb, Hct, glicose) fica fora da evolução e da ficha-cola, sem comparação com o sérico e sem aviso. Hora
+  que o laudo não traz: `(<dd/mm> ?)`.
 - Tipo da gasometria: o do título do laudo. Sem título, pO2 > 60 mmHg = arterial; até 60, venosa, com aviso. Sem pO2, a
   linha sai sem o tipo, com aviso.
-- Lactato sérico avulso vai em Outros. Exame de urina vai em Exames Complementares.
+- Outros: unidade só no exame que a traz (`TTPA <série> s`). O lactato sérico avulso vai aqui.
+- Exame de urina vai em Exames Complementares: o pH e os leucócitos da urina ficam fora da Gaso e do hemograma.
 - CLCR: conta do motor, com peso, idade, sexo e a CR. Em diálise, fica de fora.
 
 ### 9. Exame físico
@@ -234,7 +238,7 @@ Plano terapêutico e Condutas:
 
 - Uma ordem fica na linha do sistema; duas ou mais, uma por linha.
 - Ordem curta, com verbo de comando (Solicito, Mantida, Correção, Aguarda) e meta numérica quando cabe. O porquê está na
-  Impressão. Cada problema da Impressão tem a sua conduta.
+  Impressão. Cada problema da Impressão tem a sua conduta. "Mantenho cuidados intensivos" fica de fora.
 - Antibiótico com dose, via e intervalo: `ATB: <antibiótico> <dose> <via> <intervalo> (D<n>, I: <dd/mm>)`.
 - Profilaxias é o último item, numa linha só.
 
@@ -289,7 +293,7 @@ exames) ou do que ele ditou. Linha sem fonte em nenhum documento fica de fora da
 
 ```text
 <LL> - <NOME>
-ADMISSÃO UTI <n> - <dd-mm-aa>
+ADMISSÃO UTI <n> - <dd/mm/aa> <DIURNO|NOTURNO>
 
 Paciente de <idade> anos, em 1º dia de internação em UTI por quadro de:
 <n>. <problema, com o dado que justifica a UTI>
@@ -307,12 +311,12 @@ Medicamentos de uso domiciliar: <droga, dose e posologia, separadas por ";">
 ALERGIAS: <Nega | agentes>
 
 Dispositivos:
-<dispositivo> - <Não. | Sim (sítio - data)>
+<dispositivo> - <Não. | Sim (<sítio> - <dd/mm/aa>)>
 
 Uso:
 Drogas Vasoativas: <Não. | droga>
 Sedação: <Não. | drogas>
-Antibióticos: <Não. | Sim - antibiótico (D, início)>
+Antibióticos: <Não. | Sim - <antibiótico> (D<n>, I: <dd/mm/aa> - Atual)>
 NPT: <Não|Sim>.
 TNE: <Não|Sim>.
 

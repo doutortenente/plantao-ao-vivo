@@ -10,11 +10,15 @@ import copy
 import json
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(RAIZ / "gerador"), str(RAIZ / "tests")]
+import entrega  # noqa: E402
+import evolucao_anterior  # noqa: E402
 import gerar_admissao  # noqa: E402
 import motor  # noqa: E402
 from test_skills import SKILLS, verificar_caminhos  # noqa: E402
@@ -29,7 +33,7 @@ NUCLEO = ("CLAUDE.md", "README.md", "PROJECT_ANATOMY.md", "docs/BRIEFING.md", "d
 N = r"\d+(?:\.\d{3})*(?:,\d+)?"
 MARCADORES = {"N": r"\d+", "n": r"\d+", "dd/mm/aa": r"\d\d/\d\d/\d\d", "dd-mm-aa": r"\d\d-\d\d-\d\d", "dd/mm": r"\d\d/\d\d",
               "dd/mm hh:mm": r"\d\d/\d\d \d\d:\d\d", "hh": r"\d\d", "valor": rf"-?{N}", "máx": N, "mín": N,
-              "série": rf"{N}(?: => {N})*"}
+              "série": rf"{N}(?: => {N})*", "exame": r"[^/|]+", "unidade": r"[^\W\d][\w/%]*"}
 CONTAGEM = re.compile(rf" \[(?:<N>x <limite>|\d+x [<>] {N})\]")  # os números moram na tabela de limiares
 
 
@@ -45,7 +49,14 @@ def linhas_padrao(texto):
 
 
 def expressao(padrao):
-    """"PAS: <máx> - <mín> mmHg" -> expressão. <A|B> sem espaço é escolha literal; marcador livre é qualquer texto."""
+    """"PAS: <máx> - <mín> mmHg" -> expressão. <A|B> sem espaço é escolha literal; marcador livre é qualquer texto.
+    "Outros: <item> / ..." são um ou mais itens com o mesmo separador; a unidade fica só no item que a tem."""
+    lista = re.fullmatch(r"([^:<]+: )(.+)( / | \+ )\.\.\.", padrao)
+    if lista:
+        rotulo, item, sep = lista.groups()
+        item = expressao(item.removesuffix(" <unidade>")) + (
+            f"(?: {MARCADORES['unidade']})?" if item.endswith(" <unidade>") else "")
+        return f"{re.escape(rotulo)}{item}(?:{re.escape(sep)}{item})*"
     def marcador(m):
         nome = m.group(1)
         if "|" in nome and " " not in nome:
@@ -53,6 +64,16 @@ def expressao(padrao):
         return MARCADORES.get(nome, ".+")
     partes = re.split(r"(<[^<>\s][^<>]*>)", CONTAGEM.sub("", padrao))
     return "".join(re.sub(r"<(.+)>", marcador, p) if i % 2 else re.escape(p) for i, p in enumerate(partes))
+
+
+def casa(padrao, linha, parte):
+    """A linha segue o padrão. No laboratório, o item sem valor sai da linha e os outros mantêm a ordem."""
+    if re.fullmatch(expressao(padrao), linha):
+        return True
+    if parte != "laboratorio" or " | " not in padrao:
+        return False
+    itens = iter(padrao.split(" | "))
+    return all(any(re.fullmatch(expressao(p), x) for p in itens) for x in linha.split(" | "))
 
 
 def leito_com_as_variacoes():
@@ -71,20 +92,24 @@ def leito_com_as_variacoes():
         "antibioticos": [{"nome": "Tazocin", "inicio": "30/12/25"}, {"nome": "Vancomicina", "inicio": "31/12/25"}],
         "antibioticos_previos": [{"nome": "Ceftriaxona", "inicio": "28/12/25", "fim": "30/12/25"},
                                  {"nome": "Azitromicina", "inicio": "28/12/25", "fim": "28/12/25"}],
-        "hemocomponentes": [{"item": "02CH", "data": "31/12/25"}]}
+        "hemocomponentes": [{"item": "02CH", "data": "31/12/25"}, {"item": "01CH", "data": "01/01/26"}]}
     leito["exames_complementares"] = ["Exames Externos:", "- TC de tórax (28/12/25): derrame.", "=> Demais achados: x."]
     leito["sup_o2"] = "CNAF 50 L/min FiO2 40%"
+    leito["dieta"] = "TNE SNE 40 ml/h (dieta polimérica)"
     leito["vitais"] = {"PAS": {"07": 100, "19": 80}, "SpO2": {"07": 95, "19": 90}}
     leito["ganhos"] = [{"nome": "dieta", "serie": {"07": 50, "14": 50}}]
     leito["perdas"] = [{"nome": "diurese SVD", "serie": {h: 10 for h in ("07", "09", "11", "13", "14")}}]
     leito["infusoes_continuas"] = [{"droga": "Vasopressina", "ampolas": 1, "diluente_ml": 99}]
-    leito["laboratorio"] = ["Gaso (01/01 05:40): pH 7,31 / pCO2 34", "Outros: PCR 100 => 80 / INR 1,2"]
+    leito["laboratorio"] = ["NA: 138 | K: 4,8 | MG: 1,9 | CAI: 1,12 | P: 3,5", "Gaso (01/01 05:40): pH 7,31 / pCO2 34",
+                            "Outros: PCR 100 => 80 / INR 1,2 / TTPA 30 => 45 s"]
     leito["impressao"] = ["Choque séptico: em melhora.", "=> Foco pulmonar"]
     leito["conduta"] = ["1. Renal: UR e CR amanhã.", "2. Profilaxias: TEV: Enoxaparina; LAMG: Pantoprazol; "
                         "cabeceira 30º."]
     sem_peso = copy.deepcopy(leito)
     sem_peso.pop("peso_kg")
-    sem_peso.update(vitais={}, uso={**leito["uso"], "antibioticos": [], "sedacao": []},
+    sem_peso.update(vitais={}, uso={**leito["uso"], "antibioticos": [], "sedacao": [],
+                                    "hemocomponentes": [{"item": "02CH", "data": "31/12/25"}]},
+                    laboratorio=["Outros: TTPA 30 => 45 s"],
                     infusoes_continuas=[{"droga": "Noradrenalina", "ampolas": 4, "diluente_ml": 234, "ml_h": [3, 2]}])
     return {"meta": plantao["meta"], "leitos": [leito, sem_peso]}
 
@@ -116,7 +141,7 @@ class Briefing(unittest.TestCase):
             with self.subTest(parte=f"{n}. {parte}"):
                 self.assertTrue(padroes, f"falta a parte \"### {n}. ...\" com o bloco ```text")
                 for linha in linhas:
-                    self.assertTrue(any(re.fullmatch(expressao(p), linha) for p in padroes),
+                    self.assertTrue(any(casa(p, linha, parte) for p in padroes),
                                     f"o motor escreve \"{linha}\" e nenhuma linha-padrão da parte casa")
                 for p in padroes:
                     self.assertTrue(any(re.fullmatch(expressao(p), linha) for linha in linhas),
@@ -131,8 +156,32 @@ class Briefing(unittest.TestCase):
         self.assertTrue(modelo, "falta o modelo da admissão")
         self.assertEqual([re.sub(r"\(.*?\)", "()", x) for x in rotulos(modelo)],
                          [re.sub(r"\(.*?\)", "()", x) for x in rotulos(nota)])
-        for linha, padrao in zip(nota[:2], modelo):
+        titulo = "ADMISSÃO UTI 2 - 31/12/25 NOTURNO"
+        for linha, padrao in zip((nota[0], titulo), modelo):
             self.assertRegex(linha, rf"^{expressao(padrao)}$")
+        with tempfile.TemporaryDirectory() as tmp:  # o gerador e o leitor aceitam o título do modelo
+            arquivo = Path(tmp) / "nota.txt"
+            arquivo.write_text("\n".join([nota[0], titulo, *nota[2:]]), encoding="utf-8")
+            self.assertEqual(gerar_admissao.nome_do_cabecalho(arquivo), "31-12-25-uti2-admissao-leito98.docx")
+            leitos, _ = evolucao_anterior.ler(evolucao_anterior.linhas_do_arquivo(arquivo))
+        (lido,) = leitos.values() if isinstance(leitos, dict) else leitos
+        self.assertEqual((lido["documento"], lido["data"]), ("admissão", "31/12/25"))
+
+    def test_antibiotico_da_admissao_na_forma_da_parte_5(self):
+        def do_uso(texto):
+            return [x for x in linhas_padrao(texto) if x.startswith("Antibióticos: ") and "Sim" in x]
+        (modelo,) = do_uso(secao(BRIEFING, "Admissão"))
+        forma = "Sim - <antibiótico> (D<n>, I: <dd/mm/aa> - Atual)"
+        self.assertIn(forma, " ".join(do_uso(secao(BRIEFING, "As doze partes"))))
+        self.assertIn(forma, modelo)
+
+    def test_regras_dele_da_gasometria_e_do_plano(self):
+        partes = secao(BRIEFING, "As doze partes")
+        for titulo, regra in (("8. Laboratório", r"sem comparação com o\s+sérico"),
+                              ("8. Laboratório", r"pH e os leucócitos da urina"),
+                              ("12. Plano", r"Mantenho cuidados intensivos")):
+            with self.subTest(regra):
+                self.assertRegex(secao(partes, titulo, "###"), regra)
 
 
 class DocumentosDoNucleo(unittest.TestCase):
@@ -143,6 +192,21 @@ class DocumentosDoNucleo(unittest.TestCase):
                 texto = (RAIZ / doc).read_text(encoding="utf-8")
                 faltas = [f.replace(str(base), doc) for f in verificar_caminhos(texto, base, RAIZ)]
                 self.assertEqual(faltas, [])
+
+    def test_codigos_de_saida_iguais_aos_da_entrega(self):
+        texto = (RAIZ / "docs" / "formato-entrega.md").read_text(encoding="utf-8")
+        tabela = {int(c): d for c, d in re.findall(r"^\| (\d) \| (.+) \|$", texto, re.M)}
+        exemplo = json.loads((RAIZ / "gerador" / "exemplo" / "plantao-exemplo.json").read_text(encoding="utf-8"))
+        sem_ficha = copy.deepcopy(exemplo)
+        sem_ficha["leitos"][0].pop("ficha")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("shutil.which", return_value=None):
+            casos = (("`ficha`", entrega.entregar_plantao(sem_ficha, tmp)),
+                     ("LibreOffice", entrega.entregar_plantao(exemplo, tmp)),
+                     ("--sem-ajuste", entrega.entregar_plantao(exemplo, tmp, ajuste=False)))
+        self.assertEqual([r.codigo for _, r in casos], [2, 2, 4])
+        for termo, rodada in casos:
+            with self.subTest(termo):
+                self.assertIn(termo, tabela[rodada.codigo])
 
     def test_anatomia_cita_cada_pasta_e_cada_arquivo_do_gerador(self):
         texto = (RAIZ / "PROJECT_ANATOMY.md").read_text(encoding="utf-8")

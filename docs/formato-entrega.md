@@ -111,8 +111,8 @@ pendências e dos exames.
 | Código | Significa |
 |---|---|
 | 0 | pronto para olhar as páginas e entregar |
-| 2 | JSON recusado pelo `validar.py`: corrigir e gerar de novo |
+| 2 | recusado antes de gerar: JSON com erro no `validar.py`, leito sem o bloco `ficha`, ou máquina sem LibreOffice ou `pdfinfo` |
 | 3 | a ficha-cola passou de 1 folha |
-| 4 | a conferência achou erro, ou falta o LibreOffice para contar as folhas |
+| 4 | a conferência achou erro; com `--sem-ajuste`, também quando falta o LibreOffice para contar as folhas |
 
 Entrega = código 0 e todas as páginas de `saida/paginas/` olhadas.
