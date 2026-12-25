@@ -188,7 +188,9 @@ class ContratoVersao2(unittest.TestCase):
     def test_dose_no_uso_e_erro(self):
         for nome in ("Tazocin 4,5 g", "Tazocin EV", "Tazocin 6/6 h", "Tazocin 8/8h", "Tazocin 1x/dia", "Tazocin VO",
                      "Tazocin SC", "Tazocin 500.000 UI", "Meronem 1 grama", "Meronem 2 gramas", "Tazocin ev", "Tazocin vo",
-                     "Tazocin iv", "Tazocin de 12 em 12 h", "Tazocin 12 em 12h"):
+                     "Tazocin iv", "Tazocin de 12 em 12 h", "Tazocin 12 em 12h", "Meropenem 1 gr", "Meropenem 1gr",
+                     "Vanco a cada 12 h", "Vanco a cada 12 horas", "Tazocin q8h", "Tazocin Q 8 h", "Meropenem 3x ao dia",
+                     "Meropenem 3 x por dia", "Meropenem 3 vezes ao dia"):
             with self.subTest(nome):
                 [erro] = self.erros(lambda l, d: l["uso"]["antibioticos"][0].__setitem__("nome", nome))
                 self.assertIn(f"`uso.antibioticos` com dose, via ou intervalo (\"{nome}\")", erro)

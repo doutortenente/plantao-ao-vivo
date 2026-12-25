@@ -59,8 +59,9 @@ GASO_FORMA = re.compile(r"Gaso (?:(arterial|venosa) )?\((?:\d{2}/\d{2} (?:\d{2}:
 DISPOSITIVOS_DE_BASE = (("IOT", r"IOT"), ("CVC", r"CVC"), ("Cateter arterial", r"cateter arterial"), ("SVD", r"SVD"),
                         ("SNE, SNG ou SNE/SNG", r"SNE/SNG|SNE|SNG"))
 # dose, via ou intervalo dentro de um nome do Uso
-DOSE = re.compile(r"\d\s*(?:mg|mcg|µg|ug|g|gramas?|ml|ui|u|meq|gts?)\b|\b\d{1,2}(?:/|\s+em\s+)\d{1,2}\s*h"
-                  r"|\b\d+\s*x\s*/\s*dia|\b(?:EV|IV|VO|SC|IM)\b", re.I)
+DOSE = re.compile(r"\d\s*(?:mg|mcg|µg|ug|g|gr|gramas?|ml|ui|u|meq|gts?)\b|\b\d{1,2}(?:/|\s+em\s+)\d{1,2}\s*h"
+                  r"|\b(?:a\s+cada|q)\s*\d{1,2}\s*h|\b\d+\s*(?:x|vez(?:es)?)\s*(?:/|ao|por)\s*dia"
+                  r"|\b(?:EV|IV|VO|SC|IM)\b", re.I)
 # linha do peso ou da alergia, no começo ou depois de "|" ou "//" (texto sem acento e minúsculo)
 ROTULO_DO_PESO = re.compile(r"(?:^|\||//)\s*(?:[-–•]\s*)?(?:composicao corporal|peso(?:\s+aprox\w*\.?)?|altura)\s*:")
 ROTULO_DA_ALERGIA = re.compile(r"(?:^|\||//)\s*(?:[-–•]\s*)?alergias?\s*:")
