@@ -144,7 +144,8 @@ APONTA = """# Skill fictícia
 O formato do texto e os limiares moram em `docs/BRIEFING.md`; fora da evolução: "Terapias vigentes".
 Série de creatinina: 1,3 => 1,7. Prescrição em 7 blocos por sistema.
 Meta: PAM >= 65 mmHg; bolus se FC > 130.
-A folha traz sinais vitais + balanço; dispositivos: um por linha. Caixa `LEITO XX` da ficha. Flag em negrito: `[<N>x < <limite>]`. <!-- nota -->
+A folha traz sinais vitais + balanço; dispositivos: um por linha.
+Caixa `LEITO XX` da ficha. Flag em negrito: `[<N>x < <limite>]`. <!-- nota -->
 `carregar() -> dict` lê o esquema; PAM < 650 e VCI > 20 mm não são limiar.
 """
 DOC = Path("docs/ficticio.md")
