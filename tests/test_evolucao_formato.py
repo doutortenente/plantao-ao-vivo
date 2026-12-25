@@ -183,6 +183,21 @@ class Subitem(unittest.TestCase):
                          ["1. Infeccioso:", "- Colher hemoculturas;", "   => Se febre: trocar ATB; TC.",
                           "2. Renal: diurese."])
 
+    def test_no_meio_do_item_do_plano(self):  # a contingência escrita depois de ";" saía como ordem, "- => se b"
+        for linha, sai in (
+                ("2. Infecto: a; => se b: c; d.", ["2. Infecto:", "- A;", "   => se b: c;", "- D."]),
+                ("2. Infecto: a; d; => se b: c.", ["2. Infecto:", "- A;", "- D;", "   => se b: c."]),
+                ("- a; => se b: c; d.", ["- A;", "   => se b: c;", "- D."]),
+                ("- a; => se b (c; d);", ["- A;", "   => se b (c; d);"])):
+            with self.subTest(linha=linha):
+                self.assertEqual(M.conduta_limpa([linha]), sai)
+                self.assertEqual(M.conduta_limpa(sai), sai)
+
+    def test_uma_ordem_com_contingencia_fica_na_linha_do_tema(self):
+        sai = ["2. Infecto: colher culturas;", "   => se febre: trocar ATB."]
+        self.assertEqual(M.conduta_limpa(["2. Infecto: colher culturas; => se febre: trocar ATB."]), sai)
+        self.assertEqual(M.conduta_limpa(sai), sai)
+
     def test_linha_vazia_nao_ganha_numero(self):
         r = M.compute_leito({"leito": "1", "nome": "X", "impressao": "Sepse.\n\nHAS.\n"})
         self.assertEqual(secao(r, "impressao"), ["1. Sepse.", "2. HAS."])

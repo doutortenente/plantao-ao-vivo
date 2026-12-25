@@ -466,10 +466,20 @@ def _partes_fora_de_parenteses(txt, sep=";"):
     return [p.strip() for p in partes + [atual] if p.strip()]
 
 
+def _topicos(partes, fim):
+    """Uma linha por parte: ordem vira "- Ordem;" e contingência ("=> …") vira subitem, como veio. `fim` fecha a
+    última."""
+    out = []
+    for i, p in enumerate(partes):
+        p = p.rstrip(".;") + (fim if i == len(partes) - 1 else ";")
+        out.append(com_recuo(p) if p.startswith("=>") else f"- {p[:1].upper()}{p[1:]}")
+    return out
+
+
 def conduta_limpa(linhas):
     """Plano como o BRIEFING manda (05/12/2026, "quebra de linhas"): item com uma ordem fica na linha do tema; com
     duas ou mais ("2. Tema: a; b."), cada ordem vai para o seu "- ". Profilaxias ficam numa linha só. A contingência
-    ("=> Se febre: …") é subitem da ordem de cima e fica inteira."""
+    ("=> Se febre: …") é subitem da ordem de cima: em linha própria fica inteira; dentro do item, vai até o ";"."""
     out, profilaxia = [], False
     for l in (re.sub(r"\s+", " ", str(x)).strip() for x in linhas):
         if re.match(r"^\d+\.\s", l):
@@ -485,20 +495,19 @@ def conduta_limpa(linhas):
             if len(partes) < 2:
                 out.append(l)
                 continue
-            fim = "." if l.endswith(".") else ";"
-            for i, p in enumerate(partes):
-                p = p.rstrip(".;")
-                out.append(f"- {p[:1].upper()}{p[1:]}{fim if i == len(partes) - 1 else ';'}")
+            out += _topicos(partes, "." if l.endswith(".") else ";")
             continue
         m = re.match(r"^(\d+\.\s[^:]{1,40}:)\s*(.+)$", l)
         partes = _partes_fora_de_parenteses(m.group(2)) if m else []
         if not m or len(partes) < 2 or re.match(r"^\d+\.\s*Profilaxia", l, re.I):
             out.append(l)
             continue
+        if all(p.startswith("=>") for p in partes[1:]) and not partes[0].startswith("=>"):  # uma ordem só
+            out.append(f"{m.group(1)} {partes[0].rstrip('.;')};")
+            out += _topicos(partes[1:], ".")
+            continue
         out.append(m.group(1))
-        for i, p in enumerate(partes):
-            p = p.rstrip(".;")
-            out.append(f"- {p[:1].upper()}{p[1:]}{'.' if i == len(partes) - 1 else ';'}")
+        out += _topicos(partes, ".")
     return out
 
 
