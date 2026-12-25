@@ -20,6 +20,7 @@ O que cada arquivo faz, para ir direto ao que interessa. Visão geral e comandos
 | `gerador/motor/peso.py` | motor: peso predito, volume corrente, CLCR, débito urinário e KDIGO pelo débito |
 | `gerador/motor/checagens.py` | motor: alertas de alergia, TEV, duplicidade e item suspenso |
 | `gerador/motor/suporte.py` | motor: suporte de O2 em uso (VM, linha própria, AA) |
+| `gerador/motor/conversoes.py` | motor: unidades da fonte para as do banco SASI, P/F e conferência da PAM |
 | `gerador/motor/labs.py` | leitura de laudo em PDF solto (beta) |
 | `gerador/gerar_docx.py` | produto: comando que gera evolução e ficha-cola |
 | `gerador/ficha_cola.py` | produto: a ficha-cola e o ajuste em 1 folha |

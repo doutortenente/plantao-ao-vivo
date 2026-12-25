@@ -247,11 +247,31 @@ class Conversoes(unittest.TestCase):
                 erro = converter(dados, codigo=2)
                 self.assertIn(f"`{trecho}`", erro)
                 self.assertIn("separador de milhar", erro)
+        self.assertIn("12500 (milhar) ou 12.5 (decimal)", converter({"leuco": "12,500"}, codigo=2))
+        self.assertNotIn("decimal", converter({"plaq": "180.000", "plaq_unidade": "/mm3"}, codigo=2))
         self.confere({"leuco": "14,5"}, {"leuco": 14.5})
         self.confere('{"leuco": 14.52}', {"leuco": 14.52})
         self.confere({"plaq": "180000", "plaq_unidade": "/mm3"}, {"plaq": 180})
         texto = " ".join(secao(referencia("02-extraction-dictionary.md"), "Conversões, P/F e PAM").split())
         self.assertRegex(texto, r"sem o separador de milhar: \"180\.000\" vai como `180000`")
+
+    def test_decimal_de_tres_casas_e_lido_onde_nao_cabe_milhar(self):
+        """Em ×10³/µL, ou começando por 0, o número é decimal; com /mm3 ele não combina e volta para a fonte."""
+        mil = {"leuco_unidade": "×10³/µL"}
+        self.confere({"leuco": "0,500", **mil}, {"leuco": 0.5})
+        self.confere({"leuco": "7.350", **mil}, {"leuco": 7.35})
+        self.confere({"leuco": "0,500"}, {"leuco": 0.5})
+        self.confere({"plaq": "180.000", "plaq_unidade": "x10^3/uL"}, {"plaq": 180})
+        erro = converter({"leuco": "0,500", "leuco_unidade": "/mm3"}, codigo=2)
+        self.assertIn("confira a unidade", erro)
+        self.assertNotIn("0500", erro)
+
+    def test_creatinina_em_umol_com_milhar_e_recusada(self):
+        for valor in ("1.200", "1,200"):
+            with self.subTest(valor):
+                self.assertIn("1200 (milhar)", converter({"cr": valor, "cr_unidade": "µmol/L"}, codigo=2))
+        self.confere({"cr": "1,200"}, {"cr": 1.2})
+        self.confere({"cr": "1,200", "cr_unidade": "mg/dl"}, {"cr": 1.2})
 
     def test_p_f_do_exemplo_e_o_do_script(self):
         payload = json.loads((SKILL / "assets" / "payload-example.json").read_text(encoding="utf-8"))

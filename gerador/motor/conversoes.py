@@ -2,8 +2,8 @@
 """Converte as unidades da fonte para as do banco SASI, calcula o P/F e confere a PAM.
 
 Entrada: um objeto, ou uma lista deles (um por coleta ou por hora), só com o que a fonte traz. Número com ponto, ou com
-vírgula entre aspas ("1,8"), sem separador de milhar: em plaq e leuco, "180.000" é recusado, porque seria lido como 180.
-Campo null fica de fora.
+vírgula entre aspas ("1,8"), sem separador de milhar. "180.000" pode ser milhar ou decimal: em plaq e leuco, e na cr em
+µmol/L, é recusado. É decimal em ×10³/µL ou começando por 0 ("0,500"). Campo null fica de fora.
 
   gotas_min | microgotas_min                bomba ou equipo em gotas: sai `ml_h`
   cr, cr_unidade                            creatinina: sai `cr` em mg/dl (sem unidade, acima de 50 é µmol/L)
@@ -42,9 +42,20 @@ def _numero(campo, v):
     texto = str(v).strip().replace(",", ".")
     if isinstance(v, bool) or not re.fullmatch(r"\d+(\.\d+)?", texto):
         raise Recusada(f"`{campo}`: {v!r} não é número (use 1.8 ou \"1,8\", sem separador de milhar)")
-    if campo in ("plaq", "leuco") and re.fullmatch(r"\d{1,3}\.\d{3}", texto):
-        raise Recusada(f"`{campo}`: {v} parece milhar; escreva sem o separador de milhar ({texto.replace('.', '')})")
     return Decimal(texto)
+
+
+def _recusar_milhar(campo, v, divisor):
+    """Recusa o número que pode ser milhar com separador ou decimal; `divisor` é o da unidade escrita na fonte."""
+    texto = str(v).strip().replace(",", ".")
+    if divisor == 1 or (divisor is None and campo == "cr") or not re.fullmatch(r"\d{1,3}\.\d{3}", texto):
+        return
+    if not texto.startswith("0"):
+        decimal = "" if divisor == 1000 else f" ou {texto.rstrip('0').rstrip('.')} (decimal)"  # em /mm3, só milhar
+        raise Recusada(f"`{campo}`: {v} parece milhar; escreva sem o separador de milhar: "
+                       f"{texto.replace('.', '')} (milhar){decimal}")
+    if divisor:
+        raise Recusada(f"`{campo}`: {v} não combina com a unidade escrita; confira a unidade na fonte")
 
 
 def _divisor(campo, v):
@@ -76,6 +87,10 @@ def converter(dados):
         if k not in (*NUMEROS, *UNIDADES, "gaso"):
             raise Recusada(f"`{k}`: campo desconhecido")
     x = {k: _numero(k, dados[k]) for k in NUMEROS if k in dados}
+    unidade = {k: _divisor(k, dados.get(k)) for k in UNIDADES}
+    for k in ("cr", "plaq", "leuco"):
+        if k in x:
+            _recusar_milhar(k, dados[k], unidade[f"{k}_unidade"])
     saida, revisar, faltam, avisos = {}, [], [], []
 
     if "gotas_min" in x and "microgotas_min" in x:
@@ -84,7 +99,6 @@ def converter(dados):
         if campo in x:
             saida["ml_h"] = _arred(x[campo] * 60 / por_ml, 1)
 
-    unidade = {k: _divisor(k, dados.get(k)) for k in UNIDADES}
     if "cr" in x:
         por = unidade["cr_unidade"] or (Decimal("88.4") if x["cr"] > 50 else 1)
         saida["cr"] = _original(x["cr"]) if por == 1 else _arred(x["cr"] / por, 2)
