@@ -334,18 +334,48 @@ def _fmt_v(nome, v):
 NAO_INVASIVA = re.compile(r"\b(VNI|VMNI|BiPAP|CPAP)\b|n[ãa]o[\s-]+invasiva", re.I)
 
 
+_AR_AMBIENTE = r"\b(?:ar\s+ambiente|AA)\b"
+_ESPONTANEA = r"\b(?:ventila|respira)\w*\s+espont[âa]ne\w*"
+_SUPORTE = r"(?:VMI?|[IT]OT|VNI|VMNI|BiPAP|CPAP|CNAF|ventila[çc][ãa]o(?:\s+mec[âa]nica)?|ventilador)\b"
+# o suporte que o texto cita e o paciente não usa mais, ou não usa: "saiu de IOT", "sem VNI", "IOT de 28/12 a 30/12"
+_FORA_DE_USO = re.compile(
+    rf"\b(?:saiu|retirad[oa]|desmamad[oa]|desconectad[oa]|extubad[oa])\s+d[aeo]\s+{_SUPORTE}"
+    rf"|\bap[óo]s\s+\d+\s*(?:dias?|d|horas?|h)\s+d[aeo]\s+{_SUPORTE}"
+    rf"|\bsem\s+(?:(?:indica[çc][ãa]o|crit[ée]rios?|necessidade)\s+(?:de|para)\s+)?{_SUPORTE}"
+    rf"|\b{_SUPORTE}\s+(?:pr[ée]vi[oa]\b|\(?(?:de\s+)?\d\d/\d\d(?:/\d+)?\s*(?:a|at[ée]|-)\s*\d\d/\d\d)", re.I)
+
+
+def _suporte_em_uso(sup):
+    """O texto do suporte sem o que já saiu. Extubado: o tubo citado é o de antes, a não ser que tenha voltado."""
+    sup = _FORA_DE_USO.sub(" ", sup or "")
+    if re.search(r"\bextubad", sup, re.I) and not re.search(r"\bre-?intub|\bnova\s+IOT|\bn[ãa]o\s+extubad", sup, re.I):
+        sup = re.sub(r"\b[IT]OT\b", " ", sup, flags=re.I)
+    return sup
+
+
 def _eh_vm(sup):
-    """Ventilação mecânica invasiva: pelo nome, pela via (IOT, TOT) ou pela modalidade, que a VNI também usa."""
-    sup = sup or ""
-    return bool(re.search(r"\b(VMI?|TOT)\b|IOT", sup, re.I)) or (
-        not NAO_INVASIVA.search(sup) and bool(re.search(r"ventila|\b(PCV|VCV|PSV|SIMV)\b", sup, re.I)))
+    """Ventilação mecânica invasiva em uso: pelo nome, pela via (IOT, TOT) ou pela modalidade, que a VNI também usa."""
+    sup = re.sub(_ESPONTANEA, " ", _suporte_em_uso(sup), flags=re.I)
+    if re.search(r"\b(VMI?|TOT)\b|IOT", sup, re.I):
+        return True
+    if NAO_INVASIVA.search(sup):
+        return False
+    return bool(re.search(r"\b(PCV|VCV|PSV|SIMV|APRV|PRVC)\b", sup, re.I)
+                or re.search(r"ventila", sup, re.I) and not re.search(_AR_AMBIENTE, sup, re.I))
+
+
+def _suporte_escrito(sup):
+    """"AA" quando o suporte é só ar ambiente, com ou sem "ventilação espontânea"; o resto sai como está no JSON."""
+    resto = re.sub(rf"{_AR_AMBIENTE}|{_ESPONTANEA}|\b(?:ventila|respira)\w*|\bem\b|[\s.,;()]", "", sup or "", flags=re.I)
+    return "AA" if not resto and re.search(_AR_AMBIENTE, sup or "", re.I) else sup
 
 
 def _sup_linha_propria(sup):
     """'Sup O2:' em linha própria depois do Dx: VM, VNI, VMNI, BiPAP, CPAP e alto fluxo. AA, cateter e máscara ficam entre
     parênteses no SpO2. O peso predito e o VC alvo seguem só para VM (`_eh_vm`)."""
-    return _eh_vm(sup) or bool(NAO_INVASIVA.search(sup or "")
-                               or re.search(r"\b(CNAF|CAF|HFNC)\b|alto[\s-]*fluxo", sup or "", re.I))
+    em_uso = _suporte_em_uso(sup)
+    return _eh_vm(sup) or bool(NAO_INVASIVA.search(em_uso)
+                               or re.search(r"\b(CNAF|CAF|HFNC)\b|alto[\s-]*fluxo", em_uso, re.I))
 
 
 # ── texto do laboratório e do exame físico (05/12/2026: "melhore a formatação … qualidade do texto") ─────────────
@@ -430,21 +460,30 @@ def lab_limpo(linha):
     return " | ".join(partes)
 
 
+def _eletrolito_atual(seg):
+    """"NA: 140 => 138" vira "NA: 138"; os outros itens ficam como vieram."""
+    if not _ELETROLITO.match(seg):
+        return seg
+    rotulo, serie = seg.split(":", 1)
+    atual = re.split(r"\s*(?:=>|->|→)\s*|(?<=\d)\s*>\s*(?=\d)", serie.strip())[-1]
+    return f"{rotulo}: {atual}" if atual else seg
+
+
 def laboratorio_limpo(linhas):
-    """(linhas do Laboratório, avisos). UR e CR ficam numa linha e os eletrólitos na de baixo, mesmo que venham
-    juntos."""
+    """(linhas do Laboratório, avisos). UR e CR ficam numa linha e os eletrólitos na de baixo, só com o valor atual,
+    mesmo que venham juntos ou em série."""
     out, avisos = [], []
     for linha in linhas:
         linha = re.sub(r"\s+", " ", str(linha)).strip()
         if linha.lower().startswith("gaso"):
             avisos.append(_gaso_limpa(linha)[1])
         linha = lab_limpo(linha)
-        partes = linha.split(" | ")
+        partes = [_eletrolito_atual(p) for p in linha.split(" | ")]
         renais = [p for p in partes if re.match(r"(UR|CR)\s*:", p, re.I)]
         if renais and any(_ELETROLITO.match(p) for p in partes):
             out += [" | ".join(renais), " | ".join(p for p in partes if p not in renais)]
         else:
-            out.append(linha)
+            out.append(" | ".join(partes))
     return out, [a for a in avisos if a]
 
 
@@ -684,7 +723,7 @@ def compute_leito(leito, meta=None):
         linhas.append(f"{nome_item}: {valor}")
         cel_balanco.append((nome_item[:1].upper() + nome_item[1:], str(valor).strip()))
 
-    sup = leito.get("sup_o2")
+    sup = _suporte_escrito(leito.get("sup_o2"))
     propria = _sup_linha_propria(sup) or "SpO2" not in vitais  # sem a linha do SpO2 não há parêntese para o suporte
     for nm in ORDEM_VITAIS:
         if nm not in vitais:

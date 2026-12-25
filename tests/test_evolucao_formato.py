@@ -22,7 +22,7 @@ def lab(*linhas):
 
 class Gaso(unittest.TestCase):
     def test_so_os_sete_na_ordem_do_briefing(self):
-        # Linha real do leito 04 em 05/12/2026: P/F e glicose do gasômetro tinham entrado.
+        # P/F e glicose do gasômetro ficam de fora
         linha = ("Gaso (05/12 00:34): pH 7,478 / pCO2 35,5 / pO2 56,4 / HCO3 26,5 / BE 2,8 / Lactato 1,7 / "
                  "SatO2 91,1 % / pO2/FiO2 270 / Glicose 102")
         self.assertEqual(M.lab_limpo(linha), "Gaso venosa (05/12 00:34): pH 7,478 / pCO2 35,5 / pO2 56,4 / "
@@ -137,6 +137,20 @@ class Linhas(unittest.TestCase):
         linhas = ["HB: 9 g/dl | HT: 28 %", "UR: 58 mg/dl | CR: 1,3 mg/dl", "NA: 138 | K: 4,8"]
         self.assertEqual(lab(*linhas), (linhas, []))
 
+    def test_eletrolito_sai_so_com_o_valor_atual(self):
+        for linha, sai in (("NA: 140 => 138 | K: 5,0 | MG: 2,0 | CAI: 1,1 | P: 5,5",
+                            "NA: 138 | K: 5,0 | MG: 2,0 | CAI: 1,1 | P: 5,5"),
+                           ("NA: 142 => 140 => 138 mEq/l | K: 3,90 => 4,00", "NA: 138 mEq/l | K: 4,0"),
+                           ("NA: 140 -> 138 | K: 3,1 > 3,4", "NA: 138 | K: 3,4"),
+                           ("K: 5,1 => ?", "K: ?"),  # o anterior não passa por atual
+                           ("K: 5,1 => > 9", "K: > 9")):
+            with self.subTest(linha):
+                self.assertEqual(lab(linha), ([sai], []))
+
+    def test_serie_do_eletrolito_na_linha_de_ur_e_cr(self):
+        self.assertEqual(lab("UR: 58 => 72 mg/dl | CR: 1,3 => 1,7 mg/dl | NA: 140 => 138 | K: 4,8")[0],
+                         ["UR: 58 => 72 mg/dl | CR: 1,3 => 1,7 mg/dl", "NA: 138 | K: 4,8"])
+
     def test_leuco_com_o_percentual_colado(self):
         self.assertEqual(lab("LEUCO: 16.200 => 18.400 /mm3 (seg 82 % / bast 6 %)")[0],
                          ["LEUCO: 16.200 => 18.400 /mm3 (seg 82% / bast 6%)"])
@@ -227,6 +241,7 @@ class Subitem(unittest.TestCase):
 class Bloco(unittest.TestCase):
     LEITO = {"leito": "04", "nome": "TESTE", "vitais": {"SpO2": [98, 90], "Dx": [174, 80]},
              "laboratorio": ["HB: 14,60 => 15,50 g/dl"], "impressao": ["SARA."], "conduta": ["1. Resp: CNAF."]}
+    CORPO = {"idade_sexo": "60M", "peso_kg": 70, "altura_cm": 172}  # com altura e sexo, a VM leva o VC alvo
 
     def test_vni_em_linha_propria(self):
         r = M.compute_leito(dict(self.LEITO, sup_o2="CNAF FiO2 40 % · VNI às 11 e 17 h"), {"janela": "24 h"})
@@ -249,12 +264,45 @@ class Bloco(unittest.TestCase):
     def test_suporte_ventilatorio_em_linha_propria(self):
         for sup, vm in (("VMI por TOT, PCV, PEEP 8", True), ("TOT, PCV, PEEP 8, FiO2 40%", True), ("PSV por TQT", True),
                         ("VCV, VC 420, PEEP 8", True), ("SIMV, PEEP 6", True), ("VMNI PEEP 8 FiO2 40%", False),
-                        ("VNI em PSV 10, PEEP 6", False), ("BiPAP PCV 14 x 6", False),
+                        ("APRV por TQT", True),
+                        ("PRVC, VC 400, PEEP 8", True), ("ventilação mecânica, PEEP 8", True),
+                        ("ventilador, PEEP 8, FiO2 40%", True), ("VM em PSV, teste de ventilação espontânea", True),
+                        ("extubado e reintubado, IOT, PEEP 8", True), ("PCV por TOT, sem VNI", True),
+                        ("extubado hoje, VNI em PSV 8", False), ("VNI em PSV 10, PEEP 6", False), ("BiPAP PCV 14 x 6", False),
                         ("ventilação não invasiva, PEEP 6", False)):
             with self.subTest(sup):
                 bloco = secao(M.compute_leito(dict(self.LEITO, sup_o2=sup)), "vitais")
                 self.assertEqual((bloco[0], bloco[-1]), ("SpO2: 98 - 90 % [1x < 92]", f"Sup O2: {sup}"))
                 self.assertEqual(M._eh_vm(sup), vm)  # só a VM leva o peso predito e o VC alvo
+
+    def test_so_ar_ambiente_sai_aa(self):
+        for sup in ("Ar ambiente", "ar ambiente.", "em ar ambiente", "AA", "ventilação espontânea em ar ambiente",
+                    "ventilando espontaneamente em ar ambiente (AA)", "respirando em AA"):
+            with self.subTest(sup):
+                r = M.compute_leito(dict(self.LEITO, sup_o2=sup, **self.CORPO))
+                self.assertEqual(secao(r, "vitais")[0], "SpO2: 98 - 90 % (AA) [1x < 92]")
+                self.assertFalse(any(l.startswith("Sup O2") for l in secao(r, "vitais")))
+                self.assertIsNone(r["vc"])
+
+    def test_sem_vm_o_suporte_fica_no_spo2_e_sem_vc(self):
+        for sup in ("extubado hoje, cateter O2 2 L/min (saiu de IOT)", "cateter O2 2 L/min, saiu da VM ontem",
+                    "cateter O2 2 L/min, IOT de 28/12 a 30/12", "ventilação espontânea com máscara de Venturi 50%",
+                    "máscara 5 L/min, IOT prévia", "extubado, ar ambiente", "cateter 3 L/min, sem indicação de IOT",
+                    "máscara 5 L/min após 5 dias de VM", "cateter O2 2 L/min, retirado do ventilador",
+                    "cateter O2 2 L/min, desmamado da VNI"):
+            with self.subTest(sup):
+                r = M.compute_leito(dict(self.LEITO, sup_o2=sup, **self.CORPO))
+                self.assertEqual(secao(r, "vitais")[0], f"SpO2: 98 - 90 % ({sup}) [1x < 92]")
+                self.assertFalse(any(l.startswith("Sup O2") for l in secao(r, "vitais")))
+                self.assertIsNone(r["vc"])
+
+    def test_vm_atual_com_passado_no_texto_continua_vm(self):
+        for sup in ("PCV por TQT, extubado em 28/12", "VM em PCV após IOT", "TOT, PCV, saiu da VNI",
+                    "não extubado, IOT", "IOT 28/12, PEEP 8"):
+            with self.subTest(sup):
+                r = M.compute_leito(dict(self.LEITO, sup_o2=sup, **self.CORPO))
+                self.assertEqual(secao(r, "vitais")[-1], f"Sup O2: {sup}")
+                self.assertIsNotNone(r["vc"])
 
     def test_suporte_sem_spo2_nao_some(self):  # o parêntese do SpO2 era o único lugar dele
         for sup in ("AA", "máscara de Venturi 50%"):
