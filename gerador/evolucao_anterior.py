@@ -33,7 +33,6 @@ from pathlib import Path
 LEITO = re.compile(r"^\s*(?:LEITO\s+(\d{1,3})\b|(\d{2,3})\s+[-–—]\s+[A-ZÀ-Ú])")
 # "7 - NOME": lista numerada com hífen tem a mesma cara, por isso _leito olha também a linha seguinte
 LEITO_UM_DIGITO = re.compile(r"^\s*(\d)\s+[-–—]\s+[A-ZÀ-Ú]")
-SO_O_NOME = re.compile(r"^\s*\d\s+[-–—]\s+[A-ZÀ-Ú][A-ZÀ-Ú .'-]+$")
 # onde o nome acaba no cabeçalho: travessão, vírgula, iniciais entre parênteses, idade, "D2 UTI" ou data
 FIM_DO_NOME = re.compile(r"\s*[–—]|\s+-|\s*[,;:|·/()]|\s*\b(?:\w*\d|D\?|UTI\b)")
 # o que pode vir entre o número do leito e o nome: pontuação, rótulo, idade, sexo, unidade, dia de UTI, data e turno.
@@ -47,9 +46,12 @@ ANTES_DO_NOME = re.compile(r"""(?:
   | [mf]\b(?=\s*(?:[–—,;|·/()]|-\s|$))
 )*""", re.I | re.X)
 TITULO_DO_DOCUMENTO = re.compile(r"^(?:EVOLU[CÇ][AÃ]O|(ADMISS[AÃ]O))\b[^:]*$|\b[Ee]volu[cç][aã]o (?:diurna|noturna)\b")
-# o título com unidade, turno ou data: "ADMISSÃO (30/12/25)" e "EVOLUÇÃO / EVENTOS 24 H" são seção do mesmo leito
+# o título com unidade, turno ou data: "ADMISSÃO (30/12/25)" e "EVOLUÇÃO / EVENTOS 24 H" são seção do mesmo leito.
+# "Evolução diurna" só conta sem outra palavra em minúsculas: "Rever na evolução noturna" é texto
 TITULO_COMPLETO = re.compile(r"^(?:EVOLU[CÇ][AÃ]O|ADMISS[AÃ]O)\b"
-                             r"(?=.*\b(?:(?:UTI|DIURNA|NOTURNA)\b|(?<!\()\d{2}[/-]\d{2}[/-]\d{2}))[^:]*$")
+                             r"(?=.*\b(?:(?:UTI|DIURNA|NOTURNA)\b|(?<!\()\d{2}[/-]\d{2}[/-]\d{2}))[^:]*$"
+                             r"|^(?=.*(?:\bUTI\b|\d{2}[/-]\d{2}[/-]\d{2}))"
+                             r"[^:a-z]*[Ee]volu[cç][aã]o (?:diurna|noturna)\b[^:a-z]*$")
 # títulos de seção, sem acento e sem ":"
 SECOES = {
     "dispositivos": re.compile(r"^dispositivos( invasivos)?$"),
@@ -81,16 +83,19 @@ NUMERO_DA_LISTA = re.compile(r"^\d{1,2}\s*[.)–-]\s*")
 CONTA_DO_MOTOR = re.compile(r"^CLCR \(Cockcroft-Gault\):")
 # linha do peso, nos antecedentes ou (evoluções de antes de 24/12/2026) nos sinais vitais. A fonte entre parênteses
 # depois do kg, o peso predito e o IMC se largam. No exame, no plano e no laboratório, "Peso:" é texto dele e é copiado
-LINHA_DO_PESO = re.compile(r"(?:^|(?:\||//)\s*)((?:composicao corporal\b|(?:peso|altura)(?:\s+[\w.]+)?\s*:"
-                           r"|(?:peso|altura)\s+\d).*)$")
+LINHA_DO_PESO = re.compile(r"(?:^|(?:\||//)\s*)((?:composicao corporal|peso(?:\s+aprox\w*\.?)?|altura)\s*:.*)$")
+# outra forma ("Peso habitual: 80 kg há 3 meses", "Altura 2 m de queda") pode ser história: fica como está, com aviso
+PESO_EM_OUTRA_FORMA = re.compile(r"(?:^|(?:\||//)\s*)((?:composicao corporal|peso|altura)\b"
+                                 r"[^|]*?(?::|\d\s*(?:kg|cm|m)\b).*)$")
 PESO_CALCULADO = re.compile(r"\b(?:Peso (?:predito|ideal)|IMC)\b\s*:?\s*"
                             r"(?:(?:\d+(?:[.,]\d+)?|\?)\s*(?:kg(?:/m[2²])?)?(?:\s*\([^)]*\))?)?", re.I)
-PESO = re.compile(r"\bpeso\b[^\d|:?]*:?\s*(\d+(?:[.,]\d+)?)\s*kg\b(?:\s*\([^)]*\))?", re.I)
+QUALIFICADOR = r"(?:\s+(?:aprox\w*|estimad[oa]|aferid[oa]|referid[oa]|atual)\.?|\s*\([^)]*\))?"
+PESO = re.compile(rf"\bpeso\b{QUALIFICADOR}\s*:?\s*(\d+(?:[.,]\d+)?)\s*kg\b(?:\s*\([^)]*\))?", re.I)
+ALTURA = re.compile(rf"\baltura\b{QUALIFICADOR}\s*:?\s*(\d+(?:[.,]\d+)?)\s*(?:cm|m)?\b", re.I)
 # o que sobra da linha do peso e só fala da medida ("(estimada)", "? kg"): vira aviso, sem ir para bloco nenhum
 SO_DA_MEDIDA = re.compile(r"\([^)]*\)|\b(?:kg|cm|m|aprox\w*|estimad[oa]|aferid[oa]|referid[oa])\b|[\W\d_]", re.I)
 SEPARADOR = re.compile(r"(?:[|.,;]|//)\s*(?=[a-z])")
 MARCADOR = re.compile(r"^(?:[-–—•*]|\d{1,2}\s*[.)–-])\s*")
-ALTURA = re.compile(r"\baltura\b[^\d|:?]*:?\s*(\d+(?:[.,]\d+)?)\s*(?:cm|m)?\b", re.I)
 
 DATA = r"(?:\d{2}/\d{2}/\d{2}(?:\d{2})?|\?)"
 DISPOSITIVO = re.compile(rf"""^(?P<nome>.+?)\s+[-–—]\s+(?:
@@ -161,9 +166,7 @@ def _leito(linhas, i, secao):
     if not m:
         return None
     seguinte = next((x.strip() for x in linhas[i + 1:] if x.strip()), "")
-    abre = TITULO_COMPLETO.match(seguinte) or (SO_O_NOME.match(linhas[i]) and (
-        TITULO_DO_DOCUMENTO.search(seguinte)
-        or (secao != "problemas" and (_titulo(seguinte) or ABERTURA.match(seguinte)))))
+    abre = TITULO_COMPLETO.match(seguinte) or (secao != "problemas" and ABERTURA.match(seguinte))
     return (m.group(1).zfill(2), m.end(1)) if abre else None
 
 
@@ -307,6 +310,8 @@ def _secao_da_linha(linha, secao, documento):
     """(seção que a linha abre, o que da linha já é conteúdo) ou (None, linha) se ela não abre seção."""
     base, titulo = _norm(linha), _titulo(linha)
     if titulo and titulo != "outra":
+        if titulo == "laboratorio_anterior" and secao == "exames_complementares":
+            return None, linha  # laboratório da admissão: título de grupo
         # "Exames Externos:" dentro dos Exames Complementares é título de grupo e fica; sozinho, abre o bloco e fica
         return titulo, linha if titulo == "exames_complementares" and "complementares" not in base else ""
     if secao in BLOCOS_FIXOS:
@@ -375,6 +380,17 @@ def _ler_leito(linhas, dados, avisar):
                 linha = linha[:m.start()].strip()
                 if not linha:
                     continue
+            m = PESO_EM_OUTRA_FORMA.search(_norm(linha))
+            if m:
+                medida, *rotuladas = _separar_rotulos(linha[m.start(1):])
+                if rotuladas:  # "Peso habitual: 80 kg | Alergias: Dipirona"
+                    linha = linha[:m.start(1)] + medida
+                    fila.extendleft((x, False) for x in reversed(rotuladas))
+                avisar(f"peso ou altura em outra forma, não foi para peso_kg nem altura_cm: '{linha}'")
+                if m.start() == 0 and secao in ("problemas", "alergia"):
+                    dados["antecedentes"].append(linha)
+                    branco = True  # fecha a lista, como a linha do peso
+                    continue
         nova, linha = _secao_da_linha(linha, secao, dados["documento"])
         if nova:
             secao, depois_do_branco = nova, False
@@ -425,6 +441,8 @@ def _ler_leito(linhas, dados, avisar):
                 continue
             if secao in ("exame_fisico", "laboratorio_anterior") and _titulo(linha):
                 avisar(f"título não reconhecido, ficou como texto em {secao}: '{linha}'")
+            if secao == "exames_complementares" and _titulo(linha) == "laboratorio_anterior":
+                avisar(f"laboratório dentro dos Exames Complementares, ficou nesse bloco: '{linha}'")
             dados[secao].append(linha)
     if "alergia" not in dados:
         for linha in dados["historia"] + dados["antecedentes"] + dados["muc"]:

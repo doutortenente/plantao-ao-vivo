@@ -303,6 +303,40 @@ class BlocosFixos(unittest.TestCase):
         self.assertEqual((l["problemas"], l["alergia"], l["antecedentes"]),
                          (["Sepse"], "Dipirona", ["acamado", "cadeirante"]))
 
+    def test_peso_e_altura_em_outra_forma_ficam_intactos_no_bloco_e_avisam(self):
+        for linha in ("Peso habitual: 80 kg há 3 meses; hoje caquético.", "Altura 2 m de queda, sem TCE.",
+                      "Peso 80 kg antes da cirurgia.", "Altura da queda: 2 m."):
+            for rotulo, campo in (("HMA: queda em casa.", "historia"), ("AP: HAS.", "antecedentes")):
+                with self.subTest((linha, campo)):
+                    l, avisos = ler(rotulo, linha)
+                    self.assertEqual(l[campo], [rotulo, linha])
+                    self.assertFalse({"peso_kg", "altura_cm"} & set(l))
+                    self.assertTrue(any(linha in a for a in avisos), avisos)
+
+    def test_peso_em_outra_forma_ao_lado_da_linha_do_peso(self):
+        for linha, lido, sobra in (("Altura: 170 cm | Peso habitual: 80 kg", (None, 170), "Peso habitual: 80 kg"),
+                                   ("Peso: 70 kg, altura da queda 2 m", (70, None), "altura da queda 2 m")):
+            with self.subTest(linha):
+                l, avisos = ler("HMA: queda.", linha)
+                self.assertEqual((l.get("peso_kg"), l.get("altura_cm")), lido)
+                self.assertEqual(l["historia"], ["HMA: queda.", sobra])
+                self.assertTrue(any(sobra in a for a in avisos), avisos)
+
+    def test_peso_em_outra_forma_nao_vira_problema_nem_alergia(self):
+        l, avisos = ler("Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:", "1. Sepse",
+                        "Peso habitual: 80 kg", "Alergias:", "- Dipirona", "Peso estimado: 70 kg | MUC: AAS.")
+        self.assertEqual((l["problemas"], l["alergia"], l["antecedentes"], l["muc"]),
+                         (["Sepse"], "Dipirona", ["Peso habitual: 80 kg", "Peso estimado: 70 kg"], ["MUC: AAS."]))
+        self.assertEqual(len(avisos), 2)
+
+    def test_peso_em_outra_forma_nao_esconde_a_alergia(self):
+        l, _ = ler("AP: HAS.", "Peso habitual: 80 kg | Alergias: Dipirona")
+        self.assertEqual((l["antecedentes"], l["alergia"]), (["AP: HAS.", "Peso habitual: 80 kg"], "Dipirona"))
+
+    def test_peso_em_outra_forma_nos_sinais_vitais_avisa(self):
+        _, avisos = ler("Sinais vitais + balanço 24 h:", "PAS: 132 - 88 mmHg", "Peso estimado: 70 kg")
+        self.assertTrue(any("Peso estimado: 70 kg" in a for a in avisos), avisos)
+
     def test_dois_pesos_diferentes_viram_aviso(self):
         l, avisos = ler("Peso: 70 kg", "Sinais vitais + balanço 24 h:", "Peso: 72 kg")
         self.assertEqual(l["peso_kg"], 72)
@@ -363,6 +397,15 @@ class BlocosFixos(unittest.TestCase):
         self.assertEqual((l["laboratorio_anterior"], l["plano_anterior"], avisos),
                          (["HB: 10 g/dl"], ["1. Suspendo Rocefin"], []))
 
+    def test_laboratorio_dentro_dos_exames_complementares_e_titulo_de_grupo(self):
+        for titulo in ("Laboratório (30/12/25):", "Laboratório:", "Exames laboratoriais:"):
+            with self.subTest(titulo):
+                bloco = ["- RX de tórax (30/12/25): normal.", titulo, "HB: 9 g/dl", "- TC (31/12/25): ok."]
+                l, avisos = ler("Exames Complementares:", *bloco, "", "Sinais vitais + balanço 24 h:",
+                                "FC: 90 - 80 bpm", "", "Laboratório:", "HB: 10 g/dl")
+                self.assertEqual((l["exames_complementares"], l["laboratorio_anterior"]), (bloco, ["HB: 10 g/dl"]))
+                self.assertTrue(any(titulo in a for a in avisos), avisos)
+
     def test_titulo_desconhecido_depois_dos_sinais_vitais_avisa(self):
         _, avisos = ler("Sinais vitais + balanço 24 h:", "PAS: 132 - 88 mmHg", "", "Hipóteses:", "Sepse")
         self.assertTrue(any("Hipóteses:" in a for a in avisos), avisos)
@@ -379,9 +422,11 @@ class BlocosFixos(unittest.TestCase):
 
 class LeitoDeUmDigito(unittest.TestCase):
     def test_vira_dois_digitos(self):
-        for seguinte in ("EVOLUÇÃO DIURNA UTI 2 01/01/26", "Exame físico:"):
+        for seguinte in ("EVOLUÇÃO DIURNA UTI 2 01/01/26",
+                         "60M  ·  D3 UTI  ·  Evolução diurna UTI 2  ·  01/01/2026",
+                         "Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:"):
             with self.subTest(seguinte):
-                leitos, _ = EA.ler(["7 - FULANO", seguinte, "Exame físico:", "BEG"])
+                leitos, _ = EA.ler(["7 - FULANO", "", seguinte, "Exame físico:", "BEG"])
                 self.assertEqual((list(leitos), leitos["07"]["nome"]), (["07"], "FULANO"))
 
     def test_antes_do_titulo_do_documento_vale_o_nome_em_qualquer_forma(self):
@@ -406,6 +451,24 @@ class LeitoDeUmDigito(unittest.TestCase):
             with self.subTest(item):
                 leitos, _ = EA.ler(["05 - FULANO", "EVOLUÇÃO DIURNA UTI 2 01/01/26", "Condutas:", item, seguinte])
                 self.assertEqual(list(leitos), ["05"])
+
+    def test_lista_em_maiusculas_antes_de_um_titulo_nao_e_leito(self):
+        abertura = "Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:"
+        for linhas, campos in (
+                (("Alergias:", "1 - DIPIRONA", "2 - AAS", "Dispositivos:", "IOT - Não."),
+                 {"alergia": "DIPIRONA; AAS", "dispositivos": [{"nome": "IOT"}]}),
+                (("MUC:", "1 - AAS", "Alergias:", "Dipirona"), {"muc": ["MUC:", "1 - AAS"], "alergia": "Dipirona"}),
+                (("Antecedentes:", "1 - HAS", "2 - DPOC", "MUC:", "AAS"),
+                 {"antecedentes": ["Antecedentes:", "1 - HAS", "2 - DPOC"], "muc": ["MUC:", "AAS"]}),
+                (("Condutas:", "1 - DIETA", "Evolução / Eventos 24 h:"), {"plano_anterior": ["1 - DIETA"]}),
+                (("Condutas:", "1 - DIETA", "Rever na evolução noturna"),
+                 {"plano_anterior": ["1 - DIETA", "Rever na evolução noturna"]}),
+                ((abertura, "1 - SEPSE", "de foco urinário", "2 - HAS", "Dispositivos:", "IOT - Não."),
+                 {"problemas": ["SEPSE", "de foco urinário", "HAS"], "dispositivos": [{"nome": "IOT"}]})):
+            with self.subTest(linhas):
+                leitos, _ = EA.ler(["05 - FULANO", "EVOLUÇÃO DIURNA UTI 2 01/01/26", *linhas])
+                self.assertEqual(list(leitos), ["05"])
+                self.assertEqual({c: leitos["05"].get(c) for c in campos}, campos)
 
     def test_lista_numerada_com_hifen_nao_e_leito(self):
         l, _ = ler("Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:", "1 - DPOC", "2 - HAS",
