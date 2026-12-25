@@ -56,7 +56,8 @@ alertas, contagem e BH em caixa.
 
 - Sinais vitais em grade de 2 colunas, Máx - Mín, com a contagem na mesma linha. `Dx` é a glicemia, em linha própria.
 - BALANÇO em grade: Diurese, perdas e BH; com peso, o débito em ml/kg/h com o KDIGO pelo débito; Evac.
-  - Cada perda sai com o nome inteiro; as formas curtas são `Resíduo` (resíduo gástrico) e `SNG` (débito SNG).
+  - Cada perda sai com o nome inteiro; as formas curtas são `Resíduo` (resíduo gástrico), `SNG` (débito SNG) e `UF`
+    (UF (CVVHDF)).
   - As de diurese vão somadas em Diurese; as fecais (evacuação, fezes), em Evac.
 - LABORATÓRIO: série de 72 h, `Hb 9,6 => 7,8 => 8,3`, eletrólitos também em série, um grupo por linha, com as datas no
   título (`gerador/labs_72h.py`). Com peso, a linha `ClCr 26 ml/min (Cockcroft-Gault)`, do motor.

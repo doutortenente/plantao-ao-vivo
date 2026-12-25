@@ -280,14 +280,18 @@ class FichaCola(unittest.TestCase):
         return " ".join(secao(self.FORMATO, titulo, "###").split())
 
     def test_perdas_da_grade(self):
-        perdas = ("diurese SVD", "diurese espontânea", "evacuação", "fezes", "resíduo gástrico", "débito SNG", "UF CVVHDF")
+        perdas = ("diurese SVD", "diurese espontânea", "evacuação", "fezes", "resíduo gástrico", "débito SNG",
+                  "UF (CVVHDF)", "dreno")
         r = motor.compute_leito({"leito": "1", "perdas": [{"nome": p, "ml": 10} for p in perdas]}, {})
         _, grade = ficha_cola.celulas_da_grade(r)
         self.assertEqual(dict(grade), {"Diurese": "20 ml", "Evacuação": "20", "Resíduo": "10 ml", "SNG": "10 ml",
-                                       "UF CVVHDF": "10 ml", "BH": "-70 ml"})
+                                       "UF": "10 ml", "Dreno": "10 ml", "BH": "-80 ml"})
         texto = self.coluna("Coluna 1: CONTROLES")
         self.assertIn("Cada perda sai com o nome inteiro", texto)
-        self.assertIn("`Resíduo` (resíduo gástrico) e `SNG` (débito SNG)", texto)
+        curtas = re.search(r"as formas curtas são (.*?)\. - ", texto).group(1)
+        pares = re.findall(r"`(\w+)` \(((?:[^()]|\([^()]*\))+)\)", curtas)
+        self.assertEqual({(curta, nome.lower()) for curta, nome in pares},
+                         {(curta, nome.lower()) for nome, curta in ficha_cola.ROTULO_CURTO.items()})
         self.assertIn("As de diurese vão somadas em Diurese; as fecais (evacuação, fezes), em Evac.", texto)
 
     def test_bomba_fora_da_tabela_depois_das_do_motor(self):
