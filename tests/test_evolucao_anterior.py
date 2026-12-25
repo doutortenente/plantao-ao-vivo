@@ -309,7 +309,9 @@ class BlocosFixos(unittest.TestCase):
         self.assertTrue(any("70" in a and "72" in a for a in avisos), avisos)
 
     def test_dispositivo_em_forma_antiga_fica_texto_e_avisa(self):
-        for linha in ("CVC - Sim. (01/01/26 - Atual)", "CVC - VJID (01/01)", "CVC - Sim (30/12)", "CVC -"):
+        for linha in ("CVC - Sim. (01/01/26 - Atual)", "CVC - VJID (01/01)", "CVC - Sim (30/12)", "CVC -",
+                      "IOT - Não. CVC - Não.", "IOT - Não. | CVC - Não.", "IOT | CVC - Não.", "SNE => SNG - Não.",
+                      "CVC - Sim (30/12) - Não.", "CVC – VJID – Sim (01/01/26)"):
             with self.subTest(linha):
                 l, avisos = ler("Dispositivos:", linha)
                 self.assertEqual(l["dispositivos"], [linha])
@@ -381,6 +383,29 @@ class LeitoDeUmDigito(unittest.TestCase):
             with self.subTest(seguinte):
                 leitos, _ = EA.ler(["7 - FULANO", seguinte, "Exame físico:", "BEG"])
                 self.assertEqual((list(leitos), leitos["07"]["nome"]), (["07"], "FULANO"))
+
+    def test_antes_do_titulo_do_documento_vale_o_nome_em_qualquer_forma(self):
+        for cabecalho, nome in (("7 - Beltrano de Tal", "Beltrano de Tal"),
+                                ("7 - BELTRANO DE TAL (B.T.)", "BELTRANO DE TAL"),
+                                ("7 - BELTRANO, 60 ANOS", "BELTRANO")):
+            for titulo in ("EVOLUÇÃO DIURNA UTI 2 01/01/26", "EVOLUÇÃO NOTURNA - 01/01/26 - UTI 2",
+                           "ADMISSÃO UTI 2 - 01/01/26 NOTURNO", "EVOLUÇÃO 01/01/26"):
+                with self.subTest((cabecalho, titulo)):
+                    leitos, _ = EA.ler(["05 - FULANO", "EVOLUÇÃO DIURNA UTI 2 01/01/26", "Alergias: Nega", "",
+                                        cabecalho, "", titulo, "Alergias: Dipirona", "Dispositivos:", "IOT - Não."])
+                    self.assertEqual(list(leitos), ["05", "07"])
+                    self.assertEqual((leitos["05"]["alergia"], leitos["05"]["dispositivos"]), ("Nega", []))
+                    self.assertEqual((leitos["07"]["nome"], leitos["07"]["alergia"], leitos["07"]["dispositivos"]),
+                                     (nome, "Dipirona", [{"nome": "IOT"}]))
+
+    def test_item_de_lista_antes_de_secao_ou_de_texto_sobre_a_evolucao_nao_e_leito(self):
+        for item, seguinte in (("2 - Hipertensão arterial", "ADMISSÃO"),
+                               ("2 - Hipertensão arterial", "ADMISSÃO (30/12/25)"),
+                               ("6 - Extremidades sem edema", "EVOLUÇÃO / EVENTOS 24 H"),
+                               ("2 - Reavaliar a dor", "3 - Rever na evolução noturna")):
+            with self.subTest(item):
+                leitos, _ = EA.ler(["05 - FULANO", "EVOLUÇÃO DIURNA UTI 2 01/01/26", "Condutas:", item, seguinte])
+                self.assertEqual(list(leitos), ["05"])
 
     def test_lista_numerada_com_hifen_nao_e_leito(self):
         l, _ = ler("Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:", "1 - DPOC", "2 - HAS",

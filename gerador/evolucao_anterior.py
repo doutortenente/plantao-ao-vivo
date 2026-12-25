@@ -32,7 +32,8 @@ from pathlib import Path
 
 LEITO = re.compile(r"^\s*(?:LEITO\s+(\d{1,3})\b|(\d{2,3})\s+[-–—]\s+[A-ZÀ-Ú])")
 # "7 - NOME": lista numerada com hífen tem a mesma cara, por isso _leito olha também a linha seguinte
-LEITO_UM_DIGITO = re.compile(r"^\s*(\d)\s+[-–—]\s+[A-ZÀ-Ú][A-ZÀ-Ú .'-]+$")
+LEITO_UM_DIGITO = re.compile(r"^\s*(\d)\s+[-–—]\s+[A-ZÀ-Ú]")
+SO_O_NOME = re.compile(r"^\s*\d\s+[-–—]\s+[A-ZÀ-Ú][A-ZÀ-Ú .'-]+$")
 # onde o nome acaba no cabeçalho: travessão, vírgula, iniciais entre parênteses, idade, "D2 UTI" ou data
 FIM_DO_NOME = re.compile(r"\s*[–—]|\s+-|\s*[,;:|·/()]|\s*\b(?:\w*\d|D\?|UTI\b)")
 # o que pode vir entre o número do leito e o nome: pontuação, rótulo, idade, sexo, unidade, dia de UTI, data e turno.
@@ -46,6 +47,9 @@ ANTES_DO_NOME = re.compile(r"""(?:
   | [mf]\b(?=\s*(?:[–—,;|·/()]|-\s|$))
 )*""", re.I | re.X)
 TITULO_DO_DOCUMENTO = re.compile(r"^(?:EVOLU[CÇ][AÃ]O|(ADMISS[AÃ]O))\b[^:]*$|\b[Ee]volu[cç][aã]o (?:diurna|noturna)\b")
+# o título com unidade, turno ou data: "ADMISSÃO (30/12/25)" e "EVOLUÇÃO / EVENTOS 24 H" são seção do mesmo leito
+TITULO_COMPLETO = re.compile(r"^(?:EVOLU[CÇ][AÃ]O|ADMISS[AÃ]O)\b"
+                             r"(?=.*\b(?:(?:UTI|DIURNA|NOTURNA)\b|(?<!\()\d{2}[/-]\d{2}[/-]\d{2}))[^:]*$")
 # títulos de seção, sem acento e sem ":"
 SECOES = {
     "dispositivos": re.compile(r"^dispositivos( invasivos)?$"),
@@ -157,8 +161,9 @@ def _leito(linhas, i, secao):
     if not m:
         return None
     seguinte = next((x.strip() for x in linhas[i + 1:] if x.strip()), "")
-    abre = TITULO_DO_DOCUMENTO.search(seguinte) or (
-        secao != "problemas" and (_titulo(seguinte) or ABERTURA.match(seguinte)))
+    abre = TITULO_COMPLETO.match(seguinte) or (SO_O_NOME.match(linhas[i]) and (
+        TITULO_DO_DOCUMENTO.search(seguinte)
+        or (secao != "problemas" and (_titulo(seguinte) or ABERTURA.match(seguinte)))))
     return (m.group(1).zfill(2), m.end(1)) if abre else None
 
 
@@ -192,7 +197,7 @@ def _separar_rotulos(txt):
 def _ler_dispositivo(linha):
     """O objeto do contrato, ou None se a linha está em outra forma."""
     m = DISPOSITIVO.match(re.sub(r"^[-•]\s+", "", linha))
-    if not m:
+    if not m or re.search(r"\s[-–—]\s|\||=>", m["nome"]):  # "IOT - Não. CVC - Não.": mais que um nome
         return None
     sitio = m["sitio"] or m["sitio_ret"]
     if sitio and re.search(r"\d{2}/\d{2}", sitio):  # duas datas em "Sim (...)": não é sítio
