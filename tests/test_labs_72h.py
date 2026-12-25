@@ -132,6 +132,12 @@ class ValoresDoNavegador(unittest.TestCase):
         self.assertIn("Ur 135,3 => 133,9 => 143,1 => —", linhas)
         self.assertIn("Cr 1,2 => 1,4 => 1,1 => —", linhas)
 
+    def test_blocos_a_segundos_de_distancia_sao_uma_coleta(self):  # a resposta do n8n só traz "dd/mm hh:mm"
+        self.dados["pacientes"][0]["valores"] = [["2030-01-10T03:20:00.000Z", "UR", "143,1", "UREIA"],
+                                                 ["2030-01-10T03:20:07.000Z", "CR", "1,1", "CREATININA"]]
+        b = L.bloco(L.ler_valores(self.dados)[0]["09"], por_coleta=True)
+        self.assertEqual(b["lab"], ["Coletas 10/01 00 h", "Ur 143,1 | Cr 1,1"])
+
     def test_navegador_manda_so_as_siglas_da_serie(self):  # n8n/exames/navegador.js, SIGLAS_72H = ORDEM daqui
         js = (RAIZ / "n8n" / "exames" / "navegador.js").read_text(encoding="utf-8")
         siglas = set(re.findall(r"'([^']+)'", re.search(r"SIGLAS_72H = new Set\(\[([^\]]*)\]\)", js).group(1)))
@@ -159,7 +165,7 @@ const laudos = [
   ['2030-01-10T03:20:00Z', base],
   ['2030-01-08T03:20:00Z', base.replaceAll('10/01/2030', '08/01/2030').replaceAll('09/01/2030', '07/01/2030').replace('250.000', '248.000')],
   ['2030-01-09T03:20:00Z', simples('09/01/2030 00:20:00', ['CÁLCIO', '8,9', 'mg/dL'], ['ALBUMINA', '3,1', 'g/dL'], ['SÓDIO', '139,0', 'mmol/L'])],
-  ['2030-01-10T03:20:00Z', simples('10/01/2030 00:20:00', ['CÁLCIO TOTAL', '9,2', 'mg/dL'], ['CÁLCIO IÔNICO', '1,12', 'mmol/L'])],
+  ['2030-01-10T03:20:00Z', simples('10/01/2030 00:20:07', ['CÁLCIO TOTAL', '9,2', 'mg/dL'], ['CÁLCIO IÔNICO', '1,12', 'mmol/L'])],
   ['2030-01-09T12:00:00Z', lista('09/01/2030 09:15:00', COAG, 'Parcial Ativado : 51,00', 'Relação : 1,8')],
   ['2030-01-10T03:20:00Z', lista('10/01/2030 00:20:00', COAG, 'Tempo de Tromboplastina Parcial Ativado : 54,30')],
   ['2030-01-09T03:00:00Z', lista('09/01/2030', 'GASOMETRIA ARTERIAL', 'pH : 7,40', 'pCO2 : 41,0')],

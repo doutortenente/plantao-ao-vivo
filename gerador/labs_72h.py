@@ -177,7 +177,10 @@ def _valores_do_n8n(exames, ref):
 
 
 def _hora_de_brasilia(iso):
-    return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).astimezone(BRASILIA).replace(tzinfo=None)
+    """ISO em UTC -> datetime de Brasília até o minuto: a precisão da resposta do n8n, e os blocos de uma coleta podem
+    vir a segundos um do outro."""
+    quando = datetime.fromisoformat(str(iso).replace("Z", "+00:00")).astimezone(BRASILIA)
+    return quando.replace(second=0, microsecond=0, tzinfo=None)
 
 
 def ler_valores(dados):
