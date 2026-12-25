@@ -34,7 +34,7 @@ Cada página lida gasta o limite de uso do Claude de quem usa.
 2. O Claude transcreve as imagens para JSON. Ilegível vira `?`; campo vazio fica de fora.
 3. A página monta o JSON do leito e escreve o bloco a partir dele, com as contas do motor
    (`gerador/motor/evolucao.py`):
-   - janela do título, balanço, suporte de O2 e tipo da gasometria: `docs/BRIEFING.md`, partes 7 e 8;
+   - janela do título, balanço, suporte de O2 e tipo da gasometria: `docs/BRIEFING.md`, partes 7 e 8 e "Leitura";
    - vão para as pendências o suporte que mudou na janela, o que traz história (o aviso do `gerador/validar.py`), o que só
      tem a modalidade ou a PEEP e a gasometria sem tipo na folha que sai venosa ou sem pO2;
    - volume em linha sem hora legível entra no total das 24 h; sinal vital sem hora vai para as
@@ -70,8 +70,9 @@ Quem monta o plantão completa:
 
 `tests/test_pagina.py` abre a página no Chromium com leituras simuladas (`tests/pagina/teste_pagina.js`) e compara o
 bloco com o do motor, linha a linha, e os limiares e o dicionário do balanço com os do código. O suporte de O2 segue a
-lista `tests/fixtures/suporte-casos.json`, que o motor também cumpre: forma nova de suporte entra nela. Precisa de node,
-playwright e Chromium; sem eles, é pulado. Página com erro reprova.
+lista `tests/fixtures/suporte-casos.json`, que o motor também cumpre: forma nova de suporte entra nela. Fora da lista, a
+página reconhece menos negações que o motor; texto com história sai inteiro em `Sup O2:`, com o aviso, e o motor pode
+pô-lo no parêntese do SpO2. Precisa de node, playwright e Chromium; sem eles, é pulado. Página com erro reprova.
 
 ```
 python3 -m unittest discover -s tests -p test_pagina.py

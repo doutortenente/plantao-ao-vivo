@@ -81,13 +81,18 @@ PALAVRAS_PARECIDAS = {"digo", "apaches", "rifles"}  # português a uma letra de 
 EXAME_COM_DATA = re.compile(r"\([^)]*\b\d{1,2}/\d{1,2}\b[^)]*\)|\(\s*\?\s*\)")
 
 # história no `sup_o2`: data, saída, volta ou tempo de um suporte. Lido sem acento e em minúsculas; a página de extração
-# usa o mesmo texto de expressão (tests/test_pagina.py compara). "BiPAP 12/08" é pressão, não data
+# usa o mesmo texto das duas expressões (tests/test_pagina.py compara)
 HISTORIA_DO_SUPORTE = re.compile(
-    r"(?<!bipap )\b(?:0[1-9]|[12]\d|3[01])/(?:0[1-9]|1[0-2])\b|\b(?:hoje|ontem|anteontem|agora)\b|\b\d+ dias?\b"
+    r"\b(?:0[1-9]|[12]\d|3[01])/(?:0[1-9]|1[0-2])\b|\b(?:hoje|ontem|anteontem|agora)\b|\b\d+ dias?\b"
     r"|\b(?:auto-?)?extub\w+|\bdecanul\w+|\bre[ -]?(?:[it]ot|[ie]ntub\w+)\b|\b[ie]ntub(?:ar|ou|aram|ei|acao)\b"
     r"|\bnov[oa] (?:[it]ot|tubo)\b|\b(?:saiu|retirad[oa]|desmamad[oa]|desconectad[oa]) d[aeo]\b"
     r"|\b(?:voltou|retornou|evoluiu|passou|precisou|necessitou|piorou|falhou|falha|suspens[oa])\b"
     r"|\b(?:novamente|de novo|desde|previ[oa]|apos)\b", re.A)
+# o par depois do nome da ventilação ou da pressão é IPAP/EPAP, não data: "BiPAP 14/08", "CPAP 10, PS 12/10". Entre os dois
+# cabem só outros parâmetros: em "VNI em 14/08" é data
+PRESSAO_DO_SUPORTE = re.compile(
+    r"\b((?:vni|vmni|bipap|cpap|ipap|epap|psv?)\b(?:[ :=/+-]|\b(?:com|de|ipap|epap|psv?|pressao|pressoes|fio2)\b|\b\d+ ?%)*)"
+    r"\b\d\d/\d\d\b", re.A)
 
 FORA_DO_BLOCO = ("avisos", "alertas")  # rodapé e chat: aqui "(revisar)" não faz mal
 # faixas do app calculadoras-uti (FX e VF em docs/index.html): fora delas o app também recusa a conta
@@ -114,7 +119,8 @@ def _sem_acento(txt):
 def _suporte(leito, L):
     """Aviso de história no suporte de O2, com o primeiro trecho que a mostra."""
     sup = unicodedata.normalize("NFC", leito.get("sup_o2") or "")  # uma letra por sinal: a posição serve nos dois textos
-    m = HISTORIA_DO_SUPORTE.search(_sem_acento(sup))
+    lido = PRESSAO_DO_SUPORTE.sub(lambda p: p[1] + " " * 5, _sem_acento(sup))
+    m = HISTORIA_DO_SUPORTE.search(lido)
     return [f"{L}: `sup_o2` com história (\"{sup[m.start():m.end()]}\"): o campo leva só o suporte atual com os "
             f"parâmetros; a história vai em Evolução / Eventos: {sup[:70]}"] if m else []
 

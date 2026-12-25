@@ -68,5 +68,21 @@
   {"texto": "macronebulização 5 L/min", "vm": false, "linha_propria": false},
   {"texto": "TQT com macronebulização 5 L/min", "vm": false, "linha_propria": false},
   {"texto": "ventilação espontânea com máscara de Venturi 50%", "vm": false, "linha_propria": false},
-  {"texto": "tenda", "vm": false, "linha_propria": false}
+  {"texto": "tenda", "vm": false, "linha_propria": false},
+  {"texto": "VNI 14/08", "vm": false, "linha_propria": true},
+  {"texto": "VNI: 14/08, FiO2 40%", "vm": false, "linha_propria": true},
+  {"texto": "VMNI 14/08", "vm": false, "linha_propria": true},
+  {"texto": "BiPAP: 14/08", "vm": false, "linha_propria": true},
+  {"texto": "BiPAP IPAP 14/08", "vm": false, "linha_propria": true},
+  {"texto": "VNI IPAP/EPAP 14/08", "vm": false, "linha_propria": true},
+  {"texto": "BiPAP FiO2 40% 14/08", "vm": false, "linha_propria": true},
+  {"texto": "CPAP 10, PS 12/10", "vm": false, "linha_propria": true},
+  {"texto": "cateter 2 L/min, sem indicação de IOT", "vm": false, "linha_propria": false},
+  {"texto": "cateter 2 L/min, sem critérios de IOT", "vm": false, "linha_propria": false},
+  {"texto": "cateter 2 L/min, risco de IOT", "vm": false, "linha_propria": false},
+  {"texto": "AA, sem necessidade de VM", "vm": false, "linha_propria": false},
+  {"texto": "CNAF 50 L/min, sem indicação de IOT", "vm": false, "linha_propria": true},
+  {"texto": "VNI, risco de IOT", "vm": false, "linha_propria": true},
+  {"texto": "cateter 2 L/min, sem necessidade de VNI", "vm": false, "linha_propria": false},
+  {"texto": "VM por TOT, sem critérios de VNI", "vm": true, "linha_propria": true}
 ]

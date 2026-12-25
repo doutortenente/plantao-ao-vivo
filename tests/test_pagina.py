@@ -174,6 +174,7 @@ class Pagina(unittest.TestCase):
 
     def test_suporte_com_historia_mostra_o_aviso_do_validador(self):
         self.assertEqual(self.saida["historia"].replace("\\/", "/"), validar.HISTORIA_DO_SUPORTE.pattern)
+        self.assertEqual(self.saida["pressao"].replace("\\/", "/"), validar.PRESSAO_DO_SUPORTE.pattern)
         for i in range(4):
             leito = json.loads(self.saida[f"suporte_historia_{i}"]["json"])["leitos"][0]
             with self.subTest(leito["sup_o2"]):

@@ -376,7 +376,11 @@ class Bloco(unittest.TestCase):
                     "extubado 27/12 em VNI, optou-se por reintubar", "extubado 27/12 em cateter, optou-se por re-intubar",
                     "extubado 27/12 em VNI, por piora optou-se por intubar", "extubado 27/12 em cateter, intubei 28/12",
                     "extubado 27/12 em VNI, agora em PCV", "extubado 27/12 em VNI, agora em VCV FiO2 60%",
-                    "extubado 27/12 em VNI e agora em PCV", "extubado 27/12 em VNI, evoluiu para PCV"):
+                    "extubado 27/12 em VNI e agora em PCV", "extubado 27/12 em VNI, evoluiu para PCV",
+                    "extubado 27/12 em VNI, passou para PSV", "extubado 27/12 em VNI, hoje TQT em PSV",
+                    "extubado 27/12 em cateter, foi necessário reintubar", "extubado 27/12 em VNI, houve necessidade de intubar",
+                    "extubado 27/12 em VNI, decidido por reintubar", "extubado 27/12 em VNI, se fez necessário intubar",
+                    "extubado 27/12 em VNI, não melhorou e optou-se por reintubar"):
             with self.subTest(sup):
                 r = M.compute_leito(dict(self.LEITO, sup_o2=sup, **self.CORPO))
                 self.assertEqual(secao(r, "vitais")[-1], f"Sup O2: {sup}")
@@ -447,7 +451,14 @@ class Bloco(unittest.TestCase):
                     "CNAF, material pronto para intubação", "VNI, possível intubação",
                     "extubado 27/12 em cateter, não precisou reintubar", "extubado 27/12 em VNI, sem necessidade de reintubar",
                     "extubado 27/12 em VNI, evitar reintubar", "CNAF, material pronto para intubar", "VNI; se piora, intubar",
+                    # o infinitivo sem a ação feita: negação, plano, condição
+                    "AA, sem precisar reintubar", "cateter 2 L/min, sem precisar intubar", "cateter 2 L/min, pensar em intubar",
+                    "cateter 2 L/min, pode precisar intubar", "máscara 10 L/min, plano de intubar", "CNAF, antes de intubar",
+                    "VNI, vigiar necessidade de intubar", "CNAF, não foi necessário intubar", "CNAF, optou-se por não intubar",
+                    "CNAF, se necessário intubar", "CNAF, não houve necessidade de intubar", "CNAF, quase intubou",
+                    "VNI, optou-se por manter VNI antes de intubar", "CNAF, optou-se por adiar e intubar se piora",
                     # a modalidade que é da VNI
+                    "VNI, hoje com PSV 8", "VNI intermitente, agora PSV 8 PEEP 6", "extubado 27/12 em VNI, hoje PSV 6",
                     "extubado 27/12 em VNI, PSV 8, PEEP 6", "extubado 27/12 em VNI PEEP 6, PCV 14",
                     "IOT, autoextubação 27/12 em tentativa de mobilização, cateter 2 L/min",
                     "extubado 27/12 em VNI, IOT 28/12 se falha da VNI", "CNAF, IOT se piora",
@@ -462,7 +473,8 @@ class Bloco(unittest.TestCase):
                     "TOT, desconectado do ventilador",
                     # o "se" reflexivo
                     "se adapta bem à VM", "paciente se apresenta em VM", "paciente se mantém em VM", "se acopla bem à VM",
-                    "paciente se agita em VM"):
+                    "paciente se agita em VM", "se adaptando bem à VM", "segue se adaptando à VM", "se mostra adaptado à VM",
+                    "se beneficiando da VM", "se beneficia da VM", "se sente bem em VM"):
             with self.subTest(sup):
                 self.assertTrue(M.suporte.eh_vm(sup))
 

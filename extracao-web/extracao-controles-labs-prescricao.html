@@ -687,14 +687,15 @@ function numeros(serie){ return valores(serie).filter(function(v){ return typeof
 /* Suporte de O2 atual, como gerador/motor/suporte.py: os casos de tests/fixtures/suporte-casos.json dão o mesmo nos dois.
    As expressões leem o texto sem acento e em minúsculas. */
 var SUP_ESPONTANEA = /\b(?:ventila|respira)\w*\s+espontane\w*/g;
-var SUP_AUSENTE = /\bsem\s+(?:vmi?|vni|vmni|bipap|cpap|cnaf|[it]ot)\b/g;
+var SUP_AUSENTE = /\b(?:sem\s+(?:(?:indicacao|criterios?|necessidade)\s+(?:de|para)\s+)?|risco\s+de\s+)(?:nova\s+)?(?:vmi?|vni|vmni|bipap|cpap|cnaf|[it]ot|ventilacao\s+mecanica)\b/g;
 var SUP_TUBO = /\bvmi?\b|\b[it]ot\b|\bintubad[oa]\b|\btubo\s+orotraqueal\b/;
 var SUP_NAO_INVASIVA = /\b(?:vni|vmni|bipap|cpap)\b|nao[\s-]+invasiva/;
 var SUP_MODALIDADE = /\b(?:pcv|vcv|psv|simv|aprv|prvc)\b/;
 var SUP_ALTO_FLUXO = /\b(?:cnaf|caf|hfnc)\b|alto[\s-]*fluxo/;
 var SUP_AA = /\b(?:ar\s+ambiente|aa)\b/;
-/* texto com história: a expressão é a do validador (gerador/validar.py, HISTORIA_DO_SUPORTE) */
-var SUP_HISTORIA = /(?<!bipap )\b(?:0[1-9]|[12]\d|3[01])\/(?:0[1-9]|1[0-2])\b|\b(?:hoje|ontem|anteontem|agora)\b|\b\d+ dias?\b|\b(?:auto-?)?extub\w+|\bdecanul\w+|\bre[ -]?(?:[it]ot|[ie]ntub\w+)\b|\b[ie]ntub(?:ar|ou|aram|ei|acao)\b|\bnov[oa] (?:[it]ot|tubo)\b|\b(?:saiu|retirad[oa]|desmamad[oa]|desconectad[oa]) d[aeo]\b|\b(?:voltou|retornou|evoluiu|passou|precisou|necessitou|piorou|falhou|falha|suspens[oa])\b|\b(?:novamente|de novo|desde|previ[oa]|apos)\b/;
+/* texto com história: as expressões são as do validador (gerador/validar.py, HISTORIA_DO_SUPORTE e PRESSAO_DO_SUPORTE) */
+var SUP_PRESSAO = /\b((?:vni|vmni|bipap|cpap|ipap|epap|psv?)\b(?:[ :=\/+-]|\b(?:com|de|ipap|epap|psv?|pressao|pressoes|fio2)\b|\b\d+ ?%)*)\b\d\d\/\d\d\b/g;
+var SUP_HISTORIA = /\b(?:0[1-9]|[12]\d|3[01])\/(?:0[1-9]|1[0-2])\b|\b(?:hoje|ontem|anteontem|agora)\b|\b\d+ dias?\b|\b(?:auto-?)?extub\w+|\bdecanul\w+|\bre[ -]?(?:[it]ot|[ie]ntub\w+)\b|\b[ie]ntub(?:ar|ou|aram|ei|acao)\b|\bnov[oa] (?:[it]ot|tubo)\b|\b(?:saiu|retirad[oa]|desmamad[oa]|desconectad[oa]) d[aeo]\b|\b(?:voltou|retornou|evoluiu|passou|precisou|necessitou|piorou|falhou|falha|suspens[oa])\b|\b(?:novamente|de novo|desde|previ[oa]|apos)\b/;
 
 function semAcento(t){ return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 function supEmUso(sup){ return semAcento(sup).replace(SUP_ESPONTANEA, " ").replace(SUP_AUSENTE, " "); }
@@ -717,7 +718,7 @@ function supEscrito(sup){
 }
 /* o aviso do validador para o texto com história; null para o suporte atual */
 function supHistoria(sup){
-  var nfc = String(sup || "").normalize("NFC"), m = SUP_HISTORIA.exec(semAcento(nfc));
+  var nfc = String(sup || "").normalize("NFC"), m = SUP_HISTORIA.exec(semAcento(nfc).replace(SUP_PRESSAO, "$1     "));
   return m && "`sup_o2` com história (\"" + nfc.substr(m.index, m[0].length) + "\"): o campo leva só o suporte atual com os parâmetros; a história vai em Evolução / Eventos: " + nfc.slice(0, 70);
 }
 
@@ -1205,7 +1206,7 @@ function plantaoJSON(R){
   if (avisos.length && leitos.length) leitos[0].avisos = avisos.concat(leitos[0].avisos);
   return {meta: meta, leitos: leitos};
 }
-window.__extracao = {S: S, SUP_HISTORIA: SUP_HISTORIA, supEhVM: supEhVM, supLinhaPropria: supLinhaPropria, LIMIARES: LIMIARES, CANON: CANON, assemble: assemble, plantaoJSON: plantaoJSON, jsonOrdenado: jsonOrdenado};  /* para o teste da página */
+window.__extracao = {S: S, SUP_HISTORIA: SUP_HISTORIA, SUP_PRESSAO: SUP_PRESSAO, supEhVM: supEhVM, supLinhaPropria: supLinhaPropria, LIMIARES: LIMIARES, CANON: CANON, assemble: assemble, plantaoJSON: plantaoJSON, jsonOrdenado: jsonOrdenado};  /* para o teste da página */
 
 /* --------------------------------------------------------------- saída */
 function assembleAndRender(){

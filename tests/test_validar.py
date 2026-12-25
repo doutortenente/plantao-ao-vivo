@@ -142,7 +142,8 @@ class Validar(unittest.TestCase):
                             ("IOT, quase autoextubação", "autoextubação"), ("VNI, optou-se por intubar", "intubar"),
                             ("cateter 2 L/min, saiu da VM", "saiu da"), ("VM desde 5/1", "desde"),
                             ("CNAF, voltou para VNI", "voltou"), ("VNI ontem, cateter 2 L/min", "ontem"),
-                            ("cateter 2 L/min, IOT prévia", "prévia"), ("cateter 2 L/min, IOT por 5 dias", "5 dias")):
+                            ("cateter 2 L/min, IOT prévia", "prévia"), ("VNI desde 14/08", "desde"), ("VNI em 14/08", "14/08"),
+                            ("VNI 14/08 a 16/08", "16/08"), ("PSV 10, 14/08", "14/08"), ("cateter 2 L/min, IOT por 5 dias", "5 dias")):
             with self.subTest(sup):
                 erros, avisos = com(lambda l, d: l.__setitem__("sup_o2", sup))
                 self.assertEqual(erros, [])
