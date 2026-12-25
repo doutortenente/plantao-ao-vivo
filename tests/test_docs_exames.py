@@ -1,0 +1,133 @@
+# -*- coding: utf-8 -*-
+"""Documentos da leitura dos exames: o comum às duas skills mora em n8n/exames/README.md, que bate com o código.
+
+Rodar: python3 -m unittest discover -s tests -p test_docs_exames.py
+"""
+import json
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+README = RAIZ / "n8n" / "exames" / "README.md"
+NAVEGADOR = RAIZ / "skills" / "exames-navegador" / "SKILL.md"
+LAB = RAIZ / "skills" / "exames-lab" / "SKILL.md"
+JS = {p.name: p.read_text(encoding="utf-8") for p in (RAIZ / "n8n" / "exames").glob("*.js")}
+
+
+def ler(p):
+    return p.read_text(encoding="utf-8")
+
+
+def secao(texto, titulo):
+    """O texto da seção "## <titulo>", até a próxima "## "; "" quando não há."""
+    m = re.search(rf"^## {re.escape(titulo)}\n(.*?)(?=^## |\Z)", texto, re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def bloco(texto, linguagem):
+    return re.search(rf"```{linguagem}\n(.*?)```", texto, re.S).group(1)
+
+
+def rodar_js(codigo):
+    r = subprocess.run(["node", "-e", codigo], capture_output=True, text=True, timeout=60, cwd=RAIZ)
+    if r.returncode:
+        raise AssertionError(r.stderr[-2000:])
+    return json.loads(r.stdout)
+
+
+class FonteUnicaDosExames(unittest.TestCase):
+    def test_as_duas_skills_apontam_o_readme(self):
+        for p in (NAVEGADOR, LAB):
+            with self.subTest(p.parent.name):
+                self.assertIn("n8n/exames/README.md", ler(p))
+
+    def test_o_que_e_comum_mora_so_no_readme(self):
+        for termo in ("`referencia`", "`ate`", "`coletas`", "36 h", "pdf.js é", "BE-ecf"):
+            for p in (NAVEGADOR, LAB):
+                with self.subTest(termo=termo, skill=p.parent.name):
+                    self.assertNotIn(termo, ler(p))
+
+    def test_cada_skill_diz_quando_como_e_o_que_volta(self):
+        for p in (NAVEGADOR, LAB):
+            for titulo in ("Quando usar", "Como chamar", "O que volta"):
+                with self.subTest(skill=p.parent.name, titulo=titulo):
+                    self.assertTrue(secao(ler(p), titulo).strip())
+            with self.subTest(skill=p.parent.name, periodo=True):
+                self.assertIn("internação atual", secao(ler(p), "O que volta"))
+
+    def test_sem_historico(self):
+        for p in (README, NAVEGADOR, LAB):
+            with self.subTest(p.name if p == README else p.parent.name):
+                self.assertEqual(re.findall(r"\d\d/\d\d/20\d\d|laudos reais|autorizad\w+", ler(p)), [])
+
+
+class ReadmeBateComOCodigo(unittest.TestCase):
+    def test_itens_das_linhas_do_laboratorio(self):
+        listas = re.findall(r"^const (?:GASO|OUTROS) = \[(.*?)\]", JS["montar_resposta.js"], re.M)
+        listas += re.findall(r"\[((?:'[A-Z]+'(?:, )?)+)\]\.?(?:map|\()", JS["montar_resposta.js"])
+        siglas = {s for lista in listas for s in re.findall(r"'([^']+)'", lista)} | {"LEUCO", "SEG", "BAST"}
+        self.assertLessEqual({"HB", "UR", "NA", "P", "pO2", "TTPA"}, siglas)  # a leitura do código achou as listas
+        volta = secao(ler(README), "O que volta")
+        self.assertEqual([s for s in sorted(siglas) if not re.search(rf"(?<![\w-]){re.escape(s)}(?![\w-])", volta)], [])
+
+    def test_campos_da_resposta(self):
+        volta = secao(ler(README), "O que volta")
+        campos = re.search(r"leito: p\.leito.*?avisos, exames", JS["montar_resposta.js"], re.S).group()
+        for campo in ("laboratorio", "coletas", "culturas", "pendentes", "avisos", "exames"):
+            self.assertIn(campo, campos)
+            with self.subTest(campo):
+                self.assertIn(f"`{campo}`", volta)
+        self.assertIn("`valores`", volta)
+
+    def test_janelas_e_versao(self):
+        texto = ler(README)
+        for nome, arquivo, forma in (("JANELA_H", "montar_resposta.js", "{} h"),
+                                     ("PENDENTE_DIAS", "montar_resposta.js", "{} dias"),
+                                     ("PDFJS_VERSAO", "navegador.js", "{}")):
+            valor = re.search(rf"const {nome} = '?([\d.]+)", JS[arquivo]).group(1)
+            with self.subTest(nome):
+                self.assertIn(forma.format(valor), texto)
+
+    def test_caminhos_citados_existem(self):
+        for citado in re.findall(r"[\w./-]+\.(?:md|py|js|json|txt)\b", ler(README)):
+            if "labs-site" in citado or citado == "pdf.js":  # arquivo que a rodada cria; nome da biblioteca
+                continue
+            with self.subTest(citado):
+                bases = (RAIZ, README.parent, RAIZ / "gerador", RAIZ / "gerador" / "motor")
+                self.assertTrue(any((b / citado).is_file() for b in bases))
+
+
+@unittest.skipUnless(shutil.which("node"), "node não instalado")
+class ExemplosDasSkills(unittest.TestCase):
+    """O pedido de cada skill, como está escrito, passa na validação do código."""
+
+    def test_trecho_do_navegador_roda(self):
+        codigo = ("const NAV = require('./n8n/exames/navegador.js');"
+                  "globalThis.window = globalThis; globalThis.document = {createElement: () => ({}), head: "
+                  "{appendChild: (s) => { window.PlantaoExames = {rodar: async (p) => "
+                  "console.log(JSON.stringify({src: s.src, pedido: NAV.pedidoPacientes(p, '2026-11-29')}))}; s.onload(); }}};"
+                  "(async () => {" + bloco(ler(NAVEGADOR), "js") + "})();")
+        saida = rodar_js(codigo)
+        self.assertRegex(saida["src"], r"@main/n8n/exames/navegador\.js$")
+        self.assertEqual([p["leito"] for p in saida["pedido"]], ["02", "03"])
+        self.assertEqual(saida["pedido"][0]["desde"], "2026-11-24")  # dia_uti 6 em 29/11: admissão = D1
+
+    def test_corpo_do_curl_passa_no_no_pacientes(self):
+        corpo = json.loads(re.search(r"-d '(.*?)'", bloco(ler(LAB), "bash"), re.S).group(1))
+        saida = rodar_js("const fluxo = require('./n8n/exames/fluxo-exames-banco-de-resultados.json');"
+                         "const no = fluxo.nodes.find((n) => n.name === 'Pacientes').parameters.jsCode;"
+                         f"const corpo = {json.dumps(corpo)};"
+                         "const $ = () => ({first: () => ({json: {body: corpo}})});"
+                         "const $now = {setZone: () => ({toFormat: () => '2026-11-29'})};"
+                         "console.log(JSON.stringify(new Function('$', '$now', no)($, $now)));")
+        self.assertEqual(saida[0]["json"]["desde"], corpo["pacientes"][0]["desde"])
+        fluxo = json.loads(ler(README.parent / "fluxo-exames-banco-de-resultados.json"))
+        pedido = next(n for n in fluxo["nodes"] if n["name"] == "Pedido")["parameters"]
+        self.assertIn(f"/webhook/{pedido['path']} ", bloco(ler(LAB), "bash"))
+
+
+if __name__ == "__main__":
+    unittest.main()

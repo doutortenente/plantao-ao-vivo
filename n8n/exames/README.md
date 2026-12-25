@@ -1,93 +1,134 @@
-# Exames de laboratório pelo n8n
+# Exames do Banco de Resultados
 
-O fluxo do n8n "Exames - Banco de Resultados" faz o seguinte:
+O leitor busca cada paciente pelo nome em resultados.com.br (Instituto de Biomedicina do ABC), lê os laudos em PDF desde
+a internação atual e devolve cada valor preso à **data da coleta**. Roda em dois meios, com o mesmo código e as mesmas
+linhas:
 
-1. entra no Banco de Resultados (resultados.com.br, Instituto de Biomedicina do ABC);
-2. busca cada paciente pelo nome completo;
-3. lê todos os laudos desde a admissão;
-4. devolve cada valor preso à **data da coleta**, nunca à data da liberação.
-
-Quem chama é o Hermes, pela skill `skills/exames-lab/SKILL.md` deste repositório. O Claude in Chrome roda o mesmo
-fluxo na própria aba do site (`navegador.js`, abaixo), pela skill `skills/exames-navegador/SKILL.md`.
-
-## Como funciona
-
-| Etapa | Nó do n8n | O que faz |
+| Meio | Skill | Código |
 |---|---|---|
-| Pedido | `Pedido` | Endereço (webhook) `POST /webhook/exames-lab`, chamado do PC ou de fora. |
-| Validação | `Pacientes` | Exige nome completo e data de admissão antes de entrar no site. |
-| Login | `Entrar no site`, `Sessao` | Usa a credencial "Banco de Resultados" guardada no n8n (a senha não fica no repositório). |
-| Busca | `Buscar por nome`, `Documentos` | Percorre todas as páginas. Fica só com laudo de **nome exato** (homônimo fica de fora) e **coleta ≥ admissão**. A janela de datas do site filtra pela inclusão, não pela coleta, por isso a data é conferida depois. |
-| Só o novo | `Laudos já lidos`, `A baixar` | Baixa só o laudo que não está no banco, que foi reincluído ou que mudou de pendente. |
-| Leitura | `Laudo PDF` … `Ler laudo` | Baixa o PDF, extrai o texto e roda o `ler_laudo.js`. |
-| Banco | `Gravar valores`, `Gravar laudos` | Tabelas do n8n `exames_valores` (um valor por linha) e `exames_laudos` (um laudo por linha). |
-| Resposta | `Valores da internação`, `Montar resposta` | Monta a resposta com o `montar_resposta.js`. |
+| Fluxo n8n "Exames - Banco de Resultados", no Tijolão | `skills/exames-lab` | `fluxo-exames-banco-de-resultados.json` |
+| Aba do Chrome em que o Dr. está logado | `skills/exames-navegador` | `navegador.js` |
 
-**Banco de dados.** São tabelas internas do n8n ("Data table"), gravadas no próprio PC, em
-`~/.local/state/n8n/database.sqlite`, sem credencial nova. Supabase (projeto antigo do SASI) e MongoDB (acesso por IA
-desligado e sem credencial no n8n) ficaram de fora.
+Nos dois, `ler_laudo.js` lê o texto do laudo e `montar_resposta.js` monta a resposta. Este arquivo traz o que é comum;
+cada skill diz como chamar o seu.
+
+## Pedido
+
+`{"pacientes": [{…}, …]}`, com os campos opcionais ao lado de `pacientes`.
+
+| Campo | Onde | O que é |
+|---|---|---|
+| `leito` | paciente | Número do leito. A série de 72 h da ficha precisa dele. |
+| `nome` | paciente | Nome completo, como no laudo. Só entra laudo de nome igual; o acento é livre. |
+| `desde` | paciente | Dia da admissão na internação atual, em AAAA-MM-DD ou DD/MM/AAAA. Só entra coleta desse dia em diante; a busca alcança 365 dias. |
+| `dia_uti` | paciente, só no navegador | Dia de UTI de hoje, no lugar de `desde` (admissão = D1). |
+| `ate` | pedido, opcional | Último dia da busca, em AAAA-MM-DD. Padrão: hoje. |
+| `referencia` | pedido, opcional | Data e hora ISO que valem como "agora". Padrão: agora, ou o fim do dia de `ate` quando ele já passou. |
+| `forcar` | pedido, opcional, só no n8n | `true` relê todos os laudos. |
+
+## O que volta
+
+Por paciente, `laboratorio` traz só estes itens, um grupo por linha, na forma do `docs/BRIEFING.md`:
+
+| Linha | Itens |
+|---|---|
+| Hemograma | HB, HT, PLAQ |
+| Leucograma | LEUCO, com SEG e BAST da mesma coleta |
+| Função renal | UR, CR |
+| Eletrólitos | NA, K, MG, CAI, P |
+| Gasometria, uma linha por coleta | pH, pCO2, pO2, HCO3, BE, SatO2, Lactato |
+| Outros | PCR, Troponina, D-dímero, INR, TTPA, Lactato (o sérico) |
+
+O período vai de `desde` até a referência. O valor atual é o colhido nas 36 h antes da referência, e o anterior da série
+é a coleta logo antes dele, desde a internação atual. Item sem coleta nas 36 h fica fora das linhas e continua em
+`exames`. O CLCR quem escreve é o motor.
+
+Junto vêm:
+
+| Campo | O que é |
+|---|---|
+| `coletas` | Data e hora da coleta do valor atual e do anterior de cada item. |
+| `culturas` | Culturas e antibiogramas, com a coleta, a liberação e o resultado. |
+| `pendentes` | Exames sem resultado, de coletas dos últimos 7 dias. Os mais velhos viram uma contagem em `avisos`. |
+| `avisos` | O que conferir (seção "Avisos"). |
+| `exames` | Série completa de cada exame da internação, com a data da coleta. No n8n, na resposta; no navegador, em `PlantaoExames.ultima`. |
+| `valores` | Só no navegador: valores crus dos últimos 4 dias, para a série de 72 h. |
+
+## Do leitor ao plantão
+
+| Do leitor | No JSON do plantão (`gerador/schema-plantao.md`) |
+|---|---|
+| `laboratorio` | `leito.laboratorio`, como veio |
+| `culturas` | `exames_complementares`: uma linha por cultura, com a data da coleta e o resultado |
+| `pendentes` | `ficha.vigiar` |
+| `avisos` que dependem do Dr. | `leito.avisos` |
+| série de 72 h | `ficha.lab_titulo` e `ficha.lab`, pelo comando abaixo |
+
+Série de 72 h com o JSON do painel do navegador:
+
+```bash
+python3 gerador/labs_72h.py --valores <plantão>/trabalho/labs-site.json --json
+```
+
+A resposta do n8n vem sem `valores`, e com ela esse comando devolve `{}`. Com o n8n, a série sai dos laudos em PDF, com o
+leito no começo do nome do arquivo (`08-laudo.pdf`):
+
+```bash
+python3 gerador/labs_72h.py <pasta dos laudos> --json
+```
+
+`--por-coleta` dá um ponto por coleta, para o cálcio de 8/8 h; `--leito 08` limita ao leito.
+
+Laudo em PDF e o site fora do alcance: `python3 gerador/motor/labs.py laudo.pdf --anterior "<linhas do Laboratório da
+evolução anterior>"` escreve as linhas.
+
+Os dois comandos que partem do PDF usam o leitor `gerador/motor/labs.py`: conferir cada valor com o PDF; na divergência,
+vale o PDF.
+
+## Avisos
+
+| Aviso | O que fazer |
+|---|---|
+| `nenhum laudo com o nome exato …` | Conferir a grafia na lista do site ou com ele e pedir de novo com o nome certo. |
+| `nome no PDF diferente do pedido: laudo descartado` | Abrir o laudo no site e conferir de quem é. |
+| `PDF não lido: …` | Rodar de novo; se repetir, ler o laudo na tela. |
+| `nenhuma coleta nas 36 h …` | `laboratorio` fica vazio. O último valor, com a data, está em `exames`. |
+| `gasometria sem a hora da coleta …` | O rótulo sai `(dd/mm ?)`: ler a hora no PDF e completar. |
+| `gasometria de … sem pO2 …` ou `… saiu como venosa, conferir` | O laudo veio sem o tipo no título: ler no PDF e acertar o rótulo. |
+| `antibiograma em colunas: ler S/I/R no PDF` | Ler no PDF. |
 
 ## Leitor (`ler_laudo.js`)
 
-- **Bloco:** as linhas até "Data da Coleta: dd/mm/aaaa hh:mm:ss Resultado liberado em: …". Cada valor herda a coleta do bloco onde está.
-- **Formatos aceitos:**
-  - valor na linha do nome (bioquímica);
-  - "rótulo : valor" em linhas soltas (gasometria, coagulação, painel cardíaco, culturas);
-  - hemograma em tabela, com o diferencial em % e em valor absoluto;
-  - antibiograma com droga e "CIM S/I/R".
-- **Siglas do BRIEFING:**
-  - HB, HT, PLAQ, LEUCO, SEG e BAST;
-  - UR, CR, NA, K, MG, CAI e P;
-  - pH, pCO2, pO2, HCO3, BE (= BE-ecf), SatO2 e Lactato;
-  - PCR, Troponina, D-dímero e INR.
+- **Bloco:** as linhas até "Data da Coleta: … Resultado liberado em: …". Cada valor herda a coleta do bloco onde está.
+- **Formatos:** valor na linha do nome (bioquímica); "rótulo : valor" em linhas soltas (gasometria, coagulação, painel
+  cardíaco, culturas); hemograma em tabela, com o diferencial em % e em valor absoluto; antibiograma com droga e
+  "CIM S/I/R".
+- **Siglas:** dependem do título do bloco. "Leucócitos" e "pH" do exame de urina entram com o nome do laudo; o BE da
+  gasometria é o BE-ecf. Exame sem sigla entra com o nome do laudo. O TTPA vem com dois nomes, e `SIGLA_NOME`, em
+  `montar_resposta.js`, junta os dois num exame só.
+- **Números:** "10.300" vira 10300; "9,30" vira 9,3; "1.03" e "13.7" (INR, TP) são decimais com ponto.
+- **Tipo da gasometria:** sai do título do laudo; sem ele, da pO2.
+- **Coleta sem hora no laudo:** vale a hora do pedido do mesmo dia; sem ela, a hora sai `?`.
+- **Amostra "MAQUINA" (circuito de diálise):** fica em `exames`, marcada `[máquina]`, fora das linhas.
 
-  O resto entra com o nome do laudo. A sigla depende do bloco: o "Leucócitos" e o "pH" do exame de urina não viram LEUCO nem pH.
-- **Números:** "10.300" vira 10300; "9,30" vira 9,3. "1.03" e "13.7" (INR, TP) ficam como decimal com ponto.
-- **Proteções:**
-  - nome no cabeçalho do PDF diferente do pedido: o laudo é descartado;
-  - amostra marcada "MAQUINA" (circuito de diálise) não vira sigla do paciente;
-  - coleta sem hora no laudo: usa a hora do pedido do mesmo dia (`dt_doc_real`) e avisa;
-  - antibiograma por disco-difusão (tabela em colunas que o texto do PDF perde) sai como "ler no PDF", sem adivinhar.
+## No n8n
 
-## Resposta (`montar_resposta.js`)
+| Etapa | Nó | O que faz |
+|---|---|---|
+| Pedido | `Pedido`, `Pacientes` | Webhook `POST /webhook/exames-lab`; exige nome completo e data de admissão. |
+| Login | `Entrar no site`, `Sessao` | Credencial "Banco de Resultados" do n8n. |
+| Busca | `Buscar por nome`, `Documentos` | Percorre as páginas e fica com o laudo de nome igual e coleta desde a admissão. O site filtra pela data de inclusão; a da coleta é conferida depois. |
+| Só o novo | `Laudos já lidos`, `A baixar` | Baixa o laudo que falta no banco, o reincluído e o que mudou de pendente. |
+| Leitura | `Laudo PDF` … `Ler laudo` | Baixa o PDF, extrai o texto e roda o `ler_laudo.js`. |
+| Banco | `Gravar valores`, `Gravar laudos` | Tabelas internas do n8n: `exames_valores` (um valor por linha) e `exames_laudos` (um laudo por linha). |
+| Resposta | `Valores da internação`, `Montar resposta` | Roda o `montar_resposta.js`. |
 
-Para cada paciente, a resposta traz:
+## No navegador (`navegador.js`)
 
-- `laboratorio`: linhas da seção "Laboratório:" do `docs/BRIEFING.md`.
-  - A série "anterior => atual" vale para HB, HT, PLAQ, LEUCO, UR, CR e TTPA; os eletrólitos saem só com o atual.
-  - O TTPA vem do laudo sem sigla e com dois nomes ("Tempo de Tromboplastina Parcial Ativado" e "Parcial Ativado"):
-    `SIGLA_NOME` junta os dois num exame só, pela hora da coleta, na linha Outros e em `exames`.
-  - "Atual" é só o que foi colhido nas 36 h antes do pedido. Valor mais velho não entra nas linhas e fica em `exames`.
-- `coletas`: a data e hora da coleta de cada valor usado nas linhas.
-- `culturas`.
-- `pendentes`: pedidos dos últimos 7 dias. Os mais velhos viram só uma contagem em `avisos`.
-- `avisos`.
-- `exames`: a série completa de cada exame da internação.
-
-## Validação com dado real (12/11/2026)
-
-- 227 laudos dos 7 leitos de um plantão real.
-- 1ª leitura: 122 s. 2ª chamada: 19 s, sem nenhum download.
-- Com a referência no horário daquele plantão, as linhas batem valor por valor com a seção Laboratório conferida à mão
-  em 6 dos 7 leitos. As diferenças têm a fonte identificada: um controle avulso mais novo que a evolução, e um valor
-  que a evolução tirou da folha do PS em vez do laudo.
-- Nenhum valor real fica no repositório.
-
-## No navegador (`navegador.js`, 29/11/2026)
-
-O fluxo inteiro roda na página do resultados.com.br, na aba em que o Dr. está logado: sem credencial no código, sem
-PDF baixado e sem o n8n.
-
-- Busca e PDF pelos mesmos endereços (`/Lista/PesquisarResultados/` e `/Lista/GetBase64/`), com a sessão da aba.
-- `pedidoPacientes` e `documentos` seguem os nós "Pacientes" e "Documentos". O teste roda o código exportado dos nós e
-  compara. `dia_uti` vira a data da admissão (admissão = D1).
-- O texto do PDF sai igual ao do "Extract from File": pdfjs-dist 6.3.289 (o do n8n 2.46.6) e o mesmo `parseText`.
-- `ler_laudo.js` e `montar_resposta.js` entram sem mudança (carregados do jsDelivr, na mesma versão do `navegador.js`).
-- O resultado vai para um painel na página (lido pelo `get_page_text`), com o JSON que o `labs_72h.py --valores`
-  lê para a série de 72 h da ficha.
-
-Mudança no leitor vale para os dois caminhos: no n8n, depois de publicar (abaixo); no navegador, quando entrar na
-`main` (o jsDelivr guarda o `@main` por até 12 h).
+- Busca e PDF pelos endereços do site (`/Lista/PesquisarResultados/` e `/Lista/GetBase64/`), com a sessão da aba.
+- `pedidoPacientes` e `documentos` seguem os nós `Pacientes` e `Documentos`; o teste compara com o fluxo exportado.
+- O texto do PDF sai igual ao do n8n 2.46.6: pdfjs-dist 6.3.289 e o mesmo `parseText`. Os dois mudam juntos.
+- `ler_laudo.js` e `montar_resposta.js` vêm do jsDelivr, na mesma versão do `navegador.js`.
 
 ## Testes
 
@@ -95,16 +136,17 @@ Mudança no leitor vale para os dois caminhos: no n8n, depois de publicar (abaix
 node --test tests/exames_n8n.test.js tests/exames_navegador.test.js
 ```
 
-O CI roda esses testes por meio de `tests/test_exames_n8n.py` e `tests/test_exames_navegador.py`. Os laudos dos testes
-são fictícios: `tests/fixtures/laudo-n8n-ficticio.txt` e os montados no próprio teste.
+O CI roda os dois por `tests/test_exames_n8n.py` e `tests/test_exames_navegador.py`, com laudos fictícios.
 
-## Publicar uma mudança no n8n
+## Publicar uma mudança no leitor
 
-O código dos nós `Ler laudo` e `Montar resposta` é o conteúdo destes arquivos, mais umas linhas finais que ligam o
-código ao n8n. A única diferença aceita é o intervalo de acentos `̀-ͯ`, que o n8n guarda como caractere. Para
-mudar o leitor:
+Os nós `Ler laudo` e `Montar resposta` guardam o conteúdo dos arquivos `.js`, mais as linhas finais que os ligam ao n8n.
+Um teste compara o fluxo exportado com os arquivos; a única diferença aceita é o intervalo de acentos `̀-ͯ`, que o n8n
+guarda como caractere.
 
-1. editar o arquivo e rodar os testes;
-2. atualizar o nó pelo MCP do n8n (`update_workflow`) e publicar;
-3. chamar uma vez com `"forcar": true` para reler os laudos;
-4. exportar o fluxo para `fluxo-exames-banco-de-resultados.json`. A exportação não leva segredo: credencial só por nome.
+1. Editar o arquivo e rodar os testes.
+2. Atualizar o nó pelo MCP do n8n (`update_workflow`) e publicar.
+3. Chamar uma vez com `"forcar": true`, para reler os laudos.
+4. Exportar o fluxo para `fluxo-exames-banco-de-resultados.json`.
+5. No navegador, a mudança vale quando entra na `main` (o jsDelivr guarda o `@main` por até 12 h). Trocar o commit de
+   reserva em `skills/exames-navegador/SKILL.md` por um que já tenha a mudança.
