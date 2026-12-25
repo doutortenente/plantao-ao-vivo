@@ -11,8 +11,8 @@ O plano não se parte entre páginas.
 Uso:
   python3 gerador/gerar_admissao.py nota.txt saida/            # nome DD-MM-AA-utiN-admissao-leitoLL.docx (do cabeçalho)
   python3 gerador/gerar_admissao.py nota.txt saida/x.docx      # nome escolhido
-Depois de gerar: PDF, nº de páginas e a conferência (fonte, tamanho, cor, dose no Uso, "(revisar)", "?", reticências
-e rótulo sem o dado).
+Depois de gerar: PDF, nº de páginas e a conferência (fonte, tamanho, cor, dose no Uso, "(revisar)", "?", reticências,
+nota de leitura e rótulo sem o dado).
 """
 import argparse
 import re
@@ -112,13 +112,14 @@ def conferir_admissao(docx):
     import conferir
     erros, _ = conferir.conferir_docx(docx, {E.CORPO})
     secao = None
+    sem_dado = (validar.DUVIDA, SEM_DADO, conferir.NOTA_DE_LEITURA)
     linhas = [t.strip() for t in conferir._texto_paragrafos(Document(str(docx))) if t.strip()]
     for txt, seguinte in zip(linhas, linhas[1:] + [""]):
         if txt in SECOES:
             secao = txt
         elif secao == "Uso:" and evolucao_anterior.tem_dose(txt):
             erros.append(f"{Path(docx).name}: no Uso ficam nome e data; a dose vai no Plano: {txt[:80]}")
-        achado = "linha ou valor" if validar.DUVIDA.search(txt) or SEM_DADO.search(txt) else \
+        achado = "linha ou valor" if any(padrao.search(txt) for padrao in sem_dado) else \
             "rótulo" if _rotulo_vazio(txt, seguinte, secao) else None
         if achado:
             erros.append(f"{Path(docx).name}: na admissão, {achado} sem dado fica de fora e vai para o Conferir "

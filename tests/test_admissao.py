@@ -83,6 +83,13 @@ class Admissao(unittest.TestCase):
                 self.assertIn("linha ou valor sem dado fica de fora e vai para o Conferir (docs/BRIEFING.md, Admissão)", erro)
                 self.assertIn(novo.split(";")[0], erro)
 
+    def test_nota_de_leitura_e_erro(self):  # vai para o Conferir, como na evolução
+        for velho, novo in (("HPMA: febre", "HPMA: ilegível; febre"), ("FC: 112 bpm", "FC: ilegível bpm"),
+                            ("FC: 112 bpm", "FC: 112 bpm (rasurado)"), ("FC: 112 bpm", "FC: não registrado")):
+            with self.subTest(novo):
+                [erro] = self.erros_da_nota((velho, novo))
+                self.assertIn("linha ou valor sem dado fica de fora e vai para o Conferir (docs/BRIEFING.md, Admissão)", erro)
+
     def test_rotulo_vazio_e_erro(self):  # 13 e 20/12/2026: a admissão chega preenchida, sem rótulo para ele completar
         for velho, novo in (("ALERGIAS: nega", "ALERGIAS:"), ("Peso: 70 kg | Altura: 1,65 m.", "Peso:"),
                             ("FC: 112 bpm", "FC:"), ("NPT: Não.", "NPT:"), ("ECG 14.", "ECG 14.\n- Sistema Endócrino:"),
