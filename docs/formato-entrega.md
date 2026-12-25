@@ -140,4 +140,6 @@ mostra as linhas.
 - `1`: o contrário, documento dessa data em diante sem bloco fixo, evolução ou admissão que o leitor não lê, ou nada para
   conferir na pasta.
 
+Sem data no título, vale a do nome do arquivo ou da pasta; sem nenhuma, o documento é cobrado como novo.
+
 O mesmo pelos testes: `PLANTAO_REAL=<pasta do plantão> python3 -m unittest tests.test_plantao_real`.

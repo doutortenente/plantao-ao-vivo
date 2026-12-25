@@ -416,7 +416,14 @@ class DocumentosDoNucleo(unittest.TestCase):
             vazia = conferir_real.main([tmp])
             (Path(tmp) / "evolucoes.txt").write_text(golden, encoding="utf-8")
             certa = conferir_real.main([tmp])
-        self.assertEqual((vazia, certa), (1, 0))
+            sem_data = golden.replace("UTI 2 01/01/27", "UTI 2").replace("Vasoativas: Nora", "Vasoativas: 2 Nora")
+            (Path(tmp) / "evolucoes.txt").write_text(sem_data, encoding="utf-8")
+            cobrada = conferir_real.main([tmp])
+            (Path(tmp) / "evolucoes.txt").rename(Path(tmp) / "19-12-26-evolucoes.txt")
+            antiga = conferir_real.main([tmp])
+        self.assertEqual((vazia, certa, cobrada, antiga), (1, 0, 1, 0))
+        self.assertIn("Sem data no título, vale a do nome do arquivo ou da pasta; sem nenhuma, o documento é cobrado como "
+                      "novo.", " ".join(texto.split()))
         self.assertIn("nada para conferir", " ".join(codigos["1"].split()))
         self.assertIn(f"{conferir_real.FORMATO_DESDE:%d/%m/%Y}", texto)
 
