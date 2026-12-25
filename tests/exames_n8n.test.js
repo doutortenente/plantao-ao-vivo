@@ -250,6 +250,24 @@ test('gaso: dois blocos com pH, mesmo título e mesma coleta, são duas gasometr
   assert.deepEqual(p.avisos, []);
 });
 
+test('gaso sem hora da coleta no laudo nem no pedido: "?" no rótulo e aviso, nunca 00:00', () => {
+  const laudo = (data, coleta) => paraBanco({ id_doc: '7', paciente: NOME, leito: '09', coleta },
+    ['GASOMETRIA ARTERIAL', 'pH : 7,40', 'pO2 : 90,0', 'Data da Coleta: ' + data].join('\n'), '', '').valores;
+  // sem pedido do mesmo dia; pedido do mesmo dia também só com a data (00:00 de Brasília)
+  for (const pedido of [undefined, '2030-01-10T03:00:00.000Z']) {
+    const p = responder(laudo('10/01/2030', pedido));
+    assert.deepEqual(p.laboratorio, ['Gaso arterial (10/01 ?): pH 7,40 / pO2 90,0']);
+    assert.equal(p.avisos.length, 1);
+    assert.match(p.avisos[0], /gasometria sem a hora da coleta no laudo.*\(10\/01 \?\).*ler no PDF/);
+    assert.deepEqual(p.coletas.pH, { atual: '10/01 ?', anterior: null });
+  }
+  // hora do pedido, ou meia-noite escrita no laudo: é hora de verdade, fica
+  const doPedido = responder(laudo('10/01/2030', '2030-01-10T08:40:00.000Z'));
+  assert.deepEqual([doPedido.laboratorio, doPedido.avisos], [['Gaso arterial (10/01 05:40): pH 7,40 / pO2 90,0'], []]);
+  const meiaNoite = responder(laudo('10/01/2030 00:00:00'));
+  assert.deepEqual([meiaNoite.laboratorio, meiaNoite.avisos], [['Gaso arterial (10/01 00:00): pH 7,40 / pO2 90,0'], []]);
+});
+
 test('Outros: série anterior => atual quando há valor anterior', () => {
   const p = responder([].concat(linhasDe('PROTEÍNA C REATIVA', '2030-01-09T00:20', [['PCR', '120,0']]),
     linhasDe('PROTEÍNA C REATIVA', '2030-01-10T00:20', [['PCR', '80,0']]),

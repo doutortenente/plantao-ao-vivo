@@ -33,6 +33,8 @@ function chaveTexto(s) {
 }
 
 const daMaquina = (r) => /máquina/.test(String(r.obs || ''));
+// "dd/mm hh:mm" da coleta; laudo sem hora e pedido também sem ela (o leitor deixa 00:00): "dd/mm ?"
+const quandoColeta = (r) => (/laudo sem hora/.test(String(r.obs || '')) ? dataBr(r.coleta).replace(/ 00:00$/, ' ?') : dataBr(r.coleta));
 const daGaso = (r) => chaveTexto(r.grupo).startsWith('GASOMETRIA');
 // "#2", "#3"...: mesmo exame repetido no mesmo laudo, grupo e coleta (paraBanco, em ler_laudo.js)
 const sufixo = (r) => (String(r.chave || '').match(/#\d+$/) || [''])[0];
@@ -88,13 +90,14 @@ function gasometrias(linhas, janelaIni) {
   for (const r of meus) {
     const propria = r.coleta + '|' + chaveGaso(r);
     const k = comPH.has(propria) ? propria : r.coleta + '|' + chaveTexto(r.grupo);
-    if (!grupos.has(k)) grupos.set(k, { titulo: r.grupo, quando: dataBr(r.coleta), valores: {} }); // data e hora da coleta no rótulo, sempre
+    if (!grupos.has(k)) grupos.set(k, { titulo: r.grupo, quando: quandoColeta(r), valores: {} }); // data e hora da coleta no rótulo, sempre
     const { quando, valores } = grupos.get(k);
     const s = siglaDe(r);
     if (!(s in valores)) valores[s] = r.valor;
     else if (valores[s] !== r.valor) out.avisos.push('gasometria de ' + quando + ': ' + s + ' aparece com ' + valores[s] + ' e ' + r.valor + ' no laudo, ficou o primeiro');
   }
   for (const g of grupos.values()) {
+    if (g.quando.endsWith('?')) out.avisos.push('gasometria sem a hora da coleta no laudo: o rótulo sai "(' + g.quando + ')", ler no PDF');
     const { tipo, aviso } = tipoGaso(g.titulo, g.valores.pO2, g.quando);
     if (aviso) out.avisos.push(aviso);
     out.linhas.push('Gaso ' + (tipo ? tipo + ' ' : '') + '(' + g.quando + '): '
@@ -160,7 +163,7 @@ function montarPaciente(p, linhasBrutas, extras) {
     // o lactato existe nos dois: vale o sérico quando ele está na janela (linha Outros); senão, o da gasometria
     const doSoro = S[k] && (!G[k] || Date.parse(S[k][S[k].length - 1].coleta) >= janelaIni);
     const s = doSoro ? S[k] : G[k];
-    coletas[k] = { atual: dataBr(s[s.length - 1].coleta), anterior: s.length > 1 ? dataBr(s[s.length - 2].coleta) : null };
+    coletas[k] = { atual: quandoColeta(s[s.length - 1]), anterior: s.length > 1 ? quandoColeta(s[s.length - 2]) : null };
   }
   const todas = semRepetir(linhas, chaveSerie);
   const series = new Map();
