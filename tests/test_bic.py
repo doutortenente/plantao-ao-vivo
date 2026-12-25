@@ -2,7 +2,7 @@
 """Testes das drogas em BIC (bic.py). Rodar: python3 -m unittest discover -s tests
 
 O gabarito das doses é o autoteste do app calculadoras-uti (docs/index.html, função autoteste), cujos valores foram
-conferidos contra a planilha "Calculadoras para UTI". Os casos da Nair (31/10/2026) foram feitos à mão."""
+conferidos contra a planilha "Calculadoras para UTI". Os casos com 66 kg foram feitos à mão."""
 import sys
 import unittest
 from pathlib import Path
@@ -96,8 +96,8 @@ class Vazao(unittest.TestCase):
         self.assertTrue(any("ilegível" in a for a in avisos), avisos)
 
 
-class LinhaDaNair(unittest.TestCase):
-    """Leito 11, 31/10/2026: 66 kg (EcoTT 06/12/2025). Doses conferidas à mão."""
+class LinhaPorPeso(unittest.TestCase):
+    """Paciente fictício de 66 kg. Doses conferidas à mão."""
 
     def test_noradrenalina_3_para_2_ml_h(self):
         r = bic.linha({"droga": "noradrenalina", "ampolas": 4, "diluente_ml": 234,

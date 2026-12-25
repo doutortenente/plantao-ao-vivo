@@ -2,8 +2,8 @@
 """Peso no plantão de ponta a ponta: motor (evolução), ficha-cola, validar e checagens.
 Rodar: python3 -m unittest discover -s tests
 
-Caso-base: Nair, leito 11, noturno de 31/10/2026 (dados reais do plantão, sem identificação). Valores esperados
-feitos à mão: noradrenalina 4 amp + 234 ml = 64 mcg/ml; 3 e 2 ml/h em 66 kg = 0,048 e 0,032 mcg/kg/min;
+Caso-base fictício: leito 98, noturno. Valores esperados feitos à mão: noradrenalina 4 amp + 234 ml = 64 mcg/ml;
+3 e 2 ml/h em 66 kg = 0,048 e 0,032 mcg/kg/min;
 dobutamina 4 amp + 170 ml = 4.000 mcg/ml, 5 ml/h = 5,05 mcg/kg/min; diurese 300 ml em 12 h = 0,38 ml/kg/h (KDIGO 2);
 Cockcroft-Gault (140 - 90) x 66 / (72 x 1,5) x 0,85 = 26 ml/min; peso predito 45,5 + 0,91 x 0,6 = 46 kg,
 VC 276 - 368 ml."""
@@ -20,19 +20,19 @@ import evolucao as motor  # noqa: E402
 import checagens  # noqa: E402
 import validar as V  # noqa: E402
 
-META = {"contrato": 2, "unidade": "UTI 2", "data": "31/10/2026", "turno": "noturno", "janela": "07 - 19 h",
-        "recorte": "07 - 19 h", "horas_balanco": 12, "data_prescricao": "31/10"}
+META = {"contrato": 2, "unidade": "UTI 2", "data": "01/01/2026", "turno": "noturno", "janela": "07 - 19 h",
+        "recorte": "07 - 19 h", "horas_balanco": 12, "data_prescricao": "01/01"}
 HORAS = ["07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18"]
-NAIR = {
-    "leito": "11", "nome": "Paciente Teste", "idade_sexo": "90F", "dia_uti": "D4 UTI",
+LEITO_PESO = {
+    "leito": "98", "nome": "Paciente Teste", "idade_sexo": "90F", "dia_uti": "D4 UTI",
     "hd": "AVCi", "alergia": "nega", "dieta": "SNE 40 ml/h",
     "problemas": ["AVCi"], "historia": [], "antecedentes": [], "muc": [], "exames_complementares": [],
-    "dispositivos": [{"nome": "IOT", "inicio": "28/10/26"}, {"nome": "CVC", "inicio": "28/10/26"},
-                     {"nome": "Cateter arterial"}, {"nome": "SVD", "inicio": "28/10/26"},
-                     {"nome": "SNE", "inicio": "28/10/26"}],
+    "dispositivos": [{"nome": "IOT", "inicio": "29/12/25"}, {"nome": "CVC", "inicio": "29/12/25"},
+                     {"nome": "Cateter arterial"}, {"nome": "SVD", "inicio": "29/12/25"},
+                     {"nome": "SNE", "inicio": "29/12/25"}],
     "uso": {"dva": ["Noradrenalina", "Dobutamina"], "sedacao": [], "npt": False, "tne": True,
-            "antibioticos": [{"nome": "Ceftriaxona", "inicio": "30/10/26"}]},
-    "fontes": {"blocos_fixos": {"documento": "evolução", "data": "30/10/26"}},
+            "antibioticos": [{"nome": "Ceftriaxona", "inicio": "31/12/25"}]},
+    "fontes": {"blocos_fixos": {"documento": "evolução", "data": "31/12/25"}},
     "sup_o2": "VM em PCV, PEEP 6, FiO2 30%",
     "peso_kg": 66, "altura_cm": 153,
     "vitais": {"PAM": {"07": 81, "09": 89, "19": 95}},
@@ -57,7 +57,7 @@ CLCR = "CLCR (Cockcroft-Gault): 26 ml/min"
 
 
 def leito(mudar=None, meta=None):
-    l = copy.deepcopy(NAIR)
+    l = copy.deepcopy(LEITO_PESO)
     m = copy.deepcopy(META) if meta is None else meta
     if mudar:
         mudar(l, m)
@@ -183,7 +183,7 @@ class Evolucao(unittest.TestCase):
         def mudar(l, m):
             l["infusoes_continuas"][0]["ml_h"] = 70  # 1,13 mcg/kg/min
         texto, avisos = motor.build({"meta": META, "leitos": [leito(mudar)[0]]})
-        self.assertTrue(avisos[0].startswith("L11: ALERTA: Noradrenalina 1,13"), avisos[:2])
+        self.assertTrue(avisos[0].startswith("L98: ALERTA: Noradrenalina 1,13"), avisos[:2])
 
 
 class Ficha(unittest.TestCase):
@@ -238,7 +238,7 @@ class Validar(unittest.TestCase):
     def erros(self, mudar):
         return V.validar(self.plantao(mudar))[0]
 
-    def test_nair_passa(self):
+    def test_caso_base_passa(self):
         self.assertEqual(V.validar(self.plantao())[0], [])
 
     def test_peso_so_com_kg_passa(self):  # 29/11/2026
@@ -285,7 +285,7 @@ class Validar(unittest.TestCase):
         def mudar(l, m):
             l["infusoes_continuas"][0].pop("diluente_ml")
             l["infusoes_continuas"][0]["volume_final_ml"] = 12.25  # menor que as 4 ampolas de 4 ml
-        self.assertIn("L11: `infusoes_continuas` (Hyponor): `volume_final_ml` (12,25 ml) menor que o das ampolas "
+        self.assertIn("L98: `infusoes_continuas` (Hyponor): `volume_final_ml` (12,25 ml) menor que o das ampolas "
                       "(16 ml)", self.erros(mudar))
 
     def test_linha_manual_de_dva_com_infusoes_continuas_e_erro(self):
