@@ -48,11 +48,35 @@ const isoTxt = (v) => {
   return isNaN(d) ? String(v || '') : d.toISOString();
 };
 
+// gasometrias sem hora, no mesmo dia e com o mesmo título, em laudos diferentes: valor divergente é outra gasometria
+// (outroLaudo = '|id_doc', que entra nas chaves); valores iguais são o laudo reemitido
+function separarGasoSemHora(linhas) {
+  const dias = new Map(); // coleta + título -> {id_doc: linhas do laudo}
+  for (const r of linhas) {
+    if (!daGaso(r) || !quandoColeta(r).endsWith('?')) continue;
+    const k = r.coleta + '|' + chaveTexto(r.grupo);
+    if (!dias.has(k)) dias.set(k, new Map());
+    const laudos = dias.get(k);
+    laudos.set(r.id_doc, (laudos.get(r.id_doc) || []).concat(r));
+  }
+  for (const laudos of dias.values()) {
+    const distintas = []; // {marca, valores: {analito: valor}}
+    for (const [id, rs] of laudos) {
+      let g = distintas.find((x) => rs.every((r) => (x.valores.get(chaveSerie(r)) || r.valor) === r.valor));
+      if (!g) distintas.push(g = { marca: distintas.length ? '|' + id : '', valores: new Map() });
+      for (const r of rs) {
+        g.valores.set(chaveSerie(r), r.valor);
+        r.outroLaudo = g.marca;
+      }
+    }
+  }
+}
+
 // um valor por (exame, coleta): laudo reemitido repete o mesmo valor; fica o de liberação mais recente
 function semRepetir(linhas, chaveDe) {
   const m = new Map();
   for (const r of linhas) {
-    const k = chaveDe(r) + '|' + r.coleta;
+    const k = chaveDe(r) + '|' + r.coleta + (r.outroLaudo || '');
     const v = m.get(k);
     if (!v || String(r.liberado || '') > String(v.liberado || '')) m.set(k, r);
   }
@@ -80,7 +104,8 @@ function tipoGaso(titulo, pO2, quando) {
 // uma linha por gasometria (coleta + título do laudo) colhida a partir de janelaIni (ms), da mais velha para a mais nova.
 // O mesmo título repetido na coleta só é outra gasometria quando o pH também se repete; sem pH, é analito repetido no bloco
 function gasometrias(linhas, janelaIni) {
-  const chaveGaso = (r) => chaveTexto(r.grupo) + sufixo(r);
+  const tituloDe = (r) => chaveTexto(r.grupo) + (r.outroLaudo || '');
+  const chaveGaso = (r) => tituloDe(r) + sufixo(r);
   const numero = (r) => Number(sufixo(r).slice(1)) || 1;
   const meus = semRepetir(linhas.filter((x) => Date.parse(x.coleta) >= janelaIni), (x) => siglaDe(x) + '|' + chaveGaso(x))
     .sort((a, b) => Date.parse(a.coleta) - Date.parse(b.coleta) || chaveTexto(a.grupo).localeCompare(chaveTexto(b.grupo)) || numero(a) - numero(b));
@@ -89,7 +114,7 @@ function gasometrias(linhas, janelaIni) {
   const out = { linhas: [], avisos: [] };
   for (const r of meus) {
     const propria = r.coleta + '|' + chaveGaso(r);
-    const k = comPH.has(propria) ? propria : r.coleta + '|' + chaveTexto(r.grupo);
+    const k = comPH.has(propria) ? propria : r.coleta + '|' + tituloDe(r);
     if (!grupos.has(k)) grupos.set(k, { titulo: r.grupo, quando: quandoColeta(r), valores: {} }); // data e hora da coleta no rótulo, sempre
     const { quando, valores } = grupos.get(k);
     const s = siglaDe(r);
@@ -97,7 +122,8 @@ function gasometrias(linhas, janelaIni) {
     else if (valores[s] !== r.valor) out.avisos.push('gasometria de ' + quando + ': ' + s + ' aparece com ' + valores[s] + ' e ' + r.valor + ' no laudo, ficou o primeiro');
   }
   for (const g of grupos.values()) {
-    if (g.quando.endsWith('?')) out.avisos.push('gasometria sem a hora da coleta no laudo: o rótulo sai "(' + g.quando + ')", ler no PDF');
+    const semHora = 'gasometria sem a hora da coleta no laudo: o rótulo sai "(' + g.quando + ')", ler no PDF';
+    if (g.quando.endsWith('?') && !out.avisos.includes(semHora)) out.avisos.push(semHora);
     const { tipo, aviso } = tipoGaso(g.titulo, g.valores.pO2, g.quando);
     if (aviso) out.avisos.push(aviso);
     out.linhas.push('Gaso ' + (tipo ? tipo + ' ' : '') + '(' + g.quando + '): '
@@ -153,6 +179,7 @@ function montarPaciente(p, linhasBrutas, extras) {
   const janelaIni = refMs - JANELA_H * 3600e3;
   const linhas = linhasBrutas.map((r) => Object.assign({}, r, { coleta: isoTxt(r.coleta), liberado: r.liberado ? isoTxt(r.liberado) : null }))
     .filter((r) => Date.parse(r.coleta) <= refMs);
+  separarGasoSemHora(linhas);
   const comSigla = linhas.filter((x) => siglaDe(x) && !daMaquina(x));
   const S = porSigla(comSigla.filter((x) => !daGaso(x)));
   const G = porSigla(comSigla.filter(daGaso));

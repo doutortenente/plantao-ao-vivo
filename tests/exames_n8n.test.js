@@ -268,6 +268,30 @@ test('gaso sem hora da coleta no laudo nem no pedido: "?" no rótulo e aviso, nu
   assert.deepEqual([meiaNoite.laboratorio, meiaNoite.avisos], [['Gaso arterial (10/01 00:00): pH 7,40 / pO2 90,0'], []]);
 });
 
+test('gaso sem hora: a marca "laudo sem hora" não cai no corte de 500 caracteres do obs', () => {
+  const linhas = paraBanco({ id_doc: '7', paciente: NOME, leito: '09' }, ['GASOMETRIA ARTERIAL', 'pH : 7,40', 'pO2 : 90,0',
+    'Material de Coleta: Sangue', 'Observação: ' + 'x'.repeat(600), 'Data da Coleta: 10/01/2030'].join('\n'), '', '').valores;
+  assert.ok(linhas.every((l) => l.obs.length === 500));
+  const p = responder(linhas);
+  assert.deepEqual(p.laboratorio, ['Gaso arterial (10/01 ?): pH 7,40 / pO2 90,0']);
+  assert.equal(p.avisos.length, 1);
+  assert.match(p.avisos[0], /gasometria sem a hora da coleta no laudo/);
+});
+
+test('gaso sem hora: dois laudos do mesmo dia com valores diferentes são duas gasometrias; iguais, uma', () => {
+  const laudo = (id, pH, pO2) => paraBanco({ id_doc: id, paciente: NOME, leito: '09' },
+    ['GASOMETRIA ARTERIAL', 'pH : ' + pH, 'pO2 : ' + pO2, 'Data da Coleta: 10/01/2030'].join('\n'), '', '').valores;
+  const p = responder([].concat(laudo('7', '7,40', '90,0'), laudo('8', '7,10', '90,0'), laudo('9', '7,40', '90,0')));
+  assert.deepEqual(p.laboratorio, ['Gaso arterial (10/01 ?): pH 7,40 / pO2 90,0', 'Gaso arterial (10/01 ?): pH 7,10 / pO2 90,0']);
+  assert.equal(p.avisos.length, 1); // o mesmo aviso da hora não se repete
+  const serie = p.exames.filter((e) => e.sigla === 'pH').map((e) => e.serie);
+  assert.equal(serie.length, 1);
+  assert.match(serie[0], /^7,40 \([^)]*\) \| 7,10 \([^)]*\)$/);
+  // laudo reemitido com os mesmos valores
+  assert.deepEqual(responder(laudo('7', '7,40', '90,0').concat(laudo('8', '7,40', '90,0'))).laboratorio,
+    ['Gaso arterial (10/01 ?): pH 7,40 / pO2 90,0']);
+});
+
 test('Outros: série anterior => atual quando há valor anterior', () => {
   const p = responder([].concat(linhasDe('PROTEÍNA C REATIVA', '2030-01-09T00:20', [['PCR', '120,0']]),
     linhasDe('PROTEÍNA C REATIVA', '2030-01-10T00:20', [['PCR', '80,0']]),
