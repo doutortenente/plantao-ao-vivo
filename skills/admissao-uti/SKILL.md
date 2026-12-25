@@ -13,7 +13,7 @@ Entra o material do paciente recém-chegado; sai a nota de admissão em Word, pr
 
 | O quê | Onde está |
 |---|---|
-| Modelo da nota, o que entra em cada parte, linha sem fonte | `docs/BRIEFING.md`, seção `## Admissão` (abrir antes de escrever) |
+| Modelo da nota, o que entra em cada parte e no plano, linha sem fonte, reinternação, vindo de outra UTI, pós-operatório | `docs/BRIEFING.md`, seção `## Admissão` (abrir antes de escrever) |
 | Leitura de manuscrito e fontes que divergem | `docs/BRIEFING.md`, seção `## Leitura` |
 | Página, fonte e nomes dos arquivos Word | `docs/formato-entrega.md` |
 | Folha de controle | `skills/controles-vitais-janela/SKILL.md` |
@@ -58,25 +58,11 @@ Entra o material do paciente recém-chegado; sai a nota de admissão em Word, pr
 | Problemas | ditado dele; indicação de UTI no relatório de origem; folha e laboratório (PA, lactato, FiO2) |
 | Retrato da chegada | ditado; admissão da enfermagem; primeira coluna da folha de controle |
 | História | relatório de origem, ficha do PS, ditado |
-| Antecedentes, medicações de casa, alergias | relatório de origem, admissão da enfermagem, receita; nas medicações, anticoagulante e antiagregante primeiro |
+| Antecedentes, medicações de casa, alergias | relatório de origem, admissão da enfermagem, receita |
 | Peso e altura | folha de controle, prescrição, admissão da enfermagem, laudo de EcoTT |
 | Dispositivos | admissão da enfermagem, folha de controle |
 | Uso | prescrição do dia e folha de controle: a bomba correndo na folha conta como em uso |
 | Sinais vitais da chegada | folha de controle; admissão da enfermagem |
 | Exame físico | ditado; admissão da enfermagem |
 | Exames | laudos; laboratório pelo Banco de Resultados; traçado do ECG (valores impressos pelo aparelho) |
-| Plano | conduta ditada, inteira; depois o que o material sustenta (abaixo) |
-
-O plano começa pela conduta que ele ditou. Somam-se a ela, com lastro no material:
-- investigação pedida no relatório de origem ou no laudo;
-- consequência de dado documentado: alergia que interfere no tratamento, duplicidade ou interação com a medicação de
-  casa, dispositivo;
-- contingência para problema documentado;
-- meta numérica da fonte ou a usual do problema (PAM >= 65 mmHg no choque).
-
-## Casos especiais
-
-- **Reinternação na UTI:** a abertura leva a frase da reinternação (`docs/BRIEFING.md`, parte 2); o motivo entra no
-  problema 1 e a internação anterior, com as datas, nos antecedentes.
-- **Vindo de outra UTI:** conta 1º dia nesta UTI; hospital, datas e motivo da internação de lá entram nos antecedentes.
-- **Pós-operatório imediato:** o problema 1 é o procedimento com a intercorrência; a cirurgia e a data entram na HPMA.
+| Plano | conduta ditada; relatório de origem, laudos, prescrição, alergias e medicações de casa |

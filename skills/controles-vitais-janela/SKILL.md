@@ -50,8 +50,7 @@ Junte as duas páginas pelo nome e pelo leito do cabeçalho.
 ## Janela
 
 - Padrão: 24 h, da linha 07 h até a 05 h do dia seguinte, também na evolução diurna.
-- Folha parcial: transcreva as horas preenchidas. O motor põe no título a janela que as células cobrem, com a dos
-  sinais vitais e a do balanço separadas quando diferem.
+- Folha parcial: transcreva as horas preenchidas. O título sai das horas das células: `docs/BRIEFING.md`, parte 7.
 - Recorte de turno, quando ele pede ("só o noturno", "12 h"): transcreva só as horas do turno e preencha
   `recorte` ("noturno"), `janela` ("12 h noturno (19 - 05 h)") e `horas_balanco` (12). Diurno: linhas 07 a 17 h;
   noturno: 19 a 05 h.

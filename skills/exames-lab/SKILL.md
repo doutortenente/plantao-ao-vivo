@@ -34,6 +34,6 @@ Sem conexão ou com erro na resposta: seguir por `skills/exames-navegador`. O mo
 Um JSON com um item por paciente. `laboratorio` traz só os itens das linhas do Laboratório, do período desde a
 internação atual.
 
-A série de 72 h da ficha-cola fica fora desta resposta: ela sai pela `skills/exames-navegador`. O comando dela e o destino
-de cada campo no JSON do plantão estão em `n8n/exames/README.md`, seção "Do leitor ao plantão"; os avisos, na seção
-"Avisos".
+A série de 72 h da ficha-cola fica fora desta resposta: ela sai pela `skills/exames-navegador` ou dos laudos em PDF do
+material. Os comandos dela e o destino de cada campo no JSON do plantão estão em `n8n/exames/README.md`, seção "Do leitor
+ao plantão"; os avisos, na seção "Avisos".

@@ -47,16 +47,17 @@ escaneado: ler as páginas e preencher os mesmos campos.
 |---|---|
 | `nome` | a mesma chave, depois de conferir que é o paciente de hoje no leito; nome ausente ou que bate só em parte: confirmar com ele antes de copiar |
 | `problemas`, `historia`, `antecedentes`, `muc`, `alergia`, `peso_kg`, `altura_cm` | a mesma chave |
-| `dispositivos`, `uso`, `exames_complementares`, `internacao`, `admissao_uti` | a mesma chave |
+| `dispositivos`, `uso`, `exames_complementares`, `internacao`, `admissao_uti`, `ordem_antecedentes` | a mesma chave |
 | `exame_fisico`, `plano_anterior` | a mesma chave |
 | `documento`, `data` | `fontes.blocos_fixos` |
 | `uso_nao_lido` | cada linha passa para o item dela em `uso`, na mão |
 | `laboratorio_anterior` | fora do JSON: é o `--anterior` do passo 3 |
 | `impressao_anterior` | fora do JSON: é a base da `impressao` de hoje |
 
-- **Lidos do documento, na mão**: `idade_sexo` e, quando ele é uma evolução, `admissao_uti`. "Em 2º dia" na evolução de
-  31/12/25 = admissão em 30/12/2025.
-- **O texto dos blocos segue igual.** O motor conta o dia de UTI por `admissao_uti` e o D do antibiótico pelo `inicio`.
+- **Lido do documento, na mão**: `idade_sexo`. `admissao_uti` vem do leitor; quando falta na saída, escrever a data
+  pela abertura do documento.
+- **O que muda e o que segue igual**: `docs/BRIEFING.md`, "O que muda a cada plantão". O motor conta o dia de UTI por
+  `admissao_uti` e o D do antibiótico pelo `inicio`.
 - **Atualizar com as fontes de hoje**: dispositivo posto, retirado (`fim`) ou trocado (`troca`); droga iniciada ou
   suspensa; antibiótico encerrado, que passa para `antibioticos_previos` com o `fim`; hemocomponente; laudo novo;
   problema novo ou resolvido; no exame físico, o achado que deixou de valer.
@@ -68,16 +69,10 @@ escaneado: ler as páginas e preencher os mesmos campos.
 1. Buscar no Banco de Resultados, com o nome completo e a admissão de cada paciente: no Claude in Chrome,
    `skills/exames-navegador/SKILL.md`; no Tijolão, `skills/exames-lab/SKILL.md`.
 2. `laboratorio` do leito = as linhas que o leitor devolve, como vêm.
-3. Ficha-cola, pelo `exames-navegador`: gravar o JSON do painel em `<plantão>/trabalho/labs-site.json` e rodar
+3. Série de 72 h da ficha: gravar o JSON do painel do `exames-navegador` em `<plantão>/trabalho/labs-site.json` e rodar
    `python3 gerador/labs_72h.py --valores <labs-site.json> --json`: saem `ficha.lab_titulo` e `ficha.lab` de cada leito.
-4. Ficha-cola, pelo `exames-lab`: montar o `labs-site.json` com o campo `exames` da resposta e rodar o mesmo comando com
-   `--valores`. Cada ponto de `serie`, `valor (dd/mm hh:mm)`, de exame com `sigla` vira um item de `valores`:
-   `{"pacientes": [{"leito": "08", "valores": [["2026-12-25T05:40-03:00", "CR", "1,7", "CREATININA"]]}]}`
-   (coleta com o ano e `-03:00`, sigla, valor, grupo do laudo). O grupo é o que vem entre parênteses no fim do `nome`
-   (`pH (GASOMETRIA ARTERIAL)`); sem parênteses, o próprio `nome`.
-5. Só com o laudo em PDF: `python3 gerador/motor/labs.py <laudo.pdf> --anterior "<linha 1>" "<linha 2>"` dá as linhas de
-   `laboratorio`, e `python3 gerador/labs_72h.py <pasta dos laudos> --json` dá a série da ficha (nome de cada laudo
-   começando por `LL-`; `--por-coleta` separa as coletas do mesmo dia). Conferir contra o PDF; na divergência, vale o PDF.
+4. Laboratório pelo `exames-lab`, ou só com o laudo em PDF: a série sai pelos caminhos de `n8n/exames/README.md`, seção
+   "Do leitor ao plantão", que traz também o comando das linhas de `laboratorio` a partir do PDF.
 
 ## 4. Folha de controle
 

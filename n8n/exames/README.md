@@ -73,8 +73,7 @@ Série de 72 h com o JSON do painel do navegador:
 python3 gerador/labs_72h.py --valores <plantão>/trabalho/labs-site.json --json
 ```
 
-A resposta do n8n vem sem `valores`, e com ela esse comando devolve `{}`; o fluxo lê o PDF e guarda só os valores. Com o
-n8n, a série sai por um destes caminhos:
+A resposta do n8n vem sem `valores`, e com ela esse comando devolve `{}`. Com o n8n, a série sai por um destes caminhos:
 
 - **sem PDF no material do plantão (o normal):** rodar `skills/exames-navegador` e usar o comando de cima com o JSON do
   painel;
@@ -128,7 +127,7 @@ laudo; `"forcar": true` relê e traz de novo.
   gasometria é o BE-ecf. Exame sem sigla entra com o nome do laudo. O TTPA vem com dois nomes, e `SIGLA_NOME`, em
   `montar_resposta.js`, junta os dois num exame só.
 - **Números:** "10.300" vira 10300; "9,30" vira 9,3; "1.03" e "13.7" (INR, TP) são decimais com ponto.
-- **Tipo da gasometria:** sai do título do laudo; sem ele, da pO2.
+- **Tipo da gasometria:** pela regra de `docs/BRIEFING.md`, parte 8.
 - **Coleta sem hora no laudo:** vale a hora do pedido do mesmo dia; sem ela, a hora sai `?`.
 - **Amostra "MAQUINA" (circuito de diálise):** fica em `exames`, marcada `[máquina]`, fora das linhas.
 
