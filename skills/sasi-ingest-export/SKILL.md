@@ -15,6 +15,7 @@ Duas regras valem para toda saída:
 - **Dado com fonte.** Campo ausente ou ilegível é `null`, com aviso em `source.warnings`. Valor estranho segue como
   está na fonte, com `requires_review: true`.
 - **Conta no script.** Você lê e transcreve as células; máximo, mínimo, contagem, balanço e dose saem do motor.
+  Conversão de unidade, P/F e conferência da PAM saem de `gerador/motor/conversoes.py`.
 
 ## Escolher a saída
 
@@ -49,7 +50,8 @@ Exportação sem dado no chat: peça o JSON do painel ou a folha do leito.
    decimal da fonte vira ponto no JSON (`37,5` é `"37.5"`).
 4. **Hora.** `ts` é a hora da coleta ou da aferição, em ISO com `-03:00`. Sem hora na fonte: hora atual,
    `ts_inferred: true` e aviso.
-5. **Calcular** com o motor (seção abaixo).
+5. **Calcular** com o motor (seção abaixo) e com o script das conversões (`references/02-extraction-dictionary.md`,
+   seção "Conversões, P/F e PAM").
 6. **Auditar** cada valor pelas faixas de `references/03-clinical-sanity-checks.md`.
 7. **Escrever `impressao` e `conduta`:** um item da lista por problema ou por ordem, como mandam as partes 11 e 12 de
    `docs/BRIEFING.md`, seção "As doze partes".
@@ -99,8 +101,8 @@ Sem esse pedido, a entrega é o JSON.
 
 - `references/01-schema-eventos-clinicos.md`: tabelas `pacientes`, `evolucoes` e `eventos_clinicos` e os campos do
   JSON. Abrir ao montar o payload.
-- `references/02-extraction-dictionary.md`: o que extrair de cada documento, os seis componentes do SOFA e o que é
-  pendência. Abrir em toda ingestão.
+- `references/02-extraction-dictionary.md`: o que extrair de cada documento, o comando das conversões, os seis
+  componentes do SOFA e o que é pendência. Abrir em toda ingestão.
 - `references/03-clinical-sanity-checks.md`: faixas possíveis, coerência entre valores e a marca de cada desvio. Abrir
   depois de extrair.
 - `references/05-export-passagem-turno.md`: modelos da passagem de um leito e do painel. Abrir ao exportar turno.

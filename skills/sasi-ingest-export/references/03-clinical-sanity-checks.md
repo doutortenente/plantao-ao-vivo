@@ -73,7 +73,7 @@ A dose sai do motor, com vazão, diluição e peso (`infusoes_continuas`). Sem p
 | Achado | Marca |
 |---|---|
 | PAD maior que a PAS | `data_inversion_suspected`, com os dois como lidos |
-| PAM a mais de 15 mmHg de (PAS + 2 × PAD) / 3 | `review` |
+| PAM que `gerador/motor/conversoes.py` lista em `requires_review` (longe da conta pela PAS e pela PAD) | `review` |
 | pH normal com pCO2 acima de 60 e HCO3 abaixo de 20 | `review`: dígito trocado |
 | pH acima de 7,5 com HCO3 abaixo de 20 e pCO2 que não é baixo | `review` |
 | pH alto com pCO2 muito alto (7,6 com 80) | `review` |

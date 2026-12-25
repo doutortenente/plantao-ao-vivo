@@ -3,6 +3,25 @@
 Uma seção por `source.type`. Os códigos em crase são de `eventos_clinicos.tipo`; a lista inteira e as tabelas próprias
 (antibiótico, cultura, dispositivo, janela de sinais vitais) estão em `references/08-p0-banco-10ago.md`.
 
+## Conversões, P/F e PAM
+
+Quem faz a conta é `gerador/motor/conversoes.py`. Um objeto por coleta ou por hora, só com o que a fonte traz, como
+está nela:
+
+```json
+{"cr": 150, "plaq": 180000, "po2": 100, "fio2": 40, "gaso": "arterial", "lactato_mg_dl": 18}
+```
+
+```bash
+python3 gerador/motor/conversoes.py --json '<JSON>'
+```
+
+- Os valores saem com o nome do evento e na unidade do banco. `requires_review` lista os eventos a marcar; `missing` e
+  `plaq_unit_ambiguous` vão para o evento, e `warnings`, para `source.warnings`.
+- Unidade escrita na fonte vai junto, em `cr_unidade`, `plaq_unidade` ou `leuco_unidade`. Sem ela, o script decide pela
+  grandeza do número.
+- `source_text` guarda o valor e a unidade da fonte. Os campos estão no começo do script.
+
 ## `folha_enfermagem`
 
 - **Cabeçalho:** leito, UTI, data da folha e turno.
@@ -25,24 +44,23 @@ Cuidados:
 - "80-110" em FC ou FR é faixa: mínimo 80, máximo 110.
 - Temperatura é em ºC; 99,5 é erro de leitura.
 - BH negativo é real: mantenha o sinal.
-- Bomba em gotas/min: 1 gota = 0,05 ml, 1 microgota = 0,0167 ml (vezes 60 para ml/h). Sem saber o equipo, guarde o
-  valor e a unidade em `source_text`.
+- PA com a média escrita: `pas`, `pad` e `pam` no script, que confere a média.
+- Bomba em gotas/min: `gotas_min` ou `microgotas_min` no script. Sem saber o equipo, guarde o valor e a unidade em
+  `source_text`.
 
 ## `lab_bioquimica`
 
 Nome do exame, valor, unidade, referência do laudo e hora da **coleta**. Códigos: `ur`, `cr`, `na`, `k`, `bb`
 (bilirrubina total), `bd`, `bi`, `tgo`, `tgp`, `ggt`, `fa`, `amilase`, `lipase`, `dhl`, `troponina`, `probnp`.
 
-- Creatinina acima de 50 está em µmol/L: divida por 88,4 e avise.
+- Creatinina: `cr` no script.
 - PCR em mg/L (0 a 200 é o comum); glicemia em mg/dl.
 
 ## `lab_hemograma`
 
 Hb, Ht, leucócitos com segmentados e bastões, plaquetas. Eventos: `hb`, `plaq`, `leuco`, os dois últimos em ×10³/µL.
 
-- Plaquetas sem unidade: abaixo de 1.000, já em ×10³/µL; acima de 10.000, em /µL (divida por 1.000); entre os dois,
-  valor original, `plaq_unit_ambiguous: true` e aviso.
-- Leucócitos: abaixo de 100, em ×10³/µL; acima de 1.000, em /µL.
+- Plaquetas e leucócitos: `plaq` e `leuco` no script, com a unidade quando o laudo traz.
 
 ## `lab_gasometria`
 
@@ -50,9 +68,8 @@ pH, pCO2, pO2, HCO3, BE, SatO2, lactato e a FiO2, quando o laudo traz. O tipo (a
 laudo; laudo sem título segue a parte do laboratório de `docs/BRIEFING.md`, seção "As doze partes".
 
 - Eventos: `po2`, `pf_ratio`, `lactato`.
-- P/F = pO2 / FiO2 em fração (FiO2 40% = 0,4), só na arterial. Sem FiO2 no laudo, busque na folha ou no ventilador; sem
-  ela, `pf_ratio` nulo e `missing: ["fio2"]`.
-- Lactato em mg/dl: multiplique por 0,111 para mmol/L.
+- P/F: `po2`, `fio2` e `gaso` no script. Sem FiO2 no laudo, busque na folha ou no ventilador.
+- Lactato em mg/dl: `lactato_mg_dl` no script. Em mmol/L, vai como está.
 - `spo2` é a da oximetria. A SatO2 do laudo fica na gasometria.
 
 ## `lab_coag`

@@ -70,8 +70,8 @@ python3 skills/hemodinamica-calculada/scripts/calc_hemo.py --json '{"lvot_vti_cm
 ## 5. Escrever a nota
 
 Modelo e exemplos de linha em [references/modelo-da-nota.md](references/modelo-da-nota.md). Entrega padrão: a nota, com
-a conduta, as doses e as metas isoladas no fim. Com pedido de "salvar" ou "manda pro banco", sai também o payload dos
-eventos de eco, no formato que a skill `hemodinamica-calculada` descreve; esta skill só monta o payload.
+a conduta, as doses e as metas isoladas no fim. Com pedido de "salvar" ou "manda pro banco", sai também o JSON do eco
+para o banco (`references/modelo-da-nota.md`, seção "Payload do banco").
 
 Eco dentro da evolução do plantão: uma linha com a data em `exames_complementares` do JSON
 (`gerador/schema-plantao.md`), na forma de `docs/BRIEFING.md`.

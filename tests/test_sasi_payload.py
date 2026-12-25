@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """Skill sasi-ingest-export: os exemplos seguem o contrato do banco e a conta deles é a do motor; regra de formato e
-limiar ficam no BRIEFING, citado pela seção.
+limiar ficam no BRIEFING, citado pela seção. Conversão de unidade, P/F e conferência da PAM saem de
+gerador/motor/conversoes.py, e o eco vai no mesmo contrato, sem o código `custom`.
 
 Rodar: python3 -m unittest discover -s tests -p test_sasi_payload.py
 """
 import json
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -164,6 +166,125 @@ class RegraEscritaOndeSeUsa(unittest.TestCase):
         bloco = re.search(r"```text\n(.*?)```", saida, re.S).group(1)
         self.assertNotIn("CONFERIR", bloco)
         self.assertRegex(" ".join(saida.replace(bloco, "").split()), r"`CONFERIR`.*Sem nada a conferir")
+
+
+def converter(dados, codigo=0):
+    """O que gerador/motor/conversoes.py responde; com `codigo` diferente de 0, a mensagem de erro."""
+    r = subprocess.run([sys.executable, str(RAIZ / "gerador" / "motor" / "conversoes.py"), "--json", json.dumps(dados)],
+                       capture_output=True, text=True, timeout=30)
+    if r.returncode != codigo:
+        raise AssertionError(f"código {r.returncode}: {r.stderr[-1000:]}")
+    return r.stderr if codigo else json.loads(r.stdout)
+
+
+class Conversoes(unittest.TestCase):
+    """A conta que a fonte pede antes do JSON sai do script, com o aviso dela."""
+
+    def confere(self, dados, esperado, avisos=0):
+        saida = converter(dados)
+        self.assertEqual(len(saida.pop("warnings")), avisos)
+        self.assertEqual(saida, esperado)
+
+    def test_gotas_viram_ml_por_hora(self):
+        self.confere({"gotas_min": 20}, {"ml_h": 60})
+        self.confere({"microgotas_min": 21}, {"ml_h": 21})
+
+    def test_creatinina(self):
+        self.confere({"cr": "1,8"}, {"cr": 1.8})
+        self.confere({"cr": 50}, {"cr": 50})
+        self.confere({"cr": 150}, {"cr": 1.7}, avisos=1)
+        self.confere({"cr": 45, "cr_unidade": "µmol/L"}, {"cr": 0.51}, avisos=1)
+        self.confere({"cr": 60, "cr_unidade": "mg/dl"}, {"cr": 60})
+
+    def test_plaquetas_e_leucocitos_em_milhares(self):
+        self.confere({"plaq": 180}, {"plaq": 180})
+        self.confere({"plaq": 180000}, {"plaq": 180})
+        for valor in (1000, 5000, 10000):
+            with self.subTest(valor):
+                self.confere({"plaq": valor}, {"plaq": valor, "plaq_unit_ambiguous": True, "requires_review": ["plaq"]},
+                             avisos=1)
+        self.confere({"plaq": 8000, "plaq_unidade": "/mm3"}, {"plaq": 8})
+        self.confere({"leuco": 14.5}, {"leuco": 14.5})
+        self.confere({"leuco": 14500}, {"leuco": 14.5})
+        self.confere({"leuco": 800, "leuco_unidade": "/µL"}, {"leuco": 0.8})
+        self.confere({"leuco": 800}, {"leuco": 800, "requires_review": ["leuco"]}, avisos=1)
+
+    def test_p_f_so_na_arterial_e_com_fio2(self):
+        self.confere({"po2": 100, "fio2": 40, "gaso": "arterial"}, {"pf_ratio": 250})
+        self.confere({"po2": 100, "fio2": "0,4", "gaso": "arterial"}, {"pf_ratio": 250})
+        self.confere({"po2": 100, "gaso": "arterial"}, {"pf_ratio": None, "missing": ["fio2"]}, avisos=1)
+        self.confere({"po2": 100, "fio2": 40}, {"pf_ratio": None, "missing": ["gaso"]}, avisos=1)
+        self.confere({"po2": 40, "fio2": 40, "gaso": "venosa"}, {"pf_ratio": None}, avisos=1)
+        self.confere({"po2": 100, "fio2": 5, "gaso": "arterial"}, {"pf_ratio": None, "requires_review": ["fio2"]},
+                     avisos=1)
+
+    def test_lactato_em_mmol(self):
+        self.confere({"lactato_mg_dl": 18}, {"lactato": 2.0})
+
+    def test_pam_conferida_pela_conta(self):
+        self.confere({"pas": 120, "pad": 60, "pam": 80}, {"pam_calculada": 80})
+        self.confere({"pas": 120, "pad": 60, "pam": 65}, {"pam_calculada": 80})  # 15 de diferença ainda passa
+        self.confere({"pas": 120, "pad": 60, "pam": 64}, {"pam_calculada": 80, "requires_review": ["pam"]}, avisos=1)
+
+    def test_varios_registros_na_mesma_chamada(self):
+        self.assertEqual([s.get("cr") for s in converter([{"cr": 1.2}, {"cr": None}])], [1.2, None])
+
+    def test_entrada_fora_da_forma_e_recusada(self):
+        for dados, trecho in (({"creat": 1}, "creat"), ({"cr": "?"}, "cr"), ({"cr": True}, "cr"),
+                              ({"cr": "1.234,5"}, "cr"), ({"cr": -1}, "cr"), ({"plaq": 9, "plaq_unidade": "g"}, "plaq_unidade"),
+                              ({"gotas_min": 1, "microgotas_min": 1}, "gotas_min"), ({"gaso": "mista", "po2": 9}, "gaso")):
+            with self.subTest(trecho):
+                self.assertIn(f"`{trecho}`", converter(dados, codigo=2))
+
+    def test_p_f_do_exemplo_e_o_do_script(self):
+        payload = json.loads((SKILL / "assets" / "payload-example.json").read_text(encoding="utf-8"))
+        resp = payload["evolucao_snapshot"]["resp"]
+        evento = next(e for e in payload["eventos_clinicos"] if e["tipo"] == "pf_ratio")
+        saida = converter({"po2": resp["pao2"], "fio2": resp["vmFio2"], "gaso": "arterial"})
+        self.assertEqual(saida["pf_ratio"], evento["valor_num"])
+
+    def test_referencias_mandam_rodar_e_nao_ensinam_a_conta(self):
+        for nome in ("02-extraction-dictionary.md", "03-clinical-sanity-checks.md"):
+            texto = " ".join(referencia(nome).split())
+            with self.subTest(nome):
+                self.assertIn("gerador/motor/conversoes.py", texto)
+                self.assertNotRegex(texto, r"(?i)\bdivida|multiplique|vezes 60|0,111|88,4|pO2 / FiO2|2 × PAD")
+        extrair = referencia("02-extraction-dictionary.md")
+        entradas = set(exemplo_json(extrair))
+        self.assertTrue(entradas)
+        converter({k: v for k, v in exemplo_json(extrair).items()})  # o exemplo escrito roda
+
+
+class Eco(unittest.TestCase):
+    """O eco segue o contrato do banco: sem o código `custom`, gravado pelo MCP."""
+
+    ECO = RAIZ / "skills" / "hemodinamica-calculada" / "references" / "04-schema-supabase.md"
+    NOTA = RAIZ / "skills" / "analise-ecott" / "references" / "modelo-da-nota.md"
+
+    def test_vocabulario_diz_que_custom_esta_fora(self):
+        self.assertNotIn("custom", vocabulario())
+        self.assertRegex(" ".join(secao(referencia("08-p0-banco-10ago.md"), "Vocabulário").split()),
+                         r"`custom` está fora do vocabulário")
+
+    def test_payload_do_eco_segue_o_contrato(self):
+        payload = exemplo_json(self.ECO.read_text(encoding="utf-8"))
+        contrato = referencia("01-schema-eventos-clinicos.md")
+        campos = set(re.findall(r"^\| `([^`]+)` \|", secao(contrato, "JSON `sasi-ocr-ingest/v1`"), re.M))
+        self.assertEqual(set(payload) - campos, set())
+        self.assertEqual({e["tipo"] for e in payload["eventos_clinicos"]} - vocabulario(), set())
+        self.assertTrue(payload["laudos_imagem"])
+        do_laudo = set(re.findall(r"`(\w+)`", contrato.split("`laudos_imagem` leva")[1].split(". ")[0]))
+        for laudo in payload["laudos_imagem"]:
+            self.assertEqual(set(laudo), do_laudo)
+            for achado in laudo["achados"]:  # valor sem código: também em source.warnings
+                self.assertTrue(any(achado in a for a in payload["source"]["warnings"]), achado)
+
+    def test_documentos_do_eco_gravam_pelo_mcp(self):
+        for arq in (self.ECO, self.NOTA):
+            with self.subTest(arq.name):
+                texto = arq.read_text(encoding="utf-8")
+                self.assertNotRegex(texto, r"Edge Function|\"custom\"")
+                self.assertIn("MCP", texto)
 
 
 if __name__ == "__main__":

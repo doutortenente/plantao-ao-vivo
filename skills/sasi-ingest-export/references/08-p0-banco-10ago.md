@@ -67,4 +67,6 @@ Saem da chave `culturas` do JSON: grave a cultura, pegue o `id` e grave o `antib
   `sofa_renal`.
 
 Fora do vocabulário acima: consulte no banco, pelo MCP do Supabase, os códigos aceitos em `tipo`. Valor sem código fica
-em `source.warnings`, com o nome do exame, o valor e a data.
+em `source.warnings`, com o nome do exame, o valor e a data. `custom` está fora do vocabulário.
+
+Medida de eco: `skills/hemodinamica-calculada/references/04-schema-supabase.md`.

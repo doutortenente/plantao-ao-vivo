@@ -81,6 +81,6 @@ Conduta, no imperativo, com doses e metas:
 
 ## Payload do banco
 
-Com pedido de "salvar" ou "manda pro banco", os eventos de eco saem com `tipo: "custom"` e o subtipo em `valor_json`; o
-esquema é o da skill `hemodinamica-calculada` (`skills/hemodinamica-calculada/SKILL.md` aponta o arquivo). A gravação no
-banco é feita fora desta skill.
+Com pedido de "salvar" ou "manda pro banco", as medidas saem no JSON descrito em
+`skills/hemodinamica-calculada/references/04-schema-supabase.md`. A gravação é pelo MCP, na skill `sasi-ingest-export`
+(`skills/sasi-ingest-export/SKILL.md`, seção "Gravação").

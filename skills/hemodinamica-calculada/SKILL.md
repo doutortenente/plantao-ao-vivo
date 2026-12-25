@@ -64,7 +64,7 @@ jeito e o campo `ritmo` fica sem efeito na saída.
   `lvot_estimado` for `true`.
 - `references/03-perfis-choque-conduta.md`: os quatro perfis de choque, a decisão entre volume, vasopressor e inotrópico,
   metas e doses de partida. Abrir para classificar e escrever a conduta.
-- `references/04-schema-supabase.md`: o evento de eco no banco SASI. Abrir quando o pedido for o payload.
+- `references/04-schema-supabase.md`: as medidas do eco no JSON do banco SASI. Abrir quando o pedido for o payload.
 
 ## Exemplo
 

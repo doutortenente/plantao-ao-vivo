@@ -1,69 +1,32 @@
-# Eventos de eco no banco SASI
+# Eco no JSON do banco SASI
 
-O evento de eco entra na tabela `eventos_clinicos` com `tipo: "custom"` e o subtipo em `valor_json`. A saída desta skill
-é o payload; quem grava é a Edge Function.
+Contrato do JSON: `skills/sasi-ingest-export/references/01-schema-eventos-clinicos.md`. Gravação pelo MCP:
+`skills/sasi-ingest-export/SKILL.md`, seção "Gravação". Aqui fica só o que é próprio do eco.
 
-Schema das tabelas (`eventos_clinicos`, `evolucoes`, `pacientes`): `skills/sasi-ingest-export/SKILL.md`. Aqui fica só o
-que é próprio do eco.
+## Onde vai cada valor
 
-## Evento
+| Valor | No JSON |
+|---|---|
+| medida do eco ou resultado do script (débito, IC, RVS, PSAP, VCI, FEVE) | um item em `laudos_imagem[].achados` e o mesmo texto, com a data, em `source.warnings` |
+| FC e PAM medidas na hora do eco | `eventos_clinicos`, com `tipo` `fc` e `pam` |
+| leitura do eco em uma frase | `laudos_imagem[].conclusao` |
 
-```json
-{
-  "ts": "2026-06-29T08:00:00-03:00",
-  "tipo": "custom",
-  "valor_num": 2.88,
-  "valor_json": {
-    "dominio": "ecocardiograma",
-    "subtipo": "indice_cardiaco",
-    "unidade": "L/min/m2",
-    "fonte_medida": "vti_vsve",
-    "lvot_estimado": true
-  },
-  "unidade": "L/min/m2",
-  "fonte": "claude_ocr",
-  "confidence": 0.7,
-  "source_text": "VTI 18, FC 92, diâmetro estimado",
-  "requires_review": true
-}
-```
+As medidas do eco estão sem código no vocabulário de `tipo`
+(`skills/sasi-ingest-export/references/08-p0-banco-10ago.md`): ficam no JSON e entram na tabela quando o banco tiver o
+código delas.
 
-- `valor_num`: o número principal do evento (ex: o IC, o DC, a PSAP).
-- `valor_json.subtipo`: identifica a medida (lista abaixo).
-- `valor_json.lvot_estimado`: obrigatório nos eventos derivados do débito com diâmetro estimado, junto com
-  `requires_review: true`.
-- `fonte`: `claude_ocr` quando extraído de imagem/laudo; `manual` quando digitado pelo Dr. Nicolas.
+## Como montar
 
-## Subtipos (`valor_json.subtipo`)
+1. **Um achado por número**: nome, valor, unidade e, entre parênteses, a origem. Só número da fonte ou da saída do script.
+2. **Estimativa escrita no achado**: "diâmetro da VSVE estimado", com `lvot_estimado: true`; "PVC estimada pela VCI", com
+   `pvc_fonte` "PAD estimada VCI".
+3. **Avisos do script** (`flags` e `warnings`): vão para `source.warnings`.
+4. **`confidence_overall`**: medida direta limpa, perto de 0,95; estimativa ou janela ruim, perto de 0,7; valor inferido,
+   abaixo de 0,6.
+5. **Data e hora**: as do eco. Sem hora, a hora atual em America/Sao_Paulo, com aviso.
+6. **Leito e UTI** vêm da conversa; faltando um deles, perguntar antes de montar o `target`.
 
-**Débito:**
-
-- `volume_sistolico` (mL) · `debito_cardiaco` (L/min) · `indice_cardiaco` (L/min/m2) · `indice_sistolico` (mL/m2) ·
-  `lvot_vti` (cm) · `lvot_diametro` (cm)
-
-**Resistência / pressão:**
-
-- `rvs` (dynes·s·cm-5) · `irvs` (dynes·s·cm-5·m2) · `psap` (mmHg) · `pad_estimada` (mmHg)
-
-**VCI / fluido-resp:**
-
-- `vci_max` (cm) · `vci_min` (cm) · `vci_colapsabilidade` (%) · `vci_distensibilidade` (%) · `delta_vpeak` (%) ·
-  `delta_vti_plr` (%)
-
-**Diástole / função:**
-
-- `e_sobre_elinha` · `feve` (%) · `tapse` (mm) · `fac` (%)
-
-## Como montar o payload
-
-1. **Um evento por número relevante**, para a tendência de 72 h sair do banco (ex.: IC seriado).
-2. **Flags clínicas do script** (RVS baixa, PSAP alta, IC baixo) viram `requires_review: true` no evento correspondente.
-3. **`confidence`** reflete a qualidade do input: medida direta limpa ~0,95; estimativa/janela ruim ~0,7; valor
-   inferido <0,6.
-4. **`ts`** = hora em que o eco foi feito. Sem hora: a hora atual em America/Sao_Paulo e uma nota em `source.warnings`.
-5. **Leito e UTI** vêm da conversa; faltando um deles, perguntar antes de montar o `target`.
-
-## Payload completo (`sasi-ocr-ingest/v1`)
+## Exemplo
 
 ```json
 {
@@ -73,25 +36,33 @@ que é próprio do eco.
     "type": "laudo_imagem",
     "fonte": "claude_ocr",
     "confidence_overall": 0.7,
-    "warnings": ["diâmetro VSVE estimado (Leye-Cox) — débito absoluto com cautela"]
+    "warnings": [
+      "sem código no banco, eco de 29/06/2026: Débito cardíaco 5,63 L/min (VTI 18 cm, FC 92 bpm, diâmetro da VSVE estimado)",
+      "sem código no banco, eco de 29/06/2026: RVS 711 dynes·s·cm⁻⁵ (PVC estimada pela VCI)"
+    ]
   },
-  "target": { "uti": "UTI2", "leito": "4", "paciente_id": null },
+  "target": {"uti": "UTI2", "leito": "4", "paciente_id": null},
   "paciente_upsert": null,
   "evolucao_snapshot": null,
   "eventos_clinicos": [
-    { "ts": "...", "tipo": "custom", "valor_num": 5.63,
-      "valor_json": {"dominio":"ecocardiograma","subtipo":"debito_cardiaco","unidade":"L/min","lvot_estimado":true},
-      "unidade": "L/min", "fonte": "claude_ocr", "confidence": 0.7,
-      "source_text": "VTI 18 / FC 92", "requires_review": true },
-    { "ts": "...", "tipo": "custom", "valor_num": 711,
-      "valor_json": {"dominio":"ecocardiograma","subtipo":"rvs","unidade":"dynes.s.cm-5","lvot_estimado":true,
-                     "pvc_estimada":true},
-      "unidade": "dynes.s.cm-5", "fonte": "claude_ocr", "confidence": 0.7,
-      "source_text": "PAM 65, PAD VCI 15", "requires_review": true }
-  ]
+    {"ts": "2026-06-29T08:00:00-03:00", "tipo": "fc", "valor_num": 92, "unidade": "bpm", "fonte": "claude_ocr",
+     "confidence": 0.95, "source_text": "FC 92", "requires_review": false},
+    {"ts": "2026-06-29T08:00:00-03:00", "tipo": "pam", "valor_num": 65, "unidade": "mmHg", "fonte": "claude_ocr",
+     "confidence": 0.95, "source_text": "PAM 65", "requires_review": false}
+  ],
+  "laudos_imagem": [
+    {
+      "tipo_exame": "EcoTT",
+      "data": "2026-06-29",
+      "achados": [
+        "Débito cardíaco 5,63 L/min (VTI 18 cm, FC 92 bpm, diâmetro da VSVE estimado)",
+        "RVS 711 dynes·s·cm⁻⁵ (PVC estimada pela VCI)"
+      ],
+      "conclusao": "Débito normal com RVS baixa, semiquantitativa."
+    }
+  ],
+  "pendencias": []
 }
 ```
 
-`evolucao_snapshot` é `null` quando o eco é evento isolado: os valores vão só em `eventos_clinicos`, ligados à evolução
-ativa do dia. Quando o Dr. Nicolas pedir o eco dentro da evolução, a `analise-ecott` escreve a síntese no campo `hemo` do
-snapshot.
+Eco dentro da evolução do plantão: `skills/analise-ecott/SKILL.md`, seção "Escrever a nota".
