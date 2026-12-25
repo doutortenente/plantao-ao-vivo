@@ -47,12 +47,12 @@ def _limiares():
 
 
 def verificar_limiares(texto, caminho):
-    """Limiar de sinal vital, como "PAS < 90" ou como flag "[Nx < 90]": só o BRIEFING escreve."""
+    """Limiar de sinal vital, como "PAS < 90" ou como flag "[Nx < 90]" ou "(Nx < 90)": só o BRIEFING escreve."""
     diz = "limiar do motor ({}): tire o número e aponte docs/BRIEFING.md"
     fim = r"(?!\d|[,.]\d)"
     com_nome = "|".join(rf"{v}[\s`|:*]*{op}\s*{n}{fim}" for v, op, n, _ in _limiares())
     flags = "|".join(sorted({rf"{op}\s*{n}{fim}" for _, op, n, _ in _limiares()}))
-    return achados([(rf"(?i:\b(?:{com_nome}))", diz), (rf"\[\s*(?:N|<N>|\d+)x\s*(?:{flags})\]?", diz)], texto, caminho)
+    return achados([(rf"(?i:\b(?:{com_nome}))", diz), (rf"[\[(]\s*(?:N|<N>|\d+)x\s*(?:{flags})[\])]?", diz)], texto, caminho)
 
 
 # `carregar() -> dict`: anotação de tipo, com o nome colado no parêntese e o tipo começando por letra
@@ -154,7 +154,7 @@ Meta: PAM >= 65 mmHg; bolus se FC > 130.
 A folha traz sinais vitais + balanço; dispositivos: um por linha.
 Caixa `LEITO XX` da ficha. Flag em negrito: `[<N>x < <limite>]`. <!-- nota -->
 `carregar() -> dict` lê o esquema e `cabecalho(leito, meta) -> tuple[str, str]` escreve o título.
-PAM < 650 e VCI > 20 mm não são limiar.
+PAM < 650, VCI > 20 mm e hemodiálise (3x por semana) não são limiar.
 
 ## O que fica fora: "Terapias vigentes"
 
@@ -194,7 +194,7 @@ class Verificadores(unittest.TestCase):
 
     def test_limiar_repetido(self):
         for limiar in ("PAS<90", "| PAM | `[Nx < 65]` |", "FC > 100", "SpO2 < 92%", "TAX > 37,8", "TAX < 35.5", "DX<70",
-                       "SpO2: 98 - 91 % [1x < 92]", "[<N>x > 20]",
+                       "SpO2: 98 - 91 % [1x < 92]", "[<N>x > 20]", "SpO2: 98 - 91 % (1x < 92)", "(Nx > 37,8)",
                        "PAS: < 90", "**PAS** < 90", "**FC:** > 100"):
             with self.subTest(limiar):
                 self.acusa(verificar_limiares, limiar, "docs/BRIEFING.md")

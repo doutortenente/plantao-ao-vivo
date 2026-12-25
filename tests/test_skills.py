@@ -18,8 +18,8 @@ SKILLS = ("plantao", "admissao-uti", "controles-vitais-janela", "sasi-ingest-exp
 CHAVES = ("name", "description", "license", "compatibility", "metadata", "allowed-tools")  # envio ao claude.ai
 MAX_NOME, MAX_DESCRICAO, MAX_CORPO = 64, 1024, 150
 
-EXTENSOES = r"\.(?:md|py|js|ts|tsx|html|sh|ya?ml|json|txt|docx|pdf)$"
-CODIGO_OU_DOC = r"[^.].*\.(?:md|py|js|ts|html|sh|ya?ml)$"  # nome solto: json, txt, docx e pdf são dado do plantão
+EXTENSOES = r"\.(?:md|py|js|ts|tsx|html|sh|ya?ml|json|toml|sql|txt|csv|docx|xlsx|pdf|png|jpe?g)$"
+CODIGO_OU_DOC = r"[^.].*\.(?:md|py|js|ts|html|sh|ya?ml)$"  # nome solto: json, txt, docx, pdf... são dado do plantão
 DA_SKILL = ("references", "scripts", "assets")
 AMOSTRAS = "references/amostras/"  # folhas convertidas de PDF
 DA_RODADA = ("saida", "entrada")  # pastas que o gerador cria
@@ -280,7 +280,10 @@ class Verificadores(unittest.TestCase):
         for citado, alvo in (("docs/NADA.md", "docs/NADA.md"), ("references/outro.md", "references/outro.md"),
                              ("skills/outra", "skills/outra"), ("src/lib/conta.ts", "src/lib/conta.ts"),
                              ("${CLAUDE_SKILL_DIR}/scripts/nada.py", "scripts/nada.py"), ("nada.py", "nada.py"),
-                             ("mensagens.md", "mensagens.md"),
+                             ("mensagens.md", "mensagens.md"), ("db/nada.sql", "db/nada.sql"),
+                             ("supabase/migrations/001.sql", "supabase/migrations/001.sql"),
+                             *((f"dados/nada.{ext}", f"dados/nada.{ext}")
+                               for ext in ("csv", "toml", "png", "jpg", "jpeg", "xlsx")),
                              ("python3 gerador/nada.py x --saida y", "gerador/nada.py")):
             with self.subTest(citado):
                 texto = f"{CERTA}\nVer `{citado}`.\n"
