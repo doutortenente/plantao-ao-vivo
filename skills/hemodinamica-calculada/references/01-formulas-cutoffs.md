@@ -123,8 +123,7 @@ Distensibilidade dVCI (%) = (VCImáx − VCImín) / VCImín × 100
 
 - **Cutoff ≥10% = responsivo** (Monnet 2005). Equivale a autotransfusão reversível ~300 mL.
 
-**Limitações (o relatório diz quando o contexto indicar):** ΔVpeak e dVCI exigem VM controlada + sinusal +
-volume corrente ≥8 mL/kg; PEEP alto, pressão intra-abdominal alta e VD insuficiente degradam a VCI. Em dúvida → PLR.
+**Limitações:** tabela "Ressalvas que entram no relatório" de `skills/hemodinamica-calculada/SKILL.md`.
 
 **Fontes:** Feissel M et al. Chest 2001;119:867-873. Barbier C et al. Intensive Care Med 2004;30:1740-1746. Monnet X et
 al. Intensive Care Med 2005;31:1195-1201.

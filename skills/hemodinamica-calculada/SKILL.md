@@ -7,8 +7,8 @@ description: >
   o Dr. Nicolas pedir "calcula a hemodinâmica", "débito cardíaco pelo eco", "índice cardíaco", "RVS", "resistência
   vascular", "PSAP", "pressão pulmonar", "responde a volume?", "perfil hemodinâmico", ou mandar medidas como VTI e
   diâmetro da VSVE, VCI máxima e mínima, jato tricúspide ou velocidades aórticas, e quando a skill analise-ecott
-  precisar desses números. Medida ausente fica sem resultado e vira aviso; só o diâmetro da VSVE é estimado, por fórmula
-  validada, e sai marcado. A leitura do eco como um todo (função do VE e do VD, valvas, red flags) é da analise-ecott.
+  precisar desses números. Medida ausente fica sem resultado; só o diâmetro da VSVE é estimado, por fórmula validada, e
+  sai marcado. A leitura do eco como um todo (função do VE e do VD, valvas, red flags) é da analise-ecott.
 ---
 
 # Hemodinâmica calculada pelo eco
@@ -28,7 +28,8 @@ conduta. Cada número da resposta é uma medida recebida ou um valor da saída d
 
    O JSON também entra pela entrada padrão. `--demo` roda o caso de validação.
 3. **Ler a saída**: `antropometria`, `debito`, `resistencia`, `pressao_pulmonar`, `vci`, `fluido_resp`, `diastole`,
-   `perfil_provavel`, `flags`, `warnings` e `fontes`. Número estranho: conferir a medida de entrada e rodar de novo.
+   `perfil_provavel`, `flags`, `warnings` e `fontes`. Medida que faltou aparece como grupo vazio, campo nulo
+   ou campo que não saiu; `warnings` cita só parte delas. Número estranho: conferir a medida de entrada e rodar de novo.
 4. **Classificar o perfil** pela matriz de `references/03-perfis-choque-conduta.md`. `perfil_provavel` é apoio e pode sair
    "Indeterminado"; contratilidade, VD e derrame, que vêm da `analise-ecott`, fecham a classificação.
 5. **Responder** na forma pedida:
@@ -49,7 +50,8 @@ jeito e o campo `ritmo` fica sem efeito na saída.
 | `pvc_fonte` "PAD estimada VCI" | RVS semiquantitativa: vale a tendência |
 | FA ou respiração espontânea | ΔVpeak e distensibilidade da VCI perdem o corte: decidir pela elevação passiva das pernas |
 | Estenose ou insuficiência aórtica | VTI inválido para o débito |
-| PEEP alto ou volume corrente baixo | VCI e ΔVpeak menos confiáveis |
+| PEEP alto ou volume corrente abaixo de 8 ml/kg | VCI e ΔVpeak menos confiáveis: em dúvida, elevação passiva das pernas |
+| Pressão intra-abdominal alta | VCI menos confiável: em dúvida, elevação passiva das pernas |
 | VD insuficiente | corte da VCI inválido |
 
 ## Referências
