@@ -211,6 +211,7 @@ class LinhasDaFonte(unittest.TestCase):
         atb = [{"nome": "Tazocin", "inicio": "30/12/25"}]
         for escrita, sai in (("(D1, I: 30/12/25 - Atual)", "(D2, I: 30/12/25 - Atual)"),
                              ("(D?, DI: 30/12/25 - Atual)", "(D2, DI: 30/12/25 - Atual)"),
+                             ("( D1, I: 30/12/25 - Atual )", "( D2, I: 30/12/25 - Atual )"),
                              ("(DI: 30/12/25 - Atual)", "(DI: 30/12/25 - Atual)")):
             linha = "Sedação: Não || Antibióticos: Sim - Tazocin %s || NPT: Não"
             fonte = {"linha": linha % escrita, "campos": {"sedacao": [], "antibioticos": atb, "npt": False}}

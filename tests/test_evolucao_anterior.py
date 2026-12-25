@@ -346,6 +346,16 @@ class BlocosFixos(unittest.TestCase):
         linhas[1] += " 02/01/26"
         self.assertEqual(EA.ler(linhas, "01/01/26")[0]["05"]["data"], "02/01/26")
 
+    def test_admissao_sem_data_no_titulo_vale_a_que_quem_chama_da(self):
+        linhas = EA.linhas_do_arquivo(ADMISSAO)
+        linhas[1] = "ADMISSÃO UTI 2"
+        l = EA.ler(linhas, "30/12/25")[0]["98"]
+        self.assertEqual((l["documento"], l["data"], l["admissao_uti"]), ("admissão", "30/12/25", "30/12/2025"))
+        l = EA.ler(linhas)[0]["98"]  # sem data nenhuma, o dia de UTI fica para quem preenche
+        self.assertEqual((l["data"], "admissao_uti" in l), ("?", False))
+        linhas[1] = "ADMISSÃO UTI 2 - 01-01-26"
+        self.assertEqual(EA.ler(linhas, "30/12/25")[0]["98"]["admissao_uti"], "01/01/2026")
+
     def test_abertura(self):
         for frase, internacao in (
                 ("Paciente de 60 anos, em 3º dia de internação em UTI por quadro de:", None),

@@ -19,6 +19,7 @@ import conferir_real as CR  # noqa: E402
 # o texto de referência um ano depois: do dia 20/12/2026 em diante, a forma é cobrada
 GOLDEN = (RAIZ / "tests" / "golden" / "evolucao-exemplo.txt").read_text(encoding="utf-8").replace(
     "/26", "/27").replace("/25", "/26")
+ADMISSAO = RAIZ / "tests" / "fixtures" / "admissao-ficticia.txt"
 PASTA = os.environ.get("PLANTAO_REAL")
 
 
@@ -214,6 +215,14 @@ class Conferencia(unittest.TestCase):
                                  ["cabeçalho"] if data else ["cabeçalho", "abertura"])
                 self.assertEqual(rodar(self.pasta)[0], 1 if exigido else 0)
                 (self.pasta / nome).unlink()
+
+    def test_admissao_sem_data_no_titulo_usa_a_do_nome(self):
+        linhas = ADMISSAO.read_text(encoding="utf-8").replace("/26", "/27").replace("/25", "/26").splitlines()
+        linhas[1] = "ADMISSÃO UTI 2"
+        [r] = self.conferir("\n".join(linhas), "01-01-27-x/admissao.txt")
+        self.assertEqual((r.documento, f"{r.data:%d/%m/%y}", r.exigido), ("admissão", "01/01/27", True))
+        self.assertEqual({b.nome: [n for n, _ in b.diferentes] for b in r.blocos if not b.igual}, {})
+        self.assertEqual((r.perdidas, r.contrato, rodar(self.pasta)[0]), ([], [], 0))
 
     def test_a_data_do_titulo_vale_sobre_a_do_nome(self):
         [r] = self.conferir(GOLDEN, "19-12-26-uti2/19-12-26-evolucoes.txt")

@@ -516,7 +516,7 @@ def _ler_leito(linhas, dados, avisar):
         if secao == "cabecalho":
             m = TITULO_DO_DOCUMENTO.search(linha)
             if m:
-                dia = _data(linha)
+                dia = _data(linha) or _data(dados["data"])  # sem data no título, a que quem chama deu
                 dados["documento"] = "admissão" if m.group(1) else "evolução"
                 if dia:
                     dados["data"] = f"{dia:%d/%m/%y}"

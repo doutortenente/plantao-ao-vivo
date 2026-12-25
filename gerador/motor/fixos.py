@@ -32,7 +32,7 @@ DIA_UTI = (re.compile(r"\bD\s*(\d+)\s*UTI\b", re.I), re.compile(r"^\s*D\s*(\d+)\
            re.compile(r"^\s*(\d+)\s*º(?:\s*dia)?\s*$", re.I))
 DATA_COM_ANO = re.compile(r"^\s*(\d{1,2})/(\d{1,2})/(?:\d{2})?(\d{2})\s*$")
 # o D escrito na linha da fonte, com o início ao lado: "(D2, I: 30/12/25"
-D_ESCRITO = re.compile(r"(?<=\()D\s?(?:\d+|\?)(?=\s*,\s*(?:D?I\s*:\s*)?(\d{2}/\d{2}/(?:\d{2}){1,2}|\?))", re.I)
+D_ESCRITO = re.compile(r"(\(\s*)D\s?(?:\d+|\?)(?=\s*,\s*(?:D?I\s*:\s*)?(\d{2}/\d{2}/(?:\d{2}){1,2}|\?))", re.I)
 # o dispositivo que entrou no lugar, no fim da linha em texto: "=> SNG (07/06/25)", "=> PICC (MSD - 07/06/25)". Com
 # período no parêntese, ele também já saiu
 TROCA_EM_TEXTO = re.compile(r"=>\s*([^()|]+?)\s*\((?:((?:(?!\d{2}/\d{2}|\?)[^()])+?)\s+[-–—]\s+)?"
@@ -243,8 +243,8 @@ def _dia_do_atb(inicio, data):
 def _com_o_d(linha, data):
     """A linha da fonte com o D do antibiótico contado de novo, onde ela o escreve."""
     def contado(m):
-        n = _dia_do_atb(m[1], data)[0]
-        return f"D{'?' if n is None else n}"
+        n = _dia_do_atb(m[2], data)[0]
+        return f"{m[1]}D{'?' if n is None else n}"
     return D_ESCRITO.sub(contado, linha)
 
 
