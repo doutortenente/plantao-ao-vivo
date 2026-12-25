@@ -41,6 +41,13 @@ class Validar(unittest.TestCase):
             self.assertTrue(any(e.startswith(campo) for e in erros), (campo, erros))
         self.assertEqual(com(lambda l, d: l.pop("hd"))[0], ["L99: falta `hd` (ou `ficha.hd`)"])
 
+    def test_data_do_plantao_fora_do_calendario_e_erro(self):
+        for data in ("31/02/2026", "29/02/2026", "31/04/2026"):
+            with self.subTest(data):
+                erros, _ = com(lambda l, d: d["meta"].__setitem__("data", data))
+                self.assertEqual(erros, [f"meta: `data` ({data}) não existe no calendário"])
+        self.assertEqual(com(lambda l, d: d["meta"].__setitem__("data", "29/02/2028"))[0], [])
+
     def test_alergia_divergente_e_erro(self):
         # o exemplo antigo: alergia a dipirona no leito, "nega" na ficha e Novalgina prescrita
         erros, _ = com(lambda l, d: l["ficha"].__setitem__("alergia", "nega"))
@@ -184,6 +191,15 @@ class ContratoVersao2(unittest.TestCase):
         self.assertEqual(self.erros(lambda l, d: l["dispositivos"][3].update(inicio="28/12", fim="30/12/25")), [])
         [erro] = self.erros(lambda l, d: l["dispositivos"][3].update(inicio="28/12"))
         self.assertIn("SVD com início 28/12 sem o ano", erro)
+
+    def test_nao_no_uso_e_erro(self):  # sem uso = lista vazia
+        for campo in ("dva", "sedacao"):
+            for item in ("Não (desligada às 08 h)", "Não", "nao.", "- Não"):
+                with self.subTest(campo=campo, item=item):
+                    self.assertEqual(self.erros(lambda l, d: l["uso"].__setitem__(campo, [item])),
+                                     [f"L99: `uso.{campo}` com \"{item}\": sem uso = lista vazia; o motor escreve \"Não.\""])
+        [erro] = self.erros(lambda l, d: l["uso"]["antibioticos"][0].__setitem__("nome", "Não"))
+        self.assertIn("`uso.antibioticos` com \"Não\": sem uso = lista vazia", erro)
 
     def test_dose_no_uso_e_erro(self):
         for nome in ("Tazocin 4,5 g", "Tazocin EV", "Tazocin 6/6 h", "Tazocin 8/8h", "Tazocin 1x/dia", "Tazocin VO",

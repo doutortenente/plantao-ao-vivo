@@ -7,7 +7,9 @@ campo que falta, tipo trocado, chave desconhecida, data fora da forma); com ela 
 Erros (o gerar_docx.py não gera):
   - estrutura fora do contrato versão 2 (`meta.contrato`): o conteúdo só é conferido depois;
   - bloco Dispositivos sem um dos cinco de base; início sem o ano em dispositivo que não foi retirado;
-  - nome em `uso` com dose, via ou intervalo; linha de peso ou de alergia dentro da história, dos antecedentes ou da MUC;
+  - `meta.data` que não existe no calendário;
+  - nome em `uso` com dose, via ou intervalo, ou "Não" no lugar da lista vazia;
+  - linha de peso ou de alergia dentro da história, dos antecedentes ou da MUC;
   - sigla com a grafia errada (SIGLAS);
   - linha de gasometria fora da forma "Gaso <arterial|venosa> (<dd/mm hh:mm>): …" (sem o tipo é aviso);
   - alergia diferente entre o leito e o bloco `ficha` (a ficha imprimiria a errada); sem HD no leito e na ficha;
@@ -63,6 +65,7 @@ DISPOSITIVOS_DE_BASE = (("IOT", r"IOT"), ("CVC", r"CVC"), ("Cateter arterial", r
 DOSE = re.compile(r"\d\s*(?:mg|mcg|µg|ug|g|gr|gramas?|ml|ui|u|meq|gts?)\b|\b\d{1,2}(?:/|\s+em\s+)\d{1,2}\s*h"
                   r"|\b(?:a\s+cada|q)\s*\d{1,2}\s*h|\b\d+\s*(?:x|vez(?:es)?)\s*(?:/|ao|por)\s*dia"
                   r"|\b(?:EV|IV|VO|SC|IM)\b", re.I)
+NAO_USA = re.compile(r"\W*n[ãa]o\b", re.I)  # "Não", "Não (desligada às 08 h)" num item do Uso
 # linha do peso ou da alergia, no começo ou depois de "|" ou "//" (texto sem acento e minúsculo). O peso aceita o
 # qualificador do leitor ("estimado", "(aprox.)"): "Peso habitual: …" é história. Na alergia, o que vier antes dos
 # dois-pontos, na mesma frase, é do rótulo ("medicamentosas", "a dipirona"); o ponto só passa como abreviatura: depois
@@ -127,7 +130,9 @@ def _uso(leito, L):
     for campo in ("dva", "sedacao", "antibioticos", "antibioticos_previos"):
         for item in uso.get(campo, []):
             nome = item["nome"] if isinstance(item, dict) else item
-            if DOSE.search(nome):
+            if NAO_USA.match(nome):
+                erros.append(f"{L}: `uso.{campo}` com \"{nome}\": sem uso = lista vazia; o motor escreve \"Não.\"")
+            elif DOSE.search(nome):
                 erros.append(f"{L}: `uso.{campo}` com dose, via ou intervalo (\"{nome}\"): aqui só o nome; a dose do "
                              "antibiótico vai no Plano e a da droga em bomba sai de `infusoes_continuas`")
     bombas = [d for i in leito.get("infusoes_continuas") or [] if (d := bic.achar(i["droga"]))]
@@ -527,6 +532,9 @@ def validar(plantao):
     erros, avisos = contrato.validar_estrutura(plantao), []
     if erros:
         return erros, avisos
+    data = plantao["meta"]["data"]
+    if not motor.ler_data(data):  # sem ela, o título sai errado e os dias de UTI e do antibiótico ficam sem conta
+        return [f"meta: `data` ({data}) não existe no calendário"], avisos
     plantao, _ = motor.preparar(plantao)
     vistos = set()
     for leito in plantao["leitos"]:
