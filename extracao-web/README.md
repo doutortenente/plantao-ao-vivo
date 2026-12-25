@@ -44,8 +44,10 @@ Cada página lida gasta o limite de uso do Claude de quem usa.
    - segmentados e bastões acompanham o LEUCO da mesma coleta (sem data, contam como da atual); os de outra coleta vão
      para as pendências;
    - a gasometria sem tipo na folha é classificada pelo pO2, e a venosa vai para as pendências;
+   - a hora da coleta em quatro dígitos (`0540`, `1800h`) é lida como hora; a que pode ser o ano (`01/01 2026`) só ordena;
    - a coleta da gasometria sem data ou sem hora legível sai com `?` no rótulo, e o texto lido vai para as pendências;
-   - pH, pCO2, pO2, HCO3, BE e SatO2 lidos entre os exames vão para as pendências, com valor e data.
+   - pH, pCO2, pO2, HCO3, BE e SatO2 lidos entre os exames, também com outro nome (PaO2, bicarbonato, excesso de base),
+     vão para as pendências, com valor e data.
 
 ## JSON do plantão
 

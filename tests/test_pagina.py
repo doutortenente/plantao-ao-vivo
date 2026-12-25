@@ -182,6 +182,28 @@ class Pagina(unittest.TestCase):
     def test_hora_antes_da_data_ordena_a_serie(self):
         self.assertEqual(self.bloco("lab_hora_antes_da_data"), ["Laboratório:", "UR: 58 => 72 => 58 mg/dl"])
 
+    def test_hora_de_quatro_digitos_e_lida_na_gasometria(self):
+        self.assertEqual(self.bloco("gaso_hhmm")[1:], [
+            "Gaso arterial (01/01 05:40): pH 7,31", "Gaso arterial (01/01 07:00): pH 7,32",
+            "Gaso arterial (01/01 11:30): pH 7,33", "Gaso arterial (01/01 18:00): pH 7,30",
+            "Gaso arterial (01/01 20:26): pH 7,34"])
+        self.assertNotIn("da coleta", self.pendencias("gaso_hhmm"))
+
+    def test_quatro_digitos_que_podem_ser_o_ano_nao_viram_hora_no_rotulo(self):
+        self.assertEqual(self.bloco("gaso_hhmm_duvida")[1:], [
+            "Gaso arterial (01/01 ?): pH 7,32", "Gaso arterial (01/01 ?): pH 7,31", "Gaso arterial (01/01 ?): pH 7,30"])
+        self.assertIn('lido "01/01 2026"', self.pendencias("gaso_hhmm_duvida"))
+
+    def test_hora_de_quatro_digitos_ordena_a_serie(self):
+        self.assertEqual(self.bloco("lab_hhmm"), [
+            "Laboratório:", "UR: 58 => 58 mg/dl | CR: 1,3 => 1,7 mg/dl", "NA: 138 | K: 3,0", "Outros: PCR 210 => 180"])
+
+    def test_item_de_gasometria_com_outro_nome_vai_para_as_pendencias(self):
+        self.assertEqual(self.bloco("gaso_outros_nomes"), ["Laboratório:", "K: 16 | MG: 15", "Outros: PCR 17"])
+        self.assertIn(" / ".join(f"{nome} {i} (01/01)" for i, nome in enumerate((
+            "PaO2", "PaCO2", "PvO2", "PvCO2", "SaO2", "SvO2", "Bicarbonato", "pH arterial", "pH venoso", "Excesso de base",
+            "Excesso de bases", "pO₂", "pCO²", "HCO₃⁻"), 1)) + ". Conferir na folha", self.pendencias("gaso_outros_nomes"))
+
     def test_so_balanco(self):
         bloco = self.bloco("so_balanco")
         self.assertEqual(bloco, ["Balanço 24 h:", "Dieta: VO", "Evacuação: 150 ml", "Diurese: 826 ml",

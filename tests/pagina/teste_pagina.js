@@ -131,6 +131,20 @@ const CENARIOS = {
   // a hora antes da data também separa e ordena as coletas da série
   lab_hora_antes_da_data: [[pagina("labs", Object.assign({}, labs, { gasometrias: [], exames: [
     { nome: "UR", unidade: null, serie: [["18:00 01/01", "58"], ["05:40 01/01", "72"], ["5h 01/01", "58"]].map(([data, valor]) => ({ data, valor })) }] }))], "24"],
+  // hora de 4 dígitos sem separador; "01/01 2026" pode ser 20:26 ou o ano: só ordena
+  gaso_hhmm: [coletas("01/01 1800", "01/01 0540h", "0700 01/01", "01/01/2026 1130", "01/01 2026h"), "24"],
+  gaso_hhmm_duvida: [coletas("01/01 2026", "01/01 540", "01/01/2026"), "24"],
+  lab_hhmm: [[pagina("labs", Object.assign({}, labs, { gasometrias: [], exames: [
+    ["UR", [["01/01 1800", "58"], ["01/01 0540", "58"]]],
+    ["K", [["01/01 1800", "3,0"], ["01/01 0540", "5,0"]]],
+    ["CR", [["01/01 0550h", "1,7"], ["01/01 0510h", "1,3"], ["01/01 05:50", "1,7"]]],
+    ["NA", [["01/01 2026", "138"], ["01/01 1800", "136"]]],
+    ["PCR", [["1800 01/01", "180"], ["0540 01/01", "210"]]],
+  ].map(([nome, serie]) => ({ nome, unidade: null, serie: serie.map(([data, valor]) => ({ data, valor })) })) }))], "24"],
+  gaso_outros_nomes: [[pagina("labs", Object.assign({}, labs, { gasometrias: [], exames: [
+    "PaO2", "PaCO2", "PvO2", "PvCO2", "SaO2", "SvO2", "Bicarbonato", "pH arterial", "pH venoso", "Excesso de base", "Excesso de bases",
+    "pO₂", "pCO²", "HCO₃⁻", "Mg²⁺", "K⁺", "PCR",
+  ].map((nome, i) => ({ nome, unidade: null, serie: [{ data: "01/01", valor: String(i + 1) }] })) }))], "24"],
   rotulos_ev: [[balCom([
     { coluna: "Endovenoso", rotulo: "SF", celulas: cel(horas, "10") },
     { coluna: "Endovenoso", rotulo: "NORA", celulas: cel(horas, "3") },

@@ -752,26 +752,31 @@ var VASOATIVA = /nora|adren|vaso|dobu|dopa|milri|levosi|nitrop|tridil/i;
 var LAB_ALIAS = {HGB:"HB",HEMOGLOBINA:"HB",HEMATOCRITO:"HT",PLAQUETAS:"PLAQ",PLT:"PLAQ",LEUCOCITOS:"LEUCO",LEUC:"LEUCO",SEGMENTADOS:"SEG",BASTONETES:"BAST",UREIA:"UR",CREATININA:"CR",CREAT:"CR",MAGNESIO:"MG",SODIO:"NA",POTASSIO:"K",FOSFORO:"P",CALCIOIONICO:"CAI",CAIONICO:"CAI",LAC:"LACTATO"};
 var LAB_UNIT = {HB:"g/dl",HT:"%",PLAQ:"/mm3",LEUCO:"/mm3",UR:"mg/dl",CR:"mg/dl"};
 var ELETROLITOS = ["NA","K","MG","CAI","P"];
+/* o índice (pO₂, pO²) vale como algarismo; a carga do íon (Mg²⁺) não entra no nome */
 function labKey(nome){
-  var k = String(nome || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9]/g, "");
+  var k = String(nome || "").replace(/[²³](?=[⁺+])/g, "").toUpperCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9]/g, "");
   return LAB_ALIAS[k] || k;
 }
 /* a coleta como a folha escreve: dia e mês com barra ou hífen; hora com ou sem os minutos (5h, 05:40, 5h40), antes ou
-   depois da data. O que falta sai null; número solto depois da data (01/01 5) só ordena, em "solta" */
+   depois da data, e os quatro dígitos sem separador (0540, 1800h). O que falta sai null; número solto depois da data
+   (01/01 5) só ordena, em "solta", como o que pode ser o ano (01/01 2026) */
 var COLETA_DATA = "(0?[1-9]|[12]\\d|3[01])([\\/-])(0?[1-9]|1[0-2])(?!\\d)(?:\\2(\\d{4}|\\d{2})(?!\\d))?";
 var COLETA_HORA = "([01]?\\d|2[0-3])\\s*(?:[h:]\\s*([0-5]\\d)(?!\\d)|h(?!\\s*\\d))";
 var COLETA_INI = "(?:^|[^\\d\\/-])";
 var DATA_HORA = new RegExp(COLETA_INI + COLETA_DATA + "\\D+" + COLETA_HORA, "i");
 var HORA_DATA = new RegExp(COLETA_INI + "([01]?\\d|2[0-3])\\s*(?:h|[h:]\\s*([0-5]\\d))\\D+" + COLETA_DATA.replace("\\2", "\\4"), "i");
-var SO_DATA = new RegExp(COLETA_INI + COLETA_DATA + "(?:\\D+(\\d{1,2})(?!\\d))?", "i");
+var SO_DATA = new RegExp(COLETA_INI + COLETA_DATA + "(?:\\D+(\\d{1,2})(\\d{2})?(?!\\d))?", "i");
 var SO_HORA = new RegExp(COLETA_INI + COLETA_HORA, "i");
+var HHMM = /(^|[^\d\/:.-])([01]\d|2[0-3])([0-5]\d)(?![\d\/-])(\s*h)?/gi;
 function lerColeta(d){
-  var t = String(d || ""), m, c = {dia:null, mes:null, ano:null, h:null, min:0, solta:null};
+  var t = String(d || "").replace(HHMM, function(lido, antes, h, min, comH){
+    return !comH && /^20[23]/.test(h + min) ? lido : antes + h + ":" + min + (comH || "");
+  }), m, c = {dia:null, mes:null, ano:null, h:null, min:0, solta:null};
   function data(dia, mes, ano){ c.dia = Number(dia); c.mes = Number(mes); c.ano = ano ? Number(ano) + (ano.length === 2 ? 2000 : 0) : null; }
   function hora(h, min){ c.h = Number(h); c.min = Number(min || 0); }
   if ((m = t.match(DATA_HORA))){ data(m[1], m[3], m[4]); hora(m[5], m[6]); }
   else if ((m = t.match(HORA_DATA))){ data(m[3], m[5], m[6]); hora(m[1], m[2]); }
-  else if ((m = t.match(SO_DATA))){ data(m[1], m[3], m[4]); c.solta = m[5] ? Number(m[5]) : null; }
+  else if ((m = t.match(SO_DATA))){ data(m[1], m[3], m[4]); c.solta = m[5] ? Number(m[5]) : null; c.min = Number(m[6] || 0); }
   else if ((m = t.match(SO_HORA))) hora(m[1], m[2]);
   return c;
 }
@@ -830,7 +835,7 @@ function linhasGaso(lista, ref, pend){
 }
 
 /* item da gasometria (ou o pH da urina) que a leitura pôs entre os exames: vai para as pendências */
-var GASO_EM_EXAMES = /^(PH(DA)?(URIN[A-Z]*)?|PCO2|PO2|HCO3|BE(ECF)?|SATO2|SO2|SAT)$/;
+var GASO_EM_EXAMES = /^(PH(DA)?(URIN[A-Z]*)?|PH(ARTERIAL|VENOSO)|P[AV]?CO2|P[AV]?O2|HCO3|BICARBONATO|BE(ECF)?|EXCESSODEBASES?|SATO2|S[AV]?O2|SAT)$/;
 
 function montaLabs(exList, gasoList, ref, pend){
   var map = {}, ordem = [];
