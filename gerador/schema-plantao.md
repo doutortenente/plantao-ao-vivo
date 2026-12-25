@@ -262,7 +262,7 @@ dexmedetomidina, morfina e rocurônio, pelo genérico ou pela marca. Outra droga
   (`Hyponor 16 mg/250 ml · 3 ml/h · 0,05 mcg/kg/min`). Droga fora da tabela, escrita à mão no mesmo rótulo, fica depois.
 - A bomba repetida à mão é erro: a droga nas linhas DVA, SEDAÇÃO e BNM de `ficha.infusoes` ou em `outros_balanco`, e o
   item dela com vazão, dose por tempo ou "BIC" em `ficha.sistemas`. Item ACM, SOS ou "sem uso" pode; em `ficha.sistemas`,
-  a dose avulsa da mesma droga também.
+  a dose avulsa da mesma droga e o item que só a cita ("Hidrocortisona … se noradrenalina >= 0,25 mcg/kg/min") também.
 - Droga da tabela em `ganhos` sem a entrada aqui vira aviso.
 
 ## Dias de UTI e de antibiótico

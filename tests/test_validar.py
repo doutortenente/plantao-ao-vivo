@@ -313,6 +313,23 @@ class ContratoVersao2(unittest.TestCase):
             with self.subTest(rotulo=rotulo, texto=texto):  # a ficha leva a prescrição inteira
                 self.assertEqual(item(rotulo, texto), [])
 
+    def test_droga_de_bomba_so_citada_nos_sistemas_passa(self):  # tirar o item apagaria a hidrocortisona da ficha
+        def item(texto):
+            return com(lambda l, d: l["ficha"]["sistemas"].append(["CV", [texto]]))[0]
+        for texto in ("Hidrocortisona 50 mg EV 6/6h se noradrenalina >= 0,25 mcg/kg/min",
+                      "Iniciar vasopressina se nora > 0,25 mcg/kg/min", "Desmame de noradrenalina em BIC se PAM > 65",
+                      "Noradrenalina > 0,25 mcg/kg/min: iniciar hidrocortisona 50 mg 6/6h",
+                      "Noradrenalina se PAM < 65: 5 ml/h", "Noradrenalina: desmamar 1 ml/h a cada 2 h",
+                      "Vasopressina 0,03 UI/min associada à noradrenalina em BIC",
+                      "Noradrenalina 1 amp em bolus até a vasopressina em BIC"):
+            with self.subTest(texto):
+                self.assertEqual(item(texto), [])
+        for texto in ("SF 0,9% 234 ml + Noradrenalina 4 amp EV em BIC", "1. Hemitartarato de noradrenalina 16 mg 5 ml/h",
+                      "Hyponor (noradrenalina) 4 amp EV em BIC", "BIC: noradrenalina 4 amp",
+                      "Noradrenalina 4 amp em BIC, titular se PAM < 65"):
+            with self.subTest(texto):  # a própria prescrição da bomba
+                self.assertEqual(len(item(texto)), 1)
+
     def test_bomba_repetida_em_outros_balanco(self):
         self.assertEqual(com(lambda l, d: l.__setitem__("outros_balanco", ["Noradrenalina ACM"])), ([], []))
         [erro] = com(lambda l, d: l.__setitem__("outros_balanco", ["Noradrenalina 5 ml/h"]))[0]

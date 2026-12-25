@@ -253,6 +253,31 @@ SE_PRECISAR = re.compile(r"\bACM\b|\bSOS\b|sem uso|se necess|a crit[ée]rio", re
 # item que é a bomba rodando, e não a dose avulsa da mesma droga ("Fentanil 2 ml EV em bolus")
 EM_BOMBA = re.compile(r"\bBIC\b|\bbomba\b|cont[íi]nu|ml/h|(?:mcg|µg|ug|mg|UI)(?:/kg)?/(?:min|h)\b", re.I)
 
+# o que pode vir antes da droga no item que é a bomba dela: número, diluente, sal, via ("SF 0,9% 234 ml + …")
+ANTES_DA_DROGA = re.compile(r"\d+(?:ml|amp|mg)?|s[fg]\d*|soro|fisiologico|glicosado|ad|agua|destilada|"
+                            r"ml|mg|amp|ampolas?|ev|iv|bic|bomba|infusao|continua|solucao|de|do|da|em|com|"
+                            r"(?:hemi|bi)?tartarato|cloridrato|citrato|sulfato")
+# daqui em diante o item é condição ou conduta, e não a bomba que corre
+CONDICAO = re.compile(r"[<>≤≥]|\b(?:se|caso|quando|enquanto|desmam\w*|reduzir|aumentar|titular|iniciar|associar|"
+                      r"suspender)\b")
+
+
+def _bomba_do_item(item):
+    """Id da droga da tabela cuja bomba o item prescreve; None quando ele só a cita (condição, conduta, outra droga)."""
+    texto, droga, fim = _sem_acento(item), None, None
+    if SE_PRECISAR.search(item):
+        return None
+    for palavra in re.finditer(r"[a-z0-9]+", texto):
+        citada = bic.mencionadas(palavra.group())
+        if citada and droga and citada[0] != droga:
+            fim = palavra.start()  # outra droga: o que vem depois é dela
+            break
+        if citada:
+            droga = citada[0]
+        elif not droga and not ANTES_DA_DROGA.fullmatch(palavra.group()):
+            return None
+    return droga if droga and EM_BOMBA.search(CONDICAO.split(texto[:fim])[0]) else None
+
 
 def _infusoes(leito, ficha, L):
     """`infusoes_continuas`: droga da tabela, diluição da prescrição e vazão; e nada repetido à mão ao lado."""
@@ -319,10 +344,10 @@ def _infusoes(leito, ficha, L):
         if re.match(r"\s*(?:ACM|SUSPENS)", rot, re.I):
             continue
         for item in its:
-            for i in bic.mencionadas(item):
-                if i in ids and EM_BOMBA.search(item) and not SE_PRECISAR.search(item):
-                    erros.append(f"{L}: `ficha.sistemas` linha {rot} repete {bic.TABELA[i][0]} de `infusoes_continuas` (o "
-                                 f"motor já escreve a droga na ficha): tire o item manual \"{item[:50]}\"")
+            i = _bomba_do_item(item)
+            if i in ids:
+                erros.append(f"{L}: `ficha.sistemas` linha {rot} repete {bic.TABELA[i][0]} de `infusoes_continuas` (o "
+                             f"motor já escreve a droga na ficha): tire o item manual \"{item[:50]}\"")
     for item in leito.get("ganhos") or []:
         for i in bic.mencionadas(item["nome"]):
             if i not in ids:
