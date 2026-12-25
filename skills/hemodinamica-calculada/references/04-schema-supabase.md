@@ -22,7 +22,7 @@ que é próprio do eco.
   },
   "unidade": "L/min/m2",
   "fonte": "claude_ocr",
-  "confidence": 0.9,
+  "confidence": 0.7,
   "source_text": "VTI 18, FC 92, diâmetro estimado",
   "requires_review": true
 }
@@ -72,7 +72,7 @@ que é próprio do eco.
   "source": {
     "type": "laudo_imagem",
     "fonte": "claude_ocr",
-    "confidence_overall": 0.9,
+    "confidence_overall": 0.7,
     "warnings": ["diâmetro VSVE estimado (Leye-Cox) — débito absoluto com cautela"]
   },
   "target": { "uti": "UTI2", "leito": "4", "paciente_id": null },
@@ -81,10 +81,11 @@ que é próprio do eco.
   "eventos_clinicos": [
     { "ts": "...", "tipo": "custom", "valor_num": 5.63,
       "valor_json": {"dominio":"ecocardiograma","subtipo":"debito_cardiaco","unidade":"L/min","lvot_estimado":true},
-      "unidade": "L/min", "fonte": "claude_ocr", "confidence": 0.8,
+      "unidade": "L/min", "fonte": "claude_ocr", "confidence": 0.7,
       "source_text": "VTI 18 / FC 92", "requires_review": true },
     { "ts": "...", "tipo": "custom", "valor_num": 711,
-      "valor_json": {"dominio":"ecocardiograma","subtipo":"rvs","unidade":"dynes.s.cm-5","pvc_estimada":true},
+      "valor_json": {"dominio":"ecocardiograma","subtipo":"rvs","unidade":"dynes.s.cm-5","lvot_estimado":true,
+                     "pvc_estimada":true},
       "unidade": "dynes.s.cm-5", "fonte": "claude_ocr", "confidence": 0.7,
       "source_text": "PAM 65, PAD VCI 15", "requires_review": true }
   ]

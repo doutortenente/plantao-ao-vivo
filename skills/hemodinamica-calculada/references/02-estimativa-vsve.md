@@ -1,7 +1,10 @@
 # Estimativa do diâmetro da VSVE
 
-O diâmetro da VSVE é a única medida que o script estima: há fórmula validada, e ele é mensurável em apenas ~73% dos
-pacientes críticos, enquanto o VTI sai em >90%. A estimativa sai marcada (`lvot_estimado: true` + aviso em `warnings`).
+O script faz duas estimativas, e as duas saem marcadas: o diâmetro da VSVE, tratado aqui, e a PAD pela VCI (`pad_fonte`;
+regra em `references/01-formulas-cutoffs.md`, seção 5).
+
+O diâmetro é estimado porque há fórmula validada e ele é mensurável em apenas ~73% dos pacientes críticos, enquanto o VTI
+sai em >90%. A marca é `lvot_estimado: true`, com aviso em `warnings`.
 
 ## Peso do erro do diâmetro no débito
 

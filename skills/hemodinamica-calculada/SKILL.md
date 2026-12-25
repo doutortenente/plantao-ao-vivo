@@ -7,14 +7,16 @@ description: >
   o Dr. Nicolas pedir "calcula a hemodinâmica", "débito cardíaco pelo eco", "índice cardíaco", "RVS", "resistência
   vascular", "PSAP", "pressão pulmonar", "responde a volume?", "perfil hemodinâmico", ou mandar medidas como VTI e
   diâmetro da VSVE, VCI máxima e mínima, jato tricúspide ou velocidades aórticas, e quando a skill analise-ecott
-  precisar desses números. Medida ausente fica sem resultado; só o diâmetro da VSVE é estimado, por fórmula validada, e
-  sai marcado. A leitura do eco como um todo (função do VE e do VD, valvas, red flags) é da analise-ecott.
+  precisar desses números. Medida ausente fica sem resultado, com duas estimativas, que saem marcadas: o diâmetro da
+  VSVE, por fórmula validada, e a PAD, pela VCI. A leitura do eco como um todo (função do VE e do VD, valvas,
+  red flags) é da analise-ecott.
 ---
 
 # Hemodinâmica calculada pelo eco
 
 `scripts/calc_hemo.py` faz toda a conta. O agente coleta as medidas, roda o script, traduz o resultado e propõe a
-conduta. Cada número da resposta é uma medida recebida ou um valor da saída do script.
+conduta. Cada número dos cálculos é uma medida recebida ou um valor da saída do script; as doses e as metas da conduta
+vêm de `references/03-perfis-choque-conduta.md`.
 
 ## Passos
 
