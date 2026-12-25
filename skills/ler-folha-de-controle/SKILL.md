@@ -98,7 +98,7 @@ Junte as duas páginas pelo nome e pelo leito do cabeçalho.
 
 - `references/mapa-folha.md`: colunas, rodapés, legendas e faixa de releitura de cada página. Abrir antes da primeira
   folha do plantão e quando uma coluna for duvidosa.
-- `references/exemplo-da-folha-ao-json.md`: uma folha fictícia de 24 h e o JSON dela, com FR e FC trocadas, célula
+- `references/exemplo-da-folha-ao-json.md`: uma folha montada de 24 h e o JSON dela, com FR e FC trocadas, célula
   ilegível, bomba e rodapé divergente. Abrir ao montar o primeiro leito.
 - `references/amostras/`: três PDFs convertidos em texto (duas folhas de controle e uma prescrição). Abrir para ver os
   cabeçalhos impressos de cada documento.

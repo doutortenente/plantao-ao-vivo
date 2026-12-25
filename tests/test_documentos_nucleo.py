@@ -11,6 +11,7 @@ import copy
 import io
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -430,7 +431,7 @@ class DocumentosDoNucleo(unittest.TestCase):
     def test_anatomia_cita_cada_pasta_e_cada_arquivo_do_gerador(self):
         texto = (RAIZ / "PROJECT_ANATOMY.md").read_text(encoding="utf-8")
         itens = [p.relative_to(RAIZ).as_posix() for pasta in ("gerador", "gerador/motor", "gerador/contrato", "docs",
-                                                              "n8n/exames", "extracao-web", "sync")
+                                                              "n8n/exames", "sync")
                  for p in sorted((RAIZ / pasta).iterdir()) if p.is_file() and p.suffix != ".pyc"]
         faltam = [i for i in itens + [f"skills/{s}/" for s in SKILLS] if f"`{i}`" not in texto]
         self.assertEqual(faltam, [], "acrescente ao mapa")
@@ -441,19 +442,21 @@ class DocumentosDoNucleo(unittest.TestCase):
             with self.subTest(data):
                 self.assertRegex(texto, rf"(?m)^\| {data} \| \S")
 
-    def test_teste_de_referencia_com_o_dado_real_fora_do_repositorio(self):
-        """Ordem dele de 25/12/2026, na decisão e no plano."""
-        plano = (RAIZ / "docs" / "superpowers" / "plans" / "2026-12-25-skills-clinicas.md").read_text(encoding="utf-8")
+    def test_decisoes_da_rodada_2_na_tabela(self):
+        """Ordens dele de 25/12/2026, uma linha para cada uma."""
         decisoes = (RAIZ / "docs" / "DECISOES.md").read_text(encoding="utf-8")
-        for onde, texto in (("DECISOES, tabela", "\n".join(re.findall(
-                                r"^\| 25/12/2026 \| (.*teste de referência.*) \|$", decisoes, re.M | re.I))),
-                            ("plano, restrições", secao(plano, "Restrições globais")),
-                            ("plano, seção 6", secao(plano, "6. Pontos em aberto (vão para a descrição do pedido)"))):
-            with self.subTest(onde):
-                texto = " ".join(texto.split())
-                self.assertRegex(texto, r"(?i)teste de referência com o dado real dele, lido de pasta fora do repositório")
-                self.assertRegex(texto, r"exemplos fictícios[^.;]* só para o CI")
-                self.assertNotRegex(texto, r"(?i)dados? de teste fictício|testes com dado fictício")
+        linhas = re.findall(r"^\| 25/12/2026 \| (.+) \|$", decisoes, re.M)
+        for trechos in (("extração", "`extracao" + "-web/`", "sai do repositório"),
+                        ("Teste só com dado real", "estrutura", "skills/ler-folha-de-controle/references/amostras/",
+                         "`PLANTAO_REAL`"),
+                        ("cartão do estágio", "`## Entrada e saída`")):
+            with self.subTest(trechos[0]):
+                self.assertEqual(len([x for x in linhas if all(t in x for t in trechos)]), 1)
+
+    def test_dado_de_teste_do_plano_da_rodada_1_aponta_a_rodada_2(self):
+        plano = (RAIZ / "docs" / "superpowers" / "plans" / "2026-12-25-skills-clinicas.md").read_text(encoding="utf-8")
+        (item,) = [i for i in secao(plano, "Restrições globais").split("\n- ") if i.startswith("Dado de teste")]
+        self.assertIn("`docs/superpowers/plans/2026-12-25-skills-clinicas-rodada-2.md`", item)
 
     def test_forma_da_evolucao_anterior_fechada_na_decisao_e_no_plano(self):
         """Peso, alergias e Uso em outra forma: decidido pela evolução real de 20/12/2026."""
@@ -500,16 +503,16 @@ class DocumentosDoNucleo(unittest.TestCase):
 
     def test_plano_do_n8n_testa_com_o_dado_real(self):
         texto = " ".join((RAIZ / "docs" / "PLANO-N8N.md").read_text(encoding="utf-8").split())
-        self.assertRegex(texto, r"Pronto quando\*\* um plantão de teste, com o JSON do dado real dele, lido de pasta fora do "
-                                r"repositório,")
-        self.assertNotRegex(texto, r"(?i)fictíci")
+        self.assertIn("**Pronto quando** um plantão real dele, lido da pasta do plantão, sai de ponta a ponta", texto)
 
-    def test_amostras_reais_na_lista_do_dr_nicolas(self):
+    def test_amostras_reais_como_fato_em_uma_linha(self):
         texto = (RAIZ / "docs" / "PENDENTE.md").read_text(encoding="utf-8")
-        itens = re.split(r"^- ", secao(texto, "4. Com o Dr. Nicolas (uma vez só)"), flags=re.M)
-        (item,) = [" ".join(i.split()) for i in itens if "references/amostras/" in i]
-        for trecho in ("público", "privado", "histórico"):
-            self.assertIn(trecho, item)
+        (linha,) = [x for x in texto.splitlines() if "references/amostras/" in x]
+        self.assertRegex(linha, r"^- `skills/ler-folha-de-controle/references/amostras/` .*\breais\b.*\.$")
+
+    def test_readme_diz_de_onde_os_testes_leem(self):
+        texto = " ".join((RAIZ / "README.md").read_text(encoding="utf-8").split())
+        self.assertIn("Os testes leem os plantões reais da pasta do plantão, pela variável `PLANTAO_REAL`.", texto)
 
     def test_rota_de_controles_labs_e_prescricao(self):
         """Cada parte do pedido tem a sua skill; a ler-folha-de-controle só lê a folha."""
@@ -518,6 +521,44 @@ class DocumentosDoNucleo(unittest.TestCase):
         for skill in ("ler-folha-de-controle", "ler-exames-pelo-chrome", "ler-exames-pelo-n8n", "plantao"):
             with self.subTest(skill):
                 self.assertIn(f"skills/{skill}/SKILL.md", rota)
+
+
+class ForaDosDocumentos(unittest.TestCase):
+    """Ordens dele de 25/12/2026: documento, skill, esquema e código citam só o que está no repositório e em uso. Os
+    planos são registro."""
+    PLANOS = "docs/superpowers/plans/"
+
+    def achados(self, padrao, fora):
+        try:
+            arquivos = subprocess.run(["git", "-C", str(RAIZ), "ls-files", "-z"], capture_output=True, text=True,
+                                      check=True).stdout.split("\0")
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("sem git")
+        achados = []
+        for nome in filter(None, arquivos):
+            if nome.startswith(fora) or not (RAIZ / nome).is_file():
+                continue
+            texto = (RAIZ / nome).read_text(encoding="utf-8", errors="replace")
+            achados += [(nome, texto.count("\n", 0, m.start()) + 1) for m in re.finditer(padrao, texto, re.I)]
+        return achados
+
+    def test_pagina_de_extracao_so_na_decisao(self):
+        for caminho in ("extracao" + "-web", "tests/pagina", "tests/test_pagina.py"):
+            with self.subTest(caminho):
+                self.assertFalse((RAIZ / caminho).exists())
+        achados = self.achados(r"extracao[-]web|p[aá]gina\s+de\s+extra|test_pagina\.|playwrigh[t]|chromiu[m]",
+                               (self.PLANOS, "tests/test_documentos_nucleo.py"))
+        self.assertEqual({nome for nome, _ in achados}, {"docs/DECISOES.md"}, achados)
+        self.assertEqual(len({linha for _, linha in achados}), 1, achados)
+
+    def test_plantao_de_exemplo_sem_citacao(self):
+        achados = self.achados(r"gerador/exemplo|plantao-exempl[o]|tests/fixture[s]|tests/golde[n]|fict[ií]ci",
+                               (self.PLANOS, "tests/", "gerador/exemplo/", ".gitignore"))
+        self.assertEqual(achados, [])
+
+    def test_tipo_do_repositorio_sem_citacao(self):
+        achados = self.achados(r"reposit[óo]rio[^.|]{0,60}\bp[úu]blico|\b(?:para|do) o? ?CI\b(?=[.;,])", ("tests/",))
+        self.assertEqual(achados, [])
 
 
 if __name__ == "__main__":

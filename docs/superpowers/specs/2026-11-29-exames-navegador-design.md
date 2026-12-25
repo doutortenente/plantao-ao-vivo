@@ -27,7 +27,6 @@ está logado. Sem baixar PDF, sem senha na mão do Claude e sem depender do n8n 
   fluxo n8n), com a sessão do Dr. na própria página.
 - O texto do PDF tem de sair igual ao do nó "Extract from File" do n8n 2.46.6: pdfjs-dist 6.3.289 e a função
   `parseText` de `n8n-nodes-base/dist/utils/binary.js` (mesma linha quando o Y repete; páginas unidas por "\n\n").
-- Testes do repositório são fictícios: nenhum valor real vai para o git (o repositório é público).
 
 ## Abordagens
 

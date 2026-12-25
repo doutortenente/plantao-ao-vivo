@@ -1,7 +1,7 @@
 # Contrato do JSON do plantão (versão 2)
 
 Um arquivo por plantão. É o que a leitura das fontes entrega e o que o motor (`gerador/motor/`) e o gerador
-(`gerador/gerar_docx.py`) recebem. Exemplo completo: `gerador/exemplo/plantao-exemplo.json`.
+(`gerador/gerar_docx.py`) recebem.
 
 - O contrato é o esquema `gerador/contrato/plantao.schema.json`. As tabelas abaixo saem dele: mudou o esquema, rode
   `python3 gerador/contrato.py --doc`.
@@ -142,7 +142,7 @@ Um arquivo por plantão. É o que a leitura das fontes entrega e o que o motor (
 | `plano_anterior` | lista de textos |  | Plano da evolução anterior: o motor alerta droga suspensa ali e ainda prescrita. |
 | `avisos` | lista de textos |  | Dúvidas de leitura: vão para o Conferir. |
 | `alertas` | lista de textos |  | Até 3 frases curtas para o chat. |
-| `prescricao_lida` | objeto {sistema: linhas} |  | O que a página de extração leu da prescrição, para montar a ficha-cola. |
+| `prescricao_lida` | objeto {sistema: linhas} |  | A prescrição lida, por sistema, para montar a ficha-cola. |
 | `ficha` | objeto | sim | Bloco da ficha-cola (tabela própria em gerador/schema-plantao.md). |
 
 ### Bloco da ficha-cola (`leitos[].ficha`)

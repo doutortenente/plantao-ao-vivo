@@ -155,7 +155,7 @@ laudo; `"forcar": true` relê e traz de novo.
 node --test tests/exames_n8n.test.js tests/exames_navegador.test.js
 ```
 
-O CI roda os dois por `tests/test_exames_n8n.py` e `tests/test_exames_navegador.py`, com laudos fictícios.
+O CI roda os dois por `tests/test_exames_n8n.py` e `tests/test_exames_navegador.py`.
 
 ## Publicar uma mudança no leitor
 

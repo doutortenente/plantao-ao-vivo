@@ -68,7 +68,7 @@ Tarefa do próximo turno vai uma vez só, em `pendencias: [{tarefa, prioridade}]
 
 ```json
 {
-  "leito": "07", "nome": "PACIENTE FICTÍCIO", "peso_kg": 70,
+  "leito": "07", "nome": "<NOME>", "peso_kg": 70,
   "vitais": {"PAM": {"07": 90, "09": 60, "11": 70}, "FC": {"07": 80, "09": 112, "11": 100}},
   "ganhos": [{"nome": "dieta enteral", "serie": {"07": 50, "09": 50}}],
   "perdas": [{"nome": "diurese", "serie": {"07": 100, "09": 200}}],

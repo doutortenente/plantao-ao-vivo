@@ -52,8 +52,11 @@
 | 25/12/2026 | Skills em `skills/<nome>/`, com link em `.claude/skills/<nome>` para o Claude Code carregar. São oito. |
 | 25/12/2026 | Nome de skill e de arquivo de apoio diz o que ele faz ou traz, em português, sem número na frente. A tabela nome antigo => nome novo está em "Nomes das skills e dos arquivos de apoio", abaixo. |
 | 25/12/2026 | Uma regra, um arquivo: texto no `docs/BRIEFING.md`, Word e ficha-cola no `docs/formato-entrega.md`, campos no `gerador/schema-plantao.md`, datas aqui. `tests/test_fonte_unica.py` confere. |
-| 25/12/2026 | Teste de referência com o dado real dele, lido de pasta fora do repositório, que é público. Os exemplos fictícios ficam só para o CI. |
+| 25/12/2026 | Teste de referência com o dado real dele: os testes leem os plantões reais da pasta do plantão, pela variável `PLANTAO_REAL`. |
 | 25/12/2026 | Linha de peso, de alergias ou do Uso em outra forma, que o leitor lê inteira numa linha só, sai como na anterior enquanto o valor for o mesmo; a forma do `docs/BRIEFING.md` é a do paciente novo e a de quando o valor muda. Vem da evolução real de 20/12/2026, editada por ele, que é a referência do formato. |
+| 25/12/2026 | A página de extração (`extracao-web/`) sai do repositório, com os testes dela. O JSON do plantão já montado continua sendo entrada da skill `plantao`. |
+| 25/12/2026 | Teste só com dado real, por três portas: estrutura, sem dado clínico; as amostras reais de `skills/ler-folha-de-controle/references/amostras/`; e o acervo de plantões dele, em `PLANTAO_REAL`. |
+| 25/12/2026 | Cada skill é um estágio do pipeline e segue o cartão do estágio: `## Entrada e saída`, `## Passos`, `## Erros e retomada` e, quando há apoio, `## Arquivos de apoio`. |
 
 ## Nomes das skills e dos arquivos de apoio (25/12/2026)
 
@@ -120,9 +123,7 @@ O código faz hoje o que está escrito; cada ponto muda se ele disser.
 1. Cateter e máscara de O2 ficam entre parênteses no SpO2; só alto fluxo, VM, VNI, BiPAP e CPAP vão para `Sup O2:`.
 2. O colchete `[KDIGO n pelo débito]` fica na linha do débito urinário.
 3. Droga por kg em bomba, sem peso, sai com a vazão em ml/h.
-4. Página `extracao-web`: alinhada ao bloco do motor, sem ler os blocos fixos (quem preenche é o
-   `gerador/evolucao_anterior.py`).
-5. Formatação visual do Word: rodada seguinte.
+4. Formatação visual do Word: rodada seguinte.
 
 ## Correções feitas ao montar este repositório (11/10/2026)
 
@@ -130,12 +131,12 @@ Origem: `doutortenente/claude-workspace`. O que estava desatualizado ou errado e
 
 1. **Symlinks.** `EXTRACAO-CLINICA-SASI/` era feita de 7 symlinks para `skills-que-prestam/`. Aqui tudo é arquivo real.
 2. **Balanço pelo rodapé × pelas células.** A skill `ler-folha-de-controle` dizia "rodapés = verdade"; o BRIEFING
-   dizia "some as células, nunca o total escrito". Vale o BRIEFING. Corrigidos a skill, o exemplo dela, a skill
-   `plantao` e a página `extracao-web` (diurese). Caso real que mostrou o erro: L10 de 11/10/2026, UF diurno
+   dizia "some as células, nunca o total escrito". Vale o BRIEFING. Corrigidos a skill, o exemplo dela e a skill
+   `plantao`. Caso real que mostrou o erro: L10 de 11/10/2026, UF diurno
    920 ml pelas células, 960 ml no rodapé.
 3. **Separador do Máx - Mín.** Skill e motor usavam "–"; BRIEFING e exemplo usam " - ". Padronizado " - ".
 4. **Sup O2.** Skill: "na linha do SpO2 com ` | `". BRIEFING: AA/cateter entre parênteses; VM em linha própria.
-   Vale o BRIEFING (skill, exemplo, motor e página corrigidos).
+   Vale o BRIEFING (skill, exemplo e motor corrigidos).
 5. **`(revisar)` dentro do bloco.** Skill e templates mandavam marcar no valor; o BRIEFING proíbe explicação no bloco.
    Agora vai para o rodapé "Conferir".
 6. **Janela.** BRIEFING dizia `[12 h / 6 h]`; vale 24 h.
@@ -184,14 +185,8 @@ Origem: `doutortenente/claude-workspace`. O que estava desatualizado ou errado e
    entrada (`gerador/preparar.py`).
 8. `gerador/entrega.py`: versão anterior em `historico/`, diff por leito e rascunho do chat em `mensagem.md`.
 9. Admissão em arquivo testado (`gerador/gerar_admissao.py`, A4).
-10. CI (`.github/workflows/testes.yml`): testes e o exemplo gerado e conferido a cada push e PR.
-11. Página `extracao-web`, republicada no mesmo link:
-    - conta pelas células;
-    - usa os limiares do motor;
-    - tira as marcas de dúvida do bloco;
-    - exporta o JSON do plantão;
-    - tem teste que compara a página com o motor.
-12. `tests/test_doutrina.py`: docs, skills e a página não podem contradizer o BRIEFING nem o motor.
+10. CI (`.github/workflows/testes.yml`): testes a cada push e PR.
+11. `tests/test_doutrina.py`: docs e skills não podem contradizer o BRIEFING nem o motor.
 
 Revisão adversarial das etapas 1 a 8, com cada achado reproduzido antes de corrigir: commit
 `fix(motor): corrige os achados da revisão adversarial`.
@@ -223,7 +218,7 @@ Pedido do Dr. Nicolas no plantão de 01/11:
 5. Ficha-cola sem aferição de glicemia e sem escala de correção (`ficha_cola.sem_glicemia`; insulina em horário
    fixo ou em BIC fica).
 
-A página `extracao-web` acompanhou 1 a 4. O modelo próprio da skill `ler-folha-de-controle` (pedido
+O modelo próprio da skill `ler-folha-de-controle` (pedido
 "sinais-labs-prescrição") não mudou (retirado em 25/12/2026).
 
 ## Água pela sonda na ficha-cola (02/11/2026)

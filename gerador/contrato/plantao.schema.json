@@ -94,7 +94,7 @@
         "plano_anterior": {"$ref": "#/$defs/linhas", "description": "Plano da evolução anterior: o motor alerta droga suspensa ali e ainda prescrita."},
         "avisos": {"$ref": "#/$defs/textos", "description": "Dúvidas de leitura: vão para o Conferir."},
         "alertas": {"$ref": "#/$defs/textos", "description": "Até 3 frases curtas para o chat."},
-        "prescricao_lida": {"type": "object", "title": "objeto {sistema: linhas}", "description": "O que a página de extração leu da prescrição, para montar a ficha-cola."},
+        "prescricao_lida": {"type": "object", "title": "objeto {sistema: linhas}", "description": "A prescrição lida, por sistema, para montar a ficha-cola."},
         "ficha": {"$ref": "#/$defs/ficha", "description": "Bloco da ficha-cola (tabela própria em gerador/schema-plantao.md)."}
       }
     },

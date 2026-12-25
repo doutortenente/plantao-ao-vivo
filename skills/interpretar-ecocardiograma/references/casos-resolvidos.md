@@ -1,6 +1,6 @@
 # Três casos resolvidos
 
-Casos fictícios. Cada um mostra o pedido, a leitura e o que abre a resposta.
+Casos montados para mostrar a leitura. Cada um mostra o pedido, a leitura e o que abre a resposta.
 
 ## 1. POCUS à beira-leito
 

@@ -1,6 +1,6 @@
 # Exemplo: da folha ao JSON
 
-Folha fictícia do leito 05, de 31/12/25, janela de 24 h. Os campos seguem `gerador/schema-plantao.md`.
+Folha montada do leito 05, de 31/12/25, janela de 24 h. Os campos seguem `gerador/schema-plantao.md`.
 
 ## A folha
 

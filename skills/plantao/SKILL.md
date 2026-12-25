@@ -4,7 +4,7 @@ description: >
   Monta a entrega do plantão da UTI a partir do material do dia: a evolução completa de cada paciente, em Word, e a
   ficha-cola de 1 folha por leito, em Word e PDF. Lê a evolução anterior, as folhas de controle, a prescrição e os
   exames, monta o JSON do plantão, gera, confere e escreve o rascunho do chat. Use quando o Dr. Nicolas mandar o
-  material do plantão (evoluções anteriores, folhas de controle, prescrições, laudos ou o JSON da página de extração),
+  material do plantão (evoluções anteriores, folhas de controle, prescrições, laudos ou o JSON do plantão já montado),
   com ou sem texto junto, ou disser "novo plantão", "manda bala", "/plantao", "faz as evoluções" ou "ficha-cola", e
   também quando ele pedir correção de uma entrega já feita. Nota de admissão de leito novo é da skill admissao-uti.
 ---
@@ -18,7 +18,7 @@ raiz do repositório.
 |---|---|
 | Formato do texto da evolução: ordem, formas, sinais, o que entra | `docs/BRIEFING.md` |
 | Os dois Word, a ficha-cola e os nomes de arquivo | `docs/formato-entrega.md` |
-| Cada campo do JSON, com exemplo | `gerador/schema-plantao.md` e `gerador/exemplo/plantao-exemplo.json` |
+| Cada campo do JSON | `gerador/schema-plantao.md` |
 | Leitura da folha de controle | `skills/ler-folha-de-controle/SKILL.md` |
 
 ## 1. Trazer e arrumar o material
@@ -103,8 +103,8 @@ Montar `<plantão>/trabalho/plantao.json` no contrato, com `meta.contrato: 2`. A
 - `alertas`: frases curtas para o chat; `avisos`: dúvida de leitura. Ilegível é `"?"` no campo;
 - `fontes`: documento, data e hora de cada bloco.
 
-JSON colado da página de extração (descrita em `extracao-web/README.md`): aproveitar vitais, células, laboratório e
-`avisos`; montar a `ficha` a partir de `prescricao_lida`; os blocos fixos vêm do passo 2.
+Quando chega o JSON do plantão já montado: aproveitar vitais, células, laboratório e `avisos`; montar a `ficha` a
+partir de `prescricao_lida`; os blocos fixos vêm do passo 2.
 
 ## 7. Gerar e conferir
 

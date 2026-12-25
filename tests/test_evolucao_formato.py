@@ -276,7 +276,7 @@ class Bloco(unittest.TestCase):
                 self.assertEqual((bloco[0], bloco[-1]), ("SpO2: 98 - 90 % [1x < 92]", f"Sup O2: {sup}"))
                 self.assertEqual(M.suporte.eh_vm(sup), vm)  # só a VM leva o peso predito e o VC alvo
 
-    def test_lista_do_suporte_atual(self):  # a mesma lista que a página de extração cumpre (test_pagina.py)
+    def test_lista_do_suporte_atual(self):
         casos = json.loads((RAIZ / "tests" / "fixtures" / "suporte-casos.json").read_text(encoding="utf-8"))
         for caso in casos:
             sup = caso["texto"]

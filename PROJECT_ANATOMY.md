@@ -11,7 +11,7 @@ O que cada arquivo faz, para ir direto ao que interessa. Visão geral e comandos
 | `gerador/labs_72h.py` | extração: série de 72 h do laboratório para a ficha-cola |
 | `gerador/contrato/plantao.schema.json` | contrato: esquema do JSON do plantão, versão 2 |
 | `gerador/gramatica.py` | conferência: a forma de cada linha da evolução, em expressões |
-| `gerador/conferir_real.py` | conferência: leitor, blocos fixos e gramática contra as evoluções reais, fora do repositório |
+| `gerador/conferir_real.py` | conferência: leitor, blocos fixos e gramática contra as evoluções reais da pasta do plantão |
 | `gerador/contrato.py` | contrato: valida a estrutura e escreve a tabela de campos do guia |
 | `gerador/schema-plantao.md` | contrato: guia dos campos |
 | `gerador/validar.py` | fronteira: estrutura e regras de conteúdo, antes de gerar |
@@ -32,9 +32,8 @@ O que cada arquivo faz, para ir direto ao que interessa. Visão geral e comandos
 | `gerador/estilo.py` | fonte, tamanhos, cinzas, fios e margens |
 | `gerador/office.py` | conversão para PDF no LibreOffice |
 | `gerador/requirements.txt` | dependências do Python e do sistema |
-| `gerador/exemplo/plantao-exemplo.json` | plantão fictício para teste e demonstração |
 
-## Exames, página e sincronização
+## Exames e sincronização
 
 | Arquivo | Papel |
 |---|---|
@@ -43,8 +42,6 @@ O que cada arquivo faz, para ir direto ao que interessa. Visão geral e comandos
 | `n8n/exames/montar_resposta.js` | monta as linhas do laboratório por paciente |
 | `n8n/exames/navegador.js` | o mesmo fluxo na aba do Chrome |
 | `n8n/exames/fluxo-exames-banco-de-resultados.json` | o fluxo do n8n, exportado (784 linhas) |
-| `extracao-web/README.md` | a página que lê as folhas no navegador |
-| `extracao-web/extracao-controles-labs-prescricao.html` | a página (mais de mil linhas: ler por trechos) |
 | `sync/README.md` | OneDrive e Tijolão: quando roda e como ler o resultado |
 | `sync/plantao_sync.py` | o sync, pelo rclone |
 
@@ -81,8 +78,7 @@ O que cada arquivo faz, para ir direto ao que interessa. Visão geral e comandos
 
 | Arquivo | Guarda |
 |---|---|
-| `tests/golden/evolucao-exemplo.txt` | a evolução do exemplo, como o motor escreve |
-| `tests/test_plantao_real.py` | conferência com as evoluções reais dele (`PLANTAO_REAL=<pasta>`) e o conferir_real no exemplo |
+| `tests/test_plantao_real.py` | conferência com as evoluções reais dele (`PLANTAO_REAL=<pasta>`) |
 | `tests/test_evolucao_completa.py` | cada linha da evolução na forma e na ordem |
 | `tests/test_documentos_nucleo.py` | BRIEFING igual ao motor, caminhos citados e este mapa |
 | `tests/test_fonte_unica.py` | cada regra do formato em um arquivo só |

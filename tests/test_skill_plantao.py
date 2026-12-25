@@ -147,9 +147,11 @@ class Material(unittest.TestCase):
         item = itens("1. Trazer e arrumar o material")[0]
         self.assertRegex(item, r"última linha diz se a rodada ficou completa; ler também as linhas `AVISO`")
 
-    def test_a_pagina_de_extracao_nao_e_o_readme(self):
+    def test_o_json_ja_montado_e_uma_entrada(self):
         passo = " ".join(SKILL.split("\n## 6. JSON do plantão\n")[1].split("\n## ")[0].split())
-        self.assertIn("página de extração (descrita em `extracao-web/README.md`)", passo)
+        self.assertIn("JSON do plantão já montado", passo)
+        self.assertIn("montar a `ficha` a partir de `prescricao_lida`", passo)
+        self.assertIn("JSON do plantão já montado", " ".join(SKILL.split("---")[1].split()))
 
 
 if __name__ == "__main__":

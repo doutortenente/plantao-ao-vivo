@@ -51,7 +51,7 @@ formato do motor: `meta.data` e `admissao_uti` em `dd/mm/aaaa`, `inicio` em `dd/
 {
   "meta": {"data": "01/01/2026"},
   "leitos": [{
-    "leito": "07", "nome": "PACIENTE FICTÍCIO", "idade_sexo": "60M", "admissao_uti": "30/12/2025",
+    "leito": "07", "nome": "<NOME>", "idade_sexo": "60M", "admissao_uti": "30/12/2025",
     "problemas": ["Choque séptico"],
     "uso": {"antibioticos": [{"nome": "Tazocin", "inicio": "30/12/25"}]}
   }]

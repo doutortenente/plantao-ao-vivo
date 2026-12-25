@@ -51,14 +51,6 @@ class Doutrina(unittest.TestCase):
                 m = re.search(proibido, txt, re.I)
                 self.assertIsNone(m, f"{p.relative_to(RAIZ)}: ensina marca proibida no bloco: {m and m.group(0)}")
 
-    def test_pagina_de_extracao_sem_marca_no_bloco_e_com_os_limiares(self):
-        js = ler(RAIZ / "extracao-web" / "extracao-controles-labs-prescricao.html")
-        for proibido in ('" (revisar)"', '(REVISAR OCR)', '(CONFIRMAR)', '"⚠'):
-            self.assertNotIn(proibido, js, f"página de extração põe {proibido} no bloco")
-        for op, n in ((">", "37.8"), ("<", "70")):
-            self.assertRegex(js, r'\["' + re.escape(op) + r'",\s*' + re.escape(n) + r"\]",
-                             f"página de extração sem o limiar {op} {n} do motor")
-
     def test_sasi_so_com_pedido_explicito(self):
         cab = ler(RAIZ / "skills" / "gravar-no-banco-sasi" / "SKILL.md").split("---")[1]
         self.assertIn("SÓ com pedido explícito", cab)
@@ -77,7 +69,7 @@ class Doutrina(unittest.TestCase):
         permitidos = ("gerador/exemplo/", "gerador/contrato/plantao.schema.json",
                       "skills/gravar-no-banco-sasi/assets/", "tests/fixtures/", "n8n/")
         dados = [a for a in arquivos if re.search(r"\.(json|docx|pdf)$", a) and not a.startswith(permitidos)]
-        self.assertEqual(dados, [], "JSON/Word/PDF de plantão versionado (só exemplos fictícios)")
+        self.assertEqual(dados, [], "JSON/Word/PDF de plantão versionado")
 
     def test_gitignore_deixa_o_contrato_e_barra_o_plantao(self):
         casos = {"gerador/contrato/plantao.schema.json": False, "gerador/exemplo/plantao-exemplo.json": False,

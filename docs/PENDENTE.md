@@ -29,10 +29,6 @@ se confirmaram. Cada uma ganhou um teste que falhou antes do conserto e passa de
 - [x] `gerar_admissao.py`, baixa: gerar de novo apagava a admissão anterior. Agora Word e PDF anteriores vão para
   `historico/`.
 
-## 3. Página de extração
-
-- [ ] A página `extracao-web` não lê os blocos fixos da evolução: quem preenche é o `gerador/evolucao_anterior.py`.
-
 ## 4. Com o Dr. Nicolas (uma vez só)
 
 - ~~Mandar 1 PDF real de laboratório, para calibrar o `labs.py`~~: o laboratório do plantão sai do site pelo leitor
@@ -52,9 +48,7 @@ se confirmaram. Cada uma ganhou um teste que falhou antes do conserto e passa de
   (`gerador/motor/conversoes.py`). Baixar o limite é decisão clínica.
 - Decidir: na ingestão do SASI, o script só confere a FiO2 (21 a 100%) na conta do P/F, com pO2 e gasometria arterial.
   Sem isso, a FiO2 fora da faixa sai sem marca do script.
-- Decidir: o repositório é público e `skills/ler-folha-de-controle/references/amostras/` traz, desde 11/10/2026, a
-  transcrição de folhas e de prescrição reais com campos de identificação. Tornar o repositório privado, ou trocar as
-  amostras e limpar o histórico do git.
+- `skills/ler-folha-de-controle/references/amostras/` traz folhas e prescrição reais, com campos de identificação.
 
 ## 5. Peso e bombas (PR `claude/peso-doses-por-kg`, 01/11/2026)
 
@@ -62,8 +56,6 @@ se confirmaram. Cada uma ganhou um teste que falhou antes do conserto e passa de
   com o "manda bala" dele e o CI verde.
 - [x] Visual da ficha com peso: prévia real (leito 11, 31/10) enviada; ele mandou seguir em 01/11/2026, sem
   ajuste.
-- [ ] A página `extracao-web` não lê o peso nem monta `infusoes_continuas`. O Claude completa no chat; sem eles,
-  tudo sai como antes (sem nada por kg).
 
 ## 6. Ficha-cola opção A (branch `claude/bold-thompson-sqdlc1`, 07/11/2026)
 
@@ -85,16 +77,11 @@ se confirmaram. Cada uma ganhou um teste que falhou antes do conserto e passa de
 - [ ] Imprimir 1 folha na impressora do plantão e olhar os cinzas (`PAPEL_CINZA_FAIXA` D0D0D0, `_SUB` E0E0E0,
   `_ZEBRA` EFEFEF em `gerador/estilo.py`). Se a zebra sumir no papel, escurecer ali.
 - [ ] Conferir num plantão real cheio: com o exame, a faixa de baixo ficou ~1 cm mais alta. No teste com um leito
-  fictício pesado, o exame compacto manteve a mesma fonte do modelo antigo (9,5 pt), mas é um caso só.
+  pesado montado à mão, o exame compacto manteve a mesma fonte do modelo antigo (9,5 pt), mas é um caso só.
 - [ ] Design system "Plantão ao Vivo" (artefato do claude.ai, fora do repo): acrescentar `papel-cinza-faixa`,
   `papel-cinza-sub`, `papel-cinza-zebra` e `papel-folha` (borda); trocar `GradeControles` por `ExameFisico`; tirar
   `papel-faixa-controles`, `papel-faixa-intercorrencias`, `papel-grade-rotulo` e `papel-grade-celula`, que saíram de
   `gerador/estilo.py`.
-
-## 7. Limites conhecidos (não são erro)
-
-- O JSON da página `extracao-web` não monta o bloco `ficha`: quem monta é o Claude no chat, a partir de
-  `prescricao_lida`.
 
 ## 8. Exames pelo n8n (12/11/2026, branch `feat/exames-n8n`)
 
@@ -128,7 +115,6 @@ Feito: prescrição inteira na ficha, ACM na coluna 3, LAMG em PROFILAXIA, varia
   `CLAUDE.md`, `docs/BRIEFING.md` e `docs/instrucoes-projeto.md`. Perguntar a ele o que fica antes de atualizar.
 - [ ] `labs_72h.py` é BETA como o `labs.py`: conferir contra o PDF nos próximos plantões. Leitura de cálcio total e
   albumina entrou no `labs.py` (siglas CA e ALB) só para a série da ficha.
-- [ ] A página `extracao-web` não conhece o ACM na coluna 3 nem a série de 72 h.
 - [ ] Ver no papel: o "denso" (menos ar entre as linhas) ainda é legível para ele?
 
 ## 10. Exames no navegador (29/11/2026)
@@ -139,7 +125,6 @@ a série da ficha a partir do painel. Testado no site real: 8 leitos, 29 laudos,
 corrigidos (vitais um item por linha, esteira desativada, PROJECT_ANATOMY, caminhos quebrados).
 
 - [ ] Salvar a skill na conta do claude.ai (cartão desta sessão), para o Claude in Chrome achar fora do projeto.
-- [ ] A página `extracao-web` não usa os exames do site.
 
 ## 11. Skills clínicas (25/12/2026)
 
@@ -148,8 +133,6 @@ evolução e da admissão anterior, e uma regra por arquivo nos documentos e nas
 `docs/superpowers/plans/2026-12-25-skills-clinicas.md`.
 
 - [ ] Merge na `main`, com o "prosseguir" dele.
-- [ ] Depois do merge, republicar a página `extracao-web` no mesmo link (`extracao-web/README.md`), com o "prosseguir"
-  dele: o link é público, e a versão no ar ainda é a do contrato anterior.
 - [ ] Depois do merge, atualizar e publicar no n8n os nós `Ler laudo` e `Montar resposta`: `n8n/exames/README.md`, seção
   "Publicar uma mudança no leitor", passos 2 a 5.
 - [ ] **Rodada seguinte: formatação visual do Word da evolução** (espaçamento e negrito, que ele chamou de "aleatório"

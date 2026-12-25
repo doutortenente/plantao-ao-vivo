@@ -25,9 +25,7 @@ que diverge), F (regras do texto), G (formato de skill). Depois deste trabalho, 
 - Conta e texto calculado: só no motor. Documento e skill não repetem conta nem limiar.
 - Texto de skill e de documento na afirmativa, só com o que muda o que o agente faz. Histórico e data de decisão:
   só em `docs/DECISOES.md`.
-- Teste de referência com o dado real dele, lido de pasta fora do repositório, que é público (ordem dele de
-  25/12/2026). Os exemplos fictícios que já existem (`gerador/exemplo/`, `tests/fixtures/`, `tests/golden/`) ficam só
-  para o CI. JSON, Word e PDF de plantão real ficam fora do repositório.
+- Dado de teste: decisão D2 de `docs/superpowers/plans/2026-12-25-skills-clinicas-rodada-2.md`.
 - Sem dependência nova em tempo de execução. `jsonschema` entra só no CI, para conferir o validador.
 - A formatação visual do Word (espaçamento, negrito, faixa de título) fica como está: é a rodada seguinte.
 - Mensagem de commit: `tipo(escopo): o que mudou`.
@@ -549,8 +547,7 @@ cada um. O frontmatter da skill do sasi mantém o texto "SÓ com pedido explíci
 4. Fechado em 25/12/2026 pela evolução real de 20/12/2026, editada por ele: linha de peso, de alergias ou do Uso em
    outra forma, que o leitor lê inteira numa linha só, sai como na anterior enquanto o valor for o mesmo; a forma da
    seção 3 é a do paciente novo e a de quando o valor muda.
-5. Fechado por ele em 25/12/2026: teste de referência com o dado real dele, lido de pasta fora do repositório, que é
-   público; os exemplos fictícios ficam só para o CI.
+5. Fechado por ele em 25/12/2026: teste de referência com o dado real dele.
 6. Página `extracao-web`: alinhada ao bloco do motor; não lê os blocos fixos (quem preenche é o leitor da evolução
    anterior).
 7. Formatação visual do Word: rodada seguinte.

@@ -81,8 +81,7 @@ SIGLAS = ("KDIGO", "APACHE", "NIHSS", "RIFLE")
 PALAVRAS_PARECIDAS = {"digo", "apaches", "rifles"}  # português a uma letra de uma sigla
 EXAME_COM_DATA = re.compile(r"\([^)]*\b\d{1,2}/\d{1,2}\b[^)]*\)|\(\s*\?\s*\)")
 
-# história no `sup_o2`: data, saída, volta ou tempo de um suporte. Lido sem acento e em minúsculas; a página de extração
-# usa o mesmo texto das três expressões (tests/test_pagina.py compara)
+# história no `sup_o2`: data, saída, volta ou tempo de um suporte. Lido sem acento e em minúsculas
 HISTORIA_DO_SUPORTE = re.compile(
     r"\b(?:0[1-9]|[12]\d|3[01])/(?:0[1-9]|1[0-2])\b|\b(?:hoje|ontem|anteontem|agora)\b|\b\d+ dias?\b"
     r"|\b(?:auto-?)?extub\w+|\bdecanul\w+|\bre[ -]?(?:[it]ot|[ie]ntub\w+)\b|\b[ie]ntub(?:ar|ou|amos|aram|ei|acao)\b"

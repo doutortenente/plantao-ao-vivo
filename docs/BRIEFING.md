@@ -6,7 +6,6 @@ prontuário: só dado clínico, na voz dele, de intensivista para intensivista.
 - O motor (`gerador/motor/`) escreve as linhas e faz toda a conta a partir do JSON do plantão. Campos do JSON:
   `gerador/schema-plantao.md`.
 - Aparência do Word, nome dos arquivos e ficha-cola: `docs/formato-entrega.md`.
-- Evolução inteira, como o motor escreve: `tests/golden/evolucao-exemplo.txt`.
 
 ## Sinais
 
