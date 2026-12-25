@@ -34,12 +34,13 @@ Entra o material do paciente recém-chegado; sai a nota de admissão em Word, pr
    `python3 gerador/motor/evolucao.py --file saida/contas.json`. Os `ALERTA:` da saída (alergia, TEV, duplicidade) vão
    para o chat.
 4. **Escrever** a nota em `saida/nota.txt`, no modelo do BRIEFING. O título de seção fica sozinho na linha, com a
-   grafia de lá: é por ele que o gerador reconhece a seção. Valor ilegível sai da nota, com a linha quando é o único
-   dado dela, e vai para o "Conferir": na admissão o gerador recusa `?`.
+   grafia de lá: é por ele que o gerador reconhece a seção. Na admissão o gerador recusa `?`: valor ilegível conta como
+   dado sem fonte e segue a seção `## Admissão`.
 5. **Conferir a leitura.** `python3 gerador/evolucao_anterior.py saida/nota.txt` lê a nota como o plantão de amanhã vai
    ler. Certo: `"avisos": []`, cada bloco no seu campo e `alergia`, `dispositivos` e `uso` completos, como
    `gerador/schema-plantao.md` exige; o que falta nesses três sai sem aviso. Aviso cita a linha fora da forma: acertar
-   e rodar de novo. O que nenhuma fonte traz para esses três: perguntar a ele antes de gerar.
+   e rodar de novo. A evolução de amanhã não sai sem esses três: o que nenhuma fonte traz, ou está ilegível, perguntar
+   a ele antes de gerar.
 6. **Gerar.** `python3 gerador/gerar_admissao.py saida/nota.txt saida/` escreve
    `saida/DD-MM-AA-utiN-admissao-leitoLL.docx`, com o nome tirado das duas primeiras linhas, e o PDF de conferência. Nota
    refeita: passar o nome com sufixo, `saida/DD-MM-AA-utiN-admissao-leitoLL-v2.docx`. Pronto quando a saída é 0; cada
@@ -57,7 +58,7 @@ Entra o material do paciente recém-chegado; sai a nota de admissão em Word, pr
 | Problemas | ditado dele; indicação de UTI no relatório de origem; folha e laboratório (PA, lactato, FiO2) |
 | Retrato da chegada | ditado; admissão da enfermagem; primeira coluna da folha de controle |
 | História | relatório de origem, ficha do PS, ditado |
-| Antecedentes, medicações de casa, alergias | relatório de origem, admissão da enfermagem, receita |
+| Antecedentes, medicações de casa, alergias | relatório de origem, admissão da enfermagem, receita; nas medicações, anticoagulante e antiagregante primeiro |
 | Peso e altura | folha de controle, prescrição, admissão da enfermagem, laudo de EcoTT |
 | Dispositivos | admissão da enfermagem, folha de controle |
 | Uso | prescrição do dia e folha de controle: a bomba correndo na folha conta como em uso |
@@ -72,3 +73,10 @@ O plano começa pela conduta que ele ditou. Somam-se a ela, com lastro no materi
   casa, dispositivo;
 - contingência para problema documentado;
 - meta numérica da fonte ou a usual do problema (PAM >= 65 mmHg no choque).
+
+## Casos especiais
+
+- **Reinternação na UTI:** a abertura leva a frase da reinternação (`docs/BRIEFING.md`, parte 2); o motivo entra no
+  problema 1 e a internação anterior, com as datas, nos antecedentes.
+- **Vindo de outra UTI:** conta 1º dia nesta UTI; hospital, datas e motivo da internação de lá entram nos antecedentes.
+- **Pós-operatório imediato:** o problema 1 é o procedimento com a intercorrência; a cirurgia e a data entram na HPMA.
