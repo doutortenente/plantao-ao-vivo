@@ -1,0 +1,49 @@
+[project]
+name = "plantao"
+version = "0.1.0"
+description = "Evolução, ficha-cola e admissão do plantão de UTI a partir do JSON do plantão"
+requires-python = ">=3.12"
+dependencies = [
+    "babel>=2.19",
+    "docxtpl>=0.20",
+    "pillow>=12",
+    "pydantic>=2.13",
+    "pypdfium2>=5",
+    "python-docx>=1.2",
+    "typer>=0.30,<0.31",
+    "xlsxwriter>=3.2",
+]
+
+[project.scripts]
+plantao = "plantao.linha_de_comando:app"
+
+[dependency-groups]
+dev = [
+    "mypy>=1.18",
+    "openpyxl>=3.1",
+    "pytest>=9",
+    "ruff>=0.14",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.32,<0.12"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+# tests/ (antigos) roda à parte, com "python -m pytest tests", até ser portada; no fim tests_novos/ vira tests/
+testpaths = ["tests_novos"]
+addopts = "-ra --strict-markers"
+markers = ["real: usa os plantões reais da pasta PLANTOES_REAIS (fora do git)"]
+verbosity_assertions = 2
+truncation_limit_lines = 0
+truncation_limit_chars = 0
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+files = ["src"]
+check_untyped_defs = true

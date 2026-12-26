@@ -9,8 +9,11 @@ leito*.json
 nota*.txt
 *.docx
 *.pdf
+# os modelos do Word são parte do pacote
+!src/plantao/modelos/*.docx
 !gerador/exemplo/*.json
 __pycache__/
+.venv/
 *.pyc
 .env
 .env.*
