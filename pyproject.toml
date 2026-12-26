@@ -1,0 +1,36 @@
+[project]
+name = "plantao-ao-vivo"
+version = "2.0.0"
+description = "Pipeline de dados do plantão de UTI: leitura, banco, regras em SQL e documentos em Word"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "dlt[duckdb,motherduck]>=1.34",
+    "pydantic>=2",
+    "dbt-core>=1.12,<2.0",
+    "dbt-duckdb[md]",
+    "pyarrow",
+    "docxtpl",
+    "XlsxWriter",
+    "Jinja2",
+    "pymupdf",
+    "python-docx",
+    "typer",
+]
+
+[dependency-groups]
+dev = ["pytest", "openpyxl"]
+
+[project.scripts]
+plantao = "pipeline_do_plantao.comandos:app"
+
+[build-system]
+requires = ["uv_build>=0.11.32,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "pipeline_do_plantao"
+module-root = ""
+
+[tool.pytest.ini_options]
+testpaths = ["testes"]

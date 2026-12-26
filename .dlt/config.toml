@@ -1,0 +1,9 @@
+# Destinos do banco. O alvo sai de ALVO_DO_BANCO; caminho e token, do ambiente (pipeline_do_plantao/escolher_banco.py).
+[destination.local]
+destination_type = "duckdb"
+
+[destination.nuvem]
+destination_type = "motherduck"
+
+[runtime]
+dlthub_telemetry = false
