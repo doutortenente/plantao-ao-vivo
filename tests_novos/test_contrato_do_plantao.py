@@ -268,7 +268,7 @@ def test_conferencia_da_enfermagem():
     [
         ("peso_kg", "30-250", [30, 250, "66,5", "66.5", "?", None], [29.9, 250.1, "nan", "> 60", True, "abc"]),
         ("altura_cm", "120-230", [120, 230, "165", None], [119, 231, "?"]),
-        ("horas_balanco", "1-24", [1, 24, "12"], [0, 25, "?", None]),
+        ("horas_balanco", "1-24", [1, 24, "12", None], [0, 25, "?"]),
     ],
 )
 def test_faixa_dos_numeros_do_leito(campo, faixa, dentro, fora):
@@ -312,6 +312,12 @@ def test_bomba_fora_do_contrato(campos, erro):
     assert erros_com(infusoes_continuas=bomba(**campos)) == [f"leito 04: {erro}"]
 
 
+def test_nulo_vale_onde_o_campo_pode_faltar():
+    assert erros_com_meta(horas_balanco=None) == []
+    assert erros_com(conferencia_enfermagem={"bh": 100, "diurese": None}) == []
+    assert erros_com(vitais={"PAS": {"max": 120, "min": None}}) == []
+
+
 # ── arquivo e linha de comando ───────────────────────────────────────────────
 
 
@@ -326,7 +332,8 @@ def test_ler_plantao_recusa_com_os_erros_em_portugues(tmp_path):
 def test_comando_validar(tmp_path):
     comando = CliRunner()
     certo = comando.invoke(app, ["validar", str(gravar(tmp_path, plantao_minimo()))])
-    assert (certo.exit_code, certo.output) == (0, "contrato ok\n")
+    aviso = "aviso: leito 04: 0 pendência(s) na ficha (o combinado é de 3 a 7)\n"
+    assert (certo.exit_code, certo.output) == (0, aviso + "Validação: OK\n")
 
     dados = plantao_minimo()
     del dados["meta"]["turno"]

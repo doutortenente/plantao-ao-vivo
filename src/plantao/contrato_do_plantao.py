@@ -188,11 +188,11 @@ LinhasDeTexto = Annotated[ListaDeTextos, BeforeValidator(_separar_linhas)]  # te
 LinhasDaPrescricao = Annotated[list[tuple[str, list[str]]], BeforeValidator(_conferir_linhas_da_prescricao)]
 
 Celula = int | float | str
-CelulaNaoNula = Annotated[Celula | None, BeforeValidator(_conferir_celula)]  # pode faltar, não pode ser nula
+CelulaOpcional = Annotated[Celula, BeforeValidator(_conferir_celula)] | None
 Serie = dict[str, Celula | list[Celula]] | list[Celula]
 SerieDaFolha = Annotated[Serie, BeforeValidator(_conferir_serie)]
 
-HorasDoBalanco = Annotated[float | None, BeforeValidator(_na_faixa(1, 24))]  # pode faltar, não pode ser nulo
+HorasDoBalanco = Annotated[float, BeforeValidator(_na_faixa(1, 24))]
 PesoEmKg = Annotated[float | Literal["?"], BeforeValidator(_na_faixa_ou_ilegivel(30, 250))]
 AlturaEmCm = Annotated[float, BeforeValidator(_na_faixa(120, 230))]
 Ampolas = Annotated[float, BeforeValidator(_na_faixa(0.1, 50))]
@@ -213,8 +213,8 @@ class ModeloDoContrato(BaseModel):
 class AgregadoDoVital(ModeloDoContrato):
     """Só o máximo e o mínimo, quando a folha não dá a série."""
 
-    max: CelulaNaoNula = None
-    min: CelulaNaoNula = None
+    max: CelulaOpcional = None
+    min: CelulaOpcional = None
     flag: Annotated[int | dict[str, int], BeforeValidator(_conferir_flag)] | None = Field(
         default=None, description="vezes fora do limiar, ou vezes por limiar"
     )
@@ -234,15 +234,13 @@ class Meta(ModeloDoContrato):
     data_prescricao: TextoObrigatorio = Field(description="data da prescrição lida")
     janela: str | None = Field(default=None, description="janela pedida; sem ela, 24 h")
     recorte: str | None = Field(default=None, description="recorte de turno, só quando ele pedir")
-    horas_balanco: HorasDoBalanco = Field(default=None, description="horas que o balanço cobre, se não forem 24")
+    horas_balanco: HorasDoBalanco | None = Field(default=None, description="horas que o balanço cobre, se não forem 24")
 
 
 class ItemDeBalanco(ModeloDoContrato):
     nome: str = Field(description="nome do ganho ou da perda, como na folha")
     serie: SerieDaFolha | None = Field(default=None, description="células por hora ou em lista")
-    ml: Annotated[Celula, BeforeValidator(_conferir_celula)] | None = Field(
-        default=None, description="total em ml, quando não há série"
-    )
+    ml: CelulaOpcional = Field(default=None, description="total em ml, quando não há série")
 
     @model_validator(mode="after")
     def _tem_volume(self) -> "ItemDeBalanco":
@@ -254,10 +252,10 @@ class ItemDeBalanco(ModeloDoContrato):
 class ConferenciaDaEnfermagem(ModeloDoContrato):
     """Rodapé da folha: só confere a soma das células."""
 
-    ganhos: CelulaNaoNula = None
-    perdas: CelulaNaoNula = None
-    diurese: CelulaNaoNula = None
-    bh: CelulaNaoNula = None
+    ganhos: CelulaOpcional = None
+    perdas: CelulaOpcional = None
+    diurese: CelulaOpcional = None
+    bh: CelulaOpcional = None
 
 
 class InfusaoContinua(ModeloDoContrato):
@@ -315,7 +313,7 @@ class Leito(ModeloDoContrato):
     turno: str | None = Field(default=None, description="se diferente da meta")
     janela: str | None = Field(default=None, description="se diferente da meta")
     recorte: str | None = Field(default=None, description="se diferente da meta")
-    horas_balanco: HorasDoBalanco = Field(default=None, description="se diferente da meta")
+    horas_balanco: HorasDoBalanco | None = Field(default=None, description="se diferente da meta")
 
     vitais: Annotated[dict[NomeDoVital, Vital], BeforeValidator(_nulo_vira_dicionario)] = Field(
         default={}, description="por hora, em lista ou agregado"
