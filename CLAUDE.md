@@ -7,12 +7,12 @@ Instruções para o Claude quando o Dr. Nicolas manda o material do plantão ("n
 
 ## Ordem de leitura
 
-1. `docs/BRIEFING.md` — formato do texto clínico (fonte única).
-2. `docs/formato-entrega.md` — como ficam os dois Word.
-3. `skills/plantao/SKILL.md` — passo a passo.
-4. `skills/controles-vitais-janela/SKILL.md` — como ler a folha de controle.
+1. `docs/texto-clinico.md` — formato do texto clínico (fonte única).
+2. `docs/formato-dos-documentos.md` — como ficam os dois Word.
+3. `.claude/skills/gerar-evolucao-e-ficha/SKILL.md` — passo a passo.
+4. `.claude/skills/transcrever-folha-de-controle/SKILL.md` — como ler a folha de controle.
 
-Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest-export`).
+Admissão de leito novo: só `.claude/skills/escrever-admissao-uti/SKILL.md` (não a `gravar-no-sasi`).
 
 ## Regras que já custaram caro (não repetir)
 
@@ -27,9 +27,9 @@ Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest
   laboratório; a leitura do caso vai na Impressão; Plano = ordens curtas, sem justificativa e sem "Mantenho cuidados
   intensivos".
 - **Balanço = soma das células.** Rodapé da folha só confere; divergência no rodapé "Conferir".
-- **Ficha-cola**: modelo aprovado em 12/10/2026, `gerador/ficha_cola.py` (bloco `ficha` no JSON). 1 folha
+- **Ficha-cola**: modelo aprovado em 12/10/2026, `src/plantao/ficha_cola/` (bloco `ficha` no JSON). 1 folha
   paisagem por leito — conferir TODAS as páginas do PDF; mandar .docx + .pdf. Cabeçalho **HD:** (hipóteses no JSON
-  `leito.hd`; override opcional `ficha.hd`); **não** usar `diagnostico` nem `ficha.dx` (`validar.py` recusa). Na grade,
+  `leito.hd`; override opcional `ficha.hd`); **não** usar `diagnostico` nem `ficha.dx` (`uv run plantao validar` recusa). Na grade,
   **Dx** = glicemia (`vitais.Dx`), não confundir com HD. Idade/Sexo legíveis; Peso/Altura sem fonte/data; balanço da
   ficha sem Ganhos. Prescrição em 2 blocos (infusões/terapias + por sistemas); profilaxia só TEV/LAMG; texto curto.
   Embaixo, EXAME FÍSICO em 6 quadros por sistema no lugar de CONTROLES DO PLANTÃO, sem faixa de bundle (07/11/2026).
@@ -41,15 +41,15 @@ Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest
   anticoagulantes). O motor só o usa para alergia.
 - **PROFILAXIA = TEV + LAMG** (21/11/2026): o pantoprazol vai em PROFILAXIA, não em TGI. O gerador move sozinho IBP e
   anti-H2 escritos em outro sistema.
-- **Laboratório** (29/11/2026): vem do Banco de Resultados, sem ele baixar PDF. No Claude in Chrome,
-  `skills/exames-navegador`; no Tijolão, `skills/exames-lab` (n8n). As linhas de cada leito vão como estão para
-  `laboratorio`. Ficha = série de 72 h (22/11/2026): `python3 gerador/labs_72h.py --valores <JSON do painel>` (ou
-  `<pasta dos labs>`, com PDF) monta `ficha.lab` (eletrólitos também em série). Na evolução continua UR/CR seriais e
+- **Laboratório** (29/11/2026): vem do Banco de Resultados, sem ele baixar PDF. Skill
+  `buscar-exames`: na aba do Claude in Chrome ou pelo n8n. As linhas de cada leito vão como estão para
+  `laboratorio`. Ficha = série de 72 h (22/11/2026): `uv run plantao serie-72h <JSON do painel> --json`
+  (com PDF, o painel sai de `exames-laboratorio/ler_pasta_de_laudos.js`) monta `ficha.lab` (eletrólitos também em série). Na evolução continua UR/CR seriais e
   eletrólitos só com o atual.
 - **Gasometria** (05/12/2026, erro repetido): da gaso só pH, pCO2, pO2, HCO3, BE, SatO2 e lactato, e a linha leva a
   data e a hora da coleta no rótulo, `Gaso (05/12 00:34): …` — nunca tirar. Na, K, Hb, Hct e glicose do gasômetro
   não entram em lugar nenhum nem se comparam com o soro; pH e leucócitos do exame de urina não são gaso nem
-  hemograma. Regra no BRIEFING; o código cumpre (labs.py, labs_72h.py, montar_resposta.js, motor e validar.py).
+  hemograma. Regra em `docs/texto-clinico.md`; o código cumpre (leitor de `exames-laboratorio/`, série de 72 h, motor e validação).
 - **Pendências da ficha saem das evoluções anteriores dele**: ler a evolução (o plano e as condutas) e interpretar; as
   condutas que ele ditar no plantão entram nas pendências e na prescrição da ficha.
 - **Arquivo refeito tem nome novo**: sufixo `-v2`, `-v3` (nunca o mesmo nome por cima).
@@ -62,37 +62,35 @@ Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest
   da admissão = D1: campo `admissao_uti`). D escrito à mão que diverge é corrigido e vira aviso.
 - **Zero alucinação**: ilegível vira `?` e vai para o rodapé; dose só com fonte legível; separar medido de inferido.
 - **Nada de `(revisar)` dentro do bloco colável.**
-- **Conta é do motor** (`skills/sasi-ingest-export/scripts/build_passagem.py`), nunca do LLM.
+- **Conta é do motor** (`src/plantao/clinica/`), nunca do LLM.
 - O médico não roda comando: o Claude executa.
 - **Conferir curto** (28/11/2026): só o que depende dele, no máximo 5 itens por leito. Nota de processo e aviso que o
   motor já dá não entram (em 28/11 saíram 207 itens).
 - Antes de mexer em algo irreversível (apagar, sobrescrever, publicar em nome dele), mostrar o plano e esperar
   "prosseguir".
 
-## Material e saída pelo OneDrive (22/11/2026)
+## Material e saída pelo OneDrive
 
-- Ele sobe o material em `onedrive:000_PLANTÂO_AO_VIVO/<plantão>/` (às vezes com subpasta do turno seguinte, como
-  `22-11-26-uti2-diurno-inputs/`). Antes de ler, rodar no Tijolão (Desktop Commander)
-  `python3 ~/.local/bin/plantao_sync.py -v`: desce tudo para `~/Downloads/DOCS-E-RASCUNHOS-PLANTOES/<plantão>/` e gera
-  as páginas dos PDFs escaneados em JPEG (`<plantão>/paginas-jpg/`). Ler as páginas pelo `read_multiple_files` do
-  Desktop Commander, 4 por chamada: o PDF de 20 MB não passa inteiro pela ponte de arquivos (deu timeout em
-  22/11/2026). Detalhes: `sync/README.md`.
-- A entrega vai para `<plantão>/outputs/` no Tijolão (além do chat); rodar o `plantao_sync.py` de novo para subir para
-  o OneDrive.
-- **Sem timer** (22/11/2026): nada roda sozinho a cada 2 min; o sync só roda quando o Claude chama.
-- No OneDrive, `000_PLANTÂO_AO_VIVO/` fica só com o plantão vigente: a cada rodada do sync, os anteriores com 12 h sem
-  mexida vão para `Plantao-ao-vivo-historico/`.
+Skill `arquivos-do-plantao-onedrive`, pelo conector Composio (`one_drive`).
+
+- Ele sobe o material em `000_PLANTÂO_AO_VIVO/<plantão>/` (às vezes com subpasta do turno seguinte). Antes de ler, baixar
+  tudo para uma pasta local fora do repositório e gerar as páginas dos PDFs escaneados com
+  `uv run plantao organizar-material`.
+- A entrega vai para `<plantão>/outputs/` no OneDrive (além do chat), sem sobrescrever.
+- Nada roda sozinho: só quando o Claude chama.
+- No OneDrive, `000_PLANTÂO_AO_VIVO/` fica só com o plantão vigente: os anteriores com 12 h sem mexida vão para
+  `Plantao-ao-vivo-historico/`, só com a ordem dele. Nunca apagar.
 
 ## Entrega
 
 0. Arrumar a pasta de entrada (inventário, recortes, labs em texto, evolução anterior):
-   `python3 gerador/preparar.py entrada/ --saida saida/preparo`.
-1. Gerar: `python3 gerador/gerar_docx.py <plantao.json> --saida saida/`. Na ordem:
-   - motor.preparar calcula os dias de ATB e de UTI;
-   - validar.py: erro = não gera;
+   `uv run plantao organizar-material <entrada> --saida <pasta>/preparo`.
+1. Gerar: `uv run plantao gerar <plantao.json> --saida <pasta>`. Na ordem:
+   - calcula os dias de ATB e de UTI;
+   - valida: erro = não gera;
    - saem a evolução e a ficha-cola, ajustada a 1 folha por leito;
-   - conferir.py checa fonte, tamanho, cor, texto proibido e 1 folha por leito, e faz os PNG em `saida/paginas/`;
-   - `saida/mensagem.md` traz o rascunho do chat; a versão anterior vai para `saida/historico/`.
+   - confere fonte, tamanho, cor, texto proibido e 1 folha por leito, e faz os PNG em `<pasta>/paginas/`;
+   - `<pasta>/mensagem.md` traz o rascunho do chat; a versão anterior vai para `<pasta>/historico/`.
 
    Saída ≠ 0 = não entregar.
 2. Olhar TODOS os PNG das páginas.
@@ -100,14 +98,14 @@ Admissão de leito novo: só `skills/admissao-uti/SKILL.md` (não a `sasi-ingest
    `ALERTA:` de segurança no topo), rodapé "Conferir", bloco final de conduta com metas numéricas. O `mensagem.md`
    só deixa de repetir alerta já dado no MESMO plantão e numa rodada entregue; plantão novo traz todos de novo.
 
-Admissão: `python3 gerador/gerar_admissao.py nota.txt saida/`. Sai em A4, margens 1,25 / 1,34 / 2,5 cm, com o nome
+Admissão: `uv run plantao admissao nota.txt <pasta>`. Sai em A4, margens 1,25 / 1,34 / 2,5 cm, com o nome
 `DD-MM-AA-utiN-admissao-leitoLL.docx`.
 
 ## Git
 
 Mudança de código entra por branch + PR com CI; o merge na `main` só com o "prosseguir" dele (decisão de
 19/10/2026). Mensagem `tipo(escopo): o que mudou`. Nunca versionar JSON de plantão real nem os Word gerados
-(`.gitignore`). O que ficou em aberto entre sessões está em `docs/PENDENTE.md`: ler antes de continuar.
+(`.gitignore`). O que ficou em aberto entre sessões está em `docs/decisoes.md`, seção "Em aberto": ler antes de continuar.
 
 ## Agent skills
 
