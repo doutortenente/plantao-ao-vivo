@@ -30,7 +30,7 @@ O que vale hoje e por quê. O detalhe de cada mudança está no histórico do gi
 | 22/11/2026 | Ficha-cola com TODOS os itens da prescrição, um por linha (pele, tópicos, sintomáticos também): acabou a regra de 11/10/2026 que os tirava. ACM na coluna 3. |
 | 22/11/2026 | Laboratório da ficha-cola em série de 72 h. |
 | 22/11/2026 | Pendências da ficha tiradas das evoluções anteriores dele (o plano), mais as condutas que ele ditar no plantão. |
-| 22/11/2026 | OneDrive: o Claude baixa o material no começo do plantão e sobe a entrega no fim. Sem timer: nada roda sozinho (o de 2 min saiu no mesmo dia, a pedido dele). Era rclone; desde 26/12/2026 é o conector Composio. `000_PLANTÂO_AO_VIVO/` só com o plantão vigente, os anteriores em `Plantao-ao-vivo-historico/` (ideia dele). |
+| 22/11/2026 | OneDrive: o Claude baixa o material no começo do plantão e sobe a entrega no fim. Sem timer: nada roda sozinho (o de 2 min saiu no mesmo dia, a pedido dele). Era rclone; desde 26/12/2026 é o conector Composio. `000_PLANTÂO_AO_VIVO/` só com o plantão vigente: a cada rodada da skill do OneDrive, os anteriores com 12 h sem mexida vão para `Plantao-ao-vivo-historico/` (ideia dele). |
 | 12/10/2026 | Ficha-cola: modelo novo aprovado — hipóteses no cabeçalho (hoje rótulo **HD:** e JSON `hd`; na época imprimia como Dx), prescrição em 2 blocos (infusões/terapias + por sistemas), controles em grade, PDF junto. Profilaxia só TEV/LAMG. Folha que estoura no Word = erro grave. |
 | 29/11/2026 | Evolução: sinais vitais + balanço com um item por linha (ele desfez à mão a linha única nos leitos 02 e 03 de 28/11); o débito urinário fica na linha da diurese. |
 | 29/11/2026 | Laboratório do plantão direto do Banco de Resultados, sem ele baixar PDF: na aba do Chrome, na sessão dele, ou pelo n8n (hoje, as duas na skill `buscar-exames`). |
@@ -69,8 +69,9 @@ Vinham do gerador antigo, que não as cumpria por inteiro:
 - **Item da prescrição não some da ficha** (22/11/2026): rótulo de `lado_direito` que não é SN, ACM nem SUSPENSOS (ex.: NEURO)
   sai na coluna 3 com o próprio título, e o aviso continua. ACM e SUSPENSOS vão sempre para a coluna 3, mesmo que
   `lado_direito` não os cite.
-- **Gasometria só com os 7 itens, com data e hora** (05/12/2026): Na, K, Hb, Hct e glicose saem da linha Gaso com qualquer
-  separador ("; ", ", ", "/" ou " · "). Rótulo sem a data ou sem a hora é erro da validação; o ilegível vai com "?".
+- **Gasometria só com os 7 itens, com data e hora** (05/12/2026): a limpeza extrai só os 7 pares nome-valor, com qualquer
+  separador; Na, K, Hb, Hct e glicose saem. Se algum sobra, ou se a linha não tem nenhum dos 7, é erro da validação. Rótulo
+  sem a data ou sem a hora também é erro; o ilegível vai com "?".
 - **Protetor gástrico em PROFILAXIA** (21/11/2026): uma lista só de IBP e anti-H2 (`clinica/protetores_gastricos.py`) serve à
   ficha e ao alerta de droga repetida.
 - Arquivo que não é o painel de exames, ou painel sem paciente, é recusado com o motivo em português (saída 2).
@@ -79,11 +80,10 @@ Vinham do gerador antigo, que não as cumpria por inteiro:
 
 Para ele decidir:
 
-- **O gerador e o entregue não são iguais no aspecto.** O que ele entregou em 19 e 20/12 não tem os 6 quadros de exame físico,
-  os fios, os recuos nem 1 leito por página, que o gerador põe, como está em
-  `docs/formato-dos-documentos.md`. Manter ou mudar?
-- **Conferir com no máximo 5 itens por leito:** o código não corta a lista; hoje quem corta é o Claude, no chat. Cortar no
-  código esconderia item. Qual fica?
+- Os documentos entregues saíram sem os 6 quadros, os fios, os recuos e 1 leito por página, que o gerador põe: manter?
+- Conferir com no máximo 5 itens por leito: o código não corta a lista (esconderia item); quem corta é o Claude. Fica assim?
+- Sufixo `-v2` é só instrução da skill: o código guarda a versão anterior em `historico/`. Fica assim?
+- A evolução diurna de 20/12 não foi comparada com a entregue, que foi editada no Word: aceitar sem essa comparação?
 - Exame pedido há semanas e ainda "pendente" no site: o site marca assim o que foi cancelado?
 - n8n como central do plantão (disparar, gerar e entregar sozinho): só a parte dos exames foi feita. Segue ou fica de lado?
 
@@ -91,7 +91,7 @@ Para fazer:
 
 - Importar e publicar no n8n o fluxo novo (`exames-laboratorio/fluxo-exames-banco-de-resultados.json`): o publicado
   em 12/11/2026 é o anterior.
-- Com o OK dele, apagar as execuções de teste do fluxo no n8n (17 a 25) e os PDF e textos de teste: têm dado de paciente.
+- Com o OK dele, apagar as execuções de teste do fluxo no n8n e os arquivos de teste.
 - Atualizar ou apagar as skills da conta claude.ai com os nomes antigos (`sasi-ingest-export`, `admissao-uti`), colar lá as
   instruções v1.5 e salvar `buscar-exames` na conta, para o Claude in Chrome achar fora do projeto.
 - O clone do computador dele estava atrasado e com mudanças locais em 22/11/2026: perguntar o que fica antes de atualizar.

@@ -78,8 +78,8 @@ Skill `arquivos-do-plantao-onedrive`, pelo conector Composio (`one_drive`).
   `uv run plantao organizar-material`.
 - A entrega vai para `<plantão>/outputs/` no OneDrive (além do chat), sem sobrescrever.
 - Nada roda sozinho: só quando o Claude chama.
-- No OneDrive, `000_PLANTÂO_AO_VIVO/` fica só com o plantão vigente: os anteriores com 12 h sem mexida vão para
-  `Plantao-ao-vivo-historico/`, só com a ordem dele. Nunca apagar.
+- No OneDrive, `000_PLANTÂO_AO_VIVO/` fica só com o plantão vigente: a cada rodada da skill, os anteriores com 12 h sem
+  mexida vão para `Plantao-ao-vivo-historico/`.
 
 ## Entrega
 

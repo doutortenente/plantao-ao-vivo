@@ -3,7 +3,7 @@ name: arquivos-do-plantao-onedrive
 description: >
   Baixa do OneDrive o material do plantão e sobe a entrega de volta, pelo conector Composio one_drive. Use no começo de
   todo plantão ("novo plantão", "manda bala", "subi o material", "está no OneDrive"), depois de gerar os documentos,
-  quando o Dr. Nicolas pedir um arquivo de plantão antigo, e quando ele mandar arquivar um plantão. Nunca apaga nem
+  quando o Dr. Nicolas pedir um arquivo de plantão antigo, e para arquivar plantão antigo. Nunca apaga nem
   sobrescreve arquivo no OneDrive.
 ---
 
@@ -61,9 +61,10 @@ dizer no chat; a versão antiga pode ser a entrada certa.
 
 ## 3. Arquivar plantão antigo
 
-Só com ordem dele. `000_PLANTÂO_AO_VIVO/` fica com o plantão vigente; os anteriores com 12 h sem mexida são os candidatos.
+A cada rodada desta skill (regra dele de 22/11/2026). `000_PLANTÂO_AO_VIVO/` fica só com o plantão vigente; os anteriores
+com 12 h sem mexida vão para `Plantao-ao-vivo-historico/`.
 
-1. Listar os candidatos com a data da última mudança e propor numa linha. Esperar a ordem.
+1. Listar os plantões anteriores com a data da última mudança e dizer no chat, numa linha, quais vão ser movidos.
 2. Conferir que não existe pasta com o mesmo nome em `Plantao-ao-vivo-historico/`. Se existir, parar e dizer.
 3. **Mover** a pasta inteira. Nunca copiar e apagar.
 4. Listar o histórico e conferir que a pasta está lá, com o mesmo número de arquivos.

@@ -342,6 +342,40 @@ def test_gaso_com_a_data_e_a_hora_da_coleta_ou_interrogacao_passa(rotulo):
     assert erros_de(plantao_certo(laboratorio=["HB: 10,6", f"{rotulo}: pH 7,31"])) == []
 
 
+@pytest.mark.parametrize("separador", [" ", " - ", "–", ". ", "+", " / "])
+def test_gaso_que_a_limpeza_resolve_nao_e_erro(separador):
+    itens = separador.join(["pH 7,31", "Na 126", "K 3,1", "Hb 10", "Hct 30", "Glicose 100", "Lac 2"])
+    assert erros_de(plantao_certo(laboratorio=["HB: 10,6", f"Gaso (05/12 00:34): {itens}"])) == []
+
+
+@pytest.mark.parametrize(
+    ("sobra", "tirar"),
+    [
+        *(("Na 126", "Na"), ("K+ 3,1", "K"), ("Hb: 10", "Hb"), ("Hct 30", "Hct"), ("Ht 30", "Ht")),
+        *(("Glicose 100", "Glicose"), ("Gli 100", "Gli"), ("Na 126 K 3,1", "Na, K"), ("Na ?", "Na")),
+    ],
+)
+def test_gaso_com_resto_do_gasometro_depois_da_limpeza_e_erro(sobra, tirar):
+    linha = f"Gaso (05/12 00:34): pH não medido {sobra}"
+    erros = erros_de(plantao_certo(laboratorio=["HB: 10,6", linha]))
+    assert len(erros) == 1 and erros[0].startswith("leito 99: linha Gaso com ")
+    assert f": tire {tirar} " in erros[0]
+
+
+@pytest.mark.parametrize(
+    ("corpo", "tirar"),
+    [("Na 126; K 3,1", "tire Na, K "), ("Glicose 100", "tire Glicose "), ("não colhida", "tire a linha")],
+)
+def test_gaso_sem_nenhum_dos_sete_itens_e_erro(corpo, tirar):
+    erros = erros_de(plantao_certo(laboratorio=["HB: 10,6", f"Gaso (05/12 00:34): {corpo}"]))
+    assert len(erros) == 1 and erros[0].startswith("leito 99: linha Gaso sem nenhum dos 7 itens")
+    assert tirar in erros[0]
+
+
+def test_na_como_palavra_na_linha_gaso_nao_e_sodio():
+    assert erros_de(plantao_certo(laboratorio=["HB: 10,6", "Gaso (05/12 00:34): pH não medido na coleta"])) == []
+
+
 @pytest.mark.parametrize(
     ("campo", "valor"),
     [

@@ -108,8 +108,8 @@ PAM: max - min mmHg [Nx < 65]
 FC: max - min bpm [Nx > 100]
 FR: max - min rpm [Nx > 20]
 SpO2: max - min % (AA ou cateter) [Nx < 92]
-TAX: max - min ºC [Nx < 35,5]
-Dx: v1 / v2 / v3 mg/dl [Nx > 180]
+TAX: max - min ºC [Nx < 35,5] [Nx > 37,8]
+Dx: v1 / v2 / v3 mg/dl [Nx > 180] [Nx < 70]
 Dieta: ... | Ingesta: ... ml
 Evacuação: ...
 Diurese: ... ml
@@ -121,6 +121,9 @@ Laboratório:
 Outros:
 [drenos, resíduo gástrico, parâmetros hemodinâmicos, peso, dispositivos, BIC/DVA]
 ```
+
+Linha sem violação sai sem colchete. As linhas e a ordem são as de `docs/texto-clinico.md`, seção 1; as flags, as da
+tabela acima, calculadas pelo motor (`src/plantao/clinica/sinais_vitais.py`).
 
 - Títulos de seção: só a primeira letra maiúscula. Abreviaturas SEMPRE maiúsculas (PAS, PAD, PAM, FC, FR, TAX, BH, HB…).
 - Intervalo com espaço-hífen-espaço (`120 - 80`). Nunca `–` nem `—`.

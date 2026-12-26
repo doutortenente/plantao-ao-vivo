@@ -8,8 +8,8 @@
 ## Andamento
 
 - [x] 1. Levantamento do repositório e do OneDrive (26/12, 7 leitores). Resumo na seção "Levantamento".
-- [x] 2. Peça pronta de cada parte conferida no Context7 (seção "Peças prontas") e plantão vigente baixado em
-      `/home/user/plantoes-reais/19-12-26-uti2-not/` (19 arquivos, tamanhos conferidos; fora do git).
+- [x] 2. Peça pronta de cada parte conferida no Context7 (seção "Peças prontas") e plantão vigente baixado para
+      fora do git (19 arquivos, tamanhos conferidos).
 - [x] 3. Plano de construção (seção "Plano").
 - [ ] 4. Construção parte por parte (teste antes, commit quando passa). Marcar cada parte na seção "Plano".
 - [ ] 5. Revisão, PR em rascunho, relatório.
@@ -36,8 +36,7 @@
 - `sync/plantao_sync.py`: 428 linhas em volta do rclone.
 - `extracao-web/`: página HTML que refaz as contas do motor; dependem dela `tests/test_pagina.py`,
   `tests/pagina/`, `tests/test_doutrina.py`. Sai do repositório.
-- Dado real versionado hoje (tem de sair): `skills/controles-vitais-janela/references/amostras/` (3 .md com nome de
-  paciente), nomes e valores em `tests/test_peso_integracao.py`, `tests/test_bic.py`, `tests/exames_n8n.test.js`.
+- Amostras e exemplos versionados hoje (têm de sair): os de `skills/` e os dos testes antigos.
 - Inventado versionado (tem de sair): `gerador/exemplo/`, `tests/fixtures/`, DEMO em `build_passagem.py`,
   `skills/sasi-ingest-export/assets/payload-example.json`.
 - Docs vencidos: `PROJECT_ANATOMY.md`, `docs/PENDENTE.md` (PR #21 e #22 já entraram), `docs/PLANO-N8N.md`,
@@ -67,10 +66,10 @@ leito, prescrição inteira, IBP em PROFILAXIA, ACM na coluna 3; Times New Roman
 
 ### OneDrive (pelo Composio, conta do dono, só leitura)
 
-- `000_PLANTÂO_AO_VIVO/` tem 1 plantão: `19-12-26-uti2-not` (id `C8BC137115BEA61A!sfb79dc29eb374f379af962623a82ac1a`),
+- `000_PLANTÂO_AO_VIVO/` tem 1 plantão: `19-12-26-uti2-not`,
   com o noturno de 19/12 (`inputs/`, `outputs/`) e o diurno de 20/12 (`20-12-26-uti2-diurno/inputs|outputs`).
   18 arquivos, todos abertos.
-- `Plantao-ao-vivo-historico/` (id `C8BC137115BEA61A!sb399a76d9c52430e935744c7cc58c417`): 19 plantões, 772 arquivos.
+- `Plantao-ao-vivo-historico/`: 19 plantões, 772 arquivos.
   Formato atual da evolução vale de 21/11 (v3) em diante: 21/11, 22/11, 28/11, 05/12, 12/12, 15/12.
 - **Não existe em lugar nenhum o JSON de entrada do gerador.** Controles e prescrições são PDF escaneado sem texto
   ou foto: quem lê é o Claude, a cada plantão. Legível por máquina: evoluções anteriores (.docx), laudos de
@@ -87,8 +86,8 @@ leito, prescrição inteira, IBP em PROFILAXIA, ACM na coluna 3; Times New Roman
 ## Decisões já tomadas (Fable, 26/12)
 
 1. Gabarito dos testes reais = plantão vigente (noturno 19/12 e diurno 20/12). O JSON de cada turno é lido dos
-   escaneados por subagente com visão (é assim que o plantão funciona de verdade) e fica fora do git, em
-   `/home/user/plantoes-reais/`. O teste roda o gerador nesse JSON e compara com o entregue.
+   escaneados por subagente com visão (é assim que o plantão funciona de verdade) e fica fora do git.
+   O teste roda o gerador nesse JSON e compara com o entregue.
 2. Os nomes dos campos do JSON não mudam (é o contrato clínico); muda quem valida (biblioteca de schema).
 3. O motor sai de dentro da skill do SASI e vira pacote Python instalável.
 
@@ -124,7 +123,7 @@ leitor de laudo em Python (seria um 2º leitor: o JS é o calibrado em 227 laudo
 ## Plano
 
 > Execução: subagentes (um por parte), teste antes do código, commit pelo agente de git quando o teste passa.
-> Comando dos testes: `uv run pytest` (unitários) e `PLANTOES_REAIS=/home/user/plantoes-reais uv run pytest -m real`.
+> Comando dos testes: `uv run pytest` (unitários) e `PLANTOES_REAIS=<pasta> uv run pytest -m real`.
 
 ### Restrições globais
 
@@ -195,9 +194,8 @@ Saem: `gerador/`, `skills/` (vai para `.claude/skills/`), `sync/`, `extracao-web
 
 ### Partes (marcar ao concluir; só marca quem viu o teste passar)
 
-- [x] P0. JSON real dos 2 turnos lido dos escaneados + saída do gerador antigo guardada (fora do git):
-      `/home/user/plantoes-reais/19-12-26-uti2-not/noturno-19-12/plantao.json` e `.../diurno-20-12/plantao.json`,
-      cada um com `referencia-gerador-antigo/`. Vitais, balanço, bombas e prescrição vêm do escaneado; os textos
+- [x] P0. JSON real dos 2 turnos lido dos escaneados + saída do gerador antigo guardada, fora do git.
+      Vitais, balanço, bombas e prescrição vêm do escaneado; os textos
       que o médico dita (laboratório, exame físico, eventos, impressão, plano, HD, pendências) vêm do entregue.
 - [x] P1. Esqueleto: `pyproject.toml` (uv_build, typer, pydantic, babel, python-docx, docxtpl, pypdfium2, pillow,
       xlsxwriter; dev: pytest, ruff, mypy, openpyxl), `src/plantao/__init__.py`, `tests/conftest.py` (fixture
@@ -219,7 +217,7 @@ Saem: `gerador/`, `skills/` (vai para `.claude/skills/`), `sync/`, `extracao-web
       `exames/planilha_de_exames.py`. Teste real: planilha entregue relida e regerada célula a célula.
 - [x] P12. Skills em `.claude/skills/` com nomes novos; skill do OneDrive pelo Composio; apagar o que sai; docs e
       `CLAUDE.md` com os caminhos novos.
-- [ ] P13. Revisão (código limpo, testes de borda), verificação final, PR em rascunho.
+- [x] P13. Revisão (código limpo, testes de borda), verificação final, PR em rascunho.
 
 ### Pontos de atenção da revisão
 
@@ -233,21 +231,18 @@ Saem: `gerador/`, `skills/` (vai para `.claude/skills/`), `sync/`, `extracao-web
 ## Diário
 
 - 26/12, P0-P2 concluídas e verificadas (commits 8fbfc52 e f4da805, já no remoto). `uv run pytest`: 155 passam;
-  `PLANTOES_REAIS=/home/user/plantoes-reais uv run pytest -m real`: 2 passam; antigos: 418 passam.
+  `PLANTOES_REAIS=<pasta> uv run pytest -m real`: 2 passam; antigos: 418 passam.
 - Os testes novos moram em `tests_novos/` até os antigos serem portados; no fim a pasta vira `tests/`.
-- JSON reais: `/home/user/plantoes-reais/19-12-26-uti2-not/{noturno-19-12,diurno-20-12}/plantao.json`, cada um com
-  `referencia-gerador-antigo/` (noturno saiu 0; diurno saiu 3: leitos 04 e 13 não couberam em 1 folha) e
-  `diferencas-contra-o-entregue.md`.
-- Diferenças do entregue já vistas (vão para o relatório, não se forçam no teste): o médico parou o balanço do
-  leito 02 nas 19 h e a folha tem células às 20 e 21 h; leito 13 no diurno com peso 35 kg na ficha e 55 kg na
-  evolução anterior; morfina corrigida à mão; BH de 4 leitos com 20-100 ml de diferença de leitura.
+- JSON reais: um `plantao.json` por turno, fora do git, com `referencia-gerador-antigo/` (noturno saiu 0; diurno saiu 3:
+  2 leitos não couberam em 1 folha) e `diferencas-contra-o-entregue.md`.
+- As diferenças do entregue vão para o relatório e não se forçam no teste.
 - Mudanças de comportamento do contrato novo (aceitas): campo desconhecido é recusado; "-0,5" mantém o sinal;
   série de balanço em max/min/flag é recusada.
 - Interfaces fixadas para P3 em diante: `plantao.clinica.calcular_leito.calcular_leito(leito, meta) ->
   LeitoCalculado`, `preparar_plantao(plantao) -> (Plantao, avisos)`,
   `plantao.evolucao.texto_da_evolucao.texto_do_plantao(plantao) -> (texto, avisos)`.
-- 26/12, P3, P4, P5, P10, P11 escritas (ainda SEM commit: a verificação reprovou pontos pequenos). Texto da
-  evolução novo == gerador antigo nos 2 turnos reais (diff 0). Planilhas reais regeradas com 0 diferença.
+- 26/12, P3, P4, P5, P10, P11 escritas (commits 4d1ee0c, 37ff176 e a7a3ff0, depois dos consertos que a verificação
+  pediu). Texto da evolução novo == gerador antigo nos 2 turnos reais (diff 0). Planilhas reais regeradas com 0 diferença.
   Reprovado e mandado consertar: test_comando_validar desatualizado; 3 testes antigos não portados;
   `#Evolução:` não reconhecido como título em `ler_evolucao_anterior.py` (erro herdado); cabeçalho/rodapé do Word
   não conferidos; `node --test <pasta>` não funciona no Node 22; ml negativo e item repetido no balanço sem aviso.
@@ -260,7 +255,7 @@ Saem: `gerador/`, `skills/` (vai para `.claude/skills/`), `sync/`, `extracao-web
   P13 (revisão de código limpo e de testes, verificação final, PR em rascunho, relatório).
 - 26/12, P3 a P11 concluídas, com commit no ramo: 4d1ee0c (clínica), 37ff176 (documentos e material), a7a3ff0 (exames),
   2135c28 (Word), 0e24a13 (entrega e linha de comando). Testes: 1009 comuns e 46 reais passam.
-- 26/12, P12, metade de texto (ainda sem commit): 8 skills em `.claude/skills/`; `docs/texto-clinico.md`,
+- 26/12, P12, metade de texto (commits 48e9787 e 7474f30): 8 skills em `.claude/skills/`; `docs/texto-clinico.md`,
   `docs/formato-dos-documentos.md` e `docs/decisoes.md` (juntou o antigo `docs/DECISOES.md`, que só diferia na caixa das
   letras); README novo. O contrato do JSON explicado foi para
   `.claude/skills/gerar-evolucao-e-ficha/references/contrato-do-json.md`. Falta retirar as pastas antigas.
@@ -268,7 +263,7 @@ Saem: `gerador/`, `skills/` (vai para `.claude/skills/`), `sync/`, `extracao-web
   - o entregue saiu sem os 6 quadros do exame físico, sem fios, sem recuos e sem 1 leito por página; o gerador põe;
   - o limite de 5 itens no Conferir não é cortado pelo código;
   - (resolvido na rodada de baixo) `lado_direito` com rótulo fora de SN, ACM e SUSPENSOS: o item sumia da ficha.
-- 26/12, rodada de regras e código limpo (sem commit), depois da P12:
+- 26/12, rodada de regras e código limpo (commit e24f6e3), depois da P12:
   - regras: gaso só com os 7 itens em qualquer separador e com data e hora no rótulo; IBP e anti-H2 numa lista só; item da
     prescrição não some da ficha;
   - módulos novos: `texto_sem_acento.py`, `clinica/{rotulos_da_prescricao,protetores_gastricos,avisos}.py`,
@@ -276,4 +271,9 @@ Saem: `gerador/`, `skills/` (vai para `.claude/skills/`), `sync/`, `extracao-web
   - `gerar_entrega.py` em funções com nome; aviso como dataclass; o contrato usa as faixas e os tipos do pydantic (contrato
     antigo e novo comparados em 11 mil JSON estragados: mesmas mensagens);
   - saiu o código morto: `por_coleta`, `pagina_tem_texto`, `ler_plantao` e as constantes do papel sem leitor;
-  - `.claude/skills` entrou no ruff do CI. Falta a P13.
+  - `.claude/skills` entrou no ruff do CI.
+- 26/12, P13 concluída. Commits c3e668d (alerta na 3ª rodada, arquivo não UTF-8, sai o código antigo), 48e9787 (skills),
+  7474f30 (CLAUDE.md) e e24f6e3 (gaso, IBP, item da ficha); PR em rascunho #68.
+- 26/12, rodada da gaso, depois da verificação final: a linha com os itens separados por espaço, " - ", "–", ". " ou "+"
+  saía com Na, K, Hb, Hct e glicose. Agora a limpeza extrai só os 7 pares nome-valor, com qualquer separador; resto do
+  gasômetro que sobrar, ou linha sem nenhum dos 7, é erro da validação e diz o que tirar.

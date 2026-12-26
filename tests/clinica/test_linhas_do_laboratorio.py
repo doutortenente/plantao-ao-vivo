@@ -24,7 +24,10 @@ def test_gaso_so_com_os_sete_na_ordem(escrita, limpa):
     assert limpar_linha(escrita) == limpa
 
 
-@pytest.mark.parametrize("separador", ["; ", ";", ", ", ",", "/", " / ", "/ ", " · ", "·", " | "])
+@pytest.mark.parametrize(
+    "separador",
+    ["; ", ";", ", ", ",", "/", " / ", "/ ", " · ", "·", " | ", " ", " - ", " – ", "–", ". ", " + ", "+"],
+)
 def test_o_resto_do_gasometro_sai_com_qualquer_separador(separador):
     itens = [
         "pH 7,31",
@@ -45,6 +48,38 @@ def test_o_resto_do_gasometro_sai_com_qualquer_separador(separador):
 def test_separadores_misturados_nao_partem_o_decimal_nem_a_unidade():
     linha = "Gaso (05/12 00:34): pH: 7,31; pO2/FiO2 270, BE -2,5/Hb total 6,2 · SatO2 91,1 %"
     assert limpar_linha(linha) == "Gaso (05/12 00:34): pH 7,31 / BE -2,5 / SatO2 91,1 %"
+
+
+@pytest.mark.parametrize("separador", [" ", " - ", "–", ". ", "+"])
+@pytest.mark.parametrize(
+    ("escrito", "limpo"),
+    [
+        ("pH 7,3?", "pH 7,3?"),
+        ("pH ?", "pH ?"),
+        ("pH 7,31 (?)", "pH 7,31 (?)"),
+        ("BE -3,2", "BE -3,2"),
+        ("BE +3,2", "BE +3,2"),
+        ("HCO3- 18", "HCO3 18"),
+        ("Lactato 2,1 mmol/L", "Lactato 2,1 mmol/L"),
+        ("Lac 18 mg/dL", "Lactato 18 mg/dL"),
+        ("Lactato <0,3", "Lactato <0,3"),
+        ("Lactato 4,1 => 2,0", "Lactato 4,1 => 2,0"),
+        ("Lactato — => 2,0", "Lactato — => 2,0"),
+        ("SatO2: 95 %", "SatO2 95 %"),
+    ],
+)
+def test_valor_de_cada_item_sai_inteiro_com_qualquer_separador(separador, escrito, limpo):
+    itens = ["Na+ 126", escrito, "K+ 3,1", "Hb 10", "Hct 30", "Glicose 100"]
+    assert limpar_linha(f"Gaso (05/12 00:34): {separador.join(itens)}") == f"Gaso (05/12 00:34): {limpo}"
+
+
+@pytest.mark.parametrize("escrito", ["pH não medido", "pH 7, 31", "pH 7 ,31", "HCO3 real 18", "pH **7,10**"])
+def test_valor_fora_do_padrao_fica_como_veio_e_nao_e_cortado(escrito):
+    assert limpar_linha(f"Gaso (05/12 00:34): {escrito} / Na 126") == f"Gaso (05/12 00:34): {escrito}"
+
+
+def test_relacao_po2_fio2_nao_vira_po2():
+    assert limpar_linha("Gaso (05/12 00:34): pO2/FiO2 270 pO2 80 Na 126") == "Gaso (05/12 00:34): pO2 80"
 
 
 @pytest.mark.parametrize("rotulo", ["Gaso (05/12 00:34):", "Gaso A (05/12 00:34):", "Gaso (?):", "Gaso (05/12 ?):"])

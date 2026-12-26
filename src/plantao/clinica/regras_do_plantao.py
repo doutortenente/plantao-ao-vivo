@@ -18,6 +18,7 @@ from plantao.clinica.balanco_hidrico import classificar_item
 from plantao.clinica.bombas_de_infusao import GRUPOS, TABELA, DrogaEmBomba, achar, drogas_mencionadas
 from plantao.clinica.calcular_leito import preparar_plantao
 from plantao.clinica.celulas_da_folha import celulas_da_serie, ler_ml
+from plantao.clinica.linhas_do_laboratorio import itens_da_gaso, limpar_linha, resto_do_gasometro
 from plantao.clinica.protetores_gastricos import IBP_OU_ANTI_H2
 from plantao.clinica.rotulos_da_prescricao import (
     ACM,
@@ -112,6 +113,7 @@ def _erros_do_leito(leito: Leito) -> Iterator[str]:
     yield from _balanco_fora_do_dicionario(leito)
     yield from _revisar_no_bloco(leito)
     yield from _gaso_sem_a_coleta(leito.laboratorio)
+    yield from _gaso_com_o_resto_do_gasometro(leito.laboratorio)
 
 
 def _avisos_do_leito(leito: Leito) -> Iterator[str]:
@@ -340,6 +342,24 @@ def _gaso_sem_a_coleta(laboratorio: Iterable[str]) -> Iterator[str]:
             yield (
                 'linha Gaso sem a data e a hora da coleta no rótulo: escreva "Gaso (dd/mm hh:mm): …" com a do laudo; '
                 f'sem hora no laudo, "Gaso (?): …": {linha[:60]}'
+            )
+
+
+def _gaso_com_o_resto_do_gasometro(laboratorio: Iterable[str]) -> Iterator[str]:
+    """Olha a linha já limpa, como a evolução imprime: o que a limpeza tira não é erro."""
+    for linha in map(limpar_linha, laboratorio):
+        if not LINHA_DA_GASO.match(linha):
+            continue
+        resto = ", ".join(resto_do_gasometro(linha))
+        if not itens_da_gaso(linha):
+            yield (
+                "linha Gaso sem nenhum dos 7 itens (pH, pCO2, pO2, HCO3, BE, SatO2 e lactato): tire "
+                f"{f'{resto} e ponha os itens do laudo, ou tire a linha' if resto else 'a linha'}: {linha[:60]}"
+            )
+        elif resto:
+            yield (
+                "linha Gaso com item do gasômetro que não entra em lugar nenhum: tire "
+                f"{resto} da linha (da gaso só pH, pCO2, pO2, HCO3, BE, SatO2 e lactato): {linha[:60]}"
             )
 
 
