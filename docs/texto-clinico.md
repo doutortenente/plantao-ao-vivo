@@ -1,9 +1,9 @@
-# 🪖 BRIEFING OBRIGATÓRIO — Extração e Compilação Clínica (UTI / SASI)
+# 🪖 Texto clínico — formato obrigatório da evolução (UTI)
 
 > Leia ISTO antes de tocar em QUALQUER folha/lab/prescrição do Dr. Nicolas.
 > Revisado em 11/10/2026 (e em 21/11/2026: sem "Terapias vigentes"; em 29/11/2026: vitais um item por linha e
 > laboratório do Banco de Resultados): janela padrão 24 h, evolução só com os blocos que mudam, entrega em Word
-> (`docs/formato-entrega.md`), motor em `skills/sasi-ingest-export/scripts/build_passagem.py`.
+> (`docs/formato-dos-documentos.md`), motor (as contas) em `src/plantao/clinica/`. É o antigo BRIEFING.
 > Output = instrumento clínico-legal que ele cola no prontuário. Sem explicação,
 > sem preâmbulo, sem elogio. Só dado clínico limpo.
 
@@ -11,7 +11,7 @@
 
 1. **MODO EXTRAÇÃO PURA — zero explicação dentro do bloco clínico.** Nada de "(recalculado…)", "(soma das células…)", "(revisar)", "(em queda)" no meio. Toda observação/conferência/divergência vai FORA, num rodapé ("Flags táticos"). O bloco que ele cola no prontuário é limpo.
 
-2. **Diurese e BH: some as células, NUNCA o total escrito à mão.** A última célula não é a diurese total. Motor: `skills/sasi-ingest-export/scripts/build_passagem.py`.
+2. **Diurese e BH: some as células, NUNCA o total escrito à mão.** A última célula não é a diurese total. Motor: `src/plantao/clinica/balanco_hidrico.py`.
 
 3. **Laboratório é SEÇÃO PRÓPRIA, com séries (`=>`).** Nunca embutir lab no exame físico.
 
@@ -34,7 +34,7 @@ Evacuação: ...
 Diurese: ... ml
 BH: ± ... ml
 
-(29/11/2026: um item por linha, nesta ordem; ele desfez à mão a linha única de 02/11/2026 nos leitos 02 e 03 de 28/11. Quando houver, entram no lugar deles: "Sup O2: ..." logo depois do Dx (VM, VNI, BiPAP ou CPAP, mesmo intermitente — 05/12/2026; nunca se AA/cateter); "Peso: ... kg | Altura: ... cm | Peso predito: ... kg (VC 6 - 8 ml/kg: ... - ... ml)" numa linha antes da Dieta (peso predito e VC só se VM); "Débito urinário: ... ml/kg/h em N h [KDIGO n pelo débito]" na MESMA linha da Diurese, depois de " | "; outras perdas (dreno, SNG, resíduo); e as bombas, "Noradrenalina: 16 mg/250 ml (64 mcg/ml), 3 => 2 ml/h (0,05 => 0,03 mcg/kg/min)", antes do BH. Peso, débito e bombas são do motor (`motor.compactar`). Sem "Ingesta hídrica" no bloco evolução; a grade de balanço da ficha-cola também não traz Ganhos (11/11/2026).)
+(29/11/2026: um item por linha, nesta ordem; ele desfez à mão a linha única de 02/11/2026 nos leitos 02 e 03 de 28/11. Quando houver, entram no lugar deles: "Sup O2: ..." logo depois do Dx (VM, VNI, BiPAP ou CPAP, mesmo intermitente — 05/12/2026; nunca se AA/cateter); "Peso: ... kg | Altura: ... cm | Peso predito: ... kg (VC 6 - 8 ml/kg: ... - ... ml)" numa linha antes da Dieta (peso predito e VC só se VM); "Débito urinário: ... ml/kg/h em N h [KDIGO n pelo débito]" na MESMA linha da Diurese, depois de " | "; outras perdas (dreno, SNG, resíduo); e as bombas, "Noradrenalina: 16 mg/250 ml (64 mcg/ml), 3 => 2 ml/h (0,05 => 0,03 mcg/kg/min)", antes do BH. Peso, débito e bombas são do motor. Sem "Ingesta hídrica" no bloco evolução; a grade de balanço da ficha-cola também não traz Ganhos (11/11/2026).)
 
 ## Laboratório:
 HB: v1 => v2 g/dl | HT: v1 => v2 % | PLAQ: v1 => v2 /mm3
@@ -50,19 +50,19 @@ Hb, nCa) não entra em linha nenhuma: nem em HB, HT, NA, K, CAI, nem como Glicos
 ficha, nem em aviso ou alerta, e não se compara com o sérico. Dia só com gasometria: hemograma e eletrólitos desse
 dia ficam sem valor. A data e a hora da coleta vão SEMPRE no rótulo, "Gaso (05/12 00:34): pH ...", e nunca saem
 (ordem dele, 05/12/2026). Sem a hora no laudo, "Gaso (05/12 ?):"; sem data nem hora, "Gaso (?):" — nunca completar
-de cabeça; o "?" vai para o Conferir. Linha Gaso sem a hora no rótulo é erro do `validar.py` (não gera). Exame de
+de cabeça; o "?" vai para o Conferir. Linha Gaso sem a hora no rótulo é erro da validação (não gera). Exame de
 urina não é gasometria: o pH, os leucócitos e a hemoglobina dele não entram (05/12/2026: o pH 5,5 da urina do leito
-12 entrou como pH da gaso). O código cumpre a regra em todas as pontas: `labs.py` (laudo em PDF: só o bloco
-GASOMETRIA, com a hora dele; bloco do exame de urina fora), `labs_72h.py` (série da ficha),
-`n8n/exames/montar_resposta.js` (Banco de Resultados, também no nó do fluxo), o motor (`lab_limpo`, que deixa na linha
-Gaso só os 7, nesta ordem, e não mexe no rótulo) e o `validar.py`.)
+12 entrou como pH da gaso). O código cumpre a regra em todas as pontas: o leitor de laudos (`exames-laboratorio/ler_laudo.js` e
+`montar_painel.js`: só o bloco GASOMETRIA, com a hora dele; bloco do exame de urina fora), a série de 72 h da ficha
+(`uv run plantao serie-72h`), o motor (`linhas_do_laboratorio.py`, que deixa na linha Gaso só os 7, nesta ordem, e não
+mexe no rótulo) e a validação.)
 
 (Números, 05/12/2026: sem zero à direita no laboratório — UR 42,0 => 42, HB 15,50 => 15,5 —, menos CR, K e MG, que
 ficam com uma casa: CR 1,0. O motor limpa.)
 
-(Fonte do laboratório, 29/11/2026: o Banco de Resultados, pelo leitor do fluxo n8n — `skills/exames-navegador` no
-Claude in Chrome, `skills/exames-lab` no Tijolão —, que já devolve estas linhas, presas à data da coleta. Laudo em PDF
-solto: `labs.py`, BETA.)
+(Fonte do laboratório, 29/11/2026: o Banco de Resultados, pela skill `buscar-exames` (na aba do Chrome dele ou pelo
+n8n), que já devolve estas linhas, presas à data da coleta. Laudo em PDF solto: o mesmo leitor, rodado na pasta dos
+PDFs.)
 
 ## Exame físico:
 Neurológico: ...
@@ -97,15 +97,15 @@ seções acima.
 - Máx – Mín com `" - "` (espaço-hífen-espaço). NUNCA `–` nem `—`. SpO2 incluso (max primeiro).
 - Sup O2: AA/cateter → entre parênteses no fim do SpO2. VM, VNI, BiPAP ou CPAP (também intermitente, como "CNAF
   FiO2 40 % · VNI às 11 e 17 h") → linha própria após Dx (05/12/2026). NUNCA na diurese.
-- Exame físico: os rótulos ficam como ele escreveu na evolução anterior; o motor (`exame_limpo`) só tira espaço
+- Exame físico: os rótulos ficam como ele escreveu na evolução anterior; o motor só tira espaço
   sobrando e fecha a linha com ponto (05/12/2026).
 - Evolução / Eventos 24 h: sem fonte (nenhuma nota de enfermagem ou de plantão), sai só o título com a linha, para ele
   escrever à mão (05/12/2026). As outras seções sem fonte continuam omitidas.
 - Plano (05/12/2026): tema com mais de uma ação vira tópicos, um por linha ("- Mantida diureticoterapia;"), o último
   com ponto; ação única fica na linha do tema ("2. Infeccioso: mantido Rocefin (D10, I: 25/11)."); Profilaxias numa
-  linha só. O motor (`conduta_limpa`) quebra "Tema: a; b." sozinho.
+  linha só. O motor quebra "Tema: a; b." sozinho.
 - Nada de nota de leitura no bloco ("ilegível", "rasurado", "não registrado"): o valor ilegível vira `?` e a nota vai
-  para o Conferir do chat. `gerador/conferir.py` dá erro (05/12/2026).
+  para o Conferir do chat. A conferência do `uv run plantao gerar` dá erro (05/12/2026).
 - Valores seriais com `" => "` (labs e vazão/dose das bombas; trocado de `->` em 02/11/2026). Só com valores REAIS
   da fonte — não inventar coleta anterior. Eletrólitos (NA, K, MG, CAI, P) vão sem série, só o valor atual.
 - Sinais vitais + balanço: um item por linha, com o Débito urinário na linha da Diurese; sem "Ingesta hídrica"
@@ -123,7 +123,7 @@ seções acima.
   escreve a dose (mcg/kg/min e afins, contas do app calculadoras-uti), o débito urinário em ml/kg/h com o KDIGO
   pelo débito, o ClCr de Cockcroft-Gault e, em VM, o peso predito com o VC de 6 a 8 ml/kg. Sem peso, nada
   por kg: a linha sai só com a vazão. No campo `terapias` do JSON (não impresso na evolução desde 21/11/2026) a
-  bomba vai sem dose ("CV: Noradrenalina em BIC."): a dose da bomba é a do bloco, feita pelo motor. Contrato: `gerador/schema-plantao.md`, seções "Peso" e "Bombas".
+  bomba vai sem dose ("CV: Noradrenalina em BIC."): a dose da bomba é a do bloco, feita pelo motor. Contrato: `.claude/skills/gerar-evolucao-e-ficha/references/contrato-do-json.md`, seções "Peso" e "Bombas".
 
 ## 3. Plano terapêutico é a ALMA — não seja raso
 
@@ -152,7 +152,7 @@ Impressão), sem "encher linguiça" e sem "Mantenho cuidados intensivos". Profil
 ## 4. Diurese/BH
 
 - Some TODAS as células de diurese (não a última). BH = Σganhos − Σperdas.
-- Nunca confie no total manuscrito. Conferir com `skills/sasi-ingest-export/scripts/build_passagem.py`.
+- Nunca confie no total manuscrito. A soma é do motor (`uv run plantao gerar`).
 - Caso 11/10/2026 L10: UF de CVVHDF 70 ml/h × 4 + 80 ml/h × 8 = 920 ml no diurno; o rodapé dizia 960.
 - Resíduo gástrico e débito de SNG são perdas e entram na soma, mesmo quando o rodapé da folha não os soma.
 - Caso 04/07 L04: última célula 600, mas diurese total 780 (100+30+10+40+600) → BH +1369 (folha escreveu +1449 com

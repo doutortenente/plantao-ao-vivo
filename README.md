@@ -1,107 +1,99 @@
 # plantao-ao-vivo
 
-Material do plantão de UTI → evolução do dia e ficha-cola, em Word, prontos para imprimir.
+Material do plantão de UTI entra; saem a evolução do dia, a ficha-cola e a nota de admissão em Word, prontas para imprimir,
+e a planilha de exames da internação.
 
-Repositório independente: tudo que o fluxo precisa está aqui dentro, em arquivos reais (sem symlink).
-Montado em 11/10/2026 a partir de `doutortenente/claude-workspace` (pastas `EXTRACAO-CLINICA-SASI/`,
-`extracao-plantao/`, `skills-que-prestam/01-pacote-skills-medicas/` e `.github/workflows/plantao*`), com as
-correções listadas em `docs/DECISOES.md`.
+Quem opera é o Claude, pelas skills de `.claude/skills/`. O médico não roda comando.
 
 ## O que entra e o que sai
 
 | Entra | Sai |
 |---|---|
-| Evoluções anteriores (docx/txt) | `DD-MM-AA-utiN-evolucoes-<turno>.docx` (ex.: `11-10-26-uti2-evolucoes-diurno.docx`) — por leito, só os 7 blocos que mudam |
-| Folhas de controle (scan PDF) | `DD-MM-AA-utiN-ficha-cola-<turno>.docx` — 1 folha paisagem por leito |
-| Prescrições do dia (scan PDF) | Rodapé "Conferir" (ilegíveis e divergências) — no chat, fora do bloco |
-| Laboratório: direto do Banco de Resultados (skills `exames-navegador` e `exames-lab`) ou laudo em PDF | Alertas e bloco final de conduta — no chat |
+| Evoluções anteriores (docx/txt) | `DD-MM-AA-utiN-evolucoes-<turno>.docx`: por leito, só os 6 blocos que mudam |
+| Folhas de controle e prescrições (scan) | `DD-MM-AA-utiN-ficha-cola-<turno>.docx` e `.pdf`: 1 folha paisagem por leito |
+| Laboratório, direto do Banco de Resultados ou em PDF | `...-exames-internacao.xlsx`: Resumo e uma aba por leito |
+| Nota de admissão em texto | `DD-MM-AA-utiN-admissao-leitoLL.docx` |
+| | `mensagem.md`: rascunho do chat, com alertas, itens a conferir e metas da conduta |
 
-## Fluxo
+## Como funciona
 
-1. `gerador/preparar.py` arruma a pasta de entrada: inventário, recortes das folhas, labs em texto e evolução
-   anterior. O laboratório vem do Banco de Resultados (`skills/exames-navegador` no Claude in Chrome,
-   `skills/exames-lab` pelo n8n), com o leitor calibrado em laudos reais; PDF solto vai pelo `labs.py`.
-2. O Claude lê o material (skill `skills/plantao/SKILL.md`, doutrina em `skills/controles-vitais-janela/`), ou a
-   página `extracao-web` exporta o JSON.
-3. O Claude monta um JSON no contrato `gerador/schema-plantao.md` com os números **crus** (células, séries).
-   Hipóteses diagnósticas: campo `hd` no leito (`vitais.Dx` continua sendo glicemia).
-4. O motor `skills/sasi-ingest-export/scripts/build_passagem.py` faz toda a conta e cruza a prescrição
-   (`checagens.py`):
-   - Máx - Mín, flags e balanço pela soma das células;
-   - dias de ATB (início = D0) e de UTI (admissão = D1);
-   - com peso: dose das bombas pela diluição prescrita (`bic.py`, tabela e contas do app
-     calculadoras-uti), débito urinário em ml/kg/h com KDIGO pelo débito, ClCr de Cockcroft-Gault e, em VM, peso
-     predito e VC alvo (`peso.py`).
-5. `gerador/gerar_docx.py` gera os dois Word.
-   - Antes de gerar, valida o JSON (`validar.py`).
-   - Ajusta a ficha-cola para 1 folha por leito.
-   - Depois confere os dois Word (`conferir.py`), guarda a versão anterior e rascunha a mensagem do chat
-     (`entrega.py`).
+1. O Claude baixa o material do OneDrive e o organiza (páginas em imagem, evolução anterior, inventário).
+2. Lê as folhas e a prescrição e monta o JSON do plantão com os números crus. Ilegível é `?`.
+3. O código faz as contas, cruza a prescrição, gera os Word, ajusta a ficha a 1 folha por leito e confere o resultado.
+4. O Claude olha as páginas, responde no chat e sobe a entrega.
 
 ```
-python3 gerador/preparar.py entrada/ --saida saida/preparo     # opcional
-python3 gerador/gerar_docx.py plantao.json --saida saida/       # saída ≠ 0 = não entregar
-python3 gerador/gerar_admissao.py nota.txt saida/               # admissão (A4)
-python3 gerador/validar.py plantao.json                         # só validar
+uv run plantao organizar-material <entrada> --saida <pasta>   # imagens, evolução anterior e inventário
+uv run plantao validar <plantao.json>                         # só confere o JSON
+uv run plantao gerar <plantao.json> --saida <pasta>           # evolução, ficha-cola e mensagem.md
+uv run plantao admissao <nota.txt> <pasta>                    # nota de admissão
+uv run plantao serie-72h <painel.json> --json                 # laboratório de 72 h da ficha
+uv run plantao planilha-exames <painel.json> --saida <x.xlsx> # planilha da internação
 ```
 
-O que falta e os achados ainda não conferidos: `docs/PENDENTE.md`.
+O `gerar` sai com 0 (conferida), 2 (JSON recusado), 3 (um leito não coube em 1 folha) ou 4 (reprovada na conferência).
+Diferente de 0 = não entregar.
 
-## Estrutura
+## Onde está cada coisa
 
 ```
-CLAUDE.md                       instruções para o Claude rodar o plantão (leia primeiro)
-docs/
-  BRIEFING.md                   formato do texto clínico — fonte única
-  formato-entrega.md            como ficam os dois Word
-  DECISOES.md                   decisões do operador e correções feitas neste repo
-  PENDENTE.md                   o que ficou em aberto entre sessões (ler antes de continuar)
-  instrucoes-projeto.md         texto das instruções do projeto no claude.ai (versionado)
-skills/
-  plantao/                      orquestrador do plantão
-  controles-vitais-janela/      transcrição das folhas de controle (+ referências e amostras)
-  sasi-ingest-export/           ingest SASI, templates e o MOTOR (scripts/build_passagem.py)
-  hemodinamica-calculada/       calculadora hemodinâmica por eco (scripts/calc_hemo.py)
-  admissao-uti/                 nota de admissão
-  analise-ecott/                leitura de ecocardiograma
-  exames-lab/                   Hermes chama o fluxo n8n de exames (labs da internação, presos à data da coleta)
-  exames-navegador/             o mesmo fluxo na aba do Chrome dele (Claude in Chrome), sem n8n e sem PDF baixado
-n8n/
-  exames/                       fluxo "Exames - Banco de Resultados": leitor do laudo, resposta, fluxo exportado e
-                                navegador.js (o fluxo rodando na página do site)
-gerador/
-  gerar_docx.py                 gera evolução + ficha-cola (chama validar, conferir e entrega)
-  ficha_cola.py                 a ficha-cola (modelo de 12/10/2026) e o ajuste em 1 folha
-  estilo.py                     fonte, tamanhos, cinzas, fios e margens (tokens do design system)
-  validar.py / conferir.py      antes de gerar / depois de gerar
-  entrega.py                    histórico, diff por leito e rascunho do chat (mensagem.md)
-  preparar.py                   pasta de entrada: inventário, recortes, labs em texto
-  labs_72h.py                   laboratório seriado de 72 h para a ficha-cola (BETA)
-  evolucao_anterior.py          exame físico, plano e labs da evolução de ontem
-  gerar_admissao.py             nota de admissão em A4
-  office.py                     LibreOffice com perfil próprio por processo
-  schema-plantao.md             contrato do JSON
-  exemplo/plantao-exemplo.json  caso fictício para teste
-  requirements.txt
-extracao-web/                   página-artefato que lê os scans no navegador e exporta o JSON (ver README dela)
-sync/                           OneDrive ↔ Tijolão pelo rclone, rodado pelo Claude sob demanda (ver README dela)
-.github/workflows/              testes.yml (a cada push e PR)
-docs/superpowers/               desenhos e planos de implementação
-tests/                          motor, checagens, dias, janela, validar, conferir, gerador, página, doutrina…
+CLAUDE.md                 instruções para o Claude (ler primeiro)
+.claude/skills/           uma skill por tarefa: gerar evolução e ficha, admissão, folha de controle, exames, OneDrive,
+                          banco SASI, hemodinâmica e ecocardiograma
+docs/                     texto-clinico.md, formato-dos-documentos.md, decisoes.md, instrucoes-projeto.md
+src/plantao/              o pacote: contrato do JSON, clinica/ (as contas), evolucao/, ficha_cola/, admissao/,
+                          documentos/, material/, exames/, entrega/, modelos/ (os .docx de modelo)
+exames-laboratorio/       leitor dos laudos em JavaScript: na aba do site, no n8n e numa pasta de PDFs
 ```
 
-## Requisitos
+O que está em aberto: `docs/decisoes.md`, seção "Em aberto".
 
-- Python 3.10+ e `pip install -r gerador/requirements.txt` (python-docx).
-- LibreOffice (`soffice`) e poppler-utils (`pdfinfo`, `pdftoppm`, `pdftotext`) para o ajuste da ficha-cola, a
-  conferência e o preparo. Sem LibreOffice, `--sem-ajuste` gera os Word, mas a conferência dá erro: sem PDF não se
-  contam as folhas.
-- Testes: `python3 -m unittest discover -s tests`. Os testes em JavaScript do leitor de exames (n8n e navegador)
-  precisam de node 18+; o da página `extracao-web`, de node e playwright. Sem eles, são pulados.
+## O que faz cada parte, e a peça pronta que usa
+
+| O que o repositório faz | Peça pronta | Código próprio |
+|---|---|---|
+| Contrato do JSON do plantão | pydantic 2.14 | regras clínicas que cruzam campos |
+| Número brasileiro (ler e escrever) | Babel 2.19 | o padrão de cada exame; arredondamento da dose |
+| Datas e fuso | `datetime` e `zoneinfo` do Python | ano do "dd/mm", D0 do ATB, D1 da UTI |
+| Linha de comando | Typer 0.30 | subcomandos e códigos de saída |
+| Word da evolução e da admissão | python-docx 1.2 sobre modelo .docx | ordem das seções, rótulos em negrito |
+| Word da ficha-cola | docxtpl 0.20 | o que vai em cada coluna; ajuste a 1 folha |
+| .docx para PDF | LibreOffice | a chamada |
+| Contar página, ler texto e virar imagem de PDF | pypdfium2 5.16 e Pillow 13 | nomes dos arquivos |
+| Conferir o Word pronto | python-docx | listas aprovadas, texto proibido |
+| Laudo de laboratório | pdf.js (`pdfjs-dist` 6.3.289) | regras do laudo (coleta, gaso, diálise) |
+| Planilha de exames | XlsxWriter 3.3 | o que vai no Resumo e a ordem dos exames |
+| Série de 72 h | biblioteca padrão do Python | janela e rótulos |
+| Diferença entre versões | `difflib` do Python | separar por leito |
+| OneDrive | conector Composio `one_drive` | regras: não apagar, não sobrescrever |
+| Leitura da folha escaneada | o próprio Claude, pela imagem | regra "ilegível = ?" |
+| Drogas de infusão, Cockcroft-Gault, peso predito, KDIGO | nenhuma confiável | tabelas e contas próprias |
+| Testes, lint e tipos | pytest 9.2, ruff 0.17, mypy 2.5 (openpyxl 3.1 relê a planilha nos testes) | comparação com o entregue |
+| Integração contínua | `astral-sh/setup-uv` no GitHub Actions | |
+
+As versões exatas estão em `uv.lock` e `exames-laboratorio/package-lock.json`.
+
+## Instalar
+
+- [uv](https://docs.astral.sh/uv/): `uv sync` cria o ambiente (Python 3.12 ou mais novo).
+- LibreOffice (`soffice`) e as fontes Liberation, que têm a mesma métrica da Times New Roman. Sem LibreOffice não há PDF, e a
+  ficha não é medida: o `gerar` recusa.
+- Node 22 para `exames-laboratorio/`: `npm ci --prefix exames-laboratorio`.
+
+## Testes
+
+```
+uv run pytest                                               # comuns: não precisam de plantão
+PLANTOES_REAIS=<pasta dos plantões> uv run pytest -m real   # nos plantões reais, contra o que foi entregue
+npm test --prefix exames-laboratorio                        # leitor dos laudos
+uv run ruff check src tests
+uv run mypy
+```
+
+Os testes reais leem a pasta de `PLANTOES_REAIS`, que fica fora do repositório. Sem ela, são pulados. Diferença entre o gerado
+e o entregue só passa se a causa estiver registrada no `diferencas-explicadas.json` do turno.
 
 ## Dados de paciente
 
-Os plantões do dia não são versionados: a pasta `saida/`, os Word gerados e os JSON de plantão (`DD-MM-AA-utiN-plantao.json`)
-estão no `.gitignore`. O único JSON versionado é o exemplo fictício. As amostras OCR em
-`skills/controles-vitais-janela/references/amostras/` são folhas reais de 2026 (as mesmas do `claude-workspace`),
-mantidas como referência de layout.
+Nada de plantão entra no git: nem JSON, nem material, nem documento gerado, nem exemplo com dado real. O `.gitignore` barra os
+nomes mais comuns, mas quem garante é guardar o plantão numa pasta fora do repositório.

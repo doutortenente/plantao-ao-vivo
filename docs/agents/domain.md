@@ -8,7 +8,7 @@ Layout: **single-context**, com um `CONTEXT.md` e `docs/adr/` na raiz.
 
 - **`CONTEXT.md`** na raiz: o glossário do domínio.
 - **`docs/adr/`**: os ADRs que tocam a área em que se vai trabalhar.
-- **`docs/DECISOES.md`**: as decisões tomadas antes de existir `docs/adr/`, em tabela por data. Valem como ADR.
+- **`docs/decisoes.md`**: as decisões tomadas antes de existir `docs/adr/`, em tabela por data. Valem como ADR.
 
 Se algum destes arquivos não existir, **seguir em silêncio**. Não apontar a falta nem sugerir criar antes da hora: a
 skill `/domain-modeling` (chamada pela `/grill-with-docs` e pela `/improve-codebase-architecture`) cria quando um

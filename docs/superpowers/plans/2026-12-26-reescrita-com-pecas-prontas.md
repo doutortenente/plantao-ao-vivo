@@ -203,19 +203,19 @@ Saem: `gerador/`, `skills/` (vai para `.claude/skills/`), `sync/`, `extracao-web
       xlsxwriter; dev: pytest, ruff, mypy, openpyxl), `src/plantao/__init__.py`, `tests/conftest.py` (fixture
       `plantoes_reais`), CI novo. Teste: `uv run pytest` roda e `uv run plantao --help` responde.
 - [x] P2. `numeros_e_datas.py` e `contrato_do_plantao.py`. Teste real: os 2 JSON reais validam.
-- [ ] P3. `clinica/*` + `evolucao/texto_da_evolucao.py`. Testes: os dos `tests/test_{motor,janela,dias,bic,peso,
+- [x] P3. `clinica/*` + `evolucao/texto_da_evolucao.py`. Testes: os dos `tests/test_{motor,janela,dias,bic,peso,
       peso_integracao,checagens,evolucao_formato,evolucao_compacta,labs}.py` portados (sem arquivo de exemplo) +
       real: texto igual ao do gerador antigo nos 2 turnos.
-- [ ] P4. `clinica/regras_do_plantao.py` (ex-validar). Testes de `test_validar.py`, `test_ficha_agua.py` portados.
-- [ ] P5. `documentos/*`. Teste real: páginas e texto dos PDF entregues; conferência do Word entregue.
-- [ ] P6. `evolucao/word_da_evolucao.py` + modelo. Teste real: texto por leito igual ao entregue do noturno 19/12;
+- [x] P4. `clinica/regras_do_plantao.py` (ex-validar). Testes de `test_validar.py`, `test_ficha_agua.py` portados.
+- [x] P5. `documentos/*`. Teste real: páginas e texto dos PDF entregues; conferência do Word entregue.
+- [x] P6. `evolucao/word_da_evolucao.py` + modelo. Teste real: texto por leito igual ao entregue do noturno 19/12;
       margens 1,8/1,8/2,0/2,0; TNR 10.
-- [ ] P7. `ficha_cola/*` + modelo. Teste real: texto de cada página igual ao da ficha entregue (noturno e diurno);
+- [x] P7. `ficha_cola/*` + modelo. Teste real: texto de cada página igual ao da ficha entregue (noturno e diurno);
       1 folha por leito.
-- [ ] P8. `admissao/word_da_admissao.py` + modelo. Teste real: admissões dos leitos 03 e 09.
-- [ ] P9. `entrega/*` + `linha_de_comando.py`. Teste real: `plantao gerar` nos 2 turnos sai 0 e gera os arquivos.
-- [ ] P10. `material/*`. Teste real: `evolucoes-anteriores.v1.docx` e as páginas dos escaneados.
-- [ ] P11. `exames-laboratorio/` (um leitor JS, fluxo n8n gerado) + `exames/serie_de_72h.py` +
+- [x] P8. `admissao/word_da_admissao.py` + modelo. Teste real: admissões dos leitos 03 e 09.
+- [x] P9. `entrega/*` + `linha_de_comando.py`. Teste real: `plantao gerar` nos 2 turnos sai 0 e gera os arquivos.
+- [x] P10. `material/*`. Teste real: `evolucoes-anteriores.v1.docx` e as páginas dos escaneados.
+- [x] P11. `exames-laboratorio/` (um leitor JS, fluxo n8n gerado) + `exames/serie_de_72h.py` +
       `exames/planilha_de_exames.py`. Teste real: planilha entregue relida e regerada célula a célula.
 - [ ] P12. Skills em `.claude/skills/` com nomes novos; skill do OneDrive pelo Composio; apagar o que sai; docs e
       `CLAUDE.md` com os caminhos novos.
@@ -258,3 +258,13 @@ Saem: `gerador/`, `skills/` (vai para `.claude/skills/`), `sync/`, `extracao-web
 - Falta depois: P12 (skills em `.claude/skills/` com nomes novos, skill do OneDrive pelo Composio, apagar
   `gerador/ skills/ sync/ extracao-web/ n8n/ tests/` antigos, `tests_novos/` vira `tests/`, docs e CLAUDE.md),
   P13 (revisão de código limpo e de testes, verificação final, PR em rascunho, relatório).
+- 26/12, P3 a P11 concluídas, com commit no ramo: 4d1ee0c (clínica), 37ff176 (documentos e material), a7a3ff0 (exames),
+  2135c28 (Word), 0e24a13 (entrega e linha de comando). Testes: 1009 comuns e 46 reais passam.
+- 26/12, P12, metade de texto (ainda sem commit): 8 skills em `.claude/skills/`; `docs/texto-clinico.md`,
+  `docs/formato-dos-documentos.md` e `docs/decisoes.md` (juntou o antigo `docs/DECISOES.md`, que só diferia na caixa das
+  letras); README novo. O contrato do JSON explicado foi para
+  `.claude/skills/gerar-evolucao-e-ficha/references/contrato-do-json.md`. Falta retirar as pastas antigas.
+- Em aberto para o dono (detalhe em `docs/decisoes.md`):
+  - o entregue saiu sem os 6 quadros do exame físico, sem fios, sem recuos e sem 1 leito por página; o gerador põe;
+  - o limite de 5 itens no Conferir não é cortado pelo código;
+  - `lado_direito` com rótulo fora de SN, ACM e SUSPENSOS: o item some da ficha; o código avisa, mas gera.

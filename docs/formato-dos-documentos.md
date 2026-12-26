@@ -1,8 +1,9 @@
-# Formato de entrega — evolução e ficha-cola (Word)
+# Formato dos documentos — evolução e ficha-cola (Word)
 
 Vigente desde 11/10/2026. Substitui o `claude/doc-plantao-formato.md` do projeto "Plantão ao vivo" (27/09/2026),
 que previa Google Doc gerado de HTML, Arial 10 e caixas cinzas — formato abandonado.
-Gerador: `gerador/gerar_docx.py`. Texto clínico: `docs/BRIEFING.md`.
+Gerador: `uv run plantao gerar` (os modelos do Word ficam em `src/plantao/modelos/`). Texto clínico:
+`docs/texto-clinico.md`. Nota de admissão: skill `escrever-admissao-uti`.
 
 ## Comum aos dois
 
@@ -40,8 +41,9 @@ na folha seguinte são papel perdido (05/12/2026, leitos 02 e 04): o espaçament
 
 ## Ficha-cola (paisagem, 1 folha por leito — obrigatório)
 
-Modelo aprovado em 12/10/2026 (plantão UTI 2 de 11/10). Gerador: `gerador/ficha_cola.py`, a partir do bloco
-`ficha` de cada leito (`gerador/schema-plantao.md`). 6 leitos = 6 folhas.
+Modelo aprovado em 12/10/2026 (plantão UTI 2 de 11/10). Sai de `src/plantao/ficha_cola/` e do
+`modelo-ficha-cola.docx`, a partir do bloco `ficha` de cada leito
+(`.claude/skills/gerar-evolucao-e-ficha/references/contrato-do-json.md`). 6 leitos = 6 folhas.
 
 - Cabeçalho: caixa `LEITO XX` | nome em destaque; na linha seguinte (mesmo parágrafo, 9 pt) `D3 UTI`, `Idade:`,
   `Sexo:`, `Peso:` e `Altura:` **sempre** (`peso_kg` e `altura_cm` do JSON; ausente = `?`;
@@ -72,7 +74,7 @@ Modelo aprovado em 12/10/2026 (plantão UTI 2 de 11/10). Gerador: `gerador/ficha
 - Coluna 3 — PENDÊNCIAS (□), ACM (e SE NECESSÁRIO quando a folha não comporta), EXAMES, ANOTAÇÕES / NOVOS EXAMES
   (linhas, quantas couberem). As pendências saem do plano das evoluções anteriores dele e das condutas que ele ditar.
 - LABORATÓRIO da ficha (22/11/2026): série de 72 h, "Hb 9,6 => 7,8 => 8,3", eletrólitos também em série, dois exames
-  afins por linha quando cabem (`gerador/labs_72h.py`); título com as datas ("LABORATÓRIO 20/11 => 21/11 => 22/11").
+  afins por linha quando cabem (`uv run plantao serie-72h`); título com as datas ("LABORATÓRIO 20/11 => 21/11 => 22/11").
 - Faixa de baixo (07/11/2026, no lugar da grade CONTROLES DO PLANTÃO): EXAME FÍSICO sob as colunas 1 e 2, em 6
   quadros por sistema na ordem da evolução (NEURO, RESPIRATÓRIO, HEMODINÂMICA, RENAL · METABÓLICO, TGI · NUTRIÇÃO,
   INFECTO · PELE), com □ para marcar e ____ para escrever, e a hora na faixa | INTERCORRÊNCIAS, CONDUTAS E PASSAGEM
@@ -85,11 +87,10 @@ Modelo aprovado em 12/10/2026 (plantão UTI 2 de 11/10). Gerador: `gerador/ficha
   pendências e dos exames, nunca tirar item da prescrição. Mede com 1,5 cm de folga no pé (o Word renderiza mais alto que o LibreOffice — sem folga, a folha
   estourava para 2 páginas no Word).
 - Entrega: `.docx` + `.pdf` (o PDF é o que imprime igual em qualquer computador).
-- O XML é reordenado no padrão OOXML (`sanear`) porque o Word é estrito e o LibreOffice não.
 
 ## Conferência antes de entregar
 
-- `gerador/conferir.py` roda sozinho no fim do `gerar_docx.py`: PDF dos dois Word, nº de páginas da ficha-cola =
+- A conferência roda sozinha no fim do `uv run plantao gerar`: PDF dos dois Word, nº de páginas da ficha-cola =
   nº de leitos, Times New Roman, tamanhos da lista aprovada (10/9,5/9 e as exceções 8, 13, 20 pt e rótulos de
   corpo - 1), nenhuma cor, nenhum `(revisar)`, nenhum travessão entre números, nenhuma seta ↑/↓ e nenhuma nota de
   leitura ("ilegível", "rasurado", "não registrado") na evolução.
