@@ -22,11 +22,11 @@ from plantao.clinica.celulas_da_folha import (
     escrever_medida,
     ler_medida,
     ler_ml,
-    sem_acento,
 )
 from plantao.clinica.janela_da_folha import DIA_INTEIRO, cobertura, janela_do_balanco
 from plantao.contrato_do_plantao import ItemDeBalanco, Leito, Meta
 from plantao.numeros_e_datas import escrever_numero
+from plantao.texto_sem_acento import sem_acento
 
 IDADE_E_SEXO = re.compile(r"\s*(\d{1,3})\s*([MF])\b", re.I)
 LINHA_DA_CREATININA = re.compile(r"\s*CR\s*:\s*(.+?)\s*mg/dl", re.I)

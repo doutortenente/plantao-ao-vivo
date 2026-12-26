@@ -319,16 +319,26 @@ def test_revisar_no_rodape_e_no_chat_pode():
     assert avisos_de(plantao_certo(avisos=["PAS 03 h ilegível (revisar)"], alertas=["Alergia (revisar)"])) == []
 
 
-@pytest.mark.parametrize("rotulo", ["Gaso", "Gaso A", "Gaso (arterial)", "Gasometria arterial", "GASO", "Gaso (05/12)"])
-def test_gaso_sem_a_hora_da_coleta_e_erro(rotulo):
+@pytest.mark.parametrize(
+    "rotulo",
+    [
+        *("Gaso", "Gaso A", "Gaso (arterial)", "Gasometria arterial", "GASO"),
+        *("Gaso (05/12)", "Gaso (00:34)", "Gaso A (00:34)", "Gaso (00:3?)"),
+    ],
+)
+def test_gaso_sem_a_data_e_a_hora_da_coleta_e_erro(rotulo):
     erros = erros_de(plantao_certo(laboratorio=["HB: 10,6", f"{rotulo}: pH 7,31"]))
     assert len(erros) == 1 and "linha Gaso sem a data e a hora da coleta no rótulo" in erros[0]
 
 
 @pytest.mark.parametrize(
-    "rotulo", ["Gaso (05/12 00:34)", "Gaso A (05/12 00:34)", "Gaso (?)", "Gasometria arterial (05/12 00:34)"]
+    "rotulo",
+    [
+        *("Gaso (05/12 00:34)", "Gaso A (05/12 00:34)", "Gasometria arterial (05/12 00:34)", "Gaso (05/12/2026 00:34)"),
+        *("Gaso (?)", "Gaso (05/12 ?)", "Gaso (? 00:34)", "Gaso (?/12 00:34)", "Gaso (05/12 0?:34)"),
+    ],
 )
-def test_gaso_com_a_hora_da_coleta_passa(rotulo):
+def test_gaso_com_a_data_e_a_hora_da_coleta_ou_interrogacao_passa(rotulo):
     assert erros_de(plantao_certo(laboratorio=["HB: 10,6", f"{rotulo}: pH 7,31"])) == []
 
 
@@ -382,19 +392,17 @@ def test_dieta_pela_sonda_cobra_a_agua(itens, avisa):
     assert tem(avisos_de(com_ficha(infusoes=[["DIETA", itens]])), SEM_AGUA) is avisa
 
 
-@pytest.mark.parametrize("rotulo", ["CV", " cv ", "SUSPENSO"])
-def test_rotulo_que_a_coluna_3_nao_imprime_vira_aviso(rotulo):
-    """O item some da ficha: sai dos sistemas e não tem título na coluna 3."""
-    avisos = avisos_de(com_ficha(lado_direito=["SN", rotulo]))
-    assert avisos == [
-        f"leito 99: `ficha.lado_direito` com {rotulo.strip().upper()}: a coluna 3 só imprime SN, ACM e SUSPENSOS; "
-        "os itens desse rótulo não saem na ficha"
+@pytest.mark.parametrize("rotulo", ["CV", " cv "])
+def test_rotulo_de_sistema_na_coluna_3_vira_aviso(rotulo):
+    assert avisos_de(com_ficha(lado_direito=["SN", rotulo])) == [
+        "leito 99: `ficha.lado_direito` com CV: o combinado na coluna 3 é SN, ACM e SUSPENSOS; os itens desse rótulo "
+        "saem lá, com o título CV"
     ]
 
 
 def test_todo_rotulo_com_titulo_na_coluna_3_passa_sem_aviso():
-    rotulos = [rotulo.lower() for rotulo, _ in TITULOS_DA_COLUNA_3]
-    assert avisos_de(com_ficha(lado_direito=rotulos)) == []
+    rotulos = [rotulo.lower() for rotulo in TITULOS_DA_COLUNA_3]
+    assert avisos_de(com_ficha(lado_direito=[*rotulos, "Suspenso"])) == []
 
 
 @pytest.mark.parametrize("item", ["Tridil 50 mg/250 ml EV ACM", "Tridil EV a critério médico"])
@@ -405,7 +413,13 @@ def test_item_acm_so_no_bloco_acm(item):
 
 
 def test_profilaxia_so_com_tev_e_lamg():
-    itens = ["Clexane 40 mg SC", "Pantoprazol 40 mg EV", "Novalgina (dipirona) 1 g EV"]
+    itens = [
+        "Clexane 40 mg SC",
+        "Pantoprazol 40 mg EV",
+        "Cimetidina 300 mg EV",
+        "Pariet 20 mg VO",
+        "Novalgina (dipirona) 1 g EV",
+    ]
     assert avisos_de(com_ficha(sistemas=[["PROFILAXIA", itens]])) == [
         'leito 99: PROFILAXIA só tem TEV e LAMG; "Novalgina (dipirona) 1 g EV" vai em outro sistema'
     ]

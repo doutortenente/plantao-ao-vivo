@@ -172,9 +172,9 @@ pH 7,319 = 7,32), e o ATB da ficha tem de bater com o das terapias (a validaçã
   "lab_titulo": "LABORATÓRIO 09/10 => 10/10 => 11/10",   // 72 h: uv run plantao serie-72h <painel> --json
                                                           // monta os dois campos
   "lab": ["Hb 7,8 => 7,3 | Plaq 98 => 110 mil", "Ur 140 => 129 => 100 | Cr 1,6 => 1,4", "**K 3,9 => 3,3**"],
-  "lado_direito": ["SN", "ACM"],   // opcional: força o que vai para a coluna 3. SÓ aceita SN, ACM e SUSPENSOS: item de
-                                   // outro rótulo some da ficha, com aviso (padrão: ACM e SUSPENSOS; o ajuste
-                                   // leva o SN quando a folha não comporta)
+  "lado_direito": ["SN", "ACM"],   // opcional: força o que vai para a coluna 3. O combinado é SN, ACM e SUSPENSOS;
+                                   // outro rótulo sai lá com o próprio título, com aviso (ACM e SUSPENSOS vão
+                                   // sempre; o ajuste leva o SN quando a folha não comporta)
   "denso": true                    // opcional: força menos ar entre as linhas (padrão: o ajuste decide)
 }
 ```

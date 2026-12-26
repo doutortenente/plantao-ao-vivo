@@ -249,19 +249,21 @@ def test_alerta_de_qualquer_leito_vem_antes_dos_avisos():
             leito_minimo(leito="02", peso_kg=66, infusoes_continuas=em_dose_alta, conduta=["TEV contraindicada."]),
         )
     )
-    assert avisos[0].startswith("L02: ALERTA: Noradrenalina 1,13")
-    assert avisos[1:] == ["L01: conferir a folha"]
+    assert str(avisos[0]).startswith("L02: ALERTA: Noradrenalina 1,13")
+    assert list(map(str, avisos[1:])) == ["L01: conferir a folha"]
 
 
 def test_alertas_da_prescricao_entram_nos_avisos():
     _, avisos = texto_do_plantao(plantao(leito_minimo()))
-    assert avisos == ["L99: ALERTA: sem profilaxia de TEV nem anticoagulação prescrita, e o plano não diz por quê"]
+    assert list(map(str, avisos)) == [
+        "L99: ALERTA: sem profilaxia de TEV nem anticoagulação prescrita, e o plano não diz por quê"
+    ]
 
 
 def test_plantao_cru_ou_preparado_da_o_mesmo_texto_e_os_mesmos_avisos():
     cru = plantao(leito_minimo(impressao=["PAC em ceftriaxona (D9, I: 30/12)."], admissao_uti="30/12", dia_uti="D9"))
     texto, avisos = texto_do_plantao(cru)
     assert "D3 — 01/01/2026" in texto and "ceftriaxona (D2, I: 30/12)" in texto
-    assert "L99: dia de UTI estava D9, a conta dá D3 (admissão = D1) — corrigido" in avisos
-    assert "L99: ATB: estava D9, a conta dá D2 (início 30/12 = D0) — corrigido" in avisos
+    assert "L99: dia de UTI estava D9, a conta dá D3 (admissão = D1) — corrigido" in map(str, avisos)
+    assert "L99: ATB: estava D9, a conta dá D2 (início 30/12 = D0) — corrigido" in map(str, avisos)
     assert texto_do_plantao(preparar_plantao(cru)[0]) == (texto, avisos)

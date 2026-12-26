@@ -22,12 +22,6 @@ def texto_das_paginas(pdf: Path) -> list[str]:
         return [_texto(pagina) for pagina in documento]
 
 
-def pagina_tem_texto(pdf: Path, n: int, minimo: int = 20) -> bool:
-    """A página `n` tem mais de `minimo` caracteres; a escaneada não tem."""
-    with pdfium.PdfDocument(pdf) as documento:
-        return len(_texto(_pagina(documento, n)).strip()) > minimo
-
-
 def paginas_em_imagem(
     pdf: Path, pasta: Path, dpi: int = 150, formato: Literal["png", "jpg"] = "png", cinza: bool = False
 ) -> list[Path]:

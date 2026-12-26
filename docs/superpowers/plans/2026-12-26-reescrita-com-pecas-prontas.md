@@ -217,7 +217,7 @@ Saem: `gerador/`, `skills/` (vai para `.claude/skills/`), `sync/`, `extracao-web
 - [x] P10. `material/*`. Teste real: `evolucoes-anteriores.v1.docx` e as páginas dos escaneados.
 - [x] P11. `exames-laboratorio/` (um leitor JS, fluxo n8n gerado) + `exames/serie_de_72h.py` +
       `exames/planilha_de_exames.py`. Teste real: planilha entregue relida e regerada célula a célula.
-- [ ] P12. Skills em `.claude/skills/` com nomes novos; skill do OneDrive pelo Composio; apagar o que sai; docs e
+- [x] P12. Skills em `.claude/skills/` com nomes novos; skill do OneDrive pelo Composio; apagar o que sai; docs e
       `CLAUDE.md` com os caminhos novos.
 - [ ] P13. Revisão (código limpo, testes de borda), verificação final, PR em rascunho.
 
@@ -267,4 +267,13 @@ Saem: `gerador/`, `skills/` (vai para `.claude/skills/`), `sync/`, `extracao-web
 - Em aberto para o dono (detalhe em `docs/decisoes.md`):
   - o entregue saiu sem os 6 quadros do exame físico, sem fios, sem recuos e sem 1 leito por página; o gerador põe;
   - o limite de 5 itens no Conferir não é cortado pelo código;
-  - `lado_direito` com rótulo fora de SN, ACM e SUSPENSOS: o item some da ficha; o código avisa, mas gera.
+  - (resolvido na rodada de baixo) `lado_direito` com rótulo fora de SN, ACM e SUSPENSOS: o item sumia da ficha.
+- 26/12, rodada de regras e código limpo (sem commit), depois da P12:
+  - regras: gaso só com os 7 itens em qualquer separador e com data e hora no rótulo; IBP e anti-H2 numa lista só; item da
+    prescrição não some da ficha;
+  - módulos novos: `texto_sem_acento.py`, `clinica/{rotulos_da_prescricao,protetores_gastricos,avisos}.py`,
+    `documentos/nome_do_arquivo.py`, `exames/painel_de_exames.py` (painel lido por pydantic, recusa em português);
+  - `gerar_entrega.py` em funções com nome; aviso como dataclass; o contrato usa as faixas e os tipos do pydantic (contrato
+    antigo e novo comparados em 11 mil JSON estragados: mesmas mensagens);
+  - saiu o código morto: `por_coleta`, `pagina_tem_texto`, `ler_plantao` e as constantes do papel sem leitor;
+  - `.claude/skills` entrou no ruff do CI. Falta a P13.

@@ -39,6 +39,7 @@ truncation_limit_chars = 0
 
 [tool.ruff]
 line-length = 120
+include = ["src/**/*.py", "tests/**/*.py", ".claude/skills/**/*.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

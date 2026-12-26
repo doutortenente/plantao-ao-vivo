@@ -47,4 +47,4 @@ jobs:
         run: npm test --prefix exames-laboratorio
 
       - name: Lint
-        run: uv run ruff check src tests
+        run: uv run ruff check src tests .claude/skills

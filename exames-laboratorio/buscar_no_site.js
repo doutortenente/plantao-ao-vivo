@@ -193,12 +193,12 @@
         if (!String(texto).includes('id_doc') || pagina >= (Number(d.total_pages) || 1)) break;
       }
     }
-    const D = escolherLaudos(pacs, paginas);
+    const escolhidos = escolherLaudos(pacs, paginas);
     const linhas = [];
     const lidos = [];
-    for (let i = 0; i < D.docs.length; i++) {
-      const d = D.docs[i];
-      progresso('lendo laudo ' + (i + 1) + ' de ' + D.docs.length);
+    for (let i = 0; i < escolhidos.docs.length; i++) {
+      const d = escolhidos.docs[i];
+      progresso('lendo laudo ' + (i + 1) + ' de ' + escolhidos.docs.length);
       const k = d.id_doc + '|' + d.inclusao;
       let texto = deps.cache ? deps.cache.get(k) : undefined;
       let erro = '';
@@ -222,25 +222,25 @@
     let ref = agora;
     if (pedido && pedido.referencia && !isNaN(Date.parse(pedido.referencia))) ref = new Date(pedido.referencia).toISOString();
     else if (pacs.length && pacs[0].ate < hoje) ref = new Date(pacs[0].ate + 'T23:59:59-03:00').toISOString();
-    const R = PAINEL.montarPainel({ pacientes: pacs, documentos: D, linhas, lidos, agora, ref });
-    for (const p of R.pacientes) {
+    const painel = PAINEL.montarPainel({ pacientes: pacs, documentos: escolhidos, linhas, lidos, agora, ref });
+    for (const p of painel.pacientes) {
       p.valores = valoresDaFicha(linhas, p.nome, ref);
-      p.pendentes_da_internacao = pendentesDaInternacao(D.docs, p.nome, ref);
+      p.pendentes_da_internacao = pendentesDaInternacao(escolhidos.docs, p.nome, ref);
     }
-    return R;
+    return painel;
   }
 
   // JSON enxuto que o "plantao serie-72h" lê (série de 72 h da ficha)
-  function jsonDaFicha(R) {
-    R = R || api.ultima;
-    if (!R) return '';
-    return JSON.stringify({ gerado_em: R.gerado_em, referencia: R.referencia, pacientes: R.pacientes.map((p) => ({ leito: p.leito, nome: p.nome, desde: p.desde, laboratorio: p.laboratorio, avisos: p.avisos, valores: p.valores || [] })) });
+  function jsonDaFicha(painel) {
+    painel = painel || api.ultima;
+    if (!painel) return '';
+    return JSON.stringify({ gerado_em: painel.gerado_em, referencia: painel.referencia, pacientes: painel.pacientes.map((p) => ({ leito: p.leito, nome: p.nome, desde: p.desde, laboratorio: p.laboratorio, avisos: p.avisos, valores: p.valores || [] })) });
   }
 
-  // painel inteiro, que o "plantao planilha-exames" lê: PlantaoExames.mostrar(PlantaoExames.jsonDaPlanilha())
-  function jsonDaPlanilha(R) {
-    R = R || api.ultima;
-    return R ? JSON.stringify(R) : '';
+  // painel inteiro, que o "plantao planilha-exames" lê: PlantaoExames.mostrarPainel(PlantaoExames.jsonDaPlanilha())
+  function jsonDaPlanilha(painel) {
+    painel = painel || api.ultima;
+    return painel ? JSON.stringify(painel) : '';
   }
 
   // "HB, HT, UR 27/11 00:14 => 29/11 00:09 | CAI 29/11 05:40": coleta de cada sigla que está nas linhas
@@ -256,21 +256,21 @@
     return [...grupos].map(([quando, ks]) => ks.join(', ') + ' ' + quando).join(' | ');
   }
 
-  function textoDoPainel(R) {
-    const L = ['EXAMES DO BANCO DE RESULTADOS — referência ' + PAINEL.dataBr(R.referencia) + ' — atual = coleta nas ' + R.janela_atual_h
-      + ' h antes; âncora = data da coleta', 'Laudos no site: ' + R.laudos_no_site + ' | lidos agora: ' + R.laudos_lidos_agora];
-    if (R.avisos.length) L.push('Avisos gerais: ' + R.avisos.join(' | '));
-    for (const p of R.pacientes) {
+  function textoDoPainel(painel) {
+    const L = ['EXAMES DO BANCO DE RESULTADOS — referência ' + PAINEL.dataBr(painel.referencia) + ' — atual = coleta nas ' + painel.janela_atual_h
+      + ' h antes; âncora = data da coleta', 'Laudos no site: ' + painel.laudos_no_site + ' | lidos agora: ' + painel.laudos_lidos_agora];
+    if (painel.avisos.length) L.push('Avisos gerais: ' + painel.avisos.join(' | '));
+    for (const p of painel.pacientes) {
       L.push('', 'LEITO ' + (p.leito || '?') + ' — ' + p.nome + ' — desde ' + p.desde.split('-').reverse().join('/'));
       if (p.laboratorio.length) L.push(...p.laboratorio);
-      else L.push('(sem coleta nas ' + R.janela_atual_h + ' h)');
+      else L.push('(sem coleta nas ' + painel.janela_atual_h + ' h)');
       const col = coletasUsadas(p);
       if (col) L.push('Coletas: ' + col);
       if (p.culturas.length) L.push('Culturas: ' + p.culturas.map((c) => c.coleta + ' ' + c.exame + ': ' + c.resultado).join(' || '));
       if (p.pendentes.length) L.push('Pendentes: ' + p.pendentes.map((x) => x.coleta + ' ' + x.exames.join(', ')).join(' || '));
       L.push('Avisos: ' + (p.avisos.length ? p.avisos.join(' | ') : 'nenhum'));
     }
-    L.push('', 'JSON para o plantao serie-72h (série de 72 h da ficha):', jsonDaFicha(R));
+    L.push('', 'JSON para o plantao serie-72h (série de 72 h da ficha):', jsonDaFicha(painel));
     return L.join('\n');
   }
 
@@ -337,11 +337,11 @@
       if (!/(^|\.)resultados\.com\.br$/i.test(raiz.location.hostname)) throw new Error('abra o Banco de Resultados (www.resultados.com.br) nesta aba');
       mostrarPainel('Exames: carregando o leitor…');
       const pdfjs = await carregarDependencias((opcoes && opcoes.base) || api.base);
-      const R = await lerExamesDosPacientes(pedido, { post: postSite, pdfjs, cache: api.cache, pausaMs: 150, aoProgresso: (t) => mostrarPainel('Exames: ' + t + '…') });
-      api.ultima = R;
-      mostrarPainel(textoDoPainel(R));
-      const avisos = R.avisos.length + R.pacientes.reduce((s, p) => s + p.avisos.length, 0);
-      return 'ok: ' + R.pacientes.length + ' leito(s), ' + R.laudos_lidos_agora + ' laudo(s) lido(s), ' + avisos + ' aviso(s). Ler o painel com get_page_text.';
+      const painel = await lerExamesDosPacientes(pedido, { post: postSite, pdfjs, cache: api.cache, pausaMs: 150, aoProgresso: (t) => mostrarPainel('Exames: ' + t + '…') });
+      api.ultima = painel;
+      mostrarPainel(textoDoPainel(painel));
+      const avisos = painel.avisos.length + painel.pacientes.reduce((s, p) => s + p.avisos.length, 0);
+      return 'ok: ' + painel.pacientes.length + ' leito(s), ' + painel.laudos_lidos_agora + ' laudo(s) lido(s), ' + avisos + ' aviso(s). Ler o painel com get_page_text.';
     } catch (e) {
       const msg = 'ERRO: ' + (e && e.message ? e.message : String(e));
       try { mostrarPainel(msg); } catch (_) { /* sem DOM */ }
@@ -349,7 +349,7 @@
     }
   }
 
-  // rodar, json e mostrar são os nomes antigos, que a skill de exames chama
+  // rodar, json e mostrar: nomes antigos. A skill do repositório usa os novos; a exames-navegador antiga ainda chama rodar
   const anterior = raiz.PlantaoExames;
   const api = {
     PDFJS_VERSAO, lerPedido, escolherLaudos, textoDaPagina, textoDoPdf, base64ParaBytes, siglaDaFicha, valoresDaFicha, lerExamesDosPacientes,

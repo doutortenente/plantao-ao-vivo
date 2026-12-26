@@ -2,7 +2,7 @@
 
 - calcular_leito(leito, meta): LeitoCalculado, com vitais, balanço, janelas, peso, débito urinário, ClCr, bombas, as
   `celulas` da grade da ficha-cola e os `avisos` (os alertas da prescrição primeiro).
-- preparar_plantao(plantao): (cópia do plantão com os dias contados, avisos "Lxx: …"). O plantão recebido não muda.
+- preparar_plantao(plantao): (cópia do plantão com os dias contados, avisos da contagem). O plantão recebido não muda.
   Preparar de novo devolve o mesmo plantão com os mesmos avisos; para recontar com outra data, parta do plantão cru.
 """
 
@@ -13,6 +13,7 @@ from datetime import date
 from pydantic import PrivateAttr
 
 from plantao.clinica.alertas_da_prescricao import checar
+from plantao.clinica.avisos import Aviso, aviso_do_leito
 from plantao.clinica.balanco_hidrico import (
     Balanco,
     calcular_balanco,
@@ -38,6 +39,7 @@ from plantao.clinica.funcao_renal_e_peso import (
 )
 from plantao.clinica.janela_da_folha import janela_do_balanco, janela_efetiva
 from plantao.clinica.linhas_do_laboratorio import limpar_linha
+from plantao.clinica.rotulos_da_prescricao import SUSPENSOS, rotulo_padrao
 from plantao.clinica.sinais_vitais import ORDEM_VITAIS, ResumoDoVital, em_ventilacao_mecanica, resumir_vital
 from plantao.contrato_do_plantao import Ficha, Leito, Meta, NomeDoVital, Plantao
 from plantao.numeros_e_datas import ler_data
@@ -208,23 +210,22 @@ class PlantaoPreparado(Plantao):
     O atributo é privado para os avisos não entrarem no JSON gravado.
     """
 
-    _avisos_dos_dias: tuple[str, ...] = PrivateAttr(default=())
+    _avisos_dos_dias: tuple[Aviso, ...] = PrivateAttr(default=())
 
 
-def preparar_plantao(plantao: Plantao) -> tuple[Plantao, list[str]]:
+def preparar_plantao(plantao: Plantao) -> tuple[Plantao, list[Aviso]]:
     if isinstance(plantao, PlantaoPreparado):
         return plantao, list(plantao._avisos_dos_dias)
     data = ler_data(plantao.meta.data)
     avisos = []
     if data is None:
-        avisos.append(
-            f'meta.data "{plantao.meta.data}" fora do formato dd/mm/aaaa: dias de ATB e de UTI não calculados'
-        )
+        texto = f'meta.data "{plantao.meta.data}" fora do formato dd/mm/aaaa: dias de ATB e de UTI não calculados'
+        avisos.append(Aviso(None, texto))
     leitos = []
     for leito in plantao.leitos:
         contado, avisos_do_leito = _contar_dias_do_leito(leito, data)
         leitos.append(contado)
-        avisos += [f"L{leito.leito}: {aviso}" for aviso in avisos_do_leito]
+        avisos += [aviso_do_leito(leito.leito, texto) for texto in avisos_do_leito]
     preparado = PlantaoPreparado(meta=plantao.meta.model_copy(), leitos=leitos)
     preparado._avisos_dos_dias = tuple(dict.fromkeys(avisos))
     return preparado, list(preparado._avisos_dos_dias)
@@ -275,7 +276,7 @@ def _contar_dias_da_ficha(ficha: Ficha, contador: _ContadorDeAtb) -> Ficha:
     def contar_linhas(campo: str, linhas: list[tuple[str, list[str]]]) -> list[tuple[str, list[str]]]:
         return [
             # o D final de um ATB suspenso fica como foi escrito
-            (rotulo, list(itens) if rotulo.strip().upper().startswith("SUSPENS") else contador.contar(campo, itens))
+            (rotulo, list(itens) if rotulo_padrao(rotulo) == SUSPENSOS else contador.contar(campo, itens))
             for rotulo, itens in linhas
         ]
 

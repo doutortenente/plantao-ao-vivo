@@ -14,7 +14,7 @@ from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 
 from plantao.documentos.conferir_documentos import conferir_entrega, conferir_word
-from plantao.documentos.formato_do_papel import CINZA_DA_FAIXA_DE_TITULO, FONTE
+from plantao.documentos.formato_do_papel import FONTE
 
 
 def _documento(fonte: str | None = FONTE, tamanho: float | None = 10) -> Documento:
@@ -233,7 +233,7 @@ def test_texto_cinza_e_erro(tmp_path):
     assert "trecho(s) com cor" in "\n".join(_erros(documento, tmp_path))
 
 
-@pytest.mark.parametrize(("cor", "passa"), [(CINZA_DA_FAIXA_DE_TITULO, True), ("FFFFFF", True), ("FFFF00", False)])
+@pytest.mark.parametrize(("cor", "passa"), [("D0D0D0", True), ("FFFFFF", True), ("FFFF00", False)])
 @pytest.mark.parametrize("no_estilo", [False, True])
 def test_fundo_so_cinza_preto_ou_branco(tmp_path, cor, passa, no_estilo):
     documento = _documento()

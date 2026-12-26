@@ -24,6 +24,29 @@ def test_gaso_so_com_os_sete_na_ordem(escrita, limpa):
     assert limpar_linha(escrita) == limpa
 
 
+@pytest.mark.parametrize("separador", ["; ", ";", ", ", ",", "/", " / ", "/ ", " · ", "·", " | "])
+def test_o_resto_do_gasometro_sai_com_qualquer_separador(separador):
+    itens = [
+        "pH 7,31",
+        "Na 126",
+        "pCO2 34,5 mmHg",
+        "K 3,1",
+        "HCO3 20,1 mmol/L",
+        "Hb 6,2",
+        "Hct 19",
+        "Glicose 402",
+        "Lac 3",
+    ]
+    assert limpar_linha(f"Gaso (05/12 00:34): {separador.join(itens)}") == (
+        "Gaso (05/12 00:34): pH 7,31 / pCO2 34,5 mmHg / HCO3 20,1 mmol/L / Lactato 3"
+    )
+
+
+def test_separadores_misturados_nao_partem_o_decimal_nem_a_unidade():
+    linha = "Gaso (05/12 00:34): pH: 7,31; pO2/FiO2 270, BE -2,5/Hb total 6,2 · SatO2 91,1 %"
+    assert limpar_linha(linha) == "Gaso (05/12 00:34): pH 7,31 / BE -2,5 / SatO2 91,1 %"
+
+
 @pytest.mark.parametrize("rotulo", ["Gaso (05/12 00:34):", "Gaso A (05/12 00:34):", "Gaso (?):", "Gaso (05/12 ?):"])
 def test_a_hora_da_coleta_nunca_sai_do_rotulo(rotulo):
     assert limpar_linha(f"{rotulo} pH 7,31 / Na 126 / Lac 3,1") == f"{rotulo} pH 7,31 / Lactato 3,1"

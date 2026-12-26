@@ -1,13 +1,14 @@
 """Do painel de exames para a tabela da internação: que linha cada exame ocupa e que coluna cada coleta ocupa."""
 
 import re
-import unicodedata
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from datetime import date, datetime, time
 from decimal import Decimal
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
+from plantao.exames.painel_de_exames import Exame
 from plantao.numeros_e_datas import ler_data, ler_numero
+from plantao.texto_sem_acento import sem_acento
 
 PO2_MAXIMA_DE_GASO_VENOSA = 60
 
@@ -117,8 +118,7 @@ NUMERO = re.compile(r"-?\d[\d.,]*")
 
 def so_letras_e_numeros(texto: str) -> str:
     """Nome do exame sem acento, em maiúsculas, como o `chave` do ler_laudo.js."""
-    sem_acento = "".join(c for c in unicodedata.normalize("NFD", texto) if not unicodedata.combining(c))
-    return re.sub(r"[^A-Z0-9]", "", sem_acento.upper())
+    return re.sub(r"[^A-Z0-9]", "", sem_acento(texto).upper())
 
 
 def linha_do_exame(nome: str, sigla: str = "") -> LinhaDaTabela | None:
@@ -144,18 +144,18 @@ def _linha_da_tabela(*nomes: str) -> LinhaDaTabela | None:
 class TabelaDaInternacao:
     """Exames de um paciente: `valores[linha][coleta]`, com as colunas em `coletas`."""
 
-    def __init__(self, exames: Iterable[Mapping[str, Any]], referencia: date) -> None:
+    def __init__(self, exames: Iterable[Exame], referencia: date) -> None:
         self.valores: dict[LinhaDaTabela, dict[Coleta, Valor]] = {}
         self._resultados: dict[LinhaDaTabela, dict[Coleta, str]] = {}
         self._unidades: dict[LinhaDaTabela, str] = {}
         self.fora: list[str] = []
         for exame in exames:
-            linha = linha_do_exame(exame["nome"], exame.get("sigla") or "")
+            linha = linha_do_exame(exame.nome, exame.sigla)
             if linha is None:
-                self.fora.append(exame["nome"])
+                self.fora.append(exame.nome)
                 continue
-            self._guardar_unidade(linha, exame.get("unidade") or "")
-            for resultado, quando in resultados_da_serie(exame["serie"], referencia):
+            self._guardar_unidade(linha, exame.unidade)
+            for resultado, quando in resultados_da_serie(exame.serie, referencia):
                 self._guardar(linha, quando, resultado)
         for linha, por_coleta in self._resultados.items():
             ponto_e_milhar = so_letras_e_numeros(linha.rotulo) != "DENSIDADE"

@@ -15,6 +15,7 @@ import xlsxwriter  # type: ignore[import-untyped]
 from xlsxwriter.format import Format  # type: ignore[import-untyped]
 from xlsxwriter.worksheet import Worksheet  # type: ignore[import-untyped]
 
+from plantao.exames.painel_de_exames import Cultura, PacienteDaInternacao, PainelDaInternacao
 from plantao.exames.serie_de_72h import BRASILIA
 from plantao.exames.tabela_da_internacao import (
     TIPO_DA_GASO,
@@ -72,14 +73,10 @@ MARGEM_DA_CELULA = 5 / 7  # o XlsxWriter soma esta margem à largura que recebe
 JA_HA_RESULTADO = " (já há resultado desta coleta na tabela)"
 
 
-def gerar_planilha_de_exames(painel: dict[str, Any], caminho: Path) -> list[str]:
-    """Grava a planilha do painel de exames-laboratorio/ e devolve os exames do laudo que ela não mostra.
-
-    Além do painel, aceita `plantao` ("UTI 2 · plantão noturno 19/12/2026", no título) e, no paciente, `nome_curto`
-    (o nome da aba; sem ele, o primeiro nome).
-    """
-    referencia = datetime.fromisoformat(painel["referencia"]).astimezone(BRASILIA).date()
-    leitos = sorted((LeitoDaPlanilha(p, referencia) for p in painel["pacientes"]), key=lambda leito: leito.numero)
+def gerar_planilha_de_exames(painel: PainelDaInternacao, caminho: Path) -> list[str]:
+    """Grava a planilha do painel de exames-laboratorio/ e devolve os exames do laudo que ela não mostra."""
+    referencia = painel.referencia.astimezone(BRASILIA).date()
+    leitos = sorted((LeitoDaPlanilha(p, referencia) for p in painel.pacientes), key=lambda leito: leito.numero)
     with xlsxwriter.Workbook(caminho) as livro:
         formatos = Formatos(livro)
         _escrever_resumo(livro.add_worksheet("Resumo"), formatos, painel, leitos)
@@ -91,17 +88,17 @@ def gerar_planilha_de_exames(painel: dict[str, Any], caminho: Path) -> list[str]
 class LeitoDaPlanilha:
     """O que a planilha mostra de um paciente do painel."""
 
-    def __init__(self, paciente: Mapping[str, Any], referencia: date) -> None:
-        self.numero: str = paciente["leito"]
-        self.nome: str = paciente["nome"]
-        self.desde = date.fromisoformat(paciente["desde"])
-        self.tabela = TabelaDaInternacao(paciente["exames"], referencia)
+    def __init__(self, paciente: PacienteDaInternacao, referencia: date) -> None:
+        self.numero = paciente.leito
+        self.nome = paciente.nome
+        self.desde = paciente.desde
+        self.tabela = TabelaDaInternacao(paciente.exames, referencia)
         self._referencia = referencia
         self._paciente = paciente
 
     @property
     def nome_da_aba(self) -> str:
-        curto = self._paciente.get("nome_curto") or self.nome.split()[0].capitalize()
+        curto = self._paciente.nome_curto or self.nome.split()[0].capitalize()
         return re.sub(r"[\[\]:*?/\\]", "", f"L{self.numero} {curto}")[:31]
 
     @cached_property
@@ -110,17 +107,17 @@ class LeitoDaPlanilha:
         return list(dict.fromkeys(coleta.quando for coleta in self.tabela.coletas))
 
     @cached_property
-    def culturas(self) -> list[Mapping[str, Any]]:
-        return sorted(self._paciente.get("culturas") or [], key=lambda c: (self._hora(c["coleta"]), c["exame"]))
+    def culturas(self) -> list[Cultura]:
+        return sorted(self._paciente.culturas, key=lambda cultura: (self._hora(cultura.coleta), cultura.exame))
 
     @cached_property
     def pendentes(self) -> list[str]:
         """Uma linha por coleta: "05/01 00:10: MAGNESIO, UREIA (x2)"."""
-        pedidos = self._paciente.get("pendentes_da_internacao") or self._paciente.get("pendentes") or []
+        pedidos = self._paciente.pendentes_da_internacao or self._paciente.pendentes
         por_coleta: dict[str, list[str]] = {}
-        for pedido in sorted(pedidos, key=lambda pedido: self._hora(pedido["coleta"])):
-            nomes = [nome.removesuffix(" - SANGUE") for nome in pedido["exames"]]
-            por_coleta.setdefault(pedido["coleta"], []).extend(nomes)
+        for pedido in sorted(pedidos, key=lambda pedido: self._hora(pedido.coleta)):
+            nomes = [nome.removesuffix(" - SANGUE") for nome in pedido.exames]
+            por_coleta.setdefault(pedido.coleta, []).extend(nomes)
         return [self._linha_de_pendentes(coleta, nomes) for coleta, nomes in por_coleta.items()]
 
     def _linha_de_pendentes(self, coleta: str, nomes: list[str]) -> str:
@@ -130,7 +127,7 @@ class LeitoDaPlanilha:
 
     def _ja_ha_resultado(self, pedido: str, coleta: str) -> bool:
         nome = so_letras_e_numeros(pedido)
-        das_culturas = [so_letras_e_numeros(c["exame"]) for c in self.culturas if c["coleta"] == coleta]
+        das_culturas = [so_letras_e_numeros(c.exame) for c in self.culturas if c.coleta == coleta]
         return self.tabela.tem_resultado(pedido, self._hora(coleta)) or any(
             exame.startswith(nome) or nome.startswith(exame) for exame in das_culturas
         )
@@ -154,17 +151,16 @@ class Formatos:
 
 
 def _escrever_resumo(
-    aba: Worksheet, formatos: Formatos, painel: Mapping[str, Any], leitos: list[LeitoDaPlanilha]
+    aba: Worksheet, formatos: Formatos, painel: PainelDaInternacao, leitos: list[LeitoDaPlanilha]
 ) -> None:
     aba.hide_gridlines(2)
     aba.freeze_panes(LINHA_DO_CABECALHO + 1, 0)
-    titulo = " · ".join(filter(None, ("EXAMES DA INTERNAÇÃO", painel.get("plantao"))))
+    titulo = " · ".join(filter(None, ("EXAMES DA INTERNAÇÃO", painel.plantao)))
     _pintar_faixa(aba, 0, len(COLUNAS_DO_RESUMO), titulo, formatos(FAIXA_DO_TITULO))
-    consulta = datetime.fromisoformat(painel["gerado_em"])
     aba.write_string(
         1,
         0,
-        f"Banco de Resultados, consulta de {consulta:%d/%m/%Y %H:%M} (UTC). Data e hora = coleta. "
+        f"Banco de Resultados, consulta de {painel.gerado_em:%d/%m/%Y %H:%M} (UTC). Data e hora = coleta. "
         "Toda a internação atual (desde a DIH).",
         formatos(SUBTITULO),
     )
@@ -289,13 +285,13 @@ class _AbaDoLeito:
             self._escrever_cultura(linha, cultura)
         return linha + 1
 
-    def _escrever_cultura(self, linha: int, cultura: Mapping[str, Any]) -> None:
-        exame, resultado = cultura["exame"], cultura["resultado"]
+    def _escrever_cultura(self, linha: int, cultura: Cultura) -> None:
+        exame, resultado = cultura.exame, cultura.resultado
         if exame.startswith("ANTIBIOGRAMA - "):
             exame, germe = exame.split(" - ", 1)
             resultado = f"{germe} | {resultado}"
-        self.aba.write_string(linha, 0, cultura["coleta"])
-        self.aba.write(linha, 1, cultura.get("liberado") or None)
+        self.aba.write_string(linha, 0, cultura.coleta)
+        self.aba.write(linha, 1, cultura.liberado or None)
         texto = self.formatos(TEXTO_LONGO)
         self.aba.merge_range(linha, 2, linha, COLUNA_DO_RESULTADO - 1, "", texto)
         self.aba.write_string(linha, 2, exame, texto)

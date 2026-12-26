@@ -9,8 +9,8 @@ import pytest
 from docx import Document
 from ficha_cola.ler_ficha import linhas
 from plantoes_reais.diferencas_explicadas import linhas_diferentes, sem_explicacao
+from plantoes_reais.plantao_do_turno import plantao_do_turno
 
-from plantao.contrato_do_plantao import ler_plantao
 from plantao.documentos.conferir_documentos import conferir_word
 from plantao.documentos.converter_para_pdf import converter_para_pdf
 from plantao.documentos.paginas_do_pdf import texto_das_paginas
@@ -42,7 +42,7 @@ class FichaDoTurno:
 @pytest.fixture(scope="module", params=FICHA_ENTREGUE)
 def ficha(request, pasta_dos_plantoes_reais, tmp_path_factory) -> FichaDoTurno:
     turno = pasta_dos_plantoes_reais / PLANTAO / request.param
-    plantao = ler_plantao(turno / "plantao.json")
+    plantao = plantao_do_turno(turno)
     ajustes, nao_couberam = ajustar_para_uma_folha(plantao)
     pasta = tmp_path_factory.mktemp(request.param)
     word = gerar_word_da_ficha(plantao, pasta / "ficha-cola.docx", ajustes)

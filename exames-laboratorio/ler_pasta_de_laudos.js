@@ -14,10 +14,12 @@ const { montarPainel } = require('./montar_painel.js');
 const { textoDoPdf, valoresDaFicha } = require('./buscar_no_site.js');
 
 const RECUSADO = 2;
+const USO = 'uso: ler_pasta_de_laudos.js <pasta com PDFs> [--referencia ISO]';
 
 function argumentos() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { referencia: { type: 'string' } } });
-  if (positionals.length !== 1) throw new Error('uso: ler_pasta_de_laudos.js <pasta com PDFs> [--referencia ISO]');
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { referencia: { type: 'string' }, help: { type: 'boolean' } } });
+  if (values.help) return { ajuda: true };
+  if (positionals.length !== 1) throw new Error(USO);
   if (values.referencia && isNaN(Date.parse(values.referencia))) throw new Error('--referencia não é data ISO: ' + values.referencia);
   return { pasta: positionals[0], ref: new Date(values.referencia || Date.now()).toISOString() };
 }
@@ -72,7 +74,11 @@ function painelDosLaudos(laudos, avisos, agora, ref) {
 }
 
 async function principal() {
-  const { pasta, ref } = argumentos();
+  const { ajuda, pasta, ref } = argumentos();
+  if (ajuda) {
+    process.stdout.write(USO + '\n');
+    return;
+  }
   const agora = new Date().toISOString();
   const { laudos, avisos } = await lerPdfs(pasta, pdfsDaPasta(pasta), agora);
   process.stdout.write(JSON.stringify(painelDosLaudos(laudos, avisos, agora, ref), null, 1) + '\n');

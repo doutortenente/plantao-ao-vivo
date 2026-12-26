@@ -9,7 +9,6 @@ from plantao.clinica.celulas_da_folha import (
     horas_da_serie,
     ler_medida,
     ler_ml,
-    sem_acento,
 )
 
 
@@ -46,7 +45,3 @@ def test_escrever_medida_inteira_sem_casa_e_quebrada_com_uma(valor, texto):
 
 def test_arredondar_o_meio_para_cima():
     assert arredondar(0.125, 2) == 0.13  # round() daria 0,12
-
-
-def test_sem_acento_e_minusculo():
-    assert sem_acento("SEDAÇÃO por Diálise") == "sedacao por dialise"

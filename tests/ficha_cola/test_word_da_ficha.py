@@ -26,14 +26,14 @@ from plantao.clinica.calcular_leito import calcular_leito
 from plantao.contrato_do_plantao import Plantao
 from plantao.documentos.conferir_documentos import conferir_word
 from plantao.documentos.converter_para_pdf import converter_para_pdf
-from plantao.documentos.formato_do_papel import (
-    CINZA_DA_FAIXA_DE_SUBTITULO,
-    CINZA_DA_FAIXA_DE_TITULO,
-    CINZA_DA_LINHA_ALTERNADA,
-)
 from plantao.documentos.paginas_do_pdf import texto_das_paginas
 from plantao.ficha_cola.contexto_da_ficha import AjusteDaFicha, contexto_do_leito
 from plantao.ficha_cola.word_da_ficha import MODELO, gerar_word_da_ficha
+
+# cinzas do fundo aprovados em 07/11/2026 (opção A)
+CINZA_DA_FAIXA_DE_TITULO = "D0D0D0"
+CINZA_DA_FAIXA_DE_SUBTITULO = "E0E0E0"
+CINZA_DA_LINHA_ALTERNADA = "EFEFEF"
 
 CHEIA = {
     "idade_sexo": "90F",
@@ -187,11 +187,47 @@ def test_sn_vai_para_a_coluna_3_so_na_variante_do_ajuste():
     assert acao[2:4] == ["SE NECESSÁRIO", "Zofran (ondansetrona) 8 mg EV até 8/8 h"]
 
 
-def test_lado_direito_do_json_manda():
-    ficha = ficha_do_leito(leito_minimo(**CHEIA | {"ficha": CHEIA["ficha"] | {"lado_direito": ["sn"]}}), META_DE_12_H)
+def colunas_com(**campos_da_ficha):
+    ficha = ficha_do_leito(leito_minimo(**CHEIA | {"ficha": CHEIA["ficha"] | campos_da_ficha}), META_DE_12_H)
     _, prescricao, acao = colunas(ficha)
-    assert "ACM" in prescricao
-    assert "SE NECESSÁRIO" in acao
+    return prescricao, acao
+
+
+SN_NA_COLUNA_3 = ("SE NECESSÁRIO", "Zofran (ondansetrona) 8 mg EV até 8/8 h")
+ACM_NA_COLUNA_3 = ("ACM  ·  a princípio suspenso", "Xarelto (rivaroxabana) 20 mg VO")
+SUSPENSOS_NA_COLUNA_3 = ("SUSPENSOS", "Tazocin 4,5 g EV")
+
+
+@pytest.mark.parametrize("lado_direito", [["sn"], ["SN", "ACM"]])
+def test_lado_direito_do_json_manda(lado_direito):
+    """Leva o SN para a coluna 3; ACM e SUSPENSOS vão sempre, mesmo sem estar na lista."""
+    prescricao, acao = colunas_com(lado_direito=lado_direito)
+    assert not {"SN", "ACM", "SUSPENSOS"} & set(prescricao)
+    assert acao[2:-3] == [*SN_NA_COLUNA_3, *ACM_NA_COLUNA_3, *SUSPENSOS_NA_COLUNA_3]
+
+
+def test_lado_direito_com_rotulo_de_sistema_imprime_o_item_na_coluna_3_com_o_rotulo():
+    prescricao, acao = colunas_com(lado_direito=["pele", "ATB"])
+    assert "PELE" not in prescricao and "ATB" not in prescricao
+    assert "SN" in prescricao
+    assert acao[2:-3] == [
+        *ACM_NA_COLUNA_3,
+        *SUSPENSOS_NA_COLUNA_3,
+        *("ATB", "Rocefin (ceftriaxona) 1 g EV 12/12 h"),
+        *("PELE", "Comfeel TOP"),
+    ]
+
+
+def test_variante_de_suspensos_sai_uma_vez_so():
+    prescricao, acao = colunas_com(sistemas=[["Suspenso", ["Tazocin 4,5 g EV"]]])
+    assert "Tazocin 4,5 g EV" not in prescricao
+    assert acao[2:-3] == [*SUSPENSOS_NA_COLUNA_3]
+
+
+def test_acm_escrito_nas_infusoes_tambem_vai_para_a_coluna_3():
+    prescricao, acao = colunas_com(infusoes=[["ACM", ["Precedex 200 mcg EV"]]], sistemas=[])
+    assert "ACM" not in prescricao
+    assert acao[2:-3] == ["ACM  ·  a princípio suspenso", "Precedex 200 mcg EV"]
 
 
 def em_negrito(paragrafo):

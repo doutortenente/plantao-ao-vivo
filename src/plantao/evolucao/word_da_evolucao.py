@@ -44,15 +44,6 @@ MARCADOR = re.compile(r"\d+\.\s|-\s")
 EVOLUCAO_DO_TURNO = {"noturno": "noturna", "diurno": "diurna"}
 
 
-def nome_do_arquivo(meta: Meta, classe: str, extensao: str) -> str:
-    """DD-MM-AA-utiN-<classe>-<turno>.<extensao>, ex.: 11-10-26-uti2-ficha-cola-diurno.docx"""
-    dia, mes, ano = meta.data.strip().split("/")
-    unidade = "".join(meta.unidade.split()).lower()
-    turno = "-".join(meta.turno.lower().split())
-    partes = [dia, mes, ano[-2:], unidade, classe, turno]
-    return "-".join(parte for parte in partes if parte) + f".{extensao}"
-
-
 def gerar_word_da_evolucao(plantao: Plantao, caminho: Path) -> Path:
     """Aceita o plantão cru ou preparado."""
     preparado, _ = preparar_plantao(plantao)

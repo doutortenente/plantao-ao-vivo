@@ -15,8 +15,10 @@ from collections.abc import Iterable, Iterator
 from typing import NamedTuple
 
 from plantao.clinica.bombas_de_infusao import achar
-from plantao.clinica.celulas_da_folha import sem_acento
+from plantao.clinica.protetores_gastricos import ANTI_H2, IBP
+from plantao.clinica.rotulos_da_prescricao import ACM, ESCRITO_ACM, SUSPENSOS, rotulo_padrao
 from plantao.contrato_do_plantao import Leito
+from plantao.texto_sem_acento import sem_acento
 
 # ── vocabulário ──────────────────────────────────────────────────────────────
 
@@ -86,11 +88,9 @@ DROGAS: dict[str, tuple[str, list[str]]] = {
     "nalbufina": ("opioide", ["nubain"]),
     "remifentanil": ("opioide", ["ultiva"]),
     "sufentanil": ("opioide", ["sufenta"]),
-    # IBP e anticoagulantes (duplicidade e TEV)
-    "pantoprazol": ("ibp", ["pantozol"]),
-    "omeprazol": ("ibp", ["losec"]),
-    "esomeprazol": ("ibp", ["nexium"]),
-    "lansoprazol": ("ibp", []),
+    # protetores gástricos e anticoagulantes (duplicidade e TEV)
+    **{generico: ("ibp", marcas) for generico, marcas in IBP.items()},
+    **{generico: ("anti-h2", marcas) for generico, marcas in ANTI_H2.items()},
     "enoxaparina": ("anticoagulante", ["clexane", "enoxa", "hbpm"]),
     "heparina": ("anticoagulante", ["hnf", "liquemine"]),
     "fondaparinux": ("anticoagulante", ["arixtra"]),
@@ -118,7 +118,7 @@ CLASSES_DA_ALERGIA_ESCRITA = (
 REACAO_CRUZADA = {"penicilina": {"cefalosporina", "carbapenemico"}}
 CLASSES_SEM_DUPLICIDADE = {"ibp": "IBP", "anticoagulante": "anticoagulante"}
 
-# ── padrões de texto (sempre sem acento e em minúscula, salvo ACM) ───────────
+# ── padrões de texto (sempre sem acento e em minúscula) ───────────
 
 # "Nega outras", "Não há alergias", "Sem alergias conhecidas"; "Não tolera X" é alergia
 ALERGIA_NEGADA = re.compile(
@@ -152,8 +152,6 @@ DOSE_VIA_E_LIGACAO = re.compile(
     r"\([^)]*\)|\d+[.,]?\d*|\b(mg|g|mcg|ui|ml|ev|vo|sc|im|sne|sng|h|dia|de|do|da|a|o|os|as|"
     r"tambem|ambos|ambas)\b|[\W_]"
 )
-
-ACM = re.compile(r"\bACM\b|a crit[ée]rio m[ée]dico", re.I)
 
 
 class ItemPrescrito(NamedTuple):
@@ -304,7 +302,7 @@ def _so_drogas_e_dose(oracao: str) -> bool:
 
 def e_acm(rotulo: str, texto: str) -> bool:
     """Item "a critério médico", pelo bloco ou escrito no item: a princípio suspenso."""
-    return rotulo.strip().upper() == "ACM" or bool(ACM.search(texto))
+    return rotulo_padrao(rotulo) == ACM or bool(ESCRITO_ACM.search(texto))
 
 
 def drogas_do_item(texto: str) -> list[str]:
@@ -323,9 +321,9 @@ def _itens_das_bombas(leito: Leito) -> list[ItemPrescrito]:
 def _itens_da_ficha(leito: Leito) -> list[ItemPrescrito]:
     """Itens da ficha fora do bloco SUSPENSOS (e variantes)."""
     return [
-        ItemPrescrito(rotulo.strip().upper(), item)
+        ItemPrescrito(rotulo_padrao(rotulo), item)
         for rotulo, itens in leito.ficha.infusoes + leito.ficha.sistemas
-        if not rotulo.strip().upper().startswith("SUSPENS")
+        if rotulo_padrao(rotulo) != SUSPENSOS
         for item in itens
     ]
 
@@ -342,7 +340,9 @@ def checar(leito: Leito) -> list[str]:
     bombas, da_ficha = _itens_das_bombas(leito), _itens_da_ficha(leito)
     em_uso = bombas + [item for item in da_ficha if not e_acm(item.rotulo, item.texto)]
     textos_com_acm = [item.texto for item in bombas + da_ficha] + leito.terapias
-    textos_em_uso = [item.texto for item in em_uso] + [linha for linha in leito.terapias if not ACM.search(linha)]
+    textos_em_uso = [item.texto for item in em_uso] + [
+        linha for linha in leito.terapias if not ESCRITO_ACM.search(linha)
+    ]
     drogas_por_item = [drogas_do_item(item.texto) for item in em_uso]
     return [
         *_alertas_de_alergia(leito.alergia or leito.ficha.alergia or "", _prescritas_nos_textos(textos_com_acm)),

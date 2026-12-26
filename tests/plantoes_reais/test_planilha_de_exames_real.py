@@ -4,6 +4,7 @@ import pytest
 from openpyxl import load_workbook
 from planilha_para_painel import planilha_para_painel
 
+from plantao.exames.painel_de_exames import PainelDaInternacao
 from plantao.exames.planilha_de_exames import gerar_planilha_de_exames
 
 PLANILHAS_ENTREGUES = (
@@ -47,7 +48,8 @@ def alturas(aba):
 @pytest.mark.parametrize("entregue", PLANILHAS_ENTREGUES, ids=["noturno", "diurno"])
 def test_planilha_entregue_relida_e_gerada_de_novo_sai_igual(entregue, pasta_dos_plantoes_reais, tmp_path):
     gerada = tmp_path / "exames.xlsx"
-    ficaram_fora = gerar_planilha_de_exames(planilha_para_painel(pasta_dos_plantoes_reais / entregue), gerada)
+    painel = PainelDaInternacao.model_validate(planilha_para_painel(pasta_dos_plantoes_reais / entregue))
+    ficaram_fora = gerar_planilha_de_exames(painel, gerada)
     nova, antiga = load_workbook(gerada), load_workbook(pasta_dos_plantoes_reais / entregue)
     assert ficaram_fora == []
     assert nova.sheetnames == antiga.sheetnames

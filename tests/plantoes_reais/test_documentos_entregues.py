@@ -8,7 +8,7 @@ from PIL import Image
 
 from plantao.documentos.conferir_documentos import conferir_word
 from plantao.documentos.converter_para_pdf import converter_para_pdf
-from plantao.documentos.paginas_do_pdf import contar_paginas, pagina_tem_texto, paginas_em_imagem, texto_das_paginas
+from plantao.documentos.paginas_do_pdf import contar_paginas, paginas_em_imagem, texto_das_paginas
 
 pytestmark = pytest.mark.real
 
@@ -32,7 +32,7 @@ def test_cada_folha_da_ficha_traz_leito_e_prescricao(pasta_dos_plantoes_reais: P
 
 def test_controles_escaneados_nao_tem_texto_e_viram_imagem(pasta_dos_plantoes_reais: Path, tmp_path: Path):
     controles = pasta_dos_plantoes_reais / CONTROLES_DO_NOTURNO
-    assert not any(pagina_tem_texto(controles, n) for n in range(1, contar_paginas(controles) + 1))
+    assert "".join(texto_das_paginas(controles)).strip() == ""
     imagens = paginas_em_imagem(controles, tmp_path)
     assert len(imagens) == 8
     with Image.open(imagens[0]) as folha:

@@ -13,12 +13,13 @@ import pytest
 from docx import Document
 from plantoes_reais.diferencas_explicadas import LADOS, linhas_diferentes, sem_explicacao
 from plantoes_reais.formato_do_word import folha, formatos_diferentes, medidas, trechos
+from plantoes_reais.plantao_do_turno import plantao_do_turno
 
-from plantao.contrato_do_plantao import ler_plantao
 from plantao.documentos.conferir_documentos import conferir_word
 from plantao.documentos.converter_para_pdf import converter_para_pdf
+from plantao.documentos.nome_do_arquivo import nome_do_arquivo
 from plantao.documentos.paginas_do_pdf import contar_paginas
-from plantao.evolucao.word_da_evolucao import gerar_word_da_evolucao, nome_do_arquivo
+from plantao.evolucao.word_da_evolucao import gerar_word_da_evolucao
 
 pytestmark = pytest.mark.real
 
@@ -30,7 +31,7 @@ TODOS = "todos"  # no lugar do leito, a diferença que é do documento inteiro
 
 
 def gerar_do_turno(turno: Path, pasta: Path) -> Path:
-    plantao = ler_plantao(turno / "plantao.json")
+    plantao = plantao_do_turno(turno)
     return gerar_word_da_evolucao(plantao, pasta / nome_do_arquivo(plantao.meta, "evolucoes", "docx"))
 
 

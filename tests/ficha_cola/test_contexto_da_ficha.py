@@ -98,6 +98,18 @@ def test_ibp_sai_do_tgi_e_vai_para_profilaxia():
     ]
 
 
+@pytest.mark.parametrize(
+    "droga",
+    [
+        *("Pantoprazol", "Omeprazol", "Esomeprazol", "Lansoprazol", "Dexlansoprazol", "Rabeprazol"),
+        *("Cimetidina", "Famotidina", "Ranitidina"),
+    ],
+)
+def test_todo_ibp_e_anti_h2_vai_para_profilaxia(droga):
+    item = f"{droga} 40 mg"
+    assert profilaxia_com_lamg([("TGI", [item])]) == [("PROFILAXIA", [item])]
+
+
 def test_anti_h2_sem_profilaxia_cria_a_linha_antes_do_sn_e_o_acm_fica_onde_esta():
     linhas = profilaxia_com_lamg(
         [("TGI", ["Famotidina 20 mg EV"]), ("SN", ["Zofran 8 mg EV"]), ("ACM", ["Pantozol 40 mg EV"])]

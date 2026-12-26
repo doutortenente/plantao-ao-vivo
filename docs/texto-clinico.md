@@ -50,7 +50,7 @@ Hb, nCa) não entra em linha nenhuma: nem em HB, HT, NA, K, CAI, nem como Glicos
 ficha, nem em aviso ou alerta, e não se compara com o sérico. Dia só com gasometria: hemograma e eletrólitos desse
 dia ficam sem valor. A data e a hora da coleta vão SEMPRE no rótulo, "Gaso (05/12 00:34): pH ...", e nunca saem
 (ordem dele, 05/12/2026). Sem a hora no laudo, "Gaso (05/12 ?):"; sem data nem hora, "Gaso (?):" — nunca completar
-de cabeça; o "?" vai para o Conferir. Linha Gaso sem a hora no rótulo é erro da validação (não gera). Exame de
+de cabeça; o "?" vai para o Conferir. Linha Gaso sem a data ou sem a hora no rótulo é erro da validação (não gera). Exame de
 urina não é gasometria: o pH, os leucócitos e a hemoglobina dele não entram (05/12/2026: o pH 5,5 da urina do leito
 12 entrou como pH da gaso). O código cumpre a regra em todas as pontas: o leitor de laudos (`exames-laboratorio/ler_laudo.js` e
 `montar_painel.js`: só o bloco GASOMETRIA, com a hora dele; bloco do exame de urina fora), a série de 72 h da ficha

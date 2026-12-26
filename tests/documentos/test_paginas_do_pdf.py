@@ -11,7 +11,6 @@ from plantao.documentos.converter_para_pdf import converter_para_pdf
 from plantao.documentos.paginas_do_pdf import (
     contar_paginas,
     metades_da_pagina_em_imagem,
-    pagina_tem_texto,
     paginas_em_imagem,
     texto_das_paginas,
 )
@@ -56,15 +55,10 @@ def test_texto_de_cada_pagina_com_quebra_de_linha_simples(pdf_com_texto):
     assert textos[1].strip() == ""
 
 
-def test_pagina_tem_texto_so_acima_do_minimo(pdf_com_texto):
-    assert [pagina_tem_texto(pdf_com_texto, n) for n in (1, 2, 3)] == [True, False, False]
-    assert pagina_tem_texto(pdf_com_texto, 3, minimo=19)
-
-
 @pytest.mark.parametrize("n", [0, 4])
-def test_pagina_que_nao_existe_e_erro(pdf_com_texto, n):
+def test_pagina_que_nao_existe_e_erro(tmp_path, n):
     with pytest.raises(ValueError, match="3 página"):
-        pagina_tem_texto(pdf_com_texto, n)
+        metades_da_pagina_em_imagem(_pdf_em_branco(tmp_path / "x.pdf", 3), n, tmp_path)
 
 
 def test_uma_imagem_por_pagina_no_dpi_pedido_e_em_ordem(tmp_path):

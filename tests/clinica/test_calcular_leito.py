@@ -222,7 +222,7 @@ def test_dia_de_uti_pela_admissao_sem_mexer_no_original():
     antes = cru.model_copy(deep=True)
     preparado, avisos = preparar_plantao(cru)
     assert [leito.dia_uti for leito in preparado.leitos] == ["D1 UTI", "D3 UTI (DH 9)"]
-    assert avisos == ["L2: dia de UTI estava D5, a conta dá D3 (admissão = D1) — corrigido"]
+    assert list(map(str, avisos)) == ["L2: dia de UTI estava D5, a conta dá D3 (admissão = D1) — corrigido"]
     assert cru == antes
 
 
@@ -250,14 +250,15 @@ def test_d_contado_na_ficha_menos_no_bloco_de_suspensos():
     assert contada.infusoes == [("ATB", ["Tazocin (D2, I: 30/12)"])]
     assert contada.sistemas == [("SUSPENSOS", ["Azitromicina (D1, I: 30/12)"])]
     assert contada.vigiar == ["Tazocin (D2, I: 30/12): completar 7 dias"]
-    assert avisos == ["L99: ATB: estava D3, a conta dá D2 (início 30/12 = D0) — corrigido (ficha)"]
+    assert list(map(str, avisos)) == ["L99: ATB: estava D3, a conta dá D2 (início 30/12 = D0) — corrigido (ficha)"]
 
 
 def test_d_solto_confere_com_a_conta_feita_em_outro_campo():
     ficha = FICHA | {"infusoes": [["ATB", ["Tazocin (D?, I: 30/12)"]]]}
     _, avisos = preparar_plantao(plantao(leito_minimo(ficha=ficha, conduta=["- Mantido Tazocin (D3)."])))
     assert len(avisos) == 1
-    assert avisos[0].startswith("L99: `conduta` tem") and "Tazocin (D3)" in avisos[0] and "D2" in avisos[0]
+    aviso = str(avisos[0])
+    assert aviso.startswith("L99: `conduta` tem") and "Tazocin (D3)" in aviso and "D2" in aviso
 
 
 def test_aviso_repetido_sai_uma_vez():
@@ -270,8 +271,8 @@ def test_data_do_plantao_que_nao_existe():
     leito = leito_minimo(admissao_uti="30/12", terapias=["Tazocin (D?, I: 30/12)"])
     preparado, avisos = preparar_plantao(plantao(leito, data="31/02/2026"))
     assert preparado.leitos[0].terapias == ["Tazocin (D?, I: 30/12)"]
-    assert avisos[0].startswith('meta.data "31/02/2026" fora do formato')
-    assert ['"D?" não calculado' in aviso for aviso in avisos] == [False, True]
+    assert str(avisos[0]).startswith('meta.data "31/02/2026" fora do formato')
+    assert ['"D?" não calculado' in aviso.texto for aviso in avisos] == [False, True]
 
 
 def test_preparar_de_novo_devolve_o_mesmo_plantao_com_os_mesmos_avisos():

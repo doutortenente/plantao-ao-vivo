@@ -18,13 +18,19 @@ from plantao.clinica.balanco_hidrico import classificar_item
 from plantao.clinica.bombas_de_infusao import GRUPOS, TABELA, DrogaEmBomba, achar, drogas_mencionadas
 from plantao.clinica.calcular_leito import preparar_plantao
 from plantao.clinica.celulas_da_folha import celulas_da_serie, ler_ml
+from plantao.clinica.protetores_gastricos import IBP_OU_ANTI_H2
+from plantao.clinica.rotulos_da_prescricao import (
+    ACM,
+    ESCRITO_ACM,
+    PROFILAXIA,
+    ROTULOS_FORA_DOS_SISTEMAS,
+    rotulo_padrao,
+)
 from plantao.contrato_do_plantao import Ficha, InfusaoContinua, ItemDeBalanco, Leito, Plantao, erros_do_contrato
 from plantao.numeros_e_datas import escrever_numero, ler_numero
 
 PENDENCIAS_DA_FICHA = range(3, 8)
 MAXIMO_DE_ALERTAS = 3
-
-ROTULOS_DA_COLUNA_3 = ("SN", "ACM", "SUSPENSOS")  # os que têm título lá, na ficha-cola
 
 CAMPOS_FORA_DO_BLOCO = {"avisos", "alertas"}  # rodapé e chat: aqui "(revisar)" não faz mal
 CAMPOS_SEM_INTERROGACAO = (
@@ -37,14 +43,19 @@ INTERROGACAO = re.compile(r"(?<![\w])\?(?![\w])|\d\?|\?\d|\bD\?")  # sozinha, co
 SETA_OU_IGUAL = re.compile(r"[↑↓→]|(?<![<>=!])=(?![=>])")
 ITEM_DO_PLANO = re.compile(r"\d+\.")
 LINHA_DA_GASO = re.compile(r"\s*gaso(metria)?\b", re.I)
-GASO_COM_A_COLETA = re.compile(r"\s*gaso(metria)?\b[^:(]*\((?=[^)]*(?:\d{1,2}:\d{2}|\?))[^)]*\)\s*:", re.I)
+GASO_COM_A_COLETA = re.compile(  # o ilegível vai com "?": "(05/12 ?)", "(?/12 00:34)" ou só "(?)"
+    r"\s*gaso(metria)?\b[^:(]*\("
+    r"(?=[^)]*(?:[\d?]{1,2}/[\d?]{1,2}|(?<![\d:/])\?(?![\d:/])))"  # data
+    r"(?=[^)]*(?:[\d?]{1,2}:[\d?]{2}|(?<![\d:/])\?(?![\d:/])))"  # hora
+    r"[^)]*\)\s*:",
+    re.I,
+)
 
 DIETA_PELA_SONDA = re.compile(r"\b(SNE|SNG|SOG|GTT|GTM|TNE|enteral|sonda)\b", re.I)
 AGUA = re.compile(r"\b[áa]gua\b", re.I)
-ACM = re.compile(r"\bACM\b|a crit[ée]rio m[ée]dico", re.I)
 TEV_OU_LAMG = re.compile(
     r"enoxa|\bhbpm\b|clexane|heparina|\bhnf\b|fondaparinux|arixtra|dalteparina|fragmin|compress[ãa]o pneum|"
-    r"\bcpi\b|meia|pantopra|pantozol|omepra|esomepra|nexium|lansopra|ranitidina|famotidina|sucralfato|\bibp\b|"
+    r"\bcpi\b|meia|pantopra|omepra|lansopra|sucralfato|\bibp\b|"
     r"\btev\b|\blamg\b",
     re.I,
 )
@@ -54,7 +65,6 @@ NUMERO = re.compile(r"\d+(?:[.,]\d+)*")
 HORA_OU_DATA_DA_COLETA = re.compile(r"\(\s*\d{1,2}\s*h\s*\)|\(\d{1,2}/\d{1,2}[^)]*\)")  # "(13 h)", "(26/11)"
 GENERICO_ENTRE_PARENTESES = re.compile(r"\(([A-Za-zÀ-ú][A-Za-zÀ-ú +-]+)\)")
 NOME_DA_DROGA = re.compile(r"\s*\**([A-Za-zÀ-ú][A-Za-zÀ-ú-]+)")
-LEITO_ABREVIADO = re.compile(r"^L([^:]+): ")
 
 
 @dataclass(frozen=True)
@@ -74,7 +84,7 @@ def validar_plantao(dados: dict[str, Any]) -> tuple[list[str], list[str]]:
     achados = conferir_regras_do_plantao(plantao)
     return (
         [str(achado) for achado in achados if achado.nivel == "erro"],
-        [LEITO_ABREVIADO.sub(r"leito \1: ", aviso) for aviso in avisos_dos_dias]
+        [str(Achado("aviso", aviso.leito, aviso.texto)) for aviso in avisos_dos_dias]
         + [str(achado) for achado in achados if achado.nivel == "aviso"],
     )
 
@@ -121,7 +131,7 @@ def _avisos_do_leito(leito: Leito) -> Iterator[str]:
     yield from _barras_no_texto_livre(leito)
     yield from _sonda_sem_agua(leito.ficha)
     yield from _item_no_bloco_errado(leito.ficha)
-    yield from _rotulo_sem_titulo_na_coluna_3(leito.ficha)
+    yield from _rotulo_de_sistema_na_coluna_3(leito.ficha)
     yield from _setas_na_impressao(leito.impressao)
     yield from _plano_incompleto(leito)
     yield from _quantidades_fora_do_combinado(leito)
@@ -358,7 +368,7 @@ def _itens(linhas: Iterable[tuple[str, list[str]]]) -> Iterator[tuple[str, str]]
     """(RÓTULO, item) de cada item da prescrição."""
     for rotulo, itens in linhas:
         for item in itens:
-            yield rotulo.strip().upper(), item
+            yield rotulo_padrao(rotulo), item
 
 
 def _itens_da_ficha(ficha: Ficha) -> Iterator[tuple[str, str]]:
@@ -376,21 +386,21 @@ def _sonda_sem_agua(ficha: Ficha) -> Iterator[str]:
 
 def _item_no_bloco_errado(ficha: Ficha) -> Iterator[str]:
     for escrito, itens in ficha.infusoes + ficha.sistemas:
-        rotulo = escrito.strip().upper()
+        rotulo = rotulo_padrao(escrito)
         for item in itens:
-            if ACM.search(item) and rotulo != "ACM":
+            if ESCRITO_ACM.search(item) and rotulo != ACM:
                 yield f'"{item[:50]}" é ACM (a princípio suspenso): vai no bloco ACM, não em {escrito}'
-            if rotulo == "PROFILAXIA" and not TEV_OU_LAMG.search(item):
+            if rotulo == PROFILAXIA and not (TEV_OU_LAMG.search(item) or IBP_OU_ANTI_H2.search(item)):
                 yield f'PROFILAXIA só tem TEV e LAMG; "{item[:50]}" vai em outro sistema'
 
 
-def _rotulo_sem_titulo_na_coluna_3(ficha: Ficha) -> Iterator[str]:
+def _rotulo_de_sistema_na_coluna_3(ficha: Ficha) -> Iterator[str]:
     for escrito in ficha.lado_direito or []:
-        rotulo = escrito.strip().upper()
-        if rotulo not in ROTULOS_DA_COLUNA_3:
+        rotulo = rotulo_padrao(escrito)
+        if rotulo not in ROTULOS_FORA_DOS_SISTEMAS:
             yield (
-                f"`ficha.lado_direito` com {rotulo}: a coluna 3 só imprime SN, ACM e SUSPENSOS; os itens desse rótulo "
-                "não saem na ficha"
+                f"`ficha.lado_direito` com {rotulo}: o combinado na coluna 3 é SN, ACM e SUSPENSOS; os itens desse "
+                f"rótulo saem lá, com o título {rotulo}"
             )
 
 

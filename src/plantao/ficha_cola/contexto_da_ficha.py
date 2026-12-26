@@ -18,6 +18,15 @@ from plantao.clinica.bombas_de_infusao import GRUPOS
 from plantao.clinica.calcular_leito import CelulasDaGrade, LeitoCalculado
 from plantao.clinica.funcao_renal_e_peso import DebitoUrinario, idade_e_sexo
 from plantao.clinica.janela_da_folha import DIA_INTEIRO
+from plantao.clinica.protetores_gastricos import IBP_OU_ANTI_H2
+from plantao.clinica.rotulos_da_prescricao import (
+    ACM,
+    PROFILAXIA,
+    ROTULOS_FORA_DOS_SISTEMAS,
+    SN,
+    SUSPENSOS,
+    rotulo_padrao,
+)
 from plantao.clinica.sinais_vitais import ORDEM_VITAIS
 from plantao.contrato_do_plantao import Ficha, Leito, Meta, NomeDoVital
 from plantao.documentos.formato_do_papel import TAMANHO_DO_CORPO
@@ -46,18 +55,15 @@ GLICEMIA_E_CORRECAO = re.compile(
 )
 # "=> 10-16-22-04" no fim do trecho: na ficha basta a frequência.
 HORARIOS_DE_ADMINISTRACAO = re.compile(r"\s*=>\s*\d{1,2}(?::\d{2})?(?:\s*-\s*\d{1,2}(?::\d{2})?)*\s*(?=\*\*\s*$|$)")
-LAMG = re.compile(
-    r"\b(pantoprazol|pantozol|omeprazol|losec|esomeprazol|nexium|lansoprazol|rabeprazol|ranitidina|famotidina)\b", re.I
-)
 NOME_DO_ITEM = re.compile(r"(.{2,28}?)(\s\(|\s\d|\s=>|:|$)(.*)")  # "Clexane (enoxaparina) 40 mg", "TEV: Clexane"
 LINHAS_SEM_NOME_COMERCIAL = ("VM", "O2", "TRS")
 
-SEMPRE_NA_COLUNA_3 = ("ACM", "SUSPENSOS")
-TITULOS_DA_COLUNA_3 = (
-    ("SN", "SE NECESSÁRIO"),
-    ("ACM", "ACM  ·  a princípio suspenso"),
-    ("SUSPENSOS", "SUSPENSOS"),
-)
+SEMPRE_NA_COLUNA_3 = (ACM, SUSPENSOS)
+TITULOS_DA_COLUNA_3 = {  # na ordem em que saem; outro rótulo de `ficha.lado_direito` vem depois, com o próprio nome
+    SN: "SE NECESSÁRIO",
+    ACM: "ACM  ·  a princípio suspenso",
+    SUSPENSOS: "SUSPENSOS",
+}
 
 
 @dataclass(frozen=True)
@@ -90,6 +96,7 @@ class AjusteDaFicha:
 def contexto_do_leito(leito: Leito, meta: Meta, calculado: LeitoCalculado, ajuste: AjusteDaFicha) -> dict[str, Any]:
     ficha = leito.ficha
     controles, balanco = janelas_da_ficha(leito, meta, calculado)
+    infusoes = linhas_das_infusoes(ficha, calculado)
     sistemas = profilaxia_com_lamg(ficha.sistemas)
     na_coluna_3 = _rotulos_da_coluna_3(ficha, ajuste)
     return {
@@ -101,10 +108,10 @@ def contexto_do_leito(leito: Leito, meta: Meta, calculado: LeitoCalculado, ajust
         "titulo_do_laboratorio": "LABORATÓRIO" if ficha.lab_titulo is None else ficha.lab_titulo,
         "laboratorio": _laboratorio(ficha, calculado),
         "data_da_prescricao": meta.data_prescricao,
-        "infusoes": _para_o_modelo(linhas_das_infusoes(ficha, calculado)),
-        "sistemas": _para_o_modelo(linha for linha in sistemas if _maiusculo(linha[0]) not in na_coluna_3),
+        "infusoes": _para_o_modelo(linha for linha in infusoes if rotulo_padrao(linha[0]) not in na_coluna_3),
+        "sistemas": _para_o_modelo(linha for linha in sistemas if rotulo_padrao(linha[0]) not in na_coluna_3),
         "pendencias": [_com_negrito(item) for item in ficha.vigiar],
-        "blocos_da_coluna_3": _blocos_da_coluna_3(sistemas, na_coluna_3),
+        "blocos_da_coluna_3": _blocos_da_coluna_3([*infusoes, *sistemas], na_coluna_3),
         "exames": [_com_negrito(item) for item in ficha.exames],
         "linhas_de_anotacao": ajuste.linhas_de_anotacao,
         "campo_da_hora": RichText(CAMPO_DA_HORA, style=ajuste.letra_menor),
@@ -234,15 +241,15 @@ def linhas_das_infusoes(ficha: Ficha, calculado: LeitoCalculado) -> list[Linha]:
     if calculado.infusoes:
         for grupo in GRUPOS:
             itens = [bomba.ficha for bomba in calculado.infusoes if bomba.grupo == grupo]
-            itens += [item for rotulo, seus in escritas if _maiusculo(rotulo) == grupo for item in seus]
+            itens += [item for rotulo, seus in escritas if rotulo_padrao(rotulo) == grupo for item in seus]
             if itens:
                 linhas.append((grupo, itens))
-        escritas = [linha for linha in escritas if _maiusculo(linha[0]) not in GRUPOS]
+        escritas = [linha for linha in escritas if rotulo_padrao(linha[0]) not in GRUPOS]
     linhas += escritas
     if calculado.vc and calculado.pp:
         minimo, maximo = calculado.vc
         alvo = f"VC 6 - 8 ml/kg (PP {round(calculado.pp)} kg): {minimo} - {maximo} ml"
-        da_vm = next((itens for rotulo, itens in linhas if _maiusculo(rotulo) == "VM"), None)
+        da_vm = next((itens for rotulo, itens in linhas if rotulo_padrao(rotulo) == "VM"), None)
         if da_vm is None:
             linhas.append(("VM", [alvo]))
         else:
@@ -258,18 +265,18 @@ def profilaxia_com_lamg(sistemas: Sequence[Linha]) -> list[Linha]:
     linhas: list[Linha] = []
     movidos: list[str] = []
     for rotulo, itens in sistemas:
-        if _maiusculo(rotulo) == "PROFILAXIA" or _fora_dos_sistemas(rotulo):
+        if rotulo_padrao(rotulo) == PROFILAXIA or _fora_dos_sistemas(rotulo):
             linhas.append((rotulo, list(itens)))
             continue
-        movidos += [item for item in itens if LAMG.search(item)]
-        if ficam := [item for item in itens if not LAMG.search(item)]:
+        movidos += [item for item in itens if IBP_OU_ANTI_H2.search(item)]
+        if ficam := [item for item in itens if not IBP_OU_ANTI_H2.search(item)]:
             linhas.append((rotulo, ficam))
     if not movidos:
         return linhas
-    profilaxia = next((itens for rotulo, itens in linhas if _maiusculo(rotulo) == "PROFILAXIA"), None)
+    profilaxia = next((itens for rotulo, itens in linhas if rotulo_padrao(rotulo) == PROFILAXIA), None)
     if profilaxia is None:
         fim = next((i for i, (rotulo, _) in enumerate(linhas) if _fora_dos_sistemas(rotulo)), len(linhas))
-        linhas.insert(fim, ("PROFILAXIA", movidos))
+        linhas.insert(fim, (PROFILAXIA, movidos))
     else:
         profilaxia += movidos
     return linhas
@@ -296,30 +303,31 @@ def sem_horarios(linhas: Iterable[Linha]) -> list[Linha]:
 
 
 def _rotulos_da_coluna_3(ficha: Ficha, ajuste: AjusteDaFicha) -> tuple[str, ...]:
+    """ACM e SUSPENSOS vão sempre; os outros são os de `ficha.lado_direito` ou, sem ele, o SN quando o ajuste pede."""
     if ficha.lado_direito is not None:
-        return tuple(rotulo.strip().upper() for rotulo in ficha.lado_direito)
-    return (*(["SN"] if ajuste.sn_na_coluna_3 else []), *SEMPRE_NA_COLUNA_3)
+        return (*map(rotulo_padrao, ficha.lado_direito), *SEMPRE_NA_COLUNA_3)
+    return (*([SN] if ajuste.sn_na_coluna_3 else []), *SEMPRE_NA_COLUNA_3)
 
 
-def _blocos_da_coluna_3(sistemas: Sequence[Linha], na_coluna_3: Sequence[str]) -> list[dict[str, Any]]:
+def _blocos_da_coluna_3(prescricao: Sequence[Linha], na_coluna_3: Sequence[str]) -> list[dict[str, Any]]:
     itens_do_bloco: dict[str, list[str]] = {}
-    for rotulo, itens in sem_horarios(sem_glicemia(sistemas)):
-        chave = "SUSPENSOS" if _maiusculo(rotulo).startswith("SUSPENS") else _maiusculo(rotulo)
-        if chave in na_coluna_3:
-            itens_do_bloco.setdefault(chave, []).extend(itens)
+    for escrito, itens in sem_horarios(sem_glicemia(prescricao)):
+        rotulo = rotulo_padrao(escrito)
+        if rotulo in na_coluna_3:
+            itens_do_bloco.setdefault(rotulo, []).extend(itens)
+    em_ordem = dict.fromkeys([*TITULOS_DA_COLUNA_3, *itens_do_bloco])
     return [
-        {"titulo": titulo, "itens": [_com_nome_em_negrito(item) for item in itens_do_bloco[rotulo]]}
-        for rotulo, titulo in TITULOS_DA_COLUNA_3
+        {
+            "titulo": TITULOS_DA_COLUNA_3.get(rotulo, rotulo),
+            "itens": [_item_da_prescricao(rotulo, item) for item in itens_do_bloco[rotulo]],
+        }
+        for rotulo in em_ordem
         if rotulo in itens_do_bloco
     ]
 
 
-def _maiusculo(rotulo: str) -> str:
-    return rotulo.strip().upper()
-
-
 def _fora_dos_sistemas(rotulo: str) -> bool:
-    return _maiusculo(rotulo) in ("SN", "ACM") or _maiusculo(rotulo).startswith("SUSPENS")
+    return rotulo_padrao(rotulo) in ROTULOS_FORA_DOS_SISTEMAS
 
 
 # ── negrito ──────────────────────────────────────────────────────────────────
@@ -327,15 +335,13 @@ def _fora_dos_sistemas(rotulo: str) -> bool:
 
 def _para_o_modelo(linhas: Iterable[Linha]) -> list[dict[str, Any]]:
     return [
-        {
-            "rotulo": rotulo,
-            "itens": [
-                _com_negrito(item) if rotulo in LINHAS_SEM_NOME_COMERCIAL else _com_nome_em_negrito(item)
-                for item in itens
-            ],
-        }
+        {"rotulo": rotulo, "itens": [_item_da_prescricao(rotulo, item) for item in itens]}
         for rotulo, itens in sem_horarios(sem_glicemia(linhas))
     ]
+
+
+def _item_da_prescricao(rotulo: str, item: str) -> RichText:
+    return _com_negrito(item) if rotulo in LINHAS_SEM_NOME_COMERCIAL else _com_nome_em_negrito(item)
 
 
 def _com_negrito(texto: str, estilo: str | None = None) -> RichText:

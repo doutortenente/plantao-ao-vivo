@@ -5,6 +5,7 @@ import json
 from openpyxl import load_workbook
 from typer.testing import CliRunner
 
+from plantao.exames.painel_de_exames import PainelDaInternacao
 from plantao.exames.planilha_de_exames import gerar_planilha_de_exames
 from plantao.linha_de_comando import app
 
@@ -24,7 +25,7 @@ def painel(*exames, **do_paciente):
 
 def gerar(tmp_path, dados):
     arquivo = tmp_path / "exames.xlsx"
-    ficaram_fora = gerar_planilha_de_exames(dados, arquivo)
+    ficaram_fora = gerar_planilha_de_exames(PainelDaInternacao.model_validate(dados), arquivo)
     livro = load_workbook(arquivo)
     return livro, ficaram_fora
 
@@ -256,14 +257,6 @@ def test_comando_planilha_exames(tmp_path):
     assert rodada.exit_code == 0
     assert load_workbook(saida).sheetnames == ["Resumo", "L09 Paciente"]
     assert "VCM (HEMOGRAMA)" in rodada.output
-
-
-def test_painel_que_nao_e_json_e_recusado(tmp_path):
-    entrada = tmp_path / "painel.json"
-    entrada.write_text("ERRO: entre no Banco de Resultados", encoding="utf-8")
-    rodada = CliRunner().invoke(app, ["planilha-exames", str(entrada), "--saida", str(tmp_path / "x.xlsx")])
-    assert rodada.exit_code == 2
-    assert not (tmp_path / "x.xlsx").exists()
 
 
 def test_exame_de_outro_material_nao_entra_na_linha_do_sangue(tmp_path):

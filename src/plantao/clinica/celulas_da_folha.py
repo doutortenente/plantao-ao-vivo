@@ -5,11 +5,9 @@
 - ler_medida(texto): número exato ("1,4") ou None; "< 0,2" não é medida exata.
 - escrever_medida(valor): "1.450", "217,5"; None dá "?".
 - arredondar(valor, casas): meio para cima, como o app das calculadoras.
-- sem_acento(texto): minúsculo e sem acento, para comparar nomes.
 """
 
 import re
-import unicodedata
 from decimal import ROUND_HALF_UP, Decimal
 
 from plantao.contrato_do_plantao import Celula, Serie
@@ -47,8 +45,3 @@ def escrever_medida(valor: float | None) -> str:
 
 def arredondar(valor: float, casas: int) -> float:
     return float(Decimal(valor).quantize(Decimal(1).scaleb(-casas), rounding=ROUND_HALF_UP))
-
-
-def sem_acento(texto: str) -> str:
-    decomposto = unicodedata.normalize("NFD", texto.lower())
-    return "".join(letra for letra in decomposto if unicodedata.category(letra) != "Mn")

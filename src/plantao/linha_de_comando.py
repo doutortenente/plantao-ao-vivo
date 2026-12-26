@@ -10,6 +10,7 @@ from plantao.admissao.word_da_admissao import NotaRecusada, conferir_admissao, g
 from plantao.clinica.regras_do_plantao import validar_plantao
 from plantao.documentos.paginas_do_pdf import contar_paginas
 from plantao.entrega.gerar_entrega import gerar_entrega
+from plantao.exames.painel_de_exames import PainelDaInternacao, PainelDaSerie, PainelRecusado, ler_painel
 from plantao.exames.planilha_de_exames import gerar_planilha_de_exames
 from plantao.exames.serie_de_72h import series_do_painel
 from plantao.material.ler_evolucao_anterior import CodificacaoDesconhecida
@@ -109,7 +110,7 @@ def serie_72h(
     em_json: Annotated[bool, typer.Option("--json", help="Saída em JSON, para o bloco `ficha` do plantão")] = False,
 ) -> None:
     """Laboratório seriado de 72 h da ficha-cola, por leito."""
-    blocos, avisos = series_do_painel(_ler_painel(painel, "valores"))
+    blocos, avisos = series_do_painel(_ler_painel(painel, PainelDaSerie))
     for aviso in avisos:
         typer.echo(f"aviso: {aviso}", err=True)
     if em_json:
@@ -126,7 +127,7 @@ def planilha_exames(
     saida: Annotated[Path, typer.Option("--saida", help="Planilha a gravar (.xlsx)", dir_okay=False)],
 ) -> None:
     """Planilha dos exames da internação: Resumo e uma aba por leito."""
-    ficaram_fora = gerar_planilha_de_exames(_ler_painel(painel, "exames"), saida)
+    ficaram_fora = gerar_planilha_de_exames(_ler_painel(painel, PainelDaInternacao), saida)
     if ficaram_fora:
         typer.echo("fora da planilha: " + "; ".join(ficaram_fora), err=True)
     typer.echo(str(saida))
@@ -153,14 +154,9 @@ def _ler_json_do_plantao(arquivo: Path) -> Any:
         raise typer.Exit(RECUSADO) from None
 
 
-def _ler_painel(arquivo: Path, campo_do_paciente: str) -> dict[str, Any]:
+def _ler_painel[Painel: (PainelDaSerie, PainelDaInternacao)](arquivo: Path, modelo: type[Painel]) -> Painel:
     try:
-        painel = json.loads(arquivo.read_text(encoding="utf-8"))
-        faltando = [paciente["nome"] for paciente in painel["pacientes"] if campo_do_paciente not in paciente]
-    except (ValueError, KeyError, TypeError) as erro:
-        typer.echo(f"{arquivo} não é o painel de exames: {erro!r}", err=True)
+        return ler_painel(_ler_texto(arquivo), modelo)
+    except PainelRecusado as recusa:
+        typer.echo(f"{arquivo} não é o painel de exames: {recusa}", err=True)
         raise typer.Exit(RECUSADO) from None
-    if faltando:
-        typer.echo(f"painel sem `{campo_do_paciente}` de {', '.join(faltando)}", err=True)
-        raise typer.Exit(RECUSADO)
-    return painel

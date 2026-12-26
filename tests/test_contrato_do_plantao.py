@@ -5,7 +5,7 @@ import json
 import pytest
 from typer.testing import CliRunner
 
-from plantao.contrato_do_plantao import ContratoInvalido, erros_do_contrato, ler_plantao
+from plantao.contrato_do_plantao import Plantao, erros_do_contrato
 from plantao.linha_de_comando import app
 
 
@@ -178,10 +178,10 @@ def test_lista_de_textos_com_numero_e_erro(campo):
     assert erros_com(**{campo: ["a", 1]}) == [f"leito 04: {campo} tem de ser lista de textos"]
 
 
-def test_texto_com_quebras_de_linha_vale_como_lista(tmp_path):
+def test_texto_com_quebras_de_linha_vale_como_lista():
     dados = plantao_minimo()
     dados["leitos"][0]["terapias"] = "CV: a.\nATB: b."
-    assert ler_plantao(gravar(tmp_path, dados)).leitos[0].terapias == ["CV: a.", "ATB: b."]
+    assert Plantao.model_validate(dados).leitos[0].terapias == ["CV: a.", "ATB: b."]
     assert erros_com(avisos="a\nb") == ["leito 04: avisos tem de ser lista de textos"]
 
 
@@ -208,10 +208,10 @@ def test_linha_da_prescricao_fora_do_formato(campo, linhas):
         {"max": 36.8, "min": "?", "flag": {"< 35,5": 3}},
     ],
 )
-def test_vital_por_hora_em_lista_ou_agregado(tmp_path, serie):
+def test_vital_por_hora_em_lista_ou_agregado(serie):
     dados = plantao_minimo()
     dados["leitos"][0]["vitais"] = {"TAX": serie}
-    vital = ler_plantao(gravar(tmp_path, dados)).leitos[0].model_dump(exclude_unset=True)["vitais"]["TAX"]
+    vital = Plantao.model_validate(dados).leitos[0].model_dump(exclude_unset=True)["vitais"]["TAX"]
     assert vital == serie  # a célula chega como foi escrita, inclusive o "?"
 
 
@@ -283,10 +283,10 @@ def test_horas_do_balanco_da_meta():
     assert erros_com_meta(horas_balanco=25) == ["meta: horas_balanco fora da faixa 1-24"]
 
 
-def test_numero_em_texto_chega_como_numero(tmp_path):
+def test_numero_em_texto_chega_como_numero():
     dados = plantao_minimo()
     dados["leitos"][0].update(peso_kg="66,5", altura_cm=165)
-    leito = ler_plantao(gravar(tmp_path, dados)).leitos[0]
+    leito = Plantao.model_validate(dados).leitos[0]
     assert (leito.peso_kg, leito.altura_cm) == (66.5, 165)
 
 
@@ -318,15 +318,7 @@ def test_nulo_vale_onde_o_campo_pode_faltar():
     assert erros_com(vitais={"PAS": {"max": 120, "min": None}}) == []
 
 
-# ── arquivo e linha de comando ───────────────────────────────────────────────
-
-
-def test_ler_plantao_recusa_com_os_erros_em_portugues(tmp_path):
-    dados = plantao_minimo()
-    dados["leitos"][0]["peso_kg"] = 700
-    with pytest.raises(ContratoInvalido) as recusa:
-        ler_plantao(gravar(tmp_path, dados))
-    assert recusa.value.erros == ["leito 04: peso_kg fora da faixa 30-250"]
+# ── linha de comando ─────────────────────────────────────────────────────────
 
 
 def test_comando_validar(tmp_path):

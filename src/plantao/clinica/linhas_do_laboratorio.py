@@ -7,7 +7,7 @@ uma casa).
 
 import re
 
-from plantao.clinica.celulas_da_folha import sem_acento
+from plantao.texto_sem_acento import sem_acento
 
 NOMES_NO_GASOMETRO = {
     "pH": r"ph",
@@ -21,6 +21,10 @@ NOMES_NO_GASOMETRO = {
 COM_UMA_CASA = {"CR", "K", "MG"}
 
 ROTULO_DA_GASO = re.compile(r"(Gaso(?:metria)?\b[^:(]*(?:\([^)]*\))?\s*:)\s*(.*)", re.I)
+# "; ", " · ", " | ", ", " e "/", com ou sem espaço; não parte o decimal ("7,31") nem a unidade ("mmol/L")
+SEPARADOR_DA_GASO = re.compile(
+    r"\s+/\s+|\s*[;·|]\s*|\s*,\s*(?=[^\W\d_])|\s*/\s*(?=[^\W\d_])(?!(?:d?l|ml|mm[3³]?|kg|h|min)\b)", re.I
+)
 LINHA_DE_EXAMES = re.compile(r"(HB|HT|PLAQ|LEUCO|UR|CR|NA|K|MG|CAI|P)\s*:", re.I)
 EXAME_ROTULADO = re.compile(r"([A-Za-z0-9]+)(\s*:\s*)(.*)")
 
@@ -39,7 +43,7 @@ def _limpar_gaso(linha: str) -> str:
     if not partes:
         return linha
     achados: dict[str, str] = {}
-    for item in re.split(r"\s+[/|]\s+", partes[2]):
+    for item in SEPARADOR_DA_GASO.split(partes[2]):
         lido = re.match(r"([^\s:=]+)\s*[:=]?\s*(.+)", item.strip())
         sigla = _sigla_da_gaso(lido[1]) if lido else None
         if lido and sigla:

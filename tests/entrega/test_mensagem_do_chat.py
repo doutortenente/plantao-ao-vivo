@@ -5,10 +5,15 @@ from pathlib import Path
 import pytest
 from clinica.leito_minimo import plantao_minimo_com_ficha
 
+from plantao.clinica.avisos import aviso_do_leito
 from plantao.contrato_do_plantao import Plantao
 from plantao.entrega.mensagem_do_chat import mensagem_do_chat
 
-AVISOS = ["L99: ALERTA: alergia a Dipirona e dipirona prescrita", "L99: SpO2: 1 aferição ilegível"]
+AVISOS = [
+    aviso_do_leito("99", "ALERTA: alergia a Dipirona e dipirona prescrita"),
+    aviso_do_leito("99", "SpO2: 1 aferição ilegível"),
+]
+PAM_BAIXA = aviso_do_leito("99", "ALERTA: PAM baixa")
 ALERTA = "- L99: alergia a Dipirona e dipirona prescrita"
 WORD = Path("saida", "a.docx")
 
@@ -31,7 +36,7 @@ def secao(mensagem: str, titulo: str) -> list[str]:
     [
         ([], [], "0 itens"),
         (AVISOS, [], "1 item"),  # o alerta não conta: ele tem a seção dele
-        ([*AVISOS, "L99: outro aviso"], [], "2 itens"),
+        ([*AVISOS, aviso_do_leito("99", "outro aviso")], [], "2 itens"),
         (AVISOS, ["ficha-cola com 2 página(s)"], "2 itens"),
     ],
 )
@@ -57,12 +62,14 @@ def test_alerta_sai_antes_do_conferir_e_nao_se_repete_nele():
 
 
 def test_alerta_igual_do_motor_e_do_medico_sai_uma_vez():
-    mensagem = mensagem_do_chat(plantao(alertas=["PAM baixa"]), ["L99: ALERTA: PAM baixa"], [WORD])
+    mensagem = mensagem_do_chat(plantao(alertas=["PAM baixa"]), [PAM_BAIXA], [WORD])
     assert secao(mensagem, "Alertas") == ["- L99: PAM baixa"]
 
 
 def test_conferir_junta_os_itens_do_leito_numa_linha():
-    mensagem = mensagem_do_chat(plantao(), ["L99: um", "L98: dois", "L99: três"], [WORD])
+    mensagem = mensagem_do_chat(
+        plantao(), [aviso_do_leito("99", "um"), aviso_do_leito("98", "dois"), aviso_do_leito("99", "três")], [WORD]
+    )
     assert secao(mensagem, "Conferir") == ["- L99: um; três", "- L98: dois"]
 
 
@@ -109,7 +116,7 @@ def test_ultima_linha_identifica_o_plantao_sem_aparecer_no_chat():
 
 def test_alerta_ja_dado_no_mesmo_plantao_nao_se_repete():
     anterior = mensagem_do_chat(plantao(), AVISOS, [WORD])
-    refeita = mensagem_do_chat(plantao(), [*AVISOS, "L99: ALERTA: PAM baixa"], [WORD], mensagem_anterior=anterior)
+    refeita = mensagem_do_chat(plantao(), [*AVISOS, PAM_BAIXA], [WORD], mensagem_anterior=anterior)
     assert secao(refeita, "Alertas") == [
         "- L99: PAM baixa",
         "- (1 alerta(s) já dado(s) na entrega anterior, não repetidos)",
@@ -118,8 +125,8 @@ def test_alerta_ja_dado_no_mesmo_plantao_nao_se_repete():
 
 def test_alerta_dado_na_primeira_rodada_nao_volta_na_terceira():
     primeira = mensagem_do_chat(plantao(), AVISOS, [WORD])
-    segunda = mensagem_do_chat(plantao(), [*AVISOS, "L99: ALERTA: PAM baixa"], [WORD], mensagem_anterior=primeira)
-    terceira = mensagem_do_chat(plantao(), [*AVISOS, "L99: ALERTA: PAM baixa"], [WORD], mensagem_anterior=segunda)
+    segunda = mensagem_do_chat(plantao(), [*AVISOS, PAM_BAIXA], [WORD], mensagem_anterior=primeira)
+    terceira = mensagem_do_chat(plantao(), [*AVISOS, PAM_BAIXA], [WORD], mensagem_anterior=segunda)
     assert secao(terceira, "Alertas") == ["- (2 alerta(s) já dado(s) na entrega anterior, não repetidos)"]
 
 
@@ -132,7 +139,7 @@ def test_alerta_que_sumiu_numa_rodada_e_voltou_nao_se_repete():
 
 def test_rodada_reprovada_no_meio_guarda_o_dado_antes_e_nao_o_dela():
     primeira = mensagem_do_chat(plantao(), AVISOS, [WORD])
-    com_outro = [*AVISOS, "L99: ALERTA: PAM baixa"]
+    com_outro = [*AVISOS, PAM_BAIXA]
     reprovada = mensagem_do_chat(plantao(), com_outro, [WORD], ["ficha-cola com 2 página(s)"], primeira)
     terceira = mensagem_do_chat(plantao(), com_outro, [WORD], mensagem_anterior=reprovada)
     assert secao(terceira, "Alertas") == [

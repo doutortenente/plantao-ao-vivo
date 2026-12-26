@@ -4,41 +4,32 @@ Aqui não entra regra clínica que cruza campos (alergia contra prescrição, dr
 O JSON leva os números crus da folha: a célula fica como foi escrita, inclusive o "?" do ilegível.
 """
 
-import json
 import re
-from collections.abc import Callable
-from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from pydantic import (
-    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
     Discriminator,
     Field,
+    StrictInt,
     Tag,
     ValidationError,
+    ValidatorFunctionWrapHandler,
+    WrapValidator,
     model_validator,
 )
 
 from plantao.numeros_e_datas import escrever_numero, hora_da_folha, ler_numero
 
 CHAVES_DO_AGREGADO = {"max", "min", "flag"}
-DATA_COM_ANO = re.compile(r"\s*\d{2}/\d{2}/\d{4}\s*")
+VAZAO_MAXIMA = 999  # ml/h
 CAMPOS_APOSENTADOS = {
     "diagnostico": "`diagnostico` foi renomeado para `hd` (hipóteses diagnósticas)",
     "ficha.dx": "`ficha.dx` foi renomeado para `ficha.hd` (hipóteses diagnósticas)",
     "peso": "`peso` saiu do formato: use os dois números `peso_kg` e `altura_cm`",
 }
-
-
-class ContratoInvalido(ValueError):
-    """O JSON não segue o contrato; `erros` traz uma mensagem por problema."""
-
-    def __init__(self, erros: list[str]):
-        super().__init__("\n".join(erros))
-        self.erros = erros
 
 
 # ── conferência de cada tipo de campo ────────────────────────────────────────
@@ -52,44 +43,31 @@ def _numero_do_campo(valor: Any) -> float | None:
     return None if numero is None else float(numero)
 
 
-def _na_faixa(minimo: float, maximo: float) -> Callable[[Any], float]:
-    def conferir(valor: Any) -> float:
-        numero = _numero_do_campo(valor)
-        if numero is None or not minimo <= numero <= maximo:
-            raise ValueError(f"fora da faixa {escrever_numero(minimo)}-{escrever_numero(maximo)}")
-        return numero
-
-    return conferir
+def _ilegivel_ou_numero(valor: Any) -> Any:
+    ilegivel = isinstance(valor, str) and valor.strip() == "?"
+    return "?" if ilegivel else _numero_do_campo(valor)
 
 
-def _na_faixa_ou_ilegivel(minimo: float, maximo: float) -> Callable[[Any], float | str]:
-    conferir_numero = _na_faixa(minimo, maximo)
-
-    def conferir(valor: Any) -> float | str:
-        ilegivel = isinstance(valor, str) and valor.strip() == "?"
-        return "?" if ilegivel else conferir_numero(valor)
-
-    return conferir
+def _fora_da_faixa(minimo: float, maximo: float) -> str:
+    return f"fora da faixa {escrever_numero(minimo)}-{escrever_numero(maximo)}"
 
 
-def _maior_que_zero(valor: Any) -> float:
-    numero = _numero_do_campo(valor)
-    if numero is None or numero <= 0:
-        raise ValueError("tem de ser número maior que 0")
-    return numero
+def _com_motivo(motivo: str) -> WrapValidator:
+    """O pydantic confere o tipo e a faixa; qualquer recusa dele sai com este motivo, em português."""
+
+    def conferir(valor: Any, pelo_pydantic: ValidatorFunctionWrapHandler) -> Any:
+        try:
+            return pelo_pydantic(valor)
+        except ValidationError:
+            raise ValueError(motivo) from None
+
+    return WrapValidator(conferir)
 
 
 def _conferir_celula(valor: Any) -> Any:
     if isinstance(valor, str) or (isinstance(valor, int | float) and ler_numero(valor) is not None):
         return valor
     raise ValueError("com célula que não é número nem texto")
-
-
-def _conferir_flag(flag: Any) -> Any:
-    vezes = flag.values() if isinstance(flag, dict) else [flag]
-    if not all(isinstance(n, int) and not isinstance(n, bool) for n in vezes):
-        raise ValueError("tem de ser o número de vezes, ou as vezes por limiar")
-    return flag
 
 
 def _celulas_da_serie(serie: Any) -> list[Any]:
@@ -125,13 +103,13 @@ def _forma_do_vital(serie: Any) -> str:
 
 
 def _conferir_vazao(vazao: Any) -> Any:
-    conferir_numero = _na_faixa(0, 999)
-    if not isinstance(vazao, dict | list):
-        return conferir_numero(vazao)
-    for celula in _celulas_da_serie(_conferir_serie(vazao)):
-        if _numero_do_campo(celula) is not None:  # a célula ilegível fica fora da sequência, não é erro
-            conferir_numero(celula)
-    return vazao
+    em_serie = isinstance(vazao, dict | list)
+    celulas = _celulas_da_serie(_conferir_serie(vazao)) if em_serie else [vazao]
+    lidas = [numero for celula in celulas if (numero := _numero_do_campo(celula)) is not None]
+    ilegivel = not em_serie and not lidas  # na série, a célula ilegível fica fora da sequência, não é erro
+    if ilegivel or not all(0 <= numero <= VAZAO_MAXIMA for numero in lidas):
+        raise ValueError(_fora_da_faixa(0, VAZAO_MAXIMA))
+    return vazao if em_serie else lidas[0]
 
 
 def _nulo_vira_lista(valor: Any) -> Any:
@@ -142,63 +120,43 @@ def _nulo_vira_dicionario(valor: Any) -> Any:
     return {} if valor is None else valor
 
 
-def _conferir_lista_de_textos(valor: Any) -> Any:
-    if valor is None:
-        return []
-    if not isinstance(valor, list) or not all(isinstance(texto, str) for texto in valor):
-        raise ValueError("tem de ser lista de textos")
-    return valor
-
-
 def _separar_linhas(valor: Any) -> Any:
     return valor.split("\n") if isinstance(valor, str) else valor
-
-
-def _conferir_linhas_da_prescricao(linhas: Any) -> Any:
-    def certa(linha: Any) -> bool:
-        if not isinstance(linha, list | tuple) or len(linha) != 2:
-            return False
-        rotulo, itens = linha
-        return (
-            isinstance(rotulo, str)
-            and bool(rotulo.strip())
-            and isinstance(itens, list)
-            and all(isinstance(item, str) for item in itens)
-        )
-
-    if linhas is None:
-        return []
-    if not isinstance(linhas, list) or not all(certa(linha) for linha in linhas):
-        raise ValueError('tem de ser [["RÓTULO", ["item", …]], …] (item único também vai numa lista)')
-    return linhas
-
-
-def _conferir_data_com_ano(texto: str) -> str:
-    if not DATA_COM_ANO.fullmatch(texto):
-        raise ValueError("tem de ser dd/mm/aaaa")
-    return texto
 
 
 # ── tipos dos campos ─────────────────────────────────────────────────────────
 
 TextoObrigatorio = Annotated[str, Field(min_length=1)]
-DataComAno = Annotated[TextoObrigatorio, AfterValidator(_conferir_data_com_ano)]
-ListaDeTextos = Annotated[list[str], BeforeValidator(_conferir_lista_de_textos)]
+DataComAno = Annotated[str, Field(min_length=1, pattern=r"^\s*[0-9]{2}/[0-9]{2}/[0-9]{4}\s*$")]
+ListaDeTextos = Annotated[list[str], _com_motivo("tem de ser lista de textos"), BeforeValidator(_nulo_vira_lista)]
 LinhasDeTexto = Annotated[ListaDeTextos, BeforeValidator(_separar_linhas)]  # texto com quebras de linha também vale
-LinhasDaPrescricao = Annotated[list[tuple[str, list[str]]], BeforeValidator(_conferir_linhas_da_prescricao)]
+RotuloEscrito = Annotated[str, Field(pattern=r"\S")]
+LinhasDaPrescricao = Annotated[
+    list[tuple[RotuloEscrito, list[str]]],
+    _com_motivo('tem de ser [["RÓTULO", ["item", …]], …] (item único também vai numa lista)'),
+    BeforeValidator(_nulo_vira_lista),
+]
 
 Celula = int | float | str
 CelulaOpcional = Annotated[Celula, BeforeValidator(_conferir_celula)] | None
 Serie = dict[str, Celula | list[Celula]] | list[Celula]
 SerieDaFolha = Annotated[Serie, BeforeValidator(_conferir_serie)]
 
-HorasDoBalanco = Annotated[float, BeforeValidator(_na_faixa(1, 24))]
-PesoEmKg = Annotated[float | Literal["?"], BeforeValidator(_na_faixa_ou_ilegivel(30, 250))]
-AlturaEmCm = Annotated[float, BeforeValidator(_na_faixa(120, 230))]
-Ampolas = Annotated[float, BeforeValidator(_na_faixa(0.1, 50))]
-VolumeEmMl = Annotated[float, BeforeValidator(_na_faixa(0, 1000))]
-PorAmpola = Annotated[float, BeforeValidator(_maior_que_zero)]
+Numero = Annotated[float, BeforeValidator(_numero_do_campo)]
+HorasDoBalanco = Annotated[Numero, Field(ge=1, le=24), _com_motivo(_fora_da_faixa(1, 24))]
+PesoEmKg = Annotated[
+    Annotated[float, Field(ge=30, le=250)] | Literal["?"],
+    BeforeValidator(_ilegivel_ou_numero),
+    _com_motivo(_fora_da_faixa(30, 250)),
+]
+AlturaEmCm = Annotated[Numero, Field(ge=120, le=230), _com_motivo(_fora_da_faixa(120, 230))]
+Ampolas = Annotated[Numero, Field(ge=0.1, le=50), _com_motivo(_fora_da_faixa(0.1, 50))]
+VolumeEmMl = Annotated[Numero, Field(ge=0, le=1000), _com_motivo(_fora_da_faixa(0, 1000))]
+PorAmpola = Annotated[Numero, Field(gt=0), _com_motivo("tem de ser número maior que 0")]
 Vazao = Annotated[float | Serie, BeforeValidator(_conferir_vazao)]
+VezesDaFlag = Annotated[
+    StrictInt | dict[str, StrictInt], _com_motivo("tem de ser o número de vezes, ou as vezes por limiar")
+]
 
 NomeDoVital = Literal["PAS", "PAD", "PAM", "FC", "FR", "SpO2", "TAX", "Dx"]
 
@@ -215,9 +173,7 @@ class AgregadoDoVital(ModeloDoContrato):
 
     max: CelulaOpcional = None
     min: CelulaOpcional = None
-    flag: Annotated[int | dict[str, int], BeforeValidator(_conferir_flag)] | None = Field(
-        default=None, description="vezes fora do limiar, ou vezes por limiar"
-    )
+    flag: VezesDaFlag | None = Field(default=None, description="vezes fora do limiar, ou vezes por limiar")
 
 
 Vital = Annotated[
@@ -358,22 +314,7 @@ class Plantao(ModeloDoContrato):
     leitos: Annotated[list[Leito], Field(min_length=1)]
 
 
-# ── leitura e mensagens ──────────────────────────────────────────────────────
-
-
-def ler_plantao(caminho: Path) -> Plantao:
-    """Plantão do arquivo JSON. Fora do contrato, `ContratoInvalido` com todos os erros."""
-    try:
-        dados = json.loads(caminho.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as falha:
-        raise ContratoInvalido(
-            [f"o arquivo não é um JSON válido (linha {falha.lineno}, coluna {falha.colno})"]
-        ) from None
-    try:
-        return Plantao.model_validate(dados)
-    except ValidationError as recusa:
-        # sem encadear: a mensagem do pydantic repete o valor recusado, que pode ser dado do paciente
-        raise ContratoInvalido(_erros_em_portugues(recusa, dados)) from None
+# ── mensagens ────────────────────────────────────────────────────────────────
 
 
 def erros_do_contrato(dados: dict[str, Any]) -> list[str]:
@@ -430,6 +371,8 @@ def _motivo(erro: Any, campo: str) -> str:
         return CAMPOS_APOSENTADOS.get(campo, f"campo desconhecido: {campo}")
     if tipo in ("missing", "string_too_short") or (campo and erro["input"] is None):
         return f"falta {campo}"
+    if tipo == "string_pattern_mismatch":  # dos campos, só a data do plantão tem forma fixa
+        return f"{campo} tem de ser dd/mm/aaaa"
     if tipo == "string_type":
         return f"{campo} tem de ser texto"
     if tipo == "list_type":

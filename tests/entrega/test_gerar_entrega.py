@@ -84,7 +84,7 @@ def test_rodada_que_passa(pasta):
     assert nomes(pasta) == documentos | {"evolucoes.txt", "mensagem.md", "paginas"}
     assert nomes(pasta / "paginas") == {f"{EVOLUCAO}-1.png", f"{FICHA}-1.png"}
     assert (pasta / "evolucoes.txt").read_text(encoding="utf-8").startswith("LEITO 99 — Paciente")
-    assert "ALERTA: alergia a Dipirona" in entrega.avisos[0]  # segurança no topo, antes dos avisos da validação
+    assert "ALERTA: alergia a Dipirona" in str(entrega.avisos[0])  # segurança no topo, antes dos avisos da validação
     assert f"- {entrega.avisos[0]}\n- {entrega.avisos[1]}" in entrega.relatorio
     assert "Conferência: OK" in entrega.relatorio
     assert entrega.relatorio.endswith(f"Rascunho do chat: {pasta / 'mensagem.md'}")

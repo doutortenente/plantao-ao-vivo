@@ -15,7 +15,6 @@ from plantao.evolucao.word_da_evolucao import (
     EstiloDoParagrafo,
     EstiloDoTrecho,
     gerar_word_da_evolucao,
-    nome_do_arquivo,
 )
 
 LEITO_COMPLETO = {
@@ -46,22 +45,6 @@ def em_destaque(paragrafo) -> list[str]:
 @pytest.fixture
 def completo(tmp_path: Path):
     return gerar(tmp_path, leito_minimo(**LEITO_COMPLETO))
-
-
-# ── nome do arquivo ──────────────────────────────────────────────────────────
-
-
-@pytest.mark.parametrize(
-    ("meta", "classe", "extensao", "nome"),
-    [
-        ({"turno": "diurno"}, "evolucoes", "docx", "01-01-26-uti2-evolucoes-diurno.docx"),
-        ({"turno": " Noturno "}, "ficha-cola", "pdf", "01-01-26-uti2-ficha-cola-noturno.pdf"),
-        ({"turno": "diurno estendido"}, "evolucoes", "docx", "01-01-26-uti2-evolucoes-diurno-estendido.docx"),
-        ({"turno": " "}, "evolucoes", "docx", "01-01-26-uti2-evolucoes.docx"),
-    ],
-)
-def test_nome_do_arquivo_tem_data_unidade_classe_e_turno(meta, classe, extensao, nome):
-    assert nome_do_arquivo(meta_minima(**meta), classe, extensao) == nome
 
 
 # ── cabeçalho e páginas ──────────────────────────────────────────────────────

@@ -9,6 +9,7 @@ import pytest
 from typer.testing import CliRunner
 
 from plantao.exames import serie_de_72h
+from plantao.exames.painel_de_exames import PainelDaSerie
 from plantao.exames.serie_de_72h import (
     LARGURA_DA_COLUNA_CM,
     ORDEM_DOS_EXAMES,
@@ -53,10 +54,10 @@ TRES_DIAS = (
 )
 
 
-def bloco_do(dados, **opcoes):
-    por_leito, avisos = ler_valores(dados)
+def bloco_do(dados):
+    por_leito, avisos = ler_valores(PainelDaSerie.model_validate(dados))
     assert avisos == []
-    return bloco(por_leito["09"], ate=date(2030, 1, 10), **opcoes)
+    return bloco(por_leito["09"], ate=date(2030, 1, 10))
 
 
 def test_tres_dias_ate_a_ultima_coleta():
@@ -92,19 +93,6 @@ def test_vale_a_ultima_coleta_do_dia_e_a_gaso_nao_vence_o_laboratorio_central():
     assert bloco_do(dados)["lab"] == ["Ca 8,9", "Lac 2,1"]
 
 
-def test_por_coleta_mostra_as_horas():
-    dados = painel(
-        ("10 13:27", "CA", "8,8", "CÁLCIO"),
-        ("10 13:27", "CAI", "0,96", "CÁLCIO"),
-        ("10 21:52", "CA", "8,9", "CÁLCIO"),
-        ("10 21:52", "CAI", "0,98", "CÁLCIO"),
-    )
-    assert bloco_do(dados, por_coleta=True) == {
-        "lab_titulo": "LABORATÓRIO 10/01 10 h => 10/01 18 h",
-        "lab": ["Coletas 10/01 10 h · 10/01 18 h", "Ca 8,8 => 8,9 | CaI 0,96 => 0,98"],
-    }
-
-
 def test_dia_sem_coleta_na_janela_aparece_no_titulo():
     assert (
         bloco_do(painel(("09 13:00", "K", "4,1", "POTASSIO")))["lab_titulo"] == "LABORATÓRIO 09/01 (10/01 sem coleta)"
@@ -135,7 +123,8 @@ def test_casas_de_cada_exame(sigla, do_laudo, na_ficha):
 
 
 def test_hora_da_coleta_e_a_de_brasilia():
-    (coleta,) = ler_valores(painel(("10 02:30", "K", "4,1", "POTASSIO")))[0]["09"]
+    dados = PainelDaSerie.model_validate(painel(("10 02:30", "K", "4,1", "POTASSIO")))
+    (coleta,) = ler_valores(dados)[0]["09"]
     assert (coleta.quando, coleta.valores) == (datetime(2030, 1, 9, 23, 30), {"K": "4,1"})
 
 
@@ -143,7 +132,7 @@ def test_paciente_sem_leito_e_valor_fora_do_formato_viram_aviso():
     dados = painel(("10 03:00", "K", "4,1", "POTASSIO"), leito="9")
     dados["pacientes"][0]["valores"].append(["ontem", "K", "4,0", "POTASSIO"])
     dados["pacientes"].append({"leito": "", "nome": "SEM LEITO", "valores": []})
-    por_leito, avisos = ler_valores(dados)
+    por_leito, avisos = ler_valores(PainelDaSerie.model_validate(dados))
     assert list(por_leito) == ["09"]
     assert len(avisos) == 2
 
@@ -151,7 +140,7 @@ def test_paciente_sem_leito_e_valor_fora_do_formato_viram_aviso():
 def test_a_janela_termina_na_coleta_mais_recente_de_todos_os_leitos():
     dados = painel(("09 13:00", "K", "4,1", "POTASSIO"), leito="02")
     dados["pacientes"] += painel(("10 13:00", "K", "3,9", "POTASSIO"), leito="01")["pacientes"]
-    blocos, _ = series_do_painel(dados)
+    blocos, _ = series_do_painel(PainelDaSerie.model_validate(dados))
     assert list(blocos) == ["01", "02"]
     assert blocos["02"]["lab_titulo"] == "LABORATÓRIO 09/01 (10/01 sem coleta)"
 

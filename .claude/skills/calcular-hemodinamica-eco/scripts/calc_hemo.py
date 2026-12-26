@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 calc_hemo.py — Calculadora hemodinâmica determinística por ecocardiografia (UTI adulto)
 ========================================================================================
@@ -11,9 +10,10 @@ REGRA DE OURO (zero alucinação):
     + recalibração para UTI de Cox/Wiersema 2022). Sempre marcado com flag `estimado: true`.
 
 USO:
-  echo '{"sexo":"M","peso":80,"altura":175,"lvot_vti_cm":18,"fc_bpm":92}' | python3 calc_hemo.py
-  python3 calc_hemo.py --json '{"...": ...}'
-  python3 calc_hemo.py --demo        # roda caso de validação interno
+  echo '{"sexo":"M","peso":80,"altura":175,"lvot_vti_cm":18,"fc_bpm":92}' \\
+    | uv run python .claude/skills/calcular-hemodinamica-eco/scripts/calc_hemo.py
+  uv run python .claude/skills/calcular-hemodinamica-eco/scripts/calc_hemo.py --json '{"...": ...}'
+  uv run python .claude/skills/calcular-hemodinamica-eco/scripts/calc_hemo.py --demo   # caso de validação interno
 
 ENTRADA (JSON, todos os campos OPCIONAIS — decimal com ponto):
   Antropometria:
@@ -61,7 +61,6 @@ FONTES (ver references/01-formulas-cutoffs.md para detalhamento e citação):
 
 import argparse
 import json
-import math
 import sys
 
 VERSION = "hemodinamica-calculada/calc_hemo/v1.0"
@@ -164,7 +163,6 @@ def calcular(inp):
     onda_e = _num(inp.get("onda_e_cms"))
     e_sept = _num(inp.get("e_linha_sept_cms"))
     e_lat = _num(inp.get("e_linha_lat_cms"))
-    ritmo = (inp.get("ritmo") or "").strip().lower() or None
 
     # === BSA ===
     if sc_inf is not None:
@@ -413,7 +411,8 @@ def calcular(inp):
             respondedor_flags.append(("cVCI", c > 42))
         elif ventilado is None:
             W.append(
-                "Campo 'ventilado' ausente: não dá pra escolher distensibilidade (VM) vs colapsabilidade (espontâneo) da VCI."
+                "Campo 'ventilado' ausente: não dá pra escolher distensibilidade (VM) "
+                "vs colapsabilidade (espontâneo) da VCI."
             )
     # PLR / pós-expansão (Monnet ≥10%)
     if vti_pre is not None and vti_post is not None and vti_pre > 0:
@@ -436,7 +435,8 @@ def calcular(inp):
             )
         else:
             fr["sintese"] = (
-                f"DISCORDANTE: positivos [{', '.join(pos)}] vs negativos [{', '.join(neg)}] — priorizar PLR/teste dinâmico."
+                f"DISCORDANTE: positivos [{', '.join(pos)}] vs negativos [{', '.join(neg)}] "
+                "— priorizar PLR/teste dinâmico."
             )
 
     # === DIÁSTOLE / E/e' ===
@@ -487,9 +487,7 @@ def _classificar_perfil(out, ventilado):
     """Heurística de perfil de choque combinando IC, RVS, VCI, fluido-resp.
     Retorna string descritiva + grau de confiança. NÃO é diagnóstico — é apoio."""
     ic = out["debito"].get("indice_cardiaco_lmin_m2")
-    classe_ic = out["debito"].get("classe_ic", "")
     rvs = out["resistencia"].get("rvs_dynes_s_cm5")
-    classe_rvs = out["resistencia"].get("classe", "")
     fr = out["fluido_resp"].get("sintese", "")
     vci_pad = out["vci"].get("pad_estimada_mmhg")
 
@@ -519,7 +517,10 @@ def _classificar_perfil(out, ventilado):
         )
 
     if not sinais:
-        return "Indeterminado pelos dados numéricos — integrar com achados qualitativos do eco (contratilidade, VD, derrame)."
+        return (
+            "Indeterminado pelos dados numéricos — integrar com achados qualitativos do eco "
+            "(contratilidade, VD, derrame)."
+        )
     return " | ".join(sinais)
 
 

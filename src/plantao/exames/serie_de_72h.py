@@ -7,7 +7,7 @@ não vence o laboratório central.
 import os
 import re
 from collections.abc import Iterable, Sequence
-from datetime import date, datetime, time
+from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 
 from PIL import ImageFont
 
+from plantao.exames.painel_de_exames import PainelDaSerie
 from plantao.numeros_e_datas import escrever_numero, ler_numero
 
 BRASILIA = ZoneInfo("America/Sao_Paulo")
@@ -75,22 +76,22 @@ class Coleta(NamedTuple):
 
 
 class Ponto(NamedTuple):
-    quando: datetime
+    dia: date
     valores: dict[str, str]
 
 
-def ler_valores(painel: dict[str, Any]) -> tuple[dict[str, list[Coleta]], list[str]]:
+def ler_valores(painel: PainelDaSerie) -> tuple[dict[str, list[Coleta]], list[str]]:
     """Coletas de cada leito e avisos. Da gasometria só entram os sete itens da linha Gaso."""
     por_leito: dict[str, list[Coleta]] = {}
     avisos: list[str] = []
-    for paciente in painel.get("pacientes") or []:
-        leito = str(paciente.get("leito") or "").strip()
+    for paciente in painel.pacientes:
+        leito = paciente.leito.strip()
         if not leito:
-            avisos.append(f"{paciente.get('nome') or '?'}: sem leito no pedido: ignorado")
+            avisos.append(f"{paciente.nome or '?'}: sem leito no pedido: ignorado")
             continue
         leito = leito.zfill(2)
         coletas: dict[tuple[datetime, str], dict[str, str]] = {}
-        for valor in paciente.get("valores") or []:
+        for valor in paciente.valores:
             try:
                 coletado_em, sigla, resultado, grupo = valor
                 quando = datetime.fromisoformat(str(coletado_em)).astimezone(BRASILIA).replace(tzinfo=None)
@@ -111,32 +112,27 @@ def _e_gasometria(grupo: str) -> bool:
     return "GASOMETRIA" in grupo.upper()
 
 
-def series_do_painel(painel: dict[str, Any]) -> tuple[dict[str, dict[str, Any] | None], list[str]]:
+def series_do_painel(painel: PainelDaSerie) -> tuple[dict[str, dict[str, Any] | None], list[str]]:
     """Bloco `lab` da ficha por leito; a janela de todos termina na coleta mais recente do painel."""
     por_leito, avisos = ler_valores(painel)
     ultimo_dia = max((c.quando.date() for coletas in por_leito.values() for c in coletas), default=None)
     return {leito: bloco(coletas, ate=ultimo_dia) for leito, coletas in sorted(por_leito.items())}, avisos
 
 
-def bloco(coletas: Sequence[Coleta], *, por_coleta: bool = False, ate: date | None = None) -> dict[str, Any] | None:
+def bloco(coletas: Sequence[Coleta], *, ate: date | None = None) -> dict[str, Any] | None:
     """`lab_titulo` e `lab` da ficha do leito; sem coleta na janela, None."""
     coletas = sorted(coletas, key=lambda coleta: coleta.quando)
-    pontos = _pontos_por_coleta(coletas, ate) if por_coleta else _pontos_por_dia(coletas, ate)
+    pontos = _pontos_por_dia(coletas, ate)
     if not pontos:
         return None
     itens = []
     for sigla, rotulo in ORDEM_DOS_EXAMES:
         if valores := serie([ponto.valores for ponto in pontos], sigla):
             itens.append(f"{rotulo} {valores}{' mil' if sigla == 'PLAQ' else ''}")
-    linhas = parear(itens)
-    if por_coleta:
-        linhas.insert(0, "Coletas " + " · ".join(f"{ponto.quando:%d/%m %H h}" for ponto in pontos))
-        titulo = f"LABORATÓRIO {pontos[0].quando:%d/%m %H h} => {pontos[-1].quando:%d/%m %H h}"
-    else:
-        titulo = "LABORATÓRIO " + " => ".join(f"{ponto.quando:%d/%m}" for ponto in pontos)
-    if ate and pontos[-1].quando.date() < ate:
+    titulo = "LABORATÓRIO " + " => ".join(f"{ponto.dia:%d/%m}" for ponto in pontos)
+    if ate and pontos[-1].dia < ate:
         titulo += f" ({ate:%d/%m} sem coleta)"
-    return {"lab_titulo": titulo, "lab": linhas}
+    return {"lab_titulo": titulo, "lab": parear(itens)}
 
 
 def _na_janela(coletas: Sequence[Coleta], ate: date | None) -> list[Coleta]:
@@ -144,10 +140,6 @@ def _na_janela(coletas: Sequence[Coleta], ate: date | None) -> list[Coleta]:
         return []
     ate = ate or coletas[-1].quando.date()
     return [coleta for coleta in coletas if 0 <= (ate - coleta.quando.date()).days < DIAS_DA_JANELA]
-
-
-def _pontos_por_coleta(coletas: Sequence[Coleta], ate: date | None) -> list[Ponto]:
-    return [Ponto(coleta.quando, coleta.valores) for coleta in _na_janela(coletas, ate)]
 
 
 def _pontos_por_dia(coletas: Sequence[Coleta], ate: date | None) -> list[Ponto]:
@@ -158,7 +150,7 @@ def _pontos_por_dia(coletas: Sequence[Coleta], ate: date | None) -> list[Ponto]:
     # a gasometria entra antes, para o laboratório central do mesmo dia ficar por cima
     for coleta in sorted(na_janela, key=lambda coleta: not _e_gasometria(coleta.grupo)):
         por_dia[coleta.quando.date()].update(coleta.valores)
-    return [Ponto(datetime.combine(dia, time()), valores) for dia, valores in por_dia.items()]
+    return [Ponto(dia, valores) for dia, valores in por_dia.items()]
 
 
 def serie(pontos: Iterable[dict[str, str]], sigla: str) -> str | None:

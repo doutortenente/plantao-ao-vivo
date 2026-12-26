@@ -1,6 +1,6 @@
 """Texto da evolução: cabeçalho e as seções de cada leito, uma informação por linha.
 
-- texto_do_plantao(plantao): (evolução de todos os leitos, avisos "Lxx: …" com os ALERTA primeiro). Aceita o plantão
+- texto_do_plantao(plantao): (evolução de todos os leitos, avisos com os alertas primeiro). Aceita o plantão
   cru ou preparado; o texto já é o conteúdo do arquivo evolucoes.txt.
 - texto_do_leito(leito, meta, calculado): o texto de um leito.
 - secoes_do_leito(leito, calculado): [(título, linhas)]. A primeira é a de sinais vitais e balanço, com um item por
@@ -13,6 +13,7 @@
 
 import re
 
+from plantao.clinica.avisos import Aviso, alertas_primeiro, aviso_do_leito
 from plantao.clinica.balanco_hidrico import escrever_bh
 from plantao.clinica.calcular_leito import LeitoCalculado, calcular_leito, preparar_plantao
 from plantao.clinica.celulas_da_folha import escrever_medida
@@ -31,15 +32,14 @@ TEMA_E_ORDENS = re.compile(r"(\d+\.\s[^:]{1,40}:)\s*(.+)")  # "2. Renal: diurét
 # ── plantão e leito ──────────────────────────────────────────────────────────
 
 
-def texto_do_plantao(plantao: Plantao) -> tuple[str, list[str]]:
+def texto_do_plantao(plantao: Plantao) -> tuple[str, list[Aviso]]:
     preparado, avisos_dos_dias = preparar_plantao(plantao)
     textos, avisos = [], []
     for leito in preparado.leitos:
         calculado = calcular_leito(leito, preparado.meta)
         textos.append(texto_do_leito(leito, preparado.meta, calculado))
-        avisos += [f"L{leito.leito}: {aviso}" for aviso in calculado.avisos]
-    alertas_primeiro = sorted(avisos + avisos_dos_dias, key=lambda aviso: "ALERTA:" not in aviso)
-    return "\n\n".join(textos).rstrip() + "\n", alertas_primeiro
+        avisos += [aviso_do_leito(leito.leito, texto) for texto in calculado.avisos]
+    return "\n\n".join(textos).rstrip() + "\n", alertas_primeiro(avisos + avisos_dos_dias)
 
 
 def texto_do_leito(leito: Leito, meta: Meta, calculado: LeitoCalculado) -> str:

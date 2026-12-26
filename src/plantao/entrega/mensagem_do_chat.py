@@ -10,11 +10,11 @@ import re
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
+from plantao.clinica.avisos import Aviso
 from plantao.contrato_do_plantao import Leito, Meta, Plantao
 
 TITULO_DE_ERRO = "**Não entregar ainda: a conferência achou erro**"
 TITULO_DOS_ALERTAS = "**Alertas**"
-MARCA_DE_ALERTA = "ALERTA: "
 
 ALERTAS_GUARDADOS = re.compile(r"^<!-- alertas já dados: (\[.*\]) -->$", re.M)
 
@@ -24,12 +24,12 @@ TEMA_E_ORDEM = re.compile(r"\s*\d+\.\s*([^:]+):\s*(.*)")  # "2. Renal: meta diur
 
 def mensagem_do_chat(
     plantao: Plantao,
-    avisos: Sequence[str],
+    avisos: Sequence[Aviso],
     arquivos: Sequence[Path],
     erros: Sequence[str] = (),
     mensagem_anterior: str = "",
 ) -> str:
-    """`avisos` vêm como "L04: texto" ou "L04: ALERTA: texto"; `mensagem_anterior` é a da versão que foi refeita."""
+    """`mensagem_anterior` é a da versão que foi refeita."""
     para_conferir = _itens_por_leito(avisos)
     n_itens = sum(map(len, para_conferir.values())) + len(erros)
     alertas = _alertas(plantao, avisos)
@@ -39,7 +39,7 @@ def mensagem_do_chat(
         [_o_que_saiu(len(plantao.leitos), arquivos, n_itens)],
         _secao(TITULO_DE_ERRO, erros),
         _secao(TITULO_DOS_ALERTAS, _alertas_novos(alertas, ja_dados)),
-        _secao("**Conferir**", [f"{leito}: {'; '.join(itens)}" for leito, itens in para_conferir.items()]),
+        _secao("**Conferir**", [str(Aviso(leito, "; ".join(itens))) for leito, itens in para_conferir.items()]),
         _secao("**Conduta (metas)**", [meta for leito in plantao.leitos for meta in _metas_da_conduta(leito)]),
         [*_comentario_dos_alertas(dados_ate_agora), _identificacao(plantao.meta)],
     ]
@@ -57,13 +57,12 @@ def _secao(titulo: str, itens: Sequence[str]) -> list[str]:
     return [titulo, *(f"- {item}" for item in itens)] if itens else []
 
 
-def _itens_por_leito(avisos: Sequence[str]) -> dict[str, list[str]]:
+def _itens_por_leito(avisos: Sequence[Aviso]) -> dict[str | None, list[str]]:
     """O que não é alerta, na ordem em que cada leito aparece."""
-    itens: dict[str, list[str]] = {}
+    itens: dict[str | None, list[str]] = {}
     for aviso in avisos:
-        leito, _, texto = aviso.partition(": ")
-        if not texto.startswith(MARCA_DE_ALERTA):
-            itens.setdefault(leito, []).append(texto)
+        if not aviso.e_alerta:
+            itens.setdefault(aviso.leito, []).append(aviso.texto)
     return itens
 
 
@@ -74,12 +73,11 @@ def _identificacao(meta: Meta) -> str:
 # ── alertas ──────────────────────────────────────────────────────────────────
 
 
-def _alertas(plantao: Plantao, avisos: Sequence[str]) -> list[str]:
+def _alertas(plantao: Plantao, avisos: Sequence[Aviso]) -> list[str]:
     """Os do cálculo e depois os escritos no JSON, sem repetição."""
-    marca = f": {MARCA_DE_ALERTA}"
-    do_calculo = [aviso.replace(marca, ": ", 1) for aviso in avisos if marca in aviso]
-    do_medico = [f"L{leito.leito}: {alerta}" for leito in plantao.leitos for alerta in leito.alertas]
-    return list(dict.fromkeys(do_calculo + do_medico))
+    do_calculo = [Aviso(aviso.leito, aviso.texto) for aviso in avisos if aviso.e_alerta]
+    do_medico = [Aviso(leito.leito, alerta) for leito in plantao.leitos for alerta in leito.alertas]
+    return list(dict.fromkeys(map(str, do_calculo + do_medico)))
 
 
 def _alertas_novos(alertas: Sequence[str], ja_dados: Sequence[str]) -> list[str]:

@@ -62,6 +62,19 @@ O que vale hoje e por quê. O detalhe de cada mudança está no histórico do gi
 - Da skill do SASI ficou só o que fala do banco. Os modelos de texto dela (evolução longa, passagem de 1 página e
   prescrição em 7 blocos) saíram: a evolução segue `docs/texto-clinico.md` e a prescrição vai na ficha-cola.
 
+## Regras dele que o código passou a cumprir (26/12/2026)
+
+Vinham do gerador antigo, que não as cumpria por inteiro:
+
+- **Item da prescrição não some da ficha** (22/11/2026): rótulo de `lado_direito` que não é SN, ACM nem SUSPENSOS (ex.: NEURO)
+  sai na coluna 3 com o próprio título, e o aviso continua. ACM e SUSPENSOS vão sempre para a coluna 3, mesmo que
+  `lado_direito` não os cite.
+- **Gasometria só com os 7 itens, com data e hora** (05/12/2026): Na, K, Hb, Hct e glicose saem da linha Gaso com qualquer
+  separador ("; ", ", ", "/" ou " · "). Rótulo sem a data ou sem a hora é erro da validação; o ilegível vai com "?".
+- **Protetor gástrico em PROFILAXIA** (21/11/2026): uma lista só de IBP e anti-H2 (`clinica/protetores_gastricos.py`) serve à
+  ficha e ao alerta de droga repetida.
+- Arquivo que não é o painel de exames, ou painel sem paciente, é recusado com o motivo em português (saída 2).
+
 ## Em aberto
 
 Para ele decidir:
@@ -71,9 +84,6 @@ Para ele decidir:
   `docs/formato-dos-documentos.md`. Manter ou mudar?
 - **Conferir com no máximo 5 itens por leito:** o código não corta a lista; hoje quem corta é o Claude, no chat. Cortar no
   código esconderia item. Qual fica?
-- **`lado_direito` com rótulo que não é SN, ACM nem SUSPENSOS** (ex.: NEURO): o item sai da coluna 2, não entra na coluna 3 e
-  **some da ficha**; o código avisa, mas gera. Até ser decidido, usar só os três rótulos. Recusar no JSON ou imprimir na
-  coluna 3?
 - Exame pedido há semanas e ainda "pendente" no site: o site marca assim o que foi cancelado?
 - n8n como central do plantão (disparar, gerar e entregar sozinho): só a parte dos exames foi feita. Segue ou fica de lado?
 

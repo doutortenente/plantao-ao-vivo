@@ -16,9 +16,10 @@ import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from plantao.clinica.celulas_da_folha import arredondar, celulas_da_serie, ler_medida, sem_acento
+from plantao.clinica.celulas_da_folha import arredondar, celulas_da_serie, ler_medida
 from plantao.contrato_do_plantao import InfusaoContinua, ItemDeBalanco, Serie
 from plantao.numeros_e_datas import ORDEM_DAS_HORAS_DA_FOLHA, escrever_numero, hora_da_folha
+from plantao.texto_sem_acento import sem_acento
 
 GRUPOS = ("DVA", "SEDAÇÃO", "BNM")
 

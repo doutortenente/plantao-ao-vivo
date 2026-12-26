@@ -184,6 +184,27 @@ def test_dois_inibidores_de_bomba():
     assert alertas(mais=[["TGI", ["Omeprazol 40 mg VO"]]]) == ["ALERTA: dois IBP prescritos (pantoprazol, omeprazol)"]
 
 
+@pytest.mark.parametrize(
+    ("item", "generico"),
+    [
+        ("Omeprazol 40 mg VO", "omeprazol"),
+        ("Nexium (esomeprazol) 40 mg EV", "esomeprazol"),
+        ("Lansoprazol 30 mg SNE", "lansoprazol"),
+        ("Dexlansoprazol 60 mg VO", "dexlansoprazol"),
+        ("Rabeprazol 20 mg VO", "rabeprazol"),
+    ],
+)
+def test_qualquer_segundo_ibp_alerta(item, generico):
+    assert alertas(mais=[["TGI", [item]]]) == [f"ALERTA: dois IBP prescritos (pantoprazol, {generico})"]
+
+
+@pytest.mark.parametrize("generico", ["cimetidina", "famotidina", "ranitidina"])
+def test_anti_h2_repetido_alerta_e_nao_conta_como_segundo_ibp(generico):
+    item = f"{generico.capitalize()} 50 mg EV"
+    assert alertas(mais=[["TGI", [item]]]) == []
+    assert alertas(mais=[["TGI", [item, item]]]) == [f"ALERTA: {generico} aparece em 2 itens da prescrição"]
+
+
 def test_dois_anticoagulantes():
     achados = alertas(mais=[["CV", ["Xarelto (rivaroxabana) 20 mg VO"]]])
     assert achados == ["ALERTA: dois anticoagulante prescritos (enoxaparina, rivaroxabana)"]

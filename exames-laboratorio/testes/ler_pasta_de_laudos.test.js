@@ -77,3 +77,16 @@ test('pasta sem PDF ou referência inválida: erro claro e código 2', () => {
   assert.equal(invalida.status, 2);
   assert.match(invalida.stderr, /--referencia/);
 });
+
+test('--help mostra o uso e sai com 0', () => {
+  const r = spawnSync(process.execPath, [COMANDO, '--help'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^uso: ler_pasta_de_laudos\.js <pasta com PDFs> \[--referencia ISO\]/);
+  assert.equal(r.stderr, '');
+});
+
+test('sem a pasta, o uso vai para o erro e sai com 2', () => {
+  const r = spawnSync(process.execPath, [COMANDO], { encoding: 'utf8' });
+  assert.deepEqual([r.status, r.stdout], [2, '']);
+  assert.match(r.stderr, /^ERRO: uso: /);
+});

@@ -6,7 +6,6 @@ plano reconhecido, ou com peso ou altura escritos de outro jeito, vira aviso, pa
 """
 
 import re
-import unicodedata
 from pathlib import Path
 from typing import Literal
 
@@ -14,6 +13,7 @@ from docx import Document
 from pydantic import BaseModel, Field
 
 from plantao.numeros_e_datas import ler_numero
+from plantao.texto_sem_acento import sem_acento
 
 EXTENSOES_DA_EVOLUCAO = (".docx", ".txt", ".md")
 
@@ -110,7 +110,7 @@ def ler_evolucao_anterior(linhas: list[str]) -> tuple[dict[str, EvolucaoAnterior
         elif not secao and ALTURA_DE_OUTRO_JEITO.search(linha):
             a_copiar.append((numero, "altura"))
         elif titulo := _titulo(linha):
-            secao = TITULOS.get(_sem_acento(titulo))
+            secao = TITULOS.get(sem_acento(titulo.strip()))
         elif secao and linha.strip() and not _e_clearance(secao, linha):
             getattr(leito, secao).append(linha.strip())
     return leitos, _avisos(leitos, a_copiar)
@@ -146,11 +146,6 @@ def _titulo(linha: str) -> str | None:
 
 def _e_clearance(secao: Secao, linha: str) -> bool:
     return secao == "laboratorio_anterior" and linha.strip().startswith(CLEARANCE_CALCULADO)
-
-
-def _sem_acento(texto: str) -> str:
-    decomposto = unicodedata.normalize("NFD", texto.strip().lower())
-    return "".join(letra for letra in decomposto if unicodedata.category(letra) != "Mn")
 
 
 def _avisos(leitos: dict[str, EvolucaoAnteriorDoLeito], a_copiar: list[tuple[str, str]]) -> list[str]:
