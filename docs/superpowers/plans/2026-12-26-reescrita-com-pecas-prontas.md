@@ -195,14 +195,14 @@ Saem: `gerador/`, `skills/` (vai para `.claude/skills/`), `sync/`, `extracao-web
 
 ### Partes (marcar ao concluir; só marca quem viu o teste passar)
 
-- [ ] P0. JSON real dos 2 turnos lido dos escaneados + saída do gerador antigo guardada (fora do git):
+- [x] P0. JSON real dos 2 turnos lido dos escaneados + saída do gerador antigo guardada (fora do git):
       `/home/user/plantoes-reais/19-12-26-uti2-not/noturno-19-12/plantao.json` e `.../diurno-20-12/plantao.json`,
       cada um com `referencia-gerador-antigo/`. Vitais, balanço, bombas e prescrição vêm do escaneado; os textos
       que o médico dita (laboratório, exame físico, eventos, impressão, plano, HD, pendências) vêm do entregue.
-- [ ] P1. Esqueleto: `pyproject.toml` (uv_build, typer, pydantic, babel, python-docx, docxtpl, pypdfium2, pillow,
+- [x] P1. Esqueleto: `pyproject.toml` (uv_build, typer, pydantic, babel, python-docx, docxtpl, pypdfium2, pillow,
       xlsxwriter; dev: pytest, ruff, mypy, openpyxl), `src/plantao/__init__.py`, `tests/conftest.py` (fixture
       `plantoes_reais`), CI novo. Teste: `uv run pytest` roda e `uv run plantao --help` responde.
-- [ ] P2. `numeros_e_datas.py` e `contrato_do_plantao.py`. Teste real: os 2 JSON reais validam.
+- [x] P2. `numeros_e_datas.py` e `contrato_do_plantao.py`. Teste real: os 2 JSON reais validam.
 - [ ] P3. `clinica/*` + `evolucao/texto_da_evolucao.py`. Testes: os dos `tests/test_{motor,janela,dias,bic,peso,
       peso_integracao,checagens,evolucao_formato,evolucao_compacta,labs}.py` portados (sem arquivo de exemplo) +
       real: texto igual ao do gerador antigo nos 2 turnos.
@@ -229,3 +229,32 @@ Saem: `gerador/`, `skills/` (vai para `.claude/skills/`), `sync/`, `extracao-web
 4. A medida de 1 folha é do LibreOffice (sem Times New Roman aqui, sai Liberation Serif): o Word dele pode quebrar
    diferente. Não conferido no Word.
 5. Erro de uso do Typer também sai com código 2, igual a "recusado".
+
+## Diário
+
+- 26/12, P0-P2 concluídas e verificadas (commits 8fbfc52 e f4da805, já no remoto). `uv run pytest`: 155 passam;
+  `PLANTOES_REAIS=/home/user/plantoes-reais uv run pytest -m real`: 2 passam; antigos: 418 passam.
+- Os testes novos moram em `tests_novos/` até os antigos serem portados; no fim a pasta vira `tests/`.
+- JSON reais: `/home/user/plantoes-reais/19-12-26-uti2-not/{noturno-19-12,diurno-20-12}/plantao.json`, cada um com
+  `referencia-gerador-antigo/` (noturno saiu 0; diurno saiu 3: leitos 04 e 13 não couberam em 1 folha) e
+  `diferencas-contra-o-entregue.md`.
+- Diferenças do entregue já vistas (vão para o relatório, não se forçam no teste): o médico parou o balanço do
+  leito 02 nas 19 h e a folha tem células às 20 e 21 h; leito 13 no diurno com peso 35 kg na ficha e 55 kg na
+  evolução anterior; morfina corrigida à mão; BH de 4 leitos com 20-100 ml de diferença de leitura.
+- Mudanças de comportamento do contrato novo (aceitas): campo desconhecido é recusado; "-0,5" mantém o sinal;
+  série de balanço em max/min/flag é recusada.
+- Interfaces fixadas para P3 em diante: `plantao.clinica.calcular_leito.calcular_leito(leito, meta) ->
+  LeitoCalculado`, `preparar_plantao(plantao) -> (Plantao, avisos)`,
+  `plantao.evolucao.texto_da_evolucao.texto_do_plantao(plantao) -> (texto, avisos)`.
+- 26/12, P3, P4, P5, P10, P11 escritas (ainda SEM commit: a verificação reprovou pontos pequenos). Texto da
+  evolução novo == gerador antigo nos 2 turnos reais (diff 0). Planilhas reais regeradas com 0 diferença.
+  Reprovado e mandado consertar: test_comando_validar desatualizado; 3 testes antigos não portados;
+  `#Evolução:` não reconhecido como título em `ler_evolucao_anterior.py` (erro herdado); cabeçalho/rodapé do Word
+  não conferidos; `node --test <pasta>` não funciona no Node 22; ml negativo e item repetido no balanço sem aviso.
+- Workflow em curso `wf_30cd4cd7-a14`: consertos + P6 (Word da evolução) + P7 (ficha-cola com docxtpl) + P8
+  (admissão) em paralelo; depois P9 (entrega e comando), 2 verificações e 5 commits com push.
+- Regra dos testes contra o entregue: diferença de código se conserta; diferença de entrada (leitura do escaneado,
+  edição do médico) fica em `<turno>/diferencas-explicadas.json`, fora do git, e só essas são toleradas.
+- Falta depois: P12 (skills em `.claude/skills/` com nomes novos, skill do OneDrive pelo Composio, apagar
+  `gerador/ skills/ sync/ extracao-web/ n8n/ tests/` antigos, `tests_novos/` vira `tests/`, docs e CLAUDE.md),
+  P13 (revisão de código limpo e de testes, verificação final, PR em rascunho, relatório).

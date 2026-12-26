@@ -13,6 +13,7 @@ nota*.txt
 !src/plantao/modelos/*.docx
 !gerador/exemplo/*.json
 __pycache__/
+node_modules/
 .venv/
 *.pyc
 .env
