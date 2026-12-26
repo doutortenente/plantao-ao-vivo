@@ -1,0 +1,58 @@
+"""Linhas do Laboratório: gaso com 7 itens e a hora da coleta, e zeros à direita."""
+
+import pytest
+
+from plantao.clinica.linhas_do_laboratorio import limpar_linha
+
+# ── gaso ─────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("escrita", "limpa"),
+    [
+        ("Gaso (05/12 00:34): pH 7,478 / pCO2 35,5 / pO2 56,4 / HCO3 26,5 / BE 2,8 / Lactato 1,7 / SatO2 91,1 % / "
+         "pO2/FiO2 270 / Glicose 102",
+         "Gaso (05/12 00:34): pH 7,478 / pCO2 35,5 / pO2 56,4 / HCO3 26,5 / BE 2,8 / SatO2 91,1 % / Lactato 1,7"),
+        ("Gaso: pH 7,35 / pCO2 40 / pO2 80 / Na 126 / K 3,1 / Hb 10,6 / Hct 31 / BE-ecf -2,0 / SO2% 95 / Lac 2,1",
+         "Gaso: pH 7,35 / pCO2 40 / pO2 80 / BE -2,0 / SatO2 95 / Lactato 2,1"),
+        ("Gaso (05/12 00:34): pH: 7,31 / pCO2: 34 / Na: 126", "Gaso (05/12 00:34): pH 7,31 / pCO2 34"),
+        ("Gasometria arterial (05/12 00:34): pH 7,31 / Na 126 / K 3,1", "Gasometria arterial (05/12 00:34): pH 7,31"),
+        ("GASO (05/12 00:34): pH 7,31 / Na 126", "GASO (05/12 00:34): pH 7,31"),
+    ],
+)  # fmt: skip
+def test_gaso_so_com_os_sete_na_ordem(escrita, limpa):
+    assert limpar_linha(escrita) == limpa
+
+
+@pytest.mark.parametrize("rotulo", ["Gaso (05/12 00:34):", "Gaso A (05/12 00:34):", "Gaso (?):", "Gaso (05/12 ?):"])
+def test_a_hora_da_coleta_nunca_sai_do_rotulo(rotulo):
+    assert limpar_linha(f"{rotulo} pH 7,31 / Na 126 / Lac 3,1") == f"{rotulo} pH 7,31 / Lactato 3,1"
+
+
+@pytest.mark.parametrize(
+    "linha",
+    [
+        "Gaso: pH 7,40 / pCO2 40 / pO2 90 / HCO3 24 / BE 0 / SatO2 97 % / Lactato 1,0",
+        "Gaso: não colhida",
+        "Outros: Troponina 0,010 => 0,010 ng/ml | INR 1,10",
+    ],
+)
+def test_linha_que_fica_como_veio(linha):
+    assert limpar_linha(linha) == linha
+
+
+# ── zeros à direita ──────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("escrita", "limpa"),
+    [
+        ("HB: 9,70 => 9,30 g/dl | HT: 27,80 => 44,00 % | PLAQ: 318.000 => 287.000 /mm3",
+         "HB: 9,7 => 9,3 g/dl | HT: 27,8 => 44 % | PLAQ: 318.000 => 287.000 /mm3"),
+        ("UR: 66,0 => 70,0 mg/dl | CR: 1,00 => 1,10 mg/dl | NA: 137,0 | K: 4,0 | MG: 2,00 | CAI: 1,20",
+         "UR: 66 => 70 mg/dl | CR: 1,0 => 1,1 mg/dl | NA: 137 | K: 4,0 | MG: 2,0 | CAI: 1,2"),
+        ("  HB:\t9,70   g/dl ", "HB: 9,7 g/dl"),
+    ],
+)  # fmt: skip
+def test_zeros_a_direita(escrita, limpa):
+    assert limpar_linha(escrita) == limpa

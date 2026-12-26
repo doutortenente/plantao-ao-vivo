@@ -24,6 +24,8 @@ from plantao.numeros_e_datas import escrever_numero, ler_numero
 PENDENCIAS_DA_FICHA = range(3, 8)
 MAXIMO_DE_ALERTAS = 3
 
+ROTULOS_DA_COLUNA_3 = ("SN", "ACM", "SUSPENSOS")  # os que têm título lá, na ficha-cola
+
 CAMPOS_FORA_DO_BLOCO = {"avisos", "alertas"}  # rodapé e chat: aqui "(revisar)" não faz mal
 CAMPOS_SEM_INTERROGACAO = (
     "alergia", "hd", "dispositivos", "dia_uti", "laboratorio", "terapias", "exame_fisico", "evolucao", "impressao",
@@ -119,6 +121,7 @@ def _avisos_do_leito(leito: Leito) -> Iterator[str]:
     yield from _barras_no_texto_livre(leito)
     yield from _sonda_sem_agua(leito.ficha)
     yield from _item_no_bloco_errado(leito.ficha)
+    yield from _rotulo_sem_titulo_na_coluna_3(leito.ficha)
     yield from _setas_na_impressao(leito.impressao)
     yield from _plano_incompleto(leito)
     yield from _quantidades_fora_do_combinado(leito)
@@ -379,6 +382,16 @@ def _item_no_bloco_errado(ficha: Ficha) -> Iterator[str]:
                 yield f'"{item[:50]}" é ACM (a princípio suspenso): vai no bloco ACM, não em {escrito}'
             if rotulo == "PROFILAXIA" and not TEV_OU_LAMG.search(item):
                 yield f'PROFILAXIA só tem TEV e LAMG; "{item[:50]}" vai em outro sistema'
+
+
+def _rotulo_sem_titulo_na_coluna_3(ficha: Ficha) -> Iterator[str]:
+    for escrito in ficha.lado_direito or []:
+        rotulo = escrito.strip().upper()
+        if rotulo not in ROTULOS_DA_COLUNA_3:
+            yield (
+                f"`ficha.lado_direito` com {rotulo}: a coluna 3 só imprime SN, ACM e SUSPENSOS; os itens desse rótulo "
+                "não saem na ficha"
+            )
 
 
 # ── impressão, plano, pendências e alertas ───────────────────────────────────

@@ -6,10 +6,8 @@ historico/<data-hora>/: o Word não tem histórico, e corrigir uma entrega não 
 
 import difflib
 import re
-import shutil
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
 from enum import IntEnum
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -21,6 +19,7 @@ from plantao.contrato_do_plantao import Plantao, erros_do_contrato
 from plantao.documentos.conferir_documentos import conferir_entrega
 from plantao.documentos.converter_para_pdf import ConversaoFalhou, converter_para_pdf
 from plantao.documentos.formato_do_papel import FOLGA_DE_MEDICAO_CM
+from plantao.documentos.guardar_versao_anterior import guardar_versao_anterior
 from plantao.documentos.paginas_do_pdf import contar_paginas, paginas_em_imagem
 from plantao.entrega.mensagem_do_chat import mensagem_do_chat
 from plantao.evolucao.texto_da_evolucao import texto_do_plantao
@@ -172,18 +171,6 @@ def _paginas_para_olhar(arquivos: _Arquivos) -> list[Path]:
 
 
 # ── versão anterior ──────────────────────────────────────────────────────────
-
-
-def guardar_versao_anterior(pasta: Path, nomes: Sequence[str]) -> Path | None:
-    """Move os arquivos que seriam sobrescritos para historico/<data-hora>/. Devolve essa pasta, ou None."""
-    anteriores = [pasta / nome for nome in nomes if (pasta / nome).exists()]
-    if not anteriores:
-        return None
-    historico = pasta / "historico" / f"{datetime.now():%Y-%m-%d_%H%M%S-%f}"
-    historico.mkdir(parents=True)
-    for arquivo in anteriores:
-        shutil.move(arquivo, historico / arquivo.name)
-    return historico
 
 
 def _ler_do_historico(historico: Path | None, nome: str) -> str:

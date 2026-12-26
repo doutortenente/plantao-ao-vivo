@@ -237,7 +237,7 @@ test('nome do PDF diferente do pedido: laudo descartado', () => {
   assert.match(laudo.aviso, /nome no PDF diferente/);
 });
 
-test('painel: seção Laboratório do BRIEFING, anterior => atual, janela de 36 h', () => {
+test('painel: seção Laboratório do texto clínico, anterior => atual, janela de 36 h', () => {
   const meta = { id_doc: '1', paciente: NOME, leito: '09', coleta: '2030-01-09T10:00:00.000Z' };
   const linhas = paraBanco(meta, TEXTO, '', '').valores;
   linhas.push({ chave: '0|HB', paciente: NOME, grupo: 'HEMOGRAMA', exame: 'Hemoglobina', sigla: 'HB', valor: '10,1', coleta: '2030-01-09T03:00:00.000Z' });

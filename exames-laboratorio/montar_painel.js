@@ -1,7 +1,7 @@
 'use strict';
 /*
  * montar_painel.js — a partir das linhas do banco (tabela exames_valores do n8n), monta por paciente:
- *   - laboratorio: seção "Laboratório:" no formato do docs/BRIEFING.md (anterior => atual; eletrólitos só o atual);
+ *   - laboratorio: seção "Laboratório:" no formato do docs/texto-clinico.md (anterior => atual; eletrólitos só o atual);
  *   - coletas: data/hora da coleta de cada valor usado nessas linhas (âncora = coleta, nunca a liberação);
  *   - culturas, pendentes, avisos e exames (série completa de cada exame da internação, com a data da coleta).
  * Mesmo código na aba do site (buscar_no_site.js), no nó "Montar resposta" do n8n (montar_fluxo_n8n.js) e na pasta
@@ -10,7 +10,7 @@
 
 const chaveTexto = typeof chave === 'function' ? chave : require('./ler_laudo.js').chave;
 
-const UNIDADE_BRIEFING = { HB: 'g/dl', HT: '%', PLAQ: '/mm3', LEUCO: '/mm3', UR: 'mg/dl', CR: 'mg/dl' };
+const UNIDADE_NA_LINHA = { HB: 'g/dl', HT: '%', PLAQ: '/mm3', LEUCO: '/mm3', UR: 'mg/dl', CR: 'mg/dl' };
 const RE_GRUPO_CULTURA = /CULTURA|SWAB|URINA C\/|ANTIBIOGRAMA|INIBIT|DIFFICILE/i;
 const GASO = ['pH', 'pCO2', 'pO2', 'HCO3', 'BE', 'SatO2', 'Lactato'];
 const OUTROS = ['PCR', 'Troponina', 'D-dímero', 'INR', 'TTPA'];
@@ -36,7 +36,7 @@ function siglaPeloNome(r) {
 }
 const siglaDe = (r) => r.sigla || siglaPeloNome(r);
 const chaveSerie = (r) => (siglaPeloNome(r) || chaveTexto(r.grupo) + '|' + chaveTexto(r.exame) + sufixo(r)) + (daMaquina(r) ? '|MAQ' : '');
-// sem zero à direita (docs/BRIEFING.md, "Números"): 61,70 => 61,7; 97,00 => 97
+// sem zero à direita (docs/texto-clinico.md, "Números"): 61,70 => 61,7; 97,00 => 97
 const semZero = (v) => String(v).replace(/^(-?\d[\d.]*),(\d*?)0+$/, (m, i, d) => (d ? i + ',' + d : i));
 const isoTxt = (v) => {
   const d = v instanceof Date ? v : new Date(String(v || ''));
@@ -66,7 +66,7 @@ function laboratorio(S, janelaIni) {
     const u = ult(k);
     if (!u) return null;
     const a = ant(k);
-    return k + ': ' + (a ? a.valor + ' => ' : '') + u.valor + (UNIDADE_BRIEFING[k] ? ' ' + UNIDADE_BRIEFING[k] : '');
+    return k + ': ' + (a ? a.valor + ' => ' : '') + u.valor + (UNIDADE_NA_LINHA[k] ? ' ' + UNIDADE_NA_LINHA[k] : '');
   };
   const atual = (k) => (ult(k) ? k + ': ' + ult(k).valor : null);
   const linhas = [];

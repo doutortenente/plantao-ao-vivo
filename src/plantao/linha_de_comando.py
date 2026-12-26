@@ -12,6 +12,7 @@ from plantao.documentos.paginas_do_pdf import contar_paginas
 from plantao.entrega.gerar_entrega import gerar_entrega
 from plantao.exames.planilha_de_exames import gerar_planilha_de_exames
 from plantao.exames.serie_de_72h import series_do_painel
+from plantao.material.ler_evolucao_anterior import CodificacaoDesconhecida
 from plantao.material.organizar_material import ARQUIVO_DO_INVENTARIO
 from plantao.material.organizar_material import organizar_material as organizar_pasta
 
@@ -61,7 +62,7 @@ def admissao(
 ) -> None:
     """Word da nota de admissão, com o PDF e a conferência."""
     try:
-        docx = gerar_word_da_admissao(nota.read_text(encoding="utf-8"), pasta)
+        docx = gerar_word_da_admissao(_ler_texto(nota), pasta)
     except NotaRecusada as recusa:
         typer.echo(str(recusa))
         raise typer.Exit(RECUSADO) from None
@@ -84,7 +85,10 @@ def organizar_material(
     saida: Annotated[Path, typer.Option(help="Pasta das imagens, dos textos e do inventário")] = Path("saida/preparo"),
 ) -> None:
     """Passa as folhas para imagem, lê a evolução anterior e faz o inventário do material."""
-    inventario = organizar_pasta(entrada, saida)
+    try:
+        inventario = organizar_pasta(entrada, saida)
+    except CodificacaoDesconhecida as falha:
+        raise _recusar_codificacao(falha.arquivo) from None
     for item in inventario.arquivos:
         paginas = f", {item.paginas} pág." if item.paginas else ""
         leitos = f", leitos {', '.join(item.leitos)}" if item.leitos else ""
@@ -128,9 +132,22 @@ def planilha_exames(
     typer.echo(str(saida))
 
 
-def _ler_json_do_plantao(arquivo: Path) -> Any:
+def _ler_texto(arquivo: Path) -> str:
     try:
-        return json.loads(arquivo.read_text(encoding="utf-8"))
+        return arquivo.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        raise _recusar_codificacao(arquivo) from None
+
+
+def _recusar_codificacao(arquivo: Path) -> typer.Exit:
+    typer.echo(f"{arquivo.name} não está em UTF-8: salve de novo em UTF-8")
+    return typer.Exit(RECUSADO)
+
+
+def _ler_json_do_plantao(arquivo: Path) -> Any:
+    texto = _ler_texto(arquivo)
+    try:
+        return json.loads(texto)
     except json.JSONDecodeError as falha:
         typer.echo(f"o arquivo não é um JSON válido (linha {falha.lineno}, coluna {falha.colno})")
         raise typer.Exit(RECUSADO) from None

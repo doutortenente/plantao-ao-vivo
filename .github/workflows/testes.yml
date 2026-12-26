@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   testes:
-    runs-on: ubuntu-24.04  # mesmo LibreOffice 24.2 do Tijolão (Mint 22.3); o 26.04 traz o 26.2, que desenha a ficha mais alta
+    runs-on: ubuntu-24.04  # mesmo LibreOffice 24.2 do PC dele (Mint 22.3); o 26.04 traz o 26.2, que desenha a ficha mais alta
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -28,16 +28,23 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: LibreOffice, poppler e fontes
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Dependências do leitor de laudos
+        run: npm ci --prefix exames-laboratorio
+
+      - name: LibreOffice e fontes
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends libreoffice-writer poppler-utils fonts-liberation
+          sudo apt-get install -yq --no-install-recommends libreoffice-writer fonts-liberation
 
       - name: Testes
         run: uv run --locked pytest
 
-      - name: Lint
-        run: uv run ruff check src tests_novos
+      - name: Testes do leitor de laudos
+        run: npm test --prefix exames-laboratorio
 
-      - name: Testes antigos (saem quando forem portados)
-        run: uv run python -m pytest tests -q
+      - name: Lint
+        run: uv run ruff check src tests

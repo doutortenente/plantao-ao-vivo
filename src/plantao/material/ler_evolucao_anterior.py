@@ -1,8 +1,8 @@
 """Evolução anterior (.docx, .txt ou .md): o que o plantão copia dela, por leito.
 
-O leito começa na linha "LEITO 99 ..." ou "02 - NOME" (formato da admissão); as seções, nos títulos do BRIEFING e em
-"Exame Físico Geral" (admissão), com ou sem "#" na frente. Leito sem exame físico ou sem plano reconhecido, ou com
-peso escrito de outro jeito, vira aviso, para ler na mão.
+O leito começa na linha "LEITO 99 ..." ou "02 - NOME" (formato da admissão); as seções, nos títulos de
+docs/texto-clinico.md e em "Exame Físico Geral" (admissão), com ou sem "#" na frente. Leito sem exame físico ou sem
+plano reconhecido, ou com peso ou altura escritos de outro jeito, vira aviso, para ler na mão.
 """
 
 import re
@@ -53,6 +53,8 @@ PESO_E_ALTURA = re.compile(
 PESO_DE_OUTRO_JEITO = re.compile(
     r"(?<!de )\bpeso\b(?!\s+(?:predito|ideal))[^|\d]{0,20}\d+(?:[.,]\d+)?\s*kg\b", re.IGNORECASE
 )
+# Altura que PESO_E_ALTURA não leu ("Altura: 1,45 m"). Só a que pode ser de um adulto: "TOT, altura 22 cm" não é.
+ALTURA_DE_OUTRO_JEITO = re.compile(r"\baltura\b[^|\d]{0,20}(?:1[.,]\d{1,2}|2[.,][0-2]\d?|[12]\d{2})\b", re.IGNORECASE)
 CLEARANCE_CALCULADO = "CLCR (Cockcroft-Gault):"  # é conta do gerador, não resultado de exame
 
 
@@ -65,19 +67,30 @@ class EvolucaoAnteriorDoLeito(BaseModel):
     altura_cm: int | float | None = None
 
 
+class CodificacaoDesconhecida(ValueError):
+    """O texto não está em UTF-8 nem na codificação do Windows."""
+
+    def __init__(self, arquivo: Path) -> None:
+        super().__init__(f"{arquivo.name} não está em UTF-8")
+        self.arquivo = arquivo
+
+
 def linhas_do_arquivo(caminho: Path) -> list[str]:
     if caminho.suffix.lower() == ".docx":
         return [paragrafo.text for paragrafo in Document(str(caminho)).paragraphs]
     try:
         return caminho.read_text(encoding="utf-8-sig").splitlines()  # -sig tira o BOM do Bloco de Notas
     except UnicodeDecodeError:  # salvo no Windows como "ANSI"
-        return caminho.read_text(encoding="cp1252").splitlines()
+        try:
+            return caminho.read_text(encoding="cp1252").splitlines()
+        except UnicodeDecodeError:
+            raise CodificacaoDesconhecida(caminho) from None
 
 
 def ler_evolucao_anterior(linhas: list[str]) -> tuple[dict[str, EvolucaoAnteriorDoLeito], list[str]]:
     """Leitos ("02": evolução) e avisos do que não foi reconhecido. As linhas das seções são cópia literal."""
     leitos: dict[str, EvolucaoAnteriorDoLeito] = {}
-    com_peso_a_copiar: list[str] = []
+    a_copiar: list[tuple[str, str]] = []  # (número do leito, "peso" ou "altura")
     numero = ""
     leito: EvolucaoAnteriorDoLeito | None = None
     secao: Secao | None = None
@@ -90,13 +103,17 @@ def ler_evolucao_anterior(linhas: list[str]) -> tuple[dict[str, EvolucaoAnterior
             continue
         elif not secao and (medidas := PESO_E_ALTURA.search(linha.strip())):
             _anotar_peso_e_altura(leito, medidas)
+            if not medidas[2] and ALTURA_DE_OUTRO_JEITO.search(linha):
+                a_copiar.append((numero, "altura"))
         elif not secao and PESO_DE_OUTRO_JEITO.search(linha):
-            com_peso_a_copiar.append(numero)
+            a_copiar.append((numero, "peso"))
+        elif not secao and ALTURA_DE_OUTRO_JEITO.search(linha):
+            a_copiar.append((numero, "altura"))
         elif titulo := _titulo(linha):
             secao = TITULOS.get(_sem_acento(titulo))
         elif secao and linha.strip() and not _e_clearance(secao, linha):
             getattr(leito, secao).append(linha.strip())
-    return leitos, _avisos(leitos, com_peso_a_copiar)
+    return leitos, _avisos(leitos, a_copiar)
 
 
 def _nome_do_paciente(linha: str, cabecalho: re.Match[str]) -> str:
@@ -136,7 +153,7 @@ def _sem_acento(texto: str) -> str:
     return "".join(letra for letra in decomposto if unicodedata.category(letra) != "Mn")
 
 
-def _avisos(leitos: dict[str, EvolucaoAnteriorDoLeito], com_peso_a_copiar: list[str]) -> list[str]:
+def _avisos(leitos: dict[str, EvolucaoAnteriorDoLeito], a_copiar: list[tuple[str, str]]) -> list[str]:
     if not leitos:
         return ["nenhum leito reconhecido na evolução anterior (cabeçalho 'LEITO XX' ou 'XX - NOME')"]
     avisos = []
@@ -145,6 +162,9 @@ def _avisos(leitos: dict[str, EvolucaoAnteriorDoLeito], com_peso_a_copiar: list[
             avisos.append(f"L{numero}: exame físico da evolução anterior não reconhecido — copiar na mão")
         if not leito.plano_anterior:
             avisos.append(f"L{numero}: plano da evolução anterior não reconhecido — o alerta de suspensos não roda")
-        if numero in com_peso_a_copiar:
-            avisos.append(f"leito {numero}: linha de peso não reconhecida: copiar na mão")
+        avisos += [
+            f"leito {numero}: linha de {medida} não reconhecida: copiar na mão"
+            for medida in ("peso", "altura")
+            if (numero, medida) in a_copiar
+        ]
     return avisos

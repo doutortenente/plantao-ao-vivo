@@ -24,7 +24,7 @@ const RE_CABECALHO = /^(Eritrograma|Leucograma|Plaquetas|Exame (F[íi]sico|Qu[í
 const RE_CULTURA = /CULTURA|SWAB|URINA C\/|ANTIBIOGRAMA|INIBIT|DIFFICILE/i;
 const UNIDADES_SOLTAS = new Set(['fL', 'fl', 'pg', 'mmHg', 'seg.', 'seg', 's', 'ml', 'mL', 'UI', 'U', 'g', 'mg', 'ng', 'mm', 'mEq']);
 
-// sigla do BRIEFING (docs/BRIEFING.md) por grupo (título do bloco) e rótulo; chaves sem acento, só A-Z0-9
+// sigla do docs/texto-clinico.md por grupo (título do bloco) e rótulo; chaves sem acento, só A-Z0-9
 const SIGLA_GRUPO = [
   ['HEMOGRAMA', { HEMOGLOBINA: 'HB', HEMATOCRITO: 'HT', LEUCOCITOS: 'LEUCO', SEGMENTADOS: 'SEG', BASTONETES: 'BAST', PLAQUETAS: 'PLAQ' }],
   ['GASOMETRIA', { PH: 'pH', PCO2: 'pCO2', PO2: 'pO2', HCO3: 'HCO3', BEECF: 'BE', SO2: 'SatO2', LAC: 'Lactato' }],

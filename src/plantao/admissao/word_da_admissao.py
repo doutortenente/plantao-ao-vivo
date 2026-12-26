@@ -4,14 +4,13 @@ A página e os estilos ("Rótulo", em negrito, e "Plano", que não se parte entr
 """
 
 import re
-import shutil
-from datetime import datetime
 from pathlib import Path
 
 from docx import Document
 
 from plantao.documentos.conferir_documentos import conferir_word
 from plantao.documentos.converter_para_pdf import ConversaoFalhou, converter_para_pdf
+from plantao.documentos.guardar_versao_anterior import guardar_versao_anterior
 
 MODELO = Path(__file__).parents[1] / "modelos" / "modelo-admissao.docx"
 ESTILO_DO_ROTULO = "Rótulo"
@@ -47,7 +46,7 @@ def gerar_word_da_admissao(nota: str, pasta: Path) -> Path:
     if erros := _campos_sem_dado(linhas):
         raise NotaRecusada("\n".join(erros))
     pasta.mkdir(parents=True, exist_ok=True)
-    _guardar_versao_anterior(destino)
+    guardar_versao_anterior(pasta, [destino.name, destino.with_suffix(".pdf").name])
     _escrever(linhas, destino)
     return destino
 
@@ -75,16 +74,6 @@ def _nome_do_arquivo(linhas: list[str]) -> str:
 
 def _campos_sem_dado(linhas: list[str]) -> list[str]:
     return [f"campo sem dado fica só com o rótulo: {linha[:80]}" for linha in linhas if CAMPO_SEM_DADO.search(linha)]
-
-
-def _guardar_versao_anterior(docx: Path) -> None:
-    anteriores = [arquivo for arquivo in (docx, docx.with_suffix(".pdf")) if arquivo.exists()]
-    if not anteriores:
-        return
-    historico = docx.parent / "historico" / f"{datetime.now():%Y-%m-%d_%H%M%S-%f}"
-    historico.mkdir(parents=True)
-    for arquivo in anteriores:
-        shutil.move(arquivo, historico / arquivo.name)
 
 
 def _escrever(linhas: list[str], destino: Path) -> None:

@@ -30,8 +30,7 @@ requires = ["uv_build>=0.11.32,<0.12"]
 build-backend = "uv_build"
 
 [tool.pytest.ini_options]
-# tests/ (antigos) roda à parte, com "python -m pytest tests", até ser portada; no fim tests_novos/ vira tests/
-testpaths = ["tests_novos"]
+testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 markers = ["real: usa os plantões reais da pasta PLANTOES_REAIS (fora do git)"]
 verbosity_assertions = 2

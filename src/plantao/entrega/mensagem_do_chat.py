@@ -1,9 +1,11 @@
 """Rascunho do chat (mensagem.md): o que saiu, os alertas, o que conferir e as metas da conduta.
 
 O alerta sai uma vez só: o que já foi dado numa entrega do mesmo plantão não volta. De outro plantão, ou de rodada
-reprovada, voltam todos. A última linha é um comentário HTML com o plantão, que não aparece no markdown.
+reprovada, voltam todos. As últimas linhas são comentários HTML, que não aparecem no markdown: os alertas já dados em
+todas as rodadas entregues e o plantão.
 """
 
+import json
 import re
 from collections.abc import Iterator, Sequence
 from pathlib import Path
@@ -13,6 +15,8 @@ from plantao.contrato_do_plantao import Leito, Meta, Plantao
 TITULO_DE_ERRO = "**Não entregar ainda: a conferência achou erro**"
 TITULO_DOS_ALERTAS = "**Alertas**"
 MARCA_DE_ALERTA = "ALERTA: "
+
+ALERTAS_GUARDADOS = re.compile(r"^<!-- alertas já dados: (\[.*\]) -->$", re.M)
 
 META_NUMERICA = re.compile(r"\bmeta\b|\balvo\b|[<>]=?\s*\d|[≥≤]\s*\d", re.I)
 TEMA_E_ORDEM = re.compile(r"\s*\d+\.\s*([^:]+):\s*(.*)")  # "2. Renal: meta diurese >= 0,5 ml/kg/h"
@@ -28,14 +32,16 @@ def mensagem_do_chat(
     """`avisos` vêm como "L04: texto" ou "L04: ALERTA: texto"; `mensagem_anterior` é a da versão que foi refeita."""
     para_conferir = _itens_por_leito(avisos)
     n_itens = sum(map(len, para_conferir.values())) + len(erros)
+    alertas = _alertas(plantao, avisos)
     ja_dados = _alertas_ja_dados(mensagem_anterior, plantao.meta)
+    dados_ate_agora = ja_dados if erros else list(dict.fromkeys(ja_dados + alertas))  # a reprovada não chega a ele
     secoes = [
         [_o_que_saiu(len(plantao.leitos), arquivos, n_itens)],
         _secao(TITULO_DE_ERRO, erros),
-        _secao(TITULO_DOS_ALERTAS, _alertas_novos(_alertas(plantao, avisos), ja_dados)),
+        _secao(TITULO_DOS_ALERTAS, _alertas_novos(alertas, ja_dados)),
         _secao("**Conferir**", [f"{leito}: {'; '.join(itens)}" for leito, itens in para_conferir.items()]),
         _secao("**Conduta (metas)**", [meta for leito in plantao.leitos for meta in _metas_da_conduta(leito)]),
-        [_identificacao(plantao.meta)],
+        [*_comentario_dos_alertas(dados_ate_agora), _identificacao(plantao.meta)],
     ]
     return "\n\n".join("\n".join(secao) for secao in secoes if secao) + "\n"
 
@@ -76,18 +82,24 @@ def _alertas(plantao: Plantao, avisos: Sequence[str]) -> list[str]:
     return list(dict.fromkeys(do_calculo + do_medico))
 
 
-def _alertas_novos(alertas: Sequence[str], ja_dados: set[str]) -> list[str]:
+def _alertas_novos(alertas: Sequence[str], ja_dados: Sequence[str]) -> list[str]:
     novos = [alerta for alerta in alertas if alerta not in ja_dados]
     repetidos = len(alertas) - len(novos)
     nota = [f"({repetidos} alerta(s) já dado(s) na entrega anterior, não repetidos)"] if repetidos else []
     return novos + nota
 
 
-def _alertas_ja_dados(mensagem_anterior: str, meta: Meta) -> set[str]:
-    if _identificacao(meta) not in mensagem_anterior or TITULO_DE_ERRO in mensagem_anterior:
-        return set()
-    _, _, depois_do_titulo = mensagem_anterior.partition(f"{TITULO_DOS_ALERTAS}\n")
-    return {linha.removeprefix("- ") for linha in depois_do_titulo.split("\n\n")[0].splitlines()}
+def _alertas_ja_dados(mensagem_anterior: str, meta: Meta) -> list[str]:
+    guardados = ALERTAS_GUARDADOS.search(mensagem_anterior)
+    if not guardados or _identificacao(meta) not in mensagem_anterior:
+        return []
+    return json.loads(guardados[1])
+
+
+def _comentario_dos_alertas(alertas: Sequence[str]) -> list[str]:
+    """Em JSON, numa linha só; o ">" vai escapado para um "-->" do texto não fechar o comentário."""
+    em_json = json.dumps(alertas, ensure_ascii=False).replace(">", r"\u003e")
+    return [f"<!-- alertas já dados: {em_json} -->"] if alertas else []
 
 
 # ── conduta ──────────────────────────────────────────────────────────────────
