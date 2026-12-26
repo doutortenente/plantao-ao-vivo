@@ -1,0 +1,784 @@
+{
+ "name": "Exames - Banco de Resultados",
+ "id": "KXXBvZ21FYxW72de",
+ "nodes": [
+  {
+   "id": "481c0336-c545-4b20-b42b-194c0e1ebc43",
+   "name": "Pedido",
+   "webhookId": "91d29458-204a-43d1-95af-0f67d2e5aef3",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "exames-lab",
+    "responseMode": "responseNode",
+    "options": {}
+   }
+  },
+  {
+   "id": "366bfac1-f837-49fe-a737-224ac2f35b99",
+   "name": "Entrar no site",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.5,
+   "position": [
+    448,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "https://www.resultados.com.br/Autenticacao/Auth",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpCustomAuth",
+    "sendHeaders": true,
+    "specifyHeaders": "keypair",
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Content-Type",
+       "value": "application/x-www-form-urlencoded"
+      },
+      {
+       "name": "User-Agent",
+       "value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+      }
+     ]
+    },
+    "options": {
+     "redirect": {
+      "redirect": {
+       "followRedirects": false
+      }
+     },
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true,
+       "responseFormat": "text"
+      }
+     },
+     "timeout": 30000
+    }
+   },
+   "credentials": {
+    "httpCustomAuth": {
+     "id": "MCCLLwulOGZdegV7",
+     "name": "Banco de Resultados"
+    }
+   },
+   "executeOnce": true
+  },
+  {
+   "id": "19c7f223-a064-48fb-a421-7f12ce4d6b76",
+   "name": "Sessao",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    672,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
+    "jsCode": "const r = $input.first().json;\nconst h = r.headers || {};\nconst sc = h['set-cookie'] || [];\nconst lista = Array.isArray(sc) ? sc : [sc];\nconst cookie = lista.map((c) => String(c).split(';')[0]).filter(Boolean).join('; ');\nconst loc = String(h.location || '');\nif (!cookie || !loc) {\n  const corpo = String(r.data || '').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\n  const pista = (corpo.match(/(inv.lid[^.]{0,80}|incorret[^.]{0,80}|bloquead[^.]{0,80}|n.o encontrad[^.]{0,80})/i) || [])[0] || '';\n  throw new Error('Login recusado pelo site (status ' + r.statusCode + '). ' + pista);\n}\nreturn $('Pacientes').all().map((p) => ({ json: Object.assign({}, p.json, { cookie }) }));"
+   }
+  },
+  {
+   "id": "27dd0382-8652-40f4-835c-f30bbfc85467",
+   "name": "Resposta",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    4032,
+    300
+   ],
+   "parameters": {
+    "respondWith": "firstIncomingItem"
+   }
+  },
+  {
+   "id": "feeca210-08a4-4bc4-8f35-adc5c493e844",
+   "name": "Buscar por nome",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.5,
+   "position": [
+    896,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "https://www.resultados.com.br/Lista/PesquisarResultados/",
+    "authentication": "none",
+    "sendHeaders": true,
+    "specifyHeaders": "keypair",
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Cookie",
+       "value": "={{ $json.cookie }}"
+      },
+      {
+       "name": "User-Agent",
+       "value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+      },
+      {
+       "name": "X-Requested-With",
+       "value": "XMLHttpRequest"
+      }
+     ]
+    },
+    "sendBody": true,
+    "contentType": "json",
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ tipo: 'di', titulo: $json.nome, data_ini: $json.ini, data_fim: $json.ate, pasta: 1, pagina: 1 }) }}",
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true,
+       "responseFormat": "text"
+      }
+     },
+     "timeout": 30000,
+     "pagination": {
+      "pagination": {
+       "paginationMode": "updateAParameterInEachRequest",
+       "parameters": {
+        "parameters": [
+         {
+          "type": "body",
+          "name": "pagina",
+          "value": "={{ $pageCount + 1 }}"
+         }
+        ]
+       },
+       "paginationCompleteWhen": "other",
+       "completeExpression": "={{ !JSON.stringify($response.body).includes('id_doc') || $pageCount >= Number((JSON.stringify($response.body).match(/total_pages\\\\*\"?\\s*:\\s*(\\d+)/) || [0, 1])[1]) }}",
+       "limitPagesFetched": true,
+       "maxRequests": 30,
+       "requestInterval": 300
+      }
+     },
+     "batching": {
+      "batch": {
+       "batchSize": 1,
+       "batchInterval": 300
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "a5d86f94-9727-448f-8d54-44c1dc97ad3c",
+   "name": "Laudo PDF",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.5,
+   "position": [
+    2016,
+    300
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "https://www.resultados.com.br/Lista/GetBase64/",
+    "authentication": "none",
+    "sendHeaders": true,
+    "specifyHeaders": "keypair",
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Cookie",
+       "value": "={{ $('Sessao').first().json.cookie }}"
+      },
+      {
+       "name": "User-Agent",
+       "value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+      },
+      {
+       "name": "X-Requested-With",
+       "value": "XMLHttpRequest"
+      }
+     ]
+    },
+    "sendBody": true,
+    "contentType": "json",
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ id_doc: /^\\d+$/.test(String($json.id_doc)) ? Number($json.id_doc) : $json.id_doc }) }}",
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true,
+       "responseFormat": "text"
+      }
+     },
+     "timeout": 60000,
+     "batching": {
+      "batch": {
+       "batchSize": 2,
+       "batchInterval": 400
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "88871019-3aa5-42f2-992c-07e6bd11d63e",
+   "name": "PDF base64",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2240,
+    300
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
+    "jsCode": "const fila = $('A baixar').all();\nreturn $input.all().map((it, i) => {\n  const s = String(it.json.data || '').trim();\n  let b64 = s;\n  if (b64.startsWith('\"')) { try { b64 = JSON.parse(b64); } catch (e) {} }\n  const ok = /^JVBERi0/.test(b64);\n  return { json: Object.assign({}, fila[i] ? fila[i].json : {}, { b64: ok ? b64 : '', erro_pdf: ok ? '' : 'o site não devolveu o PDF' }) };\n});"
+   }
+  },
+  {
+   "id": "70fd101d-907c-4e28-a74d-26be03118602",
+   "name": "PDF arquivo",
+   "type": "n8n-nodes-base.convertToFile",
+   "typeVersion": 1.2,
+   "position": [
+    2464,
+    300
+   ],
+   "parameters": {
+    "operation": "toBinary",
+    "sourceProperty": "b64",
+    "options": {
+     "fileName": "laudo.pdf",
+     "mimeType": "application/pdf"
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "id": "0acec908-7d00-4335-a5d9-eb6e0f841e59",
+   "name": "PDF texto",
+   "type": "n8n-nodes-base.extractFromFile",
+   "typeVersion": 1.2,
+   "position": [
+    2688,
+    300
+   ],
+   "parameters": {
+    "operation": "pdf",
+    "options": {}
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "id": "2cdbd107-0a20-4b72-a16c-6f4c00f2e3fb",
+   "name": "Ler laudo",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2912,
+    300
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
+    "jsCode": "<<<ler_laudo.js>>>\n\n// ---- nó \"Ler laudo\" do n8n: um item por valor (tipo valor) e um por laudo (tipo laudo) ----\nconst metas = $('PDF base64').all();\nconst agora = new Date().toISOString();\nconst saida = [];\n$input.all().forEach((it, i) => {\n  const m = metas[i] ? metas[i].json : {};\n  const erro = it.json.error ? String(it.json.error.message || it.json.error) : (m.erro_pdf || '');\n  const { valores, laudo } = paraBanco(m, String(it.json.text || ''), erro, agora);\n  for (const v of valores) saida.push({ json: Object.assign({ tipo: 'valor' }, v) });\n  saida.push({ json: Object.assign({ tipo: 'laudo' }, laudo) });\n});\nreturn saida;\n"
+   }
+  },
+  {
+   "id": "5d615b05-8e30-4705-aee1-3139c8108b12",
+   "name": "Pacientes",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    224,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
+    "jsCode": "const b = $('Pedido').first().json.body || {};\nconst hoje = $now.setZone('America/Sao_Paulo').toFormat('yyyy-MM-dd');\nconst ate = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(b.ate || '')) ? b.ate : hoje;\nconst norm = (s) => String(s || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\\s+/g, ' ').trim();\nconst dataIso = (s) => {\n  s = String(s || '').trim();\n  let m = s.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);\n  if (m) return m[1] + '-' + m[2] + '-' + m[3];\n  m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n  if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');\n  return null;\n};\nconst lista = Array.isArray(b.pacientes) ? b.pacientes : (b.nome ? [b] : []);\nif (!lista.length) throw new Error('Pedido sem pacientes. Formato: {\"pacientes\":[{\"leito\":\"08\",\"nome\":\"NOME COMPLETO\",\"desde\":\"AAAA-MM-DD\"}]}');\nreturn lista.map((p, i) => {\n  const nome = norm(p.nome);\n  const desde = dataIso(p.desde || p.admissao || p.admissao_uti);\n  if (nome.split(' ').length < 2) throw new Error('Paciente ' + (i + 1) + ': mande o nome completo');\n  if (!desde) throw new Error('Paciente ' + (i + 1) + ': falta \"desde\" (data da admissão, AAAA-MM-DD ou DD/MM/AAAA)');\n  const limite = new Date(Date.parse(ate + 'T12:00:00Z') - 365 * 864e5).toISOString().slice(0, 10);\n  return { json: { leito: p.leito ? String(p.leito).padStart(2, '0') : '', nome, desde, ini: desde < limite ? limite : desde, ate, forcar: b.forcar === true } };\n});"
+   }
+  },
+  {
+   "id": "0f0d442c-7ad3-4507-b42d-6d305d8b18a7",
+   "name": "Documentos",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1120,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
+    "jsCode": "const pacs = $('Pacientes').all().map((x) => x.json);\nconst norm = (s) => String(s || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\\s+/g, ' ').trim();\nconst num = (v) => { const m = String(v == null ? '' : v).match(/-?\\d{10,}/); return m ? Number(m[0]) : null; };\nconst iso = (n) => (n == null ? null : new Date(n).toISOString());\nconst lerJson = (t) => { let d = t; for (let k = 0; k < 2 && typeof d === 'string'; k++) { try { d = JSON.parse(d); } catch (e) { break; } } return d; };\nconst listaExames = (s) => {\n  const d = lerJson(s);\n  let e = d && d.SL_EXAMES && d.SL_EXAMES.EXAME;\n  if (!e) return [];\n  if (!Array.isArray(e)) e = [e];\n  return e.map((x) => ({ nome: String((x && x.NOME) || '').trim(), pendente: String((x && x.PENDENTE) || 'N').trim().toUpperCase() !== 'N' }));\n};\nconst unicos = new Map();\nlet paginas = 0, falhas = 0;\nfor (const it of $input.all()) {\n  paginas++;\n  const d = lerJson(it.json.data);\n  if (!d || typeof d !== 'object') { falhas++; continue; }\n  for (const x of d.lista_docs || []) if (x && x.id_doc != null) unicos.set(String(x.id_doc), x);\n}\nconst resumo = {};\nfor (const p of pacs) resumo[p.nome] = { docs: 0, antes_da_admissao: 0, nome_parecido: 0 };\nconst docs = [];\nfor (const x of unicos.values()) {\n  const nomeDoc = norm(String(x.nm_doc_titulo || '').replace(/^.*?\\d{6,}\\s*-\\s*/, ''));\n  const p = pacs.find((q) => q.nome === nomeDoc);\n  if (!p) {\n    const td = new Set(nomeDoc.split(' '));\n    for (const q of pacs) { const tq = q.nome.split(' '); if (tq.every((t) => td.has(t)) || [...td].every((t) => tq.includes(t))) resumo[q.nome].nome_parecido++; }\n    continue;\n  }\n  const coletaMs = num(x.dt_doc_real);\n  if (coletaMs == null || coletaMs < Date.parse(p.desde + 'T00:00:00-03:00')) { resumo[p.nome].antes_da_admissao++; continue; }\n  const ex = listaExames(x.ds_doc_exames);\n  resumo[p.nome].docs++;\n  docs.push({ id_doc: String(x.id_doc), cd_doc: String(x.cd_doc || ''), leito: p.leito, paciente: p.nome, coleta: iso(coletaMs), inclusao: iso(num(x.dt_doc_incl)), exames: ex.map((e) => e.nome).join(' | '), pendente: ex.some((e) => e.pendente), pendentes: ex.filter((e) => e.pendente).map((e) => e.nome) });\n}\ndocs.sort((a, b) => a.coleta.localeCompare(b.coleta));\nconst minDesde = pacs.map((p) => p.desde).sort()[0] + 'T03:00:00.000Z';\nreturn [{ json: { docs, minDesde, paginas, falhas, pacientes: pacs.map((p) => Object.assign({ leito: p.leito, nome: p.nome, desde: p.desde }, resumo[p.nome])) } }];"
+   }
+  },
+  {
+   "id": "3ed00cdc-bd76-4505-8c0a-8a24d78db6b4",
+   "name": "Laudos já lidos",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    1344,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "CsAyyN1KRtHJBGsJ"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "coleta",
+       "condition": "gte",
+       "keyValue": "={{ $json.minDesde }}"
+      }
+     ]
+    },
+    "returnAll": true
+   },
+   "alwaysOutputData": true,
+   "executeOnce": true
+  },
+  {
+   "id": "b59f5627-d780-4dee-80ab-6b12623c416f",
+   "name": "A baixar",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1568,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
+    "jsCode": "const D = $('Documentos').first().json;\nconst forcar = $('Pacientes').first().json.forcar;\nconst iso = (v) => { if (!v) return null; const d = new Date(v); return isNaN(d) ? null : d.toISOString(); };\nconst lidos = new Map();\nfor (const it of $input.all()) if (it.json && it.json.id_doc) lidos.set(String(it.json.id_doc), it.json);\nconst fila = D.docs.filter((d) => {\n  const r = lidos.get(d.id_doc);\n  if (forcar || !r) return true;\n  return iso(r.inclusao) !== d.inclusao || Boolean(r.pendente) !== d.pendente || !(Number(r.n_valores) > 0);\n});\nif (!fila.length) return [{ json: { nada: true, ja_lidos: D.docs.length } }];\nreturn fila.map((d) => ({ json: d }));"
+   }
+  },
+  {
+   "id": "32fcdeca-d14c-4b9f-9c00-c41e4aa9f91a",
+   "name": "Tem laudo novo?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1792,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "strict",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "c1",
+       "leftValue": "={{ !!$json.id_doc }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "3bd31345-e93f-4fc0-9565-635151093c7b",
+   "name": "Valores",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    3136,
+    200
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
+    "jsCode": "return $input.all().filter((x) => x.json.tipo === 'valor').map((x) => { const r = Object.assign({}, x.json); delete r.tipo; return { json: r }; });"
+   }
+  },
+  {
+   "id": "abddec5d-bab0-4b3f-a39f-2945a1cb9426",
+   "name": "Gravar valores",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    3360,
+    200
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "upsert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "LS2mZRMisDQZUWse"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "chave",
+       "condition": "eq",
+       "keyValue": "={{ $json.chave }}"
+      }
+     ]
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "a3d843e0-a42b-4adc-9f79-373535fb5c69",
+   "name": "Laudos",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    3136,
+    450
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
+    "jsCode": "return $input.all().filter((x) => x.json.tipo === 'laudo').map((x) => { const r = Object.assign({}, x.json); delete r.tipo; return { json: r }; });"
+   }
+  },
+  {
+   "id": "9ecce8fb-860d-4dc0-b410-33b477823e87",
+   "name": "Gravar laudos",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    3360,
+    450
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "upsert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "CsAyyN1KRtHJBGsJ"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "id_doc",
+       "condition": "eq",
+       "keyValue": "={{ $json.id_doc }}"
+      }
+     ]
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "a5a3f7c4-f207-455c-9853-1c5aa59f86e9",
+   "name": "Valores da internação",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    3584,
+    300
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "LS2mZRMisDQZUWse"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "coleta",
+       "condition": "gte",
+       "keyValue": "={{ $('Documentos').first().json.minDesde }}"
+      }
+     ]
+    },
+    "returnAll": true
+   },
+   "alwaysOutputData": true,
+   "executeOnce": true
+  },
+  {
+   "id": "a0270bf6-606d-467d-bde8-ef7b828aa531",
+   "name": "Montar resposta",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    3808,
+    300
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
+    "jsCode": "<<<ler_laudo.js>>>\n\n<<<montar_painel.js>>>\n\n// ---- nó \"Montar resposta\" do n8n ----\nlet lidos = [];\ntry { lidos = $('Ler laudo').all().map((x) => x.json).filter((x) => x.tipo === 'laudo'); } catch (e) { lidos = []; }\nconst P = $('Pacientes').all().map((x) => x.json);\nconst corpo = $('Pedido').first().json.body || {};\nconst agora = new Date().toISOString();\nconst hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);\nlet ref = agora;\nif (corpo.referencia && !isNaN(Date.parse(corpo.referencia))) ref = new Date(corpo.referencia).toISOString();\nelse if (P.length && P[0].ate < hoje) ref = new Date(P[0].ate + 'T23:59:59-03:00').toISOString();\nreturn [{ json: montarPainel({\n  pacientes: P,\n  documentos: $('Documentos').first().json,\n  linhas: $input.all().map((x) => x.json).filter((r) => r && r.chave),\n  lidos,\n  agora,\n  ref,\n}) }];\n"
+   }
+  }
+ ],
+ "connections": {
+  "Entrar no site": {
+   "main": [
+    [
+     {
+      "node": "Sessao",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Sessao": {
+   "main": [
+    [
+     {
+      "node": "Buscar por nome",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Laudo PDF": {
+   "main": [
+    [
+     {
+      "node": "PDF base64",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "PDF base64": {
+   "main": [
+    [
+     {
+      "node": "PDF arquivo",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "PDF arquivo": {
+   "main": [
+    [
+     {
+      "node": "PDF texto",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "PDF texto": {
+   "main": [
+    [
+     {
+      "node": "Ler laudo",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Pedido": {
+   "main": [
+    [
+     {
+      "node": "Pacientes",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Pacientes": {
+   "main": [
+    [
+     {
+      "node": "Entrar no site",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Buscar por nome": {
+   "main": [
+    [
+     {
+      "node": "Documentos",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Documentos": {
+   "main": [
+    [
+     {
+      "node": "Laudos já lidos",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Laudos já lidos": {
+   "main": [
+    [
+     {
+      "node": "A baixar",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "A baixar": {
+   "main": [
+    [
+     {
+      "node": "Tem laudo novo?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Tem laudo novo?": {
+   "main": [
+    [
+     {
+      "node": "Laudo PDF",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Valores da internação",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Ler laudo": {
+   "main": [
+    [
+     {
+      "node": "Valores",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "Laudos",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Valores": {
+   "main": [
+    [
+     {
+      "node": "Gravar valores",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Laudos": {
+   "main": [
+    [
+     {
+      "node": "Gravar laudos",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Gravar laudos": {
+   "main": [
+    [
+     {
+      "node": "Valores da internação",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Valores da internação": {
+   "main": [
+    [
+     {
+      "node": "Montar resposta",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Montar resposta": {
+   "main": [
+    [
+     {
+      "node": "Resposta",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "availableInMCP": true,
+  "saveDataSuccessExecution": "none"
+ }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "exames-laboratorio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Leitor dos laudos do Banco de Resultados: na aba do site, no n8n e numa pasta de PDFs",
+  "scripts": {
+    "test": "node --test testes/*.test.js",
+    "montar-fluxo-n8n": "node montar_fluxo_n8n.js"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.3.289"
+  }
+}
