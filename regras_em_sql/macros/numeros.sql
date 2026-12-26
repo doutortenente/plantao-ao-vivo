@@ -1,0 +1,102 @@
+{# Número escrito pelo leitor → decimal. Vazio ou "?" → nulo; "<20" conta como 19,9 e ">20" como 20,1. #}
+{% macro numero_lido(col) -%}
+cast(
+    try_cast(replace(ltrim({{ col }}, '<> '), ',', '.') as decimal(12, 3))
+    + case when starts_with({{ col }}, '<') then -0.1 when starts_with({{ col }}, '>') then 0.1 else 0 end
+as decimal(12, 3))
+{%- endmacro %}
+
+
+{# Posição da hora na folha: 07 h = 0, 06 h = 23. #}
+{% macro posicao_da_hora(col) -%}
+(({{ col }} - 7 + 24) % 24)
+{%- endmacro %}
+
+
+{# Arredonda meio para cima, como o toFixed do app das calculadoras. #}
+{% macro meio_para_cima(expr, casas) -%}
+cast(floor(cast({{ expr }} as decimal(24, 9)) * {{ 10 ** casas }} + 0.5) / {{ 10 ** casas }} as decimal(18, {{ casas }}))
+{%- endmacro %}
+
+
+{# Troca o separador do format(): 1,234.5 → 1.234,5. #}
+{% macro separadores_br(texto) -%}
+translate({{ texto }}, ',.', '.,')
+{%- endmacro %}
+
+
+{# Número no padrão BR. Com casas, casas fixas; sem, inteiro sem casa e decimal com 1. #}
+{% macro numero_br(expr, casas=none) -%}
+{%- if casas is not none -%}
+{{ separadores_br("format('{:,." ~ casas ~ "f}', cast(" ~ meio_para_cima(expr, casas) ~ " as double))") }}
+{%- else -%}
+case
+    when {{ expr }} = floor({{ expr }}) then {{ separadores_br("format('{:,}', cast(" ~ expr ~ " as bigint))") }}
+    else {{ numero_br(expr, 1) }}
+end
+{%- endif -%}
+{%- endmacro %}
+
+
+{# Tira os zeros à direita do decimal: "4,50" → "4,5"; "4,00" → "4"; "400" fica. #}
+{% macro sem_zeros(texto) -%}
+regexp_replace({{ texto }}, '(,\d*[1-9])0+$|,0+$', '\1')
+{%- endmacro %}
+
+
+{# "<20" → "< 20". #}
+{% macro sinal_com_espaco(texto) -%}
+regexp_replace(trim({{ texto }}), '^([<>≥≤])\s*', '\1 ')
+{%- endmacro %}
+
+
+{#
+  Texto de um número brasileiro → decimal. "14.300" é milhar (1 a 3 dígitos e grupos de 3 depois do ponto);
+  "1.7" e "12,3" são decimais.
+#}
+{% macro decimal_do_texto(texto) -%}
+try_cast(
+    case
+        when regexp_full_match({{ texto }}, '-?\d{1,3}(\.\d{3})+(,\d+)?') then replace(replace({{ texto }}, '.', ''), ',', '.')
+        else replace({{ texto }}, ',', '.')
+    end
+as decimal(18, 6))
+{%- endmacro %}
+
+
+{# Todos os números de um texto, em decimal. #}
+{% macro numeros_do_texto(texto) -%}
+[{{ decimal_do_texto('numero') }} for numero in regexp_extract_all({{ texto }}, '\d+(?:[.,]\d+)*')]
+{%- endmacro %}
+
+
+{#
+  Valor de exame como o documento imprime: zeros à direita saem até casas_minimas; com decimal_obrigatorio, inteiro
+  ganha a casa ("1" → "1,0"); com casas_fixas, arredonda ("7,297" → "7,30"); milhar com ponto; "<" e ">" com espaço
+  antes do número. O que não é número passa como está. Os três argumentos aceitam coluna da seed `analitos`.
+#}
+{% macro valor_de_exame(texto, casas_minimas=0, decimal_obrigatorio='false', casas_fixas='null') -%}
+[
+    case
+        when p.inteiro = '' then {{ texto }}
+        else
+            case when p.sinal <> '' then p.sinal || ' ' else '' end || p.menos
+            || case
+                when {{ casas_fixas }} is not null then {{ separadores_br(
+                    "format('{:,.' || " ~ casas_fixas ~ " || 'f}', floor(cast(replace(p.inteiro, '.', '') || '.' || p.decimais || '0' as decimal(18, 6))"
+                    ~ " * cast(power(10, " ~ casas_fixas ~ ") as decimal(6, 0)) + 0.5) / power(10, " ~ casas_fixas ~ "))") }}
+                else {{ separadores_br("format('{:,}', cast(replace(p.inteiro, '.', '') as bigint))") }}
+                    || case
+                        when p.decimais = '' and not {{ decimal_obrigatorio }} then ''
+                        when rtrim(p.decimais, '0') = '' and {{ casas_minimas }} = 0 then ''
+                        else ',' || rpad(
+                            rtrim(p.decimais, '0'),
+                            cast(greatest(length(rtrim(p.decimais, '0')), {{ casas_minimas }}) as integer), '0')
+                    end
+            end
+    end
+    for p in [regexp_extract(
+        trim({{ texto }}), '^([<>≥≤]?)\s*(-?)(\d{1,3}(?:\.\d{3})+|\d+)(?:[,.](\d+))?$',
+        ['sinal', 'menos', 'inteiro', 'decimais'])]
+][1]
+{%- endmacro %}

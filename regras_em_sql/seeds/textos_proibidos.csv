@@ -1,0 +1,7 @@
+padrao,onde,efeito,motivo
+(?i)\(revisar\),tudo,erro,"dúvida vai para o Conferir, nunca para o bloco"
+\d\s*[–—]\s*\d,evolucao,erro,"Máx - Mín usa "" - "", não travessão"
+[↑↓],evolucao,erro,seta proibida na evolução
+(?i)ileg[ií]ve(l|is)|rasurad|n[ãa]o\s+registrad,evolucao,erro,"nota de leitura vai no Conferir do chat, não no bloco"
+(?i)(^|[^\pL\pN_])\?([^\pL\pN_]|$)|\.\.\.|…|\[ \]|não informado,admissao,erro,"na admissão, campo sem dado fica só com o rótulo"
+(^|[^\pL\pN_])\?([^\pL\pN_]|$)|\d\?|\?\d|(^|[^\pL\pN_])D\?,leitura,aviso,"""?"" solto, colado a número ou ""D?"""

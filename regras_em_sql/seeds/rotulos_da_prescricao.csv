@@ -1,0 +1,25 @@
+codigo,texto,bloco,ordem
+dva,DVA,infusoes,1
+sedacao,SEDAÇÃO,infusoes,2
+bnm,BNM,infusoes,3
+atb,ATB,infusoes,4
+vm,VM,infusoes,5
+o2,O2,infusoes,6
+dieta,DIETA,infusoes,7
+npt,NPT,infusoes,8
+trs,TRS,infusoes,9
+neuro,NEURO,sistemas,1
+cv,CV,sistemas,2
+resp,RESP,sistemas,3
+tgi,TGI,sistemas,4
+renal,RENAL,sistemas,5
+endocrino,ENDÓCRINO,sistemas,6
+hemato,HEMATO,sistemas,7
+analgesia,ANALGESIA,sistemas,8
+profilaxia,PROFILAXIA,sistemas,9
+pele,PELE,sistemas,10
+outros,OUTROS,sistemas,11
+sn,SN,sistemas,12
+sn,SE NECESSÁRIO,direita,1
+acm,ACM  ·  a princípio suspenso,direita,2
+suspenso,SUSPENSOS,direita,3

@@ -1,0 +1,8 @@
+elemento,fonte,tamanho,negrito,cor_da_letra,cor_do_fundo,altura,celula_do_painel
+titulo,Calibri,14,true,FFFFFF,263238,,
+nota,Calibri,9,false,555555,,,
+cabecalho,Calibri,10,true,FFFFFF,455A64,30,
+secao,Calibri,10,true,FFFFFF,,,
+celula,Calibri,11,false,,,,
+painel_do_resumo,,,,,,,A5
+painel_do_paciente,,,,,,,C5

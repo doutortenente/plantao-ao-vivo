@@ -1,0 +1,6 @@
+secao,titulo,ordem,sai_vazia
+laboratorio,Laboratório:,2,false
+exame_fisico,Exame físico:,3,false
+eventos,Evolução / Eventos 24 h:,4,true
+impressao,Impressão / Problemas ativos:,5,false
+plano,Plano terapêutico e Condutas:,6,false

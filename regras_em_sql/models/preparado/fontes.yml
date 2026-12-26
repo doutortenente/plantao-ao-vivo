@@ -1,0 +1,44 @@
+version: 2
+
+sources:
+  - name: bruto
+    schema: bruto
+    description: >
+      Carregado pelo dlt. Uma tabela por arquivo de <plantao>/leitura/ (o formulário é
+      pipeline_do_plantao/modelos_da_leitura.py), mais as que o próprio pipeline grava. Os modelos leem a leitura pela
+      macro linhas_da_ultima_carga.
+    tables:
+      # leitura
+      - name: plantoes
+      - name: arquivos_da_entrada
+      - name: pacientes
+      - name: situacoes_da_alergia
+      - name: alergias
+      - name: sinais_vitais
+      - name: balanco_celulas
+      - name: rodape_do_balanco
+      - name: linhas_extras_do_balanco
+      - name: bombas_de_infusao
+      - name: vazoes_das_bombas
+      - name: prescricao
+      - name: suspensoes_do_plano_anterior
+      - name: exames_de_laboratorio
+      - name: culturas
+      - name: exames_pendentes
+      - name: laudos_lidos
+      - name: textos_da_evolucao
+      - name: quadros_da_ficha
+      - name: itens_para_conferir
+      - name: alertas_do_plantao
+      - name: admissoes
+      - name: textos_da_admissao
+      # gravadas pelo pipeline
+      - name: arquivos_de_entrada
+        description: Arquivos de inputs/, com as páginas contadas. Mesma carga da leitura.
+      - name: arquivos_na_pasta_de_saida
+        description: O que já existe na pasta de saída antes de gerar. Mesma carga da leitura.
+      - name: textos_dos_laudos
+        description: Texto de cada página dos PDF de inputs/laudos/. Mesma carga da leitura.
+      - name: documentos_gerados
+      - name: formato_dos_documentos
+      - name: textos_entregues

@@ -1,0 +1,17 @@
+# O alvo é o ALVO_DO_BANCO de pipeline_do_plantao/escolher_banco.py; caminho e token, do ambiente.
+plantao:
+  target: "{{ env_var('ALVO_DO_BANCO', 'nuvem') }}"
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('ARQUIVO_DO_BANCO') }}"
+      schema: main
+      keep_open: false
+      threads: 4
+    nuvem:
+      type: duckdb
+      path: "md:{{ env_var('BANCO_NA_NUVEM') }}"
+      motherduck_token: "{{ env_var('MOTHERDUCK_TOKEN', '') }}"
+      schema: main
+      keep_open: false
+      threads: 4

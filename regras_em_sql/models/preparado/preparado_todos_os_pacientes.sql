@@ -1,0 +1,27 @@
+-- Plantão × leito, com todos os plantões do banco: é o que liga exame antigo ao paciente, mesmo em outro leito.
+select
+    chave_plantao,
+    leito,
+    coalesce(numero_de_atendimento, prontuario, {{ sem_acento('nome') }}) as chave_paciente,
+    numero_de_atendimento,
+    prontuario,
+    nome,
+    idade_anos,
+    sexo,
+    internado_em,
+    admitido_na_uti_em,
+    {{ numero_lido('peso_kg') }} as peso_kg,
+    {{ numero_lido('altura_cm') }} as altura_cm,
+    suporte_de_o2,
+    tipo_de_suporte,
+    dieta,
+    evacuacao,
+    leito_na_folha,
+    leito_na_prescricao,
+    leito_na_evolucao_anterior,
+    justificativa_sem_tev,
+    cast(exames_a_mais_na_evolucao as varchar[]) as exames_a_mais_na_evolucao,
+    cast(documentos as varchar[]) as documentos,
+    fonte,
+    pagina
+from {{ linhas_da_ultima_carga('pacientes', todos_os_plantoes=true) }}
