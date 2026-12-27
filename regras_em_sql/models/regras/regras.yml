@@ -3,7 +3,7 @@ version: 2
 models:
   - name: regras_alertas_de_seguranca
     description: >
-      texto pronto, com "ALERTA: " na frente. ordem segue a do checagens.py: alergia, TEV, fármaco repetido, dois da mesma
+      texto pronto, com "ALERTA: " na frente. ordem: alergia, TEV, fármaco repetido, dois da mesma
       classe, suspenso que continua. O fármaco sai pelo código da seed farmacos, sem acento. A alergia compara a classe e o
       nome do remédio (genérico ou marca), por isso vale também fora da seed; fora dela o texto termina em "(mesmo
       remédio)". Droga que só aparece na folha sai como "em bomba na folha".

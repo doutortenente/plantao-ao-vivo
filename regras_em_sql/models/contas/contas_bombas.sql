@@ -1,5 +1,5 @@
 -- Leito × droga: concentração pela diluição prescrita, vazões da folha e dose de cada uma (contas do app
--- calculadoras-uti, bic.py). Vazão ilegível fica fora da sequência. ultima_dose é a que corre agora, a da ficha;
+-- calculadoras-uti). Vazão ilegível fica fora da sequência. ultima_dose é a que corre agora, a da ficha;
 -- maior_dose é a do pico, a dos alertas. Já arredondadas: sem_zeros(numero_br(x, 3)) escreve qualquer uma delas.
 -- Droga com mais de uma diluição prescrita fica numa linha só, com todas escritas; se a concentração não é a mesma, a
 -- dose sai nula, porque a folha não diz qual bolsa corria em cada hora.

@@ -1,5 +1,5 @@
-# Testes do repositório a cada push e PR (com LibreOffice, para os testes de PDF).
-# Times New Roman não existe no runner: o LibreOffice usa a Liberation Serif (mesma métrica).
+# Confere, a cada push e PR, que o projeto instala, que as tabelas vazias nascem, que o SQL compila e que os testes carregam.
+# O plantão real fica fora do repositório, por isso a comparação com ele (`uv run pytest`) não roda aqui.
 name: testes
 
 on:
@@ -15,20 +15,41 @@ concurrency:
 
 jobs:
   testes:
-    runs-on: ubuntu-24.04  # mesmo LibreOffice 24.2 do Tijolão (Mint 22.3); o 26.04 traz o 26.2, que desenha a ficha mais alta
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      ALVO_DO_BANCO: local
+      ARQUIVO_DO_BANCO: /tmp/ci.duckdb
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: "3.12"
+          version: "0.11.32"
+          require-checksums: true
 
       - name: Dependências
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libreoffice-writer poppler-utils fonts-liberation
-          pip install -r gerador/requirements.txt
+        run: uv sync --locked
 
-      - name: Testes
-        run: python -m unittest discover -s tests -v
+      - name: Formulários da leitura
+        run: uv run plantao formulario /tmp/plantao-vazio
+
+      - name: Tabelas vazias do esquema bruto
+        run: uv run plantao criar-tabelas
+
+      - name: Tabelas de referência
+        run: uv run dbt seed
+        working-directory: regras_em_sql
+
+      - name: Contas e regras em SQL (só monta o texto, sem executar)
+        run: uv run dbt compile
+        working-directory: regras_em_sql
+
+      - name: Testes (só a coleta)
+        run: uv run pytest --collect-only -q
+
+      - name: Nenhum documento, planilha ou banco no repositório
+        run: |
+          encontrados=$(git ls-files -- ':(icase)*.xlsx' ':(icase)*.pdf' ':(icase)*.duckdb' ':(icase)*.docx' ':(exclude)modelos_word/*.docx')
+          echo "$encontrados"
+          test -z "$encontrados"

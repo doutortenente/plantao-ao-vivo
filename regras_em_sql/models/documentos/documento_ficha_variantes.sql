@@ -8,6 +8,7 @@ select
     se_necessario_na_direita,
     linhas_de_anotacao,
     linhas_de_intercorrencia,
-    -- somada à margem de baixo só para medir: o Word imprime mais alto que o LibreOffice (estilo.py, FOLGA_MEDICAO)
+    -- somada à margem de baixo só para medir: o Word imprime mais alto que o LibreOffice (FOLGA_MEDICAO do
+    -- código antigo: git show 5961578:gerador/estilo.py)
     1.5 as folga_da_medicao_em_cm
 from {{ ref('variantes_do_ajuste') }}

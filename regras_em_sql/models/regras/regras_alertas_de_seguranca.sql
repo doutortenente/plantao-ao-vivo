@@ -1,4 +1,4 @@
--- Leito × alerta: os cruzamentos de segurança da prescrição e das bombas (checagens.py). Conta o item em uso e o "se
+-- Leito × alerta: os cruzamentos de segurança da prescrição e das bombas. Conta o item em uso e o "se
 -- necessário"; o ACM, a princípio suspenso, só conta na alergia, porque pode ser dado; o suspenso, nunca. A alergia é
 -- cruzada pela classe e, para valer também fora da seed farmacos, pelo próprio nome do remédio. A duplicidade só vê
 -- fármaco da seed: o de fora dela sai no aviso farmaco_fora_da_tabela.

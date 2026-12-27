@@ -1,6 +1,6 @@
 -- Leito × aviso. O que depende do médico vai para o Conferir, por prioridade; o resto é para o Claude resolver antes de
--- entregar. Aviso dos arquivos da entrada não é de um leito: leito nulo. Textos de build_passagem.py, bic.py,
--- validar.py, preparar.py, labs.py e montar_resposta.js.
+-- entregar. Aviso dos arquivos da entrada não é de um leito: leito nulo. Os textos vêm do
+-- código antigo (commit 5961578).
 with plantao as (
     select * from {{ ref('preparado_plantao') }}
 ),

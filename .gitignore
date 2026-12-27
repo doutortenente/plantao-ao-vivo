@@ -9,7 +9,7 @@ leito*.json
 nota*.txt
 *.docx
 *.pdf
-!gerador/exemplo/*.json
+*.xlsx
 __pycache__/
 *.pyc
 .env

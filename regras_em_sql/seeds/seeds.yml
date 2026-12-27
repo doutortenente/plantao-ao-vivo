@@ -1,5 +1,8 @@
 version: 2
 
+# A origem citada como arquivo .py, .js ou SKILL.md é do código antigo, que saiu do repositório. Para ver:
+# `git show 5961578:<caminho>`. Pastas: build_passagem, bic, checagens, labs e peso em skills/sasi-ingest-export/scripts/;
+# conferir, estilo, ficha_cola, gerar_admissao, labs_72h e validar em gerador/.
 seeds:
   - name: sinais_vitais
     description: >

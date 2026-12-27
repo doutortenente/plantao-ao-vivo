@@ -12,7 +12,7 @@
 | 11/10/2026 | Times New Roman 10, negrito mantido, visual limpo. |
 | 11/10/2026 | Repositório próprio `plantao-ao-vivo`, independente, sem symlinks. |
 | 11/10/2026 | Admissão com skill própria (`admissao-uti`), no padrão das evoluções reais dele: sem escore, sem rodapé, sem "Exame físico por sistemas"; entrega em Word Times New Roman 10. |
-| 12/10/2026 | O projeto do claude.ai sincroniza o `plantao-ao-vivo`; as instruções do projeto ficam versionadas em `docs/instrucoes-projeto.md` (v1.0; hoje v1.4, de 27/11/2026). |
+| 12/10/2026 | O projeto do claude.ai sincroniza o `plantao-ao-vivo`; as instruções do projeto ficam versionadas em `docs/instrucoes-projeto.md` (v1.0; hoje v1.5, de 27/12/2026, que só atualiza comandos e caminhos). |
 | 19/10/2026 | Admissão em A4 (não Carta), margens 1,25 / 1,34 / 2,5 cm. Gerador em `gerador/gerar_admissao.py`. |
 | 19/10/2026 | ATB: dia de início = D0 (iniciou ontem: ontem D0, hoje D1). UTI: dia da admissão = D1. O motor calcula os dois (`preparar` em `build_passagem.py`). |
 | 19/10/2026 | Plantão roda no projeto do claude.ai (hooks do Claude Code não valem lá): as regras viram script, teste e CI. |
@@ -34,6 +34,116 @@
 | 29/11/2026 | Laboratório do plantão direto do Banco de Resultados, sem ele baixar PDF: skill `exames-navegador` (Claude in Chrome, na sessão dele, com o leitor do fluxo n8n) ou `exames-lab` (n8n). Série de 72 h da ficha pelo `labs_72h.py --valores`. |
 | 23/12/2026 | Peso e altura são dois números do leito (`peso_kg` e `altura_cm`), sem fonte e sem data, como na evolução real dele. Sai o bloco `peso` com fonte e data (01/11/2026) e o aviso de peso antigo; o validador recusa o bloco antigo. |
 | 23/12/2026 | A esteira (`esteira/`, desativada desde 27/11/2026) sai do repositório, com os testes e o SDK `anthropic` que só ela usava. |
+
+## Decisões do Claude na reescrita como pipeline (26 e 27/12/2026)
+
+O Dr. Nicolas mandou reescrever o repositório como pipeline de dados. As escolhas abaixo são **do Claude, não dele**:
+qualquer uma muda se ele disser. O motivo de cada uma está em `docs/reescrita-plano.md`, seção 8, com o mesmo número.
+
+| Nº | Decisão do Claude |
+|---|---|
+| D1 | Um caminho só: leitura → dlt → DuckDB → dbt → docxtpl. Nenhuma conta em Python. |
+| D2 | O Claude lê o papel por visão e preenche o formulário que sai dos modelos do Pydantic. |
+| D3 | Exame em linha: uma por coleta e analito. |
+| D4 | O paciente é o número de atendimento; o leito é um atributo dele. |
+| D5 | A janela sai das células preenchidas, não de um texto. |
+| D6 | Um destino do banco por ambiente. |
+| D7 | Modelos Word versionados; ficha sem o quadro EXAME FÍSICO. |
+| D8 | Prova com os plantões de 15/12, 19/12 e 20/12. |
+| D9 | Sai todo o código antigo. |
+| D10 | Mensagem do chat por Jinja; conferência dividida entre dbt e pytest. |
+| #1 | Nenhum comando grava em `outputs/` de plantão entregue; a saída tem pasta própria, fora do repositório. |
+| #6 | O banco padrão é a nuvem (MotherDuck); os testes usam o arquivo local; sem token, o comando para e ensina `--alvo local`. |
+| #7 | Nunca sobrescrever: a versão é contada por documento, pela lista de arquivos da pasta de saída. |
+| #15 | O texto do laudo em PDF é extraído e guardado; valor transcrito que não está nele vira aviso. |
+| #27 | A ficha segue as entregas de 19/12 e 20/12, sem EXAME FÍSICO; o `formato-entrega.md` fica como está, e a contradição é aberta para ele. |
+| #37, #38 | A lista do site de exames entra bruta no banco; o filtro por nome e data é regra em SQL. |
+| #40 | A lista do que é "vermelho" fica na skill como orientação, não como regra calculada. |
+| #41 | O comparador dos testes só apara espaços; não normaliza mais nada. |
+| #44 | O que a prova tem de circular é declarado no plano e no relatório. |
+| #45 | Quem confere as diferenças aceitas não é quem escreveu os documentos. |
+| #47 | O que mexe no projeto dbt roda em sequência. |
+| #49 | Seguir sem as credenciais que faltam e dizer o que não foi provado. |
+| #50 | Só as regras 1 e 2 do pedido são citação dele; o resto é resumo. |
+| #52 | A variante "denso" da ficha (menos ar entre as linhas) fica. |
+| #56 | Nome de paciente no histórico do git vai para o relatório final. |
+| #57 | Os modelos Word foram montados do zero. |
+| 1 | O dbt é chamado pelo `dbtRunner`, com `build`. |
+| 2 | `ALVO_DO_BANCO` escolhe o destino do dlt e o alvo do dbt. |
+| 3 | Leitura em JSON planos, um por tabela; número como texto, com vírgula. |
+| 4 | Só vale a última carga de cada plantão. |
+| 5 | O dbt calcula o plantão em foco; os anteriores servem aos exames. |
+| 6 | Suspensão, ACM, SN, alergia negada, selo e suporte são campos que o leitor marca, não busca por palavra. |
+| 7 | Vazão de bomba é sempre transcrita. |
+| 8 | Um modelo de ficha só, com dois jogos de estilo. |
+| 9 | A ficha é medida em lote, não leito a leito. |
+| 10 | A versão não depende do banco; a pasta `historico/` acaba. |
+| 11 | Gaso da ficha sem "V:/A:" e INR com vírgula, como no BRIEFING, embora as entregas de 19 e 20/12 divirjam. |
+| 12 | Limites de plausibilidade: os que já existiam. Nenhum novo. |
+| 13 | Nenhum teste com exemplo inventado. |
+| 14 | Diferença aceita fica fora do repositório, com motivo e fonte. |
+| 15 | SOFA e as saídas do SASI saem. |
+| 16 | Alergia sem registro e fármaco fora da tabela são aviso, não erro. |
+| 17 | Alergia lida por fonte, para a divergência entre folha e prescrição aparecer. |
+| 18 | Início de antibiótico diferente entre texto e prescrição é aviso. |
+| 19 | A medida de largura do texto da ficha foi recalibrada nas 16 fichas entregues. |
+| 20 | PowerPICC só sai na admissão quando há dado. |
+| 21 | O laudo é lido pelo Claude; o texto extraído só confere o valor. |
+| 22 | A lista de arquivos da entrada vai para o banco; o tipo de cada um é dado em `arquivos_da_entrada.json`. |
+| 23 | Item de balanço fora do dicionário soma no lado da coluna em que está e vira aviso. |
+| 24 | Volume anotado para depois da hora do escaneamento não se transcreve. |
+| 25 | A marca da droga em bomba sai de uma tabela; sem marca na prescrição, sai o genérico. |
+| 26 | Gaso, INR, PCR, troponina e D-dímero ficam com as casas do laudo, como nas entregas (aberto para ele). |
+| 27 | A ficha também obedece ao corte `exames_ate`. |
+| 28 | Laudo de nome parecido não conta quando é, pelo nome exato, de outro paciente do plantão. |
+| 29 | Alergia a remédio fora da tabela gera alerta pelo nome. |
+| 30 | Conteúdo da ampola ilegível ou zero barra o plantão. |
+| 31 | Duas diluições da mesma droga são aviso; com concentrações diferentes, a dose não é calculada. |
+| 32 | Droga que corre sem diluição prescrita é aviso do médico. |
+| 33 | As tabelas finais são lidas com `order by all`. |
+| 34 | No laboratório da evolução, só o primeiro rótulo de cada linha vai em negrito. |
+| 35 | A linha do peso sai sem fonte e data. |
+| 36 | Fio e recuo na evolução. **Derrubada pela 52.** |
+| 37 | CNAF entre parênteses na SpO2. **Derrubada:** sai em "Sup O2:". |
+| 38 | Cuidados de enfermagem na ficha. **Derrubada pela 53.** |
+| 39 | Títulos da ficha no banco; a água da sonda sai na linha da dieta. |
+| 40 | INTERCORRÊNCIAS, CONDUTAS E PASSAGEM no pé da coluna 3. |
+| 41 | Alergia escrita mais de uma vez sai uma vez só. |
+| 42 | Na admissão, negrito nos rótulos de texto corrido e dos sinais vitais; nos outros blocos, só no título. |
+| 43 | "Admissão (dd/mm/aa)" usa a data de admissão na UTI e, sem ela, a do plantão. |
+| 44 | Leito que pede admissão sem leitura dela sai com a nota em branco. |
+| 45 | O D do antibiótico também é calculado na admissão. |
+| 46 | As células da planilha saem prontas do banco. |
+| 47 | Duas amostras na mesma hora saem em duas colunas. |
+| 48 | A DIH da planilha é a data mais antiga entre a internação e a admissão na UTI. |
+| 49 | Refazer um plantão antigo não traz exame que só se soube depois. |
+| 50 | Culturas com largura fixa; Resumo em paisagem, sem zebra. |
+| 51 | Coleta sem hora no laudo sai com "?" no lugar da hora. |
+| 52 | Evolução corrida: sem fio, sem quebra de página e sem recuo, como nas entregas de 19 e 20/12. |
+| 53 | Cuidados de enfermagem fora da ficha, como nas entregas (aberto para ele). |
+| 54 | "Se necessário" da pele fica em PELE; OUTROS vem antes de PELE. |
+| 55 | Linha do plano que acaba em ":" não ganha pontuação. |
+| 56 | "Entrega anterior" é a última registrada do mesmo plantão. |
+| 57 | `registrar-entrega` só aceita rodada com código 0 e posterior à última carga da leitura. |
+| 58 | `gerar` é tudo ou nada: rodada barrada não deixa arquivo pela metade. |
+| 59 | A primeira linha da mensagem cita também a admissão e a planilha. |
+| 60 | A largura das colunas da planilha é comparada pelo número do Excel. |
+| 61 | A evolução de 20/12 é comparada inteira no teste. |
+| 62 | O teste de gravação em `outputs/` usa uma cópia. |
+| 63 | O teste do histórico de exames confere todos os leitos de 20/12. |
+| 64 | O teste de recarga esvazia primeiro um arquivo, depois tira um leito. |
+
+Das skills e dos documentos (Tarefa 15), também do Claude:
+
+| Decisão do Claude |
+|---|
+| `docs/formato-entrega.md` fica como está em três pontos que o código não segue: EXAME FÍSICO na ficha, "1 leito por página" e "filete" na evolução. Estão em `docs/PENDENTE.md`, para ele decidir. |
+| Pasta local do plantão em `~/plantao-ao-vivo-dados/plantoes/<plantão>/`, ao lado da pasta de saída e fora do repositório. |
+| Um leitor por leito, com o leito no nome do arquivo (`sinais_vitais.02.json`); a segunda leitura às cegas fica em `leitura/segunda-leitura/`. |
+| OneDrive pelo caminho da pasta, sem guardar id. |
+| Arquivo desta máquina sobe pela sessão de envio do Microsoft Graph, com `fail` em nome repetido; a ferramenta de envio do Composio só aceita arquivo que já está com ele. Ainda não testado. |
+| D de antibiótico escrito à mão barra o `gerar`; o `CLAUDE.md` ainda diz que ele é corrigido e vira aviso (em `docs/PENDENTE.md`). |
+| Em `docs/instrucoes-projeto.md`, eco, hemodinâmica e ingest aparecem como fora deste repositório, porque as skills saíram dele. |
 
 ## Correções feitas ao montar este repositório (11/10/2026)
 

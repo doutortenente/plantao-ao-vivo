@@ -1,5 +1,5 @@
 -- ampola e volume ilegíveis também barram: sem eles não há concentração. Vazão ilegível é aviso. O conteúdo da ampola só
--- fica vazio quando a prescrição não o traz, e aí vale o da seed; ilegível ou zero, barra (validar.py l.240-242).
+-- fica vazio quando a prescrição não o traz, e aí vale o da seed; ilegível ou zero, barra.
 with bombas as (
     select
         lidas.*,

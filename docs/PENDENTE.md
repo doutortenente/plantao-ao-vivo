@@ -2,6 +2,48 @@
 
 O que ficou em aberto entre sessões. Quem continuar o trabalho lê isto primeiro e risca o que fechar.
 
+Estado em 27/12/2026: o repositório foi reescrito como pipeline de dados (`docs/reescrita-andamento.md`,
+`docs/reescrita-plano.md`). As seções A e B valem agora. Da seção 1 em diante é histórico do código antigo.
+
+## A. Aberto para o Dr. Nicolas
+
+O código segue as entregas de 19/12 e 20/12. Onde um documento dele diz outra coisa, o documento ficou como estava.
+
+- [ ] **EXAME FÍSICO na ficha:** `docs/formato-entrega.md` manda o quadro; as fichas de 19 e 20/12 não têm. Qual vale?
+- [ ] **"1 leito por página" na evolução:** o documento diz isso no título da seção; as entregas de 19 e 20/12 saíram
+  corridas, um leito depois do outro. Qual vale?
+- [ ] **"Filete" sob os títulos da evolução:** está no documento; não está nas entregas. Qual vale?
+- [ ] **Cuidados de enfermagem na ficha** (decúbito, monitor, fisioterapia): a regra é "a prescrição inteira"; nenhuma
+  das três fichas entregues os traz, e o código os deixa fora.
+- [ ] **Zero à direita no laboratório:** o BRIEFING manda tirar; as entregas deixam gaso, INR e PCR como no laudo, e o
+  código fez como elas.
+- [ ] **D escrito à mão:** o `CLAUDE.md` diz que é corrigido e vira aviso. Agora o `gerar` para e pede a data de início.
+  Trocar a frase ou o comportamento?
+- [ ] **Banco na nuvem:** o padrão é o MotherDuck, com dado real de paciente. Manter, ou deixar o arquivo local?
+- [ ] **Credencial do Banco de Resultados:** só ele coloca (`skills/ler-exames-do-laboratorio/SKILL.md`). Sem ela, os
+  exames vêm pelo Claude in Chrome.
+- [ ] **Nome de paciente no histórico do git:** as amostras de OCR apagadas
+  (`skills/controles-vitais-janela/references/amostras/` e, com nome abreviado e idade, `exemplo-resolvido.md` da mesma
+  pasta `references/`) continuam lá. Limpar reescreve a `main`.
+- [ ] **Instruções do projeto no claude.ai:** colar a v1.5 de `docs/instrucoes-projeto.md`.
+- [ ] **Skills da conta com nome das antigas** (`sasi-ingest-export`, `admissao-uti`): apagar, para não competirem com as
+  daqui.
+- [ ] **No papel:** os cinzas da ficha aparecem na impressora do plantão? A ficha "densa" (menos ar entre as linhas) é
+  legível para ele?
+- [ ] **Exame pedido há semanas** e ainda pendente no site: o site marca exame cancelado como pendente?
+
+## B. Ainda não conferido
+
+- [ ] Busca no site de exames com a credencial real: login, páginas e PDF.
+- [ ] Subida de arquivo para o OneDrive: escreve na conta dele.
+- [ ] Word e Excel abertos nos programas de verdade: só foi visto pelo LibreOffice.
+- [ ] Clone do repositório no PC dele (`~/src/plantao-ao-vivo`): tem mudanças locais de 15/11 não versionadas. Perguntar
+  o que fica antes de atualizar.
+
+---
+
+# Histórico do código antigo (até 29/11/2026)
+
 Estado em 29/11/2026:
 - PR [#21](https://github.com/doutortenente/plantao-ao-vivo/pull/21) (janela real da folha, agentes de extração e
   clínico) aberto, à espera do "prosseguir".

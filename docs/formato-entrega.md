@@ -2,7 +2,7 @@
 
 Vigente desde 11/10/2026. Substitui o `claude/doc-plantao-formato.md` do projeto "Plantão ao vivo" (27/09/2026),
 que previa Google Doc gerado de HTML, Arial 10 e caixas cinzas — formato abandonado.
-Gerador: `gerador/gerar_docx.py`. Texto clínico: `docs/BRIEFING.md`.
+Gerador: `uv run plantao gerar`, com os modelos de `modelos_word/`. Texto clínico: `docs/BRIEFING.md`.
 
 ## Comum aos dois
 
@@ -13,7 +13,7 @@ Gerador: `gerador/gerar_docx.py`. Texto clínico: `docs/BRIEFING.md`.
   sempre preto.
 - Impressora do plantão não faz frente e verso: cada página é uma folha.
 - Nome do arquivo: `DD-MM-AA-utiN-<classe-do-documento>.<tipo>` — ex.: `11-10-26-uti2-evolucoes-diurno.docx` e
-  `11-10-26-uti2-ficha-cola-diurno.docx` (o turno vem de `meta.turno`) (mesmo padrão dos arquivos de entrada, como `11-10-26-uti2-controles.pdf`).
+  `11-10-26-uti2-ficha-cola-diurno.docx` (o turno vem de `turno`, em `plantao.json`) (mesmo padrão dos arquivos de entrada, como `11-10-26-uti2-controles.pdf`).
 
 ## Evolução (retrato, 1 leito por página)
 
@@ -30,8 +30,7 @@ Seções, nesta ordem e só estas:
 5. Impressão / Problemas ativos — a leitura do caso
 6. Plano terapêutico e Condutas — ordens curtas, sem justificativa
 
-Sem "Terapias vigentes" desde 21/11/2026: a ficha-cola já traz a prescrição (o campo `terapias` continua no JSON, para
-os dias de ATB e as checagens, mas não é impresso).
+Sem "Terapias vigentes" desde 21/11/2026: a ficha-cola já traz a prescrição.
 
 Uma página por leito não é obrigatória na evolução (a regra de 1 folha é da ficha-cola). Mas 2 ou 3 linhas soltas
 na folha seguinte são papel perdido (05/12/2026, leitos 02 e 04): o espaçamento é enxuto (título com 7 pt antes e
@@ -40,15 +39,15 @@ na folha seguinte são papel perdido (05/12/2026, leitos 02 e 04): o espaçament
 
 ## Ficha-cola (paisagem, 1 folha por leito — obrigatório)
 
-Modelo aprovado em 12/10/2026 (plantão UTI 2 de 11/10). Gerador: `gerador/ficha_cola.py`, a partir do bloco
-`ficha` de cada leito (`gerador/schema-plantao.md`). 6 leitos = 6 folhas.
+Modelo aprovado em 12/10/2026 (plantão UTI 2 de 11/10). Arquivo: `modelos_word/ficha_cola.docx`, com os
+quadros de cada leito em `quadros_da_ficha` (`pipeline_do_plantao/modelos_da_leitura.py`). 6 leitos = 6 folhas.
 
 - Cabeçalho: caixa `LEITO XX` | nome em destaque; na linha seguinte (mesmo parágrafo, 9 pt) `D3 UTI`, `Idade:`,
-  `Sexo:`, `Peso:` e `Altura:` **sempre** (`peso_kg` e `altura_cm` do JSON; ausente = `?`;
+  `Sexo:`, `Peso:` e `Altura:` **sempre** (`peso_kg` e `altura_cm` de `pacientes`; ausente = `?`;
   peso e altura independentes); depois `HD:` e `Disp.:`
   (dispositivo com data) | `ALERGIA:` em caixa preta, caixa alta e negrito, se houver (sem alergia: `Alergia: nega`,
   sem caixa) e turno/data.
-  Hipóteses diagnósticas (**HD:**) ficam no cabeçalho, não em coluna própria (JSON: `leito.hd`).
+  Hipóteses diagnósticas (**HD:**) ficam no cabeçalho, não em coluna própria (`quadros_da_ficha`, quadro `hipotese`).
 - Coluna 1 — CONTROLES: sinais vitais em grade de 2 colunas (PAS/FR, PAD/SpO2, PAM/TAX, FC), Máx - Mín, alerta
   `[Nx<lim]` em negrito na mesma linha; Dx (glicemia) em linha própria; BALANÇO em grade (Diurese, perdas, BH; sem
   Ganhos; com
@@ -64,15 +63,15 @@ Modelo aprovado em 12/10/2026 (plantão UTI 2 de 11/10). Gerador: `gerador/ficha
   Água 200 ml 6/6 h` (02/11/2026) —,
   TRS) e POR SISTEMAS (Neuro, CV, Resp, TGI, Renal, Endócrino, Analgesia, Profilaxia, SN, Suspensos), rótulo à
   esquerda em coluna cinza, fio cinza de 0,5 pt entre sistemas, nome da droga em negrito. Profilaxia = só TEV/LAMG. DVA, SEDAÇÃO e BNM das bombas
-  saem do motor (`infusoes_continuas`), uma linha por bomba com o que corre agora: `Hyponor 16 mg/250 ml · 2 ml/h
+  saem do motor (`bombas_de_infusao`), uma linha por bomba com o que corre agora: `Hyponor 16 mg/250 ml · 2 ml/h
   · 0,03 mcg/kg/min` (a sequência das vazões fica na evolução). Em VM com altura, a linha VM ganha `VC 6 - 8 ml/kg
   (PP 46 kg): 276 - 368 ml`. Sem aferição de glicemia (Dx/HGT 6/6 h) e sem escala de correção (insulina
   "conforme Dx", G50% se Dx < 70): o gerador tira esses trechos (02/11/2026). Toda a prescrição sai sem os
-  horários de administração ("=> 10-16-22-04"): droga, dose, via e frequência bastam; o gerador tira (02/11/2026).
+  horários de administração ("=> 10-16-22-04"): droga, dose, via e frequência bastam; a leitura não os transcreve (02/11/2026).
 - Coluna 3 — PENDÊNCIAS (□), ACM (e SE NECESSÁRIO quando a folha não comporta), EXAMES, ANOTAÇÕES / NOVOS EXAMES
   (linhas, quantas couberem). As pendências saem do plano das evoluções anteriores dele e das condutas que ele ditar.
 - LABORATÓRIO da ficha (22/11/2026): série de 72 h, "Hb 9,6 => 7,8 => 8,3", eletrólitos também em série, dois exames
-  afins por linha quando cabem (`gerador/labs_72h.py`); título com as datas ("LABORATÓRIO 20/11 => 21/11 => 22/11").
+  afins por linha quando cabem; título com as datas ("LABORATÓRIO 20/11 => 21/11 => 22/11").
 - Faixa de baixo (07/11/2026, no lugar da grade CONTROLES DO PLANTÃO): EXAME FÍSICO sob as colunas 1 e 2, em 6
   quadros por sistema na ordem da evolução (NEURO, RESPIRATÓRIO, HEMODINÂMICA, RENAL · METABÓLICO, TGI · NUTRIÇÃO,
   INFECTO · PELE), com □ para marcar e ____ para escrever, e a hora na faixa | INTERCORRÊNCIAS, CONDUTAS E PASSAGEM
@@ -85,15 +84,14 @@ Modelo aprovado em 12/10/2026 (plantão UTI 2 de 11/10). Gerador: `gerador/ficha
   pendências e dos exames, nunca tirar item da prescrição. Mede com 1,5 cm de folga no pé (o Word renderiza mais alto que o LibreOffice — sem folga, a folha
   estourava para 2 páginas no Word).
 - Entrega: `.docx` + `.pdf` (o PDF é o que imprime igual em qualquer computador).
-- O XML é reordenado no padrão OOXML (`sanear`) porque o Word é estrito e o LibreOffice não.
 
 ## Conferência antes de entregar
 
-- `gerador/conferir.py` roda sozinho no fim do `gerar_docx.py`: PDF dos dois Word, nº de páginas da ficha-cola =
+- A conferência roda sozinha dentro do `uv run plantao gerar`: PDF dos dois Word, nº de páginas da ficha-cola =
   nº de leitos, Times New Roman, tamanhos da lista aprovada (10/9,5/9 e as exceções 8, 13, 20 pt e rótulos de
   corpo - 1), nenhuma cor, nenhum `(revisar)`, nenhum travessão entre números, nenhuma seta ↑/↓ e nenhuma nota de
   leitura ("ilegível", "rasurado", "não registrado") na evolução.
-  Erro = código de saída 4: não entregar. Sem LibreOffice também é erro (sem PDF não se contam as folhas); com
-  `--sem-ajuste`, a ficha ainda é medida uma vez com a folga de 1,5 cm.
+  Erro = código de saída 2 (texto; nada é gravado), 3 (ficha com mais de 1 folha) ou 4 (formato): não entregar. Sem
+  LibreOffice também é erro (sem PDF não se contam as folhas).
 - Os `ALERTA:` de segurança (alergia × prescrição, TEV, duplicidade, suspenso) saem no topo do "Conferir".
-- Olhar TODAS as páginas (PNG em `saida/paginas/`), não uma amostra.
+- Olhar TODAS as páginas (PNG em `conferencia/`, na pasta de saída), não uma amostra.

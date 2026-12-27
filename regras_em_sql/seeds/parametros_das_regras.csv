@@ -1,22 +1,22 @@
 parametro,valor,origem
-horas_do_exame_atual,36,montar_resposta.js l.20
-dias_da_serie_da_ficha,3,labs_72h.py l.6
-tolerancia_do_rodape_ml,0.5,build_passagem.py l.651
-posicao_maxima_do_inicio_de_24h,1,build_passagem.py l.787
-posicao_minima_do_fim_de_24h,22,build_passagem.py l.787
-largura_da_linha_de_exames_cm,7.9,labs_72h.py l.41
-cm_por_caractere_por_ponto,0.0146,"docs/reescrita-plano.md, decisão 19: calibrado nas 16 fichas entregues (labs_72h.py l.68 usava 0,0148)"
-imc_que_avisa,30,build_passagem.py l.569
-fator_feminino_do_clearance,0.85,peso.py l.56
-base_do_peso_predito_m,50,peso.py l.47
-base_do_peso_predito_f,45.5,peso.py l.47
-peso_predito_por_cm,0.91,peso.py l.47
-altura_de_referencia_cm,152.4,peso.py l.47
-vc_minimo,6,peso.py l.52
-vc_maximo,8,peso.py l.52
+horas_do_exame_atual,36,5961578:n8n/exames/montar_resposta.js l.20
+dias_da_serie_da_ficha,3,5961578:gerador/labs_72h.py l.6
+tolerancia_do_rodape_ml,0.5,5961578:skills/sasi-ingest-export/scripts/build_passagem.py l.651
+posicao_maxima_do_inicio_de_24h,1,5961578:skills/sasi-ingest-export/scripts/build_passagem.py l.787
+posicao_minima_do_fim_de_24h,22,5961578:skills/sasi-ingest-export/scripts/build_passagem.py l.787
+largura_da_linha_de_exames_cm,7.9,5961578:gerador/labs_72h.py l.41
+cm_por_caractere_por_ponto,0.0146,"docs/reescrita-plano.md, decisão 19: calibrado nas 16 fichas entregues (5961578:gerador/labs_72h.py l.68 usava 0,0148)"
+imc_que_avisa,30,5961578:skills/sasi-ingest-export/scripts/build_passagem.py l.569
+fator_feminino_do_clearance,0.85,5961578:skills/sasi-ingest-export/scripts/peso.py l.56
+base_do_peso_predito_m,50,5961578:skills/sasi-ingest-export/scripts/peso.py l.47
+base_do_peso_predito_f,45.5,5961578:skills/sasi-ingest-export/scripts/peso.py l.47
+peso_predito_por_cm,0.91,5961578:skills/sasi-ingest-export/scripts/peso.py l.47
+altura_de_referencia_cm,152.4,5961578:skills/sasi-ingest-export/scripts/peso.py l.47
+vc_minimo,6,5961578:skills/sasi-ingest-export/scripts/peso.py l.52
+vc_maximo,8,5961578:skills/sasi-ingest-export/scripts/peso.py l.52
 po2_que_separa_arterial,60,"docs/reescrita-plano.md, seção 5 (planilha entregue)"
-dias_maximos_de_uti,365,build_passagem.py l.928
+dias_maximos_de_uti,365,5961578:skills/sasi-ingest-export/scripts/build_passagem.py l.928
 dias_da_pendencia_antiga,7,"docs/reescrita-plano.md, seção 5 (aviso pendencia_antiga)"
 maximo_para_conferir,5,"CLAUDE.md, Conferir curto"
-maximo_de_alertas_do_leitor,3,validar.py (alertas do leito)
-dias_de_antibiotico_que_avisa,60,build_passagem.py l.894-898
+maximo_de_alertas_do_leitor,3,5961578:gerador/validar.py (alertas do leito)
+dias_de_antibiotico_que_avisa,60,5961578:skills/sasi-ingest-export/scripts/build_passagem.py l.894-898
