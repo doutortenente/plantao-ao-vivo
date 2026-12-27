@@ -82,10 +82,15 @@ as decimal(18, 6))
 {%- endmacro %}
 
 
-{# Os números de um texto corrido só com a vírgula decimal: "1.450 ml" → "1450 ml", "9.8 L" → "9,8 L", "0.125" → "0,125". #}
+{#
+  Os números de um texto corrido só com a vírgula decimal: "1.450 ml" → "1450 ml", "9.8 L" → "9,8 L", "0.125" → "0,125";
+  o que começa por ela depois de espaço ou de sinal ganha o zero: " .9" → " 0,9", "(,9" → "(0,9".
+#}
 {% macro numeros_com_virgula(texto) -%}
 regexp_replace(
-    regexp_replace({{ texto }}, '\b([1-9]\d{0,2})\.(\d{3})\b', '\1\2', 'g'),
+    regexp_replace(
+        regexp_replace({{ texto }}, '(^|[\s(<>=~:/+–-])[.,](\d)', '\10,\2', 'g'),
+        '\b([1-9]\d{0,2})\.(\d{3})\b', '\1\2', 'g'),
     '(\d)\.(\d)', '\1,\2', 'g')
 {%- endmacro %}
 

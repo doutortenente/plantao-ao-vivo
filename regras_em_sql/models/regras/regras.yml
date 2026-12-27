@@ -33,8 +33,9 @@ models:
       Uma linha por droga em bomba da folha do leito e frase da Impressão, do Plano ou das pendências que a cita e tem algum
       número. Frase sem número e droga que não está em contas_bombas não têm linha. ultima e na_folha (a sequência inteira)
       são as de contas_bombas. citado são os números com a unidade da folha, os únicos que se comparam. diverge: nenhum deles
-      é a última dose. sem_comparacao: todo o resto que não bate, seja qual for a palavra em volta, inclusive vazão em ml/h e
-      dose que vem antes das duas drogas da frase. Os dois falsos: a dose bate, e não há aviso.
+      é a última dose. sem_comparacao: todo o resto que não bate, seja qual for a palavra em volta, inclusive vazão em ml/h,
+      número que vem antes das duas drogas da frase e faixa que só contém a última dose. Os dois falsos: a dose bate, e não
+      há aviso.
     columns:
       - name: frase
         data_tests: [not_null]

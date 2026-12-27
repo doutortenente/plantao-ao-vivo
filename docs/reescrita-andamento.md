@@ -76,21 +76,32 @@ Entrega: ramo + PR em rascunho. Nada da tentativa anterior é reaproveitado.
   - Laudo escaneado com marca d'água conta como escaneado; cultura sem data de liberação sai com a célula vazia.
   - Impressão: "DU" e "ml/kg/hr" são comparados. Exemplos com número de paciente trocados por fictícios.
   - Prova: `plantao gerar` com código 0 nos 3 plantões, com os mesmos avisos de antes; `uv run pytest testes -q`: 30 passed.
-- [ ] Onda 19, os pontos da conferência do 4e8939f: feitos na árvore de trabalho, sem commit. Decisões do Claude 122 a 128, no
-  plano; a 109, a 114, a 115, a 116 e a 119 foram substituídas.
+- [x] Onda 19, os pontos da conferência do 4e8939f: commit 7872a93, no PR #69. Decisões do Claude 122 a 128, no plano; a 109,
+  a 114, a 115, a 116 e a 119 foram substituídas. A conferência independente reprovou esse commit; a onda 20 fecha o que ela
+  achou.
   - Dose citada: a regra curta da decisão 122 no lugar do classificador. O modelo foi de 357 para 108 linhas, e a seed
     `palavras_da_dose_citada` foi apagada.
   - Glicemia ilegível: "durante as 2 h", "ao longo das 2 h" e "há quase 2h00" não contam mais como hora.
   - Impressão: "9,75ml/kg/hr" colado é débito, e não volume. Mais exemplos que coincidiam com as leituras trocados.
-  - Prova: 20.000 frases fictícias geradas por combinação, 0 mudas e 0 divergências indevidas; `plantao gerar` com código 0 nos
+  - Prova: 20.000 frases fictícias geradas por combinação, 0 mudas e 0 divergências indevidas, mas sem nenhuma faixa nem
+    abreviatura com ponto entre elas, e era aí que a regra errava (onda 20); `plantao gerar` com código 0 nos
     3 plantões, com 1 divergência e 3 citações sem comparação a mais (ruído aceito), e as duas divergências de antes mantidas;
     `uv run pytest testes -q`: 30 passed.
   - Tempo do pytest: o teste da recarga caiu de 131 s para 88 s, sem gerar o mesmo plantão duas vezes; a suíte não caiu (614 s
     antes, 653 s depois, com os outros testes mais lentos nessa rodada). O resto é um `dbt build` por caso forçado.
+- [ ] Onda 20, os 7 pontos da conferência do 7872a93: feitos na árvore de trabalho, commit feito nesta onda. Decisões do Claude 129 a 133, no
+  plano; a 133 diz o que a regra da dose citada ainda não acerta.
+  - Dose citada: o ponto de abreviatura não corta mais a frase; "D2 a 7 mg/h" não é faixa; número antes das duas drogas e faixa
+    duvidosa saem sem comparação; ",9" e ".9" são lidos como 0,9.
+  - Laboratório: a Hb do laudo de exemplo coincidia com uma das leituras e foi trocada por outra, fictícia.
+  - Prova: 60.000 frases fictícias em 3 sorteios, agora com abreviatura com ponto, "D2 a 7", faixa, número antes da primeira
+    droga e decimal sem zero: 0 mudas e 0 divergências indevidas pela regra escrita, sem contar os casos da 133. O SQL do
+    7872a93, em 20.000 dessas frases, dá 9.557 mudas e 78 divergências indevidas. `plantao gerar` com código 0 nos 3
+    plantões, com os mesmos avisos de antes; `uv run pytest testes -q`: 30 passed.
 
 ## O que segue
 
-1. Commit da onda 19, no PR #69.
+1. Commit da onda 20, no PR #69.
 2. Nova conferência independente dela; e outro agente sem contexto roda um plantão pelas skills novas, o que ainda não foi feito.
 3. PR #69 sai do rascunho e entra na `main` só com o "prosseguir" dele.
 4. Levar a ele a seção A de `docs/PENDENTE.md`.

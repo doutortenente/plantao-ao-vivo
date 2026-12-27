@@ -358,6 +358,8 @@ def test_numero_citado_no_texto_e_comparado_com_a_folha(banco_novo: Path, pasta_
         "Desmame se nora < 9,6 mcg/kg/min.": ["Noradrenalina diverge"],
         "Morfina 7 mg/h, PAM 207.": ["Morfina confere"],
         "Morfina 7 mg/h => 9 mg/h.": ["Morfina sem comparação"],
+        "Morfina D2 a 7 mg/h.": ["Morfina confere"],
+        "Nora aprox. 0,5 mcg/kg/min.": ["Noradrenalina diverge"],
         "Nora 9,5 em desmame.": ["Noradrenalina sem comparação"],
         "Nora 9,4 mcg/min.": ["Noradrenalina sem comparação"],
         "Nora após hidratação em 99 ml/h.": ["Noradrenalina sem comparação"],
