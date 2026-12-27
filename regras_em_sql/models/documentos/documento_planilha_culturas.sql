@@ -27,7 +27,8 @@ culturas as (
         ) as linha,
         map {
             'Coleta': {{ dia_e_hora('culturas.coletado_em', 'culturas.coleta_com_hora') }},
-            'Liberado': {{ dia_e_hora('culturas.liberado_em', 'culturas.liberacao_com_hora') }},
+            -- o laudo pode não dizer quando foi liberado: a célula fica vazia
+            'Liberado': coalesce({{ dia_e_hora('culturas.liberado_em', 'culturas.liberacao_com_hora') }}, ''),
             'Exame': culturas.exame,
             'Resultado': culturas.resultado
         } as textos

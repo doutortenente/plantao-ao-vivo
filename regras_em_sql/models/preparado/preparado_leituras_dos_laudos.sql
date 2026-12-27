@@ -1,7 +1,7 @@
 -- Leitura (primeira; segunda, às cegas) × leito × arquivo × coleta × coluna: o que as duas transcreveram do laudo escaneado,
 -- para comparar: o valor e a unidade de cada exame, o resultado de cada cultura e cada exame pendente. Da primeira só entra o
 -- laudo que a segunda também leu: o mesmo identificador, em qualquer dos três arquivos, ou, sem ele, a mesma coleta no mesmo
--- arquivo. O que veio do site com texto não se lê duas vezes. "14.300" e "14300" são o mesmo número, e "4,10" e "4,1" também.
+-- arquivo. O que veio do site com texto não se lê duas vezes. "21.700" e "21700" são o mesmo número, e "4,10" e "4,1" também.
 with lidos as (
     {% for leitura, prefixo in [('primeira', ''), ('segunda', 'segunda_leitura_')] -%}
     select

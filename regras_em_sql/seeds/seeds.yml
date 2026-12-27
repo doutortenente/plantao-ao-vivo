@@ -122,8 +122,9 @@ seeds:
   - name: apelidos_das_bombas
     description: >
       Nome curto e outras grafias da droga em bomba nos textos do leitor ("Nora"), para achar a dose citada
-      (regras_doses_citadas). Em maiúsculas é sigla, e só vale em maiúsculas: "NA" é noradrenalina, "na" não. Escrita pelo
-      Claude nas ondas 16 e 17 (decisões 107 e 109).
+      (regras_doses_citadas). Em maiúsculas é sigla, e só vale em maiúsculas e com unidade de droga
+      vasoativa: "NA 0,3 mcg/kg/min" é noradrenalina; "na", "NA 142" e "NE 60 ml/h", não. Escrita pelo Claude nas ondas 16 a 18
+      (decisões 107, 109 e 115).
     config:
       column_types:
         apelido: varchar
@@ -157,6 +158,32 @@ seeds:
                 values: [quantidade, tempo]
       - name: unidade
         data_tests: [not_null]
+  - name: palavras_da_dose_citada
+    description: >
+      Padrões RE2, sem acento e em minúsculas, que dizem de quem é o número perto do nome de uma droga em bomba
+      (regras_doses_citadas). ligacao: o que pode ficar entre a droga e a dose dela; ordem, outro_dia, limite e resgate: não é a
+      dose de agora; sem_certeza: pode não ser; medida, volume e farmaco: o número é deles (somam-se a sinais_vitais, analitos,
+      perdas de itens_do_balanco e farmacos); diluente: o soro da droga ou outro soro; unidade_de_outra_coisa, contagem (de
+      número inteiro), contagem_de_um (só do 1) e via: vêm depois do número e dizem que ele não é dose por tempo. Palavra que
+      falta aqui vira aviso, e não silêncio. Escrita pelo Claude na onda 18
+      (decisão 114).
+    config:
+      column_types:
+        padrao: varchar
+        papel: varchar
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "papel || '-' || padrao"
+    columns:
+      - name: padrao
+        data_tests: [not_null]
+      - name: papel
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ligacao, ordem, outro_dia, hoje, sem_certeza, limite, volume, diluente, farmaco, medida,
+                  unidade_de_outra_coisa, contagem, contagem_de_um, via, resgate]
   - name: farmacos
     description: >
       Genérico → classe. Transcrita de DROGAS, checagens.py l.31-104, mais rabeprazol, ranitidina, famotidina

@@ -61,12 +61,15 @@ O código segue as entregas de 19/12 e 20/12. Onde um documento dele diz outra c
   limiar?
 - [ ] **Coluna da diurese em branco por muitas horas**, com o resto do balanço preenchido: a partir de quantas horas avisar?
 
+- [ ] **Leitura de prova no OneDrive:** em 27/12/2026 o Claude subiu uma subpasta `leitura-v2/` em cada um dos plantões de 15/12,
+  19/12 e 20/12, por decisão própria, sem o aval dele. São 84 arquivos, conferidos por listagem (tamanho e hash iguais), e
+  nada foi trocado nem apagado. Ficam, ou apago as três `leitura-v2/`?
+
 ## B. Ainda não conferido
 
 - [ ] As skills de 27/12/2026 nas mãos de um agente sem contexto: foram reescritas a partir das falhas do primeiro, e ninguém
   ainda rodou um plantão por elas.
 - [ ] Busca no site de exames com a credencial real: login, páginas e PDF.
-- [ ] Subida de arquivo para o OneDrive: escreve na conta dele.
 - [ ] Word e Excel abertos nos programas de verdade: só foi visto pelo LibreOffice.
 - [ ] Clone do repositório no PC dele (`~/src/plantao-ao-vivo`): tem mudanças locais de 15/11 não versionadas. Perguntar
   o que fica antes de atualizar.

@@ -241,7 +241,7 @@ def test_segunda_leitura_que_diverge_barra(banco_novo: Path, pasta_dos_plantoes:
     _acrescentar(copia, "sinais_vitais", das_13_30)
     do_laudo = {"leito": "02", "identificador_do_laudo": "escaneado"}
     escaneado = do_laudo | {"coletado_em": "2026-12-18 05:55", "analito": "ldh", "unidade": "U/L"}
-    cultura = do_laudo | {"coletado_em": "2026-12-18 05:55", "liberado_em": "2026-12-19 10:00", "exame": "UROCULTURA"}
+    cultura = do_laudo | {"coletado_em": "2026-12-18 05:55", "exame": "UROCULTURA"}  # sem liberado_em, que é opcional
     pendente = do_laudo | {"solicitado_em": "2026-12-18 05:55"}
     _acrescentar(copia, "exames_de_laboratorio", escaneado | {"valor": "310"},
                  {"leito": "13", "coletado_em": "2026-12-18 05:55", "analito": "ferro", "valor": "33",
@@ -251,7 +251,7 @@ def test_segunda_leitura_que_diverge_barra(banco_novo: Path, pasta_dos_plantoes:
     (copia / "inputs" / "laudos").mkdir(exist_ok=True)
     for nome in ("escaneado", "lido-uma-vez", "nao-lido"):
         with pymupdf.open() as pdf:
-            pdf.new_page()  # sem texto, como o escaneado
+            pdf.new_page().insert_text((72, 72), "Digitalizado com CamScanner")  # só a marca d'água, como o escaneado
             pdf.save(copia / "inputs" / "laudos" / f"{nome}.pdf")
     segunda = copia / "leitura" / "segunda-leitura"
     segunda.mkdir()
@@ -345,15 +345,16 @@ def test_numero_citado_no_texto_e_comparado_com_a_folha(banco_novo: Path, pasta_
         arquivo.write_text(json.dumps([
             *linhas, *(linha | {"coluna": "Nora 2", "ml_por_hora": "2"} for linha in linhas if linha["droga"] == "noradrenalina")
         ]), encoding="utf-8")
-    citados = {"02": ("Diurese 9,9 L.", "Diurese 9.8 L.", "Diurese em CN 2 L/min."),
+    citados = {"02": ("Diurese 9,9 L.", "Diurese 9.8 L.", "Diurese em CN 2 L/min.", "DU: 9,7 ml/kg/hr."),
                "13": ("Nora 9,9 mcg/kg/min.", "Nora a 14 ml/h.", "Desmame se nora < 0,05 mcg/kg/min.",
                       "NA 9.8 mcg/kg.min.", "Dose de 9,7 ug/kg/minuto de noradrenalina.", "Nora 9,6 mcg/min.", "Nora 9,5.",
-                      "Vaso 9,4 U/min.")}
+                      "Vaso 9,4 U/min.", "Nora 9,3 em desmame.", "Nora se mantém em 9,2 mcg/kg/min.", "Dieta NE 63 ml/h.",
+                      "Nora em desmame, DU 100 ml/h.", "Nora diluída em SF a 99 ml/h.")}
     _acrescentar(copia, "textos_da_evolucao", *(
         {"leito": leito, "secao": "impressao", "ordem": 90 + ordem, "texto": texto}
         for leito, textos in citados.items() for ordem, texto in enumerate(textos)))
     _acrescentar(copia, "sinais_vitais", {"leito": "02", "hora": 2, "dx": "?"}, {"leito": "02", "hora": 4, "dx": "?"})
-    _acrescentar(copia, "alertas_do_plantao", {"leito": "02", "ordem": 90, "texto": "glicemia das 2 h ilegível"})
+    _acrescentar(copia, "alertas_do_plantao", {"leito": "02", "ordem": 90, "texto": "glicemia das 2 h ilegível, Dx a cada 4 h"})
     _carregar_e_calcular(copia, banco_novo.parent / "saida")
     with duckdb.connect(banco_novo) as banco:
         assert banco.sql("""
@@ -366,18 +367,22 @@ def test_numero_citado_no_texto_e_comparado_com_a_folha(banco_novo: Path, pasta_
         sem_comparacao = banco.sql("""
             select trecho, sem_comparacao from regras.regras_doses_citadas
             where leito = '13' and sem_comparacao is not null order by trecho""").fetchall()
-        # só a glicemia da hora que o alerta cita sai do Conferir
+        # só a glicemia da hora que o alerta cita sai do Conferir; "a cada 4 h" não é hora
         glicemias = banco.sql("""
             select codigo, regexp_extract(texto, '\\d\\d h') from regras.regras_avisos
             where leito = '02' and starts_with(texto, 'Dx') order by codigo""").fetchall()
     assert sum(f"Diurese {volume} L e o balanço dá" in aviso for aviso in avisos for volume in ("9,9", "9,8")) == 2
-    assert sum(f"Noradrenalina {dose} mcg/kg/min e a folha dá" in aviso for aviso in avisos for dose in ("9,9", "9,8", "9,7")) == 3
-    assert sem_comparacao == [("Noradrenalina 9,5", "falta a unidade"),
+    assert sum("Débito urinário 9,7 ml/kg/h e o balanço dá" in aviso for aviso in avisos) == 1
+    assert sum(f"Noradrenalina {dose} e a folha dá" in aviso for aviso in avisos for dose in (
+        "9,9 mcg/kg/min", "9,8 mcg/kg/min", "9,7 mcg/kg/min", "9,2 mcg/kg/min", "99 ml/h")) == 5
+    assert sem_comparacao == [("Noradrenalina 9,3", "falta a unidade"),
+                              ("Noradrenalina 9,5", "falta a unidade"),
                               ("Noradrenalina 9,6 mcg/min", "a conta da folha é em mcg/kg/min"),
                               ("Vasopressina 9,4 UI/min", "Vasopressina não está nas bombas deste leito")]
     assert glicemias == [("glicemia_ilegivel_com_alerta", "02 h"), ("glicemia_ilegivel_sem_alerta", "04 h"),
                          ("vital_ilegivel", "04 h")]
-    assert not any("ml/h" in aviso or "0,05" in aviso or "Diurese 2 L" in aviso for aviso in avisos)
+    # a vazão certa, o limite, a dieta enteral, a diurese por hora e o fluxo do cateter não são dose errada
+    assert not any(texto in aviso for aviso in avisos for texto in ("14 ml/h e", "0,05", "63", "100 ml", "Diurese 2 L"))
 
 
 def test_conferir_cheio_ainda_traz_o_que_muda_o_balanco(banco_novo: Path, pasta_dos_plantoes: Path) -> None:

@@ -4,6 +4,7 @@ mcgs,quantidade,mcg
 ug,quantidade,mcg
 µg,quantidade,mcg
 μg,quantidade,mcg
+microg,quantidade,mcg
 micrograma,quantidade,mcg
 microgramas,quantidade,mcg
 gama,quantidade,mcg

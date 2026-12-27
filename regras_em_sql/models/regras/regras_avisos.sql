@@ -93,7 +93,8 @@ aferidos as (
     inner join {{ ref('sinais_vitais') }} as sinais on sinais.codigo = vitais.codigo
 ),
 
--- aferição de glicemia que um alerta do leito cita pela hora: "15 h", "15h", "15:00", "13:30", "13h30", "15 e 17 h"
+-- aferição de glicemia que um alerta do leito cita pela hora do relógio: "às 15 h", "das 15h", "15:00", "13h30", "das 15 e 17 h".
+-- Intervalo e duração ("a cada 2 h", "há 2 h", "em 2 h", "após 2h30") não são hora; "Dx 2 h", sem "às", fica na dúvida e não conta
 glicemias_com_alerta as (
     select distinct aferidos.leito, aferidos.posicao, aferidos.minuto
     from aferidos
@@ -105,12 +106,21 @@ glicemias_com_alerta as (
     where
         aferidos.codigo = 'dx'
         and regexp_matches(alertas.trecho, 'glicemi|dextro|\b(dx|hgt)\b')
-        and regexp_matches(
-            alertas.trecho,
-            '(^|[^\d:,/])0?' || aferidos.hora || case
-                when aferidos.minuto = 0 then '((\s*(,|e)\s*\d{1,2})*\s*h(r?s?|oras?)\b|\s*[:h]\s*00\b)'
-                else '\s*[:h]\s*' || lpad(cast(aferidos.minuto as varchar), 2, '0') || '\b'
-            end)
+        and (
+            regexp_matches(
+                regexp_replace(
+                    alertas.trecho,
+                    '\b(cada|ha|faz|em|apos|depois de|por|durante|dentro de|ultim\w*|proxim\w*|primeir\w*)\s+(cerca de\s+)?'
+                    || '\d{1,2}\s*[:h]\s*\d{2}\b', ' ', 'g'),
+                '(^|[^\d:,/])0?' || aferidos.hora || '\s*[:h]\s*' || lpad(cast(aferidos.minuto as varchar), 2, '0') || '\b')
+            or (
+                aferidos.minuto = 0
+                and regexp_matches(
+                    alertas.trecho,
+                    '\b(as|das?)\s+(\d{1,2}\s*(h(r?s?|oras?)\b\s*)?(,|e)\s*)*0?' || aferidos.hora
+                    || '(\s*(,|e)\s*\d{1,2})*\s*h(r?s?|oras?)\b')
+            )
+        )
 ),
 
 faixas as (

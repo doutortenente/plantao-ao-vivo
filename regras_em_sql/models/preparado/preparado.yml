@@ -25,7 +25,7 @@ models:
   - name: preparado_textos_dos_laudos
     description: >
       O texto dos PDF de inputs/laudos/, por laudo. Com texto, regras_exames_sem_fonte_no_laudo procura nele cada valor;
-      escaneado, o aviso laudo_sem_segunda_leitura cobra a segunda leitura.
+      escaneado (sem texto, ou só com a marca d'água), o aviso laudo_sem_segunda_leitura cobra a segunda leitura.
     data_tests:
       - unique:
           arguments:

@@ -60,18 +60,28 @@ Entrega: ramo + PR em rascunho. Nada da tentativa anterior é reaproveitado.
   - Textos: Impressão em litros e dose de bomba citada comparadas com a folha; Conferir sem repetir a glicemia do alerta.
   - Comandos: pasta que não existe e NaN no JSON respondem em português.
   - Prova: `plantao gerar` com código 0 nos 3 plantões; `uv run pytest testes -q`: 30 passed; um caso forçado por item, numa cópia.
-- [ ] Onda 17, 6 dos 7 pontos que a conferência da onda 16 deixou (o sétimo fica como está): feitos na árvore de trabalho,
-  ainda sem commit. Decisões do Claude 109 a 113, no plano.
+- [x] Onda 17, 6 dos 7 pontos que a conferência da onda 16 deixou (o sétimo fica como está): commit 7e6d0ab, no PR #69.
+  Decisões do Claude 109 a 113, no plano. A conferência independente reprovou esse commit; a onda 18 fecha o que ela achou.
   - Dose citada: vale "U/min", "NA", ponto decimal, "mcg/kg.min" e a dose antes do nome; a que não dá para comparar avisa.
   - Laudo escaneado: sem segunda leitura, sai aviso; e ela cobre também unidade, cultura e exame pendente.
   - Glicemia ilegível: só sai do Conferir se o alerta cita a mesma hora. Impressão: "9.8 L" com ponto é comparado.
   - Prova: `plantao gerar` com código 0 nos 3 plantões; `uv run pytest testes -q`: 30 passed; um caso forçado por item, numa cópia.
-  - Leitura de prova atualizada dos 3 plantões: no OneDrive, na subpasta `leitura-v2/` de cada um. A `leitura/` é a versão
-    anterior.
+  - Leitura de prova atualizada dos 3 plantões: no OneDrive, na subpasta `leitura-v2/` de cada um, conferida por listagem
+    (84 arquivos, tamanho e hash iguais). A `leitura/` é a versão anterior. Foi decisão do Claude, sem aval do dono; para
+    desfazer, apagar as três `leitura-v2/`.
+- [ ] Onda 18, os 8 pontos da conferência do 7e6d0ab: feitos na árvore de trabalho, à espera de commit. Decisões do Claude
+  114 a 121, no plano.
+  - Dose citada: número solto perto da droga avisa ("Nora 9,9 em desmame"); "NE 63 ml/h", "NA DOSE DE" e a vazão de dieta,
+    diurese, soro ou outro remédio não viram mais noradrenalina. Seed nova: `palavras_da_dose_citada`.
+  - Glicemia ilegível: só hora de relógio no alerta a tira do Conferir; "a cada 2 h" não.
+  - Laudo escaneado com marca d'água conta como escaneado; cultura sem data de liberação sai com a célula vazia.
+  - Impressão: "DU" e "ml/kg/hr" são comparados. Exemplos com número de paciente trocados por fictícios.
+  - Prova: `plantao gerar` com código 0 nos 3 plantões, com os mesmos avisos de antes; `uv run pytest testes -q`: 30 passed;
+    264 frases fictícias numa cópia (as 110 da onda 17 e 154 novas), mais um caso forçado por item.
 
 ## O que segue
 
-1. Commit da onda 17, no PR #69.
+1. Commit da onda 18, no PR #69.
 2. Nova conferência independente dela; e outro agente sem contexto roda um plantão pelas skills novas, o que ainda não foi feito.
 3. PR #69 sai do rascunho e entra na `main` só com o "prosseguir" dele.
 4. Levar a ele a seção A de `docs/PENDENTE.md`.

@@ -55,10 +55,10 @@ Sem site e sem PDF: gerar assim mesmo. O banco avisa que não há exame. Valor v
 | Campo | O que pôr |
 |---|---|
 | `coletado_em` | Data e hora da **coleta**, 'AAAA-MM-DD HH:MM'. Nunca a da liberação. Laudo sem hora: só a data |
-| `liberado_em` | A da liberação |
+| `liberado_em` | A da liberação. O laudo não diz: deixar de fora |
 | `analito` | O código de `regras_em_sql/seeds/analitos.csv` |
 | `nome_no_laudo`, `unidade` | Como estão no laudo |
-| `valor` | **Como está no laudo**: com o ponto de milhar e os zeros à direita ("12.300", "1,00"). O banco é que limpa |
+| `valor` | **Como está no laudo**: com o ponto de milhar e os zeros à direita ("21.700", "1,00"). O banco é que limpa |
 | `amostra` | 2 para a segunda amostra do mesmo horário. Dois valores para o mesmo exame e a mesma hora, sem isso, barram o `gerar`. Laudo retificado não é outra amostra: gravar só o liberado por último |
 | `amostra_da_maquina_de_dialise` | Verdadeiro se o laudo diz que é da máquina |
 
@@ -100,7 +100,7 @@ Laudo escaneado sem segunda leitura sai no aviso `laudo_sem_segunda_leitura`. Se
 
 O PDF do laudo tem de estar em `P/inputs/laudos/`: só ali o banco procura o texto. Em outra pasta de `inputs/`, sai o aviso `laudo_fora_da_pasta`; copiar para lá.
 
-Para saber se tem texto: `uv run python -c "import pymupdf,sys; print(sum(len(p.get_text()) for p in pymupdf.open(sys.argv[1])))" <laudo.pdf>`. Zero ou quase zero é escaneado.
+Para saber se tem texto: `uv run python -c "import pymupdf,sys; print(sum(len(p.get_text()) for p in pymupdf.open(sys.argv[1])))" <laudo.pdf>`. Zero ou quase zero é escaneado: para o banco, é o laudo em que nenhuma página chega a 100 letras e números, como o que só tem a marca d'água do aplicativo de escanear.
 
 ## Exemplo
 
