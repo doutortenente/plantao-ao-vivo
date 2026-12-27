@@ -255,7 +255,8 @@ seeds:
             column_name: "primeiro || '-' || segundo"
   - name: rotulos_da_prescricao
     description: >
-      Quadros da prescrição na ficha. O SN aparece em dois blocos: a variante do ajuste escolhe um.
+      Quadros da prescrição na ficha. O SN aparece em dois blocos: a variante do ajuste escolhe um. Os cuidados de
+      enfermagem (item de tipo "cuidado") saem no bloco esquerda, embaixo do laboratório.
     config:
       column_types:
         codigo: varchar
