@@ -32,11 +32,21 @@ Entrega: ramo + PR em rascunho. Nada da tentativa anterior é reaproveitado.
   `leitura/conferencia-da-leitura.md`). Tarefa 3: 24 seeds, 25 modelos `preparado`, 13 testes de erro.
   Tarefa 14a: comparador (`testes/comparar_com_a_entrega.py`), 17 entregas contra si mesmas = 0 diferenças.
   Relato da junção (itens sem par, dúvidas abertas): `scratchpad/levantamento/onda2-juncao.md`.
-- [ ] Ondas 3 a 6 (workflow `wf_a48c8984-91b`): Tarefas 4, 5, 6 em sequência, depois 7 com a 13 em paralelo; commits.
+- [x] Ondas 3 a 6: Tarefas 4, 5, 6, 7 e 13 feitas; commits ee1e17d, f86e4ca, 57dce2f. dbt build PASS=179 nos 3 plantões.
+  - T4 (folha): 331 de 388 linhas iguais à entrega. Decisão do Claude: item de balanço fora do dicionário SOMA (acerta 4 BH exatos; não somar acerta 0) e vira aviso.
+  - T5 (bombas, dias): 54 de 60. T6 (exames): 159 de 213 (17 por zero à direita perdido na planilha; 12 TTPA; 9 "seg 54%").
+  - T7 (alertas, avisos, Conferir até 5): igual ao código antigo em 3.000 prescrições sorteadas. T13 (site): não provado contra o site; faltam credencial e nomes dos campos do login.
+  - Resultados inteiros: scratchpad/levantamento/ondas-3-a-6-resultados.md; tabelas em scratchpad/scripts-de-prova/tarefa-N/.
+- [ ] Ondas 7 a 12: T7b (alergia por nome, ampola ilegível, vazão sem diluição), 8, 9, 10, 11, 11b, 12, uma por vez.
   Decisão do Claude: item de balanço fora do dicionário vira aviso; soma ou não conforme reproduzir o BH entregue.
-- [ ] Depois: 8, 9, 10, 11 (documentos); 11b (conferente das diferenças); 12; 14b; 15 a 19.
+- [ ] Depois: 14b; 15 a 19; PR em rascunho.
 
 ## Pontos abertos para o relatório final
+
+- Balanço: 3 entregas param o balanço no último vital (20 h) e a folha vai a 22 h; o código vai até a última célula.
+- Morfina do leito 13 (19 e 20/12): bolsa pode ter 100 mg ou 10 mg (diferença de 10 vezes); mantido 100 mg/100 ml.
+- Zero à direita do laboratório: BRIEFING manda tirar; entregas deixam gaso, INR e PCR como no laudo; seguidas as entregas.
+- Ficha de 20/12 entregue com ClCr da creatinina da véspera (leitos 04 e 13).
 
 - Ficha: `docs/formato-entrega.md` manda o quadro EXAME FÍSICO; as entregas de 19/12 e 20/12 não têm. Seguimos as
   entregas.
