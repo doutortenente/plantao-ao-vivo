@@ -73,6 +73,15 @@ O código segue as entregas de 19/12 e 20/12. Onde um documento dele diz outra c
 - [ ] Word e Excel abertos nos programas de verdade: só foi visto pelo LibreOffice.
 - [ ] Clone do repositório no PC dele (`~/src/plantao-ao-vivo`): tem mudanças locais de 15/11 não versionadas. Perguntar
   o que fica antes de atualizar.
+- [ ] **Limites conhecidos da conferência de dose citada** (decisão do Claude 133, em `docs/reescrita-plano.md`):
+  - dose depois de abreviatura seguida de maiúscula ("Noradr. EV 0,5", texto todo em caixa alta) não gera aviso;
+  - "Nora mantida. 33 mcg/kg/min de propofol." acusa a nora (número atribuído à droga citada antes);
+  - sinais "≥ ≤ ≈ —" antes de ",9" ainda leem 9;
+  - faixa decrescente com a última dose no meio sai "sem comparação";
+  - droga citada que não está nas bombas do leito e dose escrita em outra frase não geram aviso.
+- [ ] **Tempo da suíte de testes:** de 590 a 650 s.
+- [ ] **Balanço real no histórico do git:** um valor de balanço real (sem nome nem leito) saiu dos arquivos, mas segue no
+  histórico do commit 7e6d0ab. Squash no merge o tira da história da `main`; a decisão é do dono.
 
 ---
 

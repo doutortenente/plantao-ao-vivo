@@ -89,8 +89,8 @@ Entrega: ramo + PR em rascunho. Nada da tentativa anterior é reaproveitado.
     `uv run pytest testes -q`: 30 passed.
   - Tempo do pytest: o teste da recarga caiu de 131 s para 88 s, sem gerar o mesmo plantão duas vezes; a suíte não caiu (614 s
     antes, 653 s depois, com os outros testes mais lentos nessa rodada). O resto é um `dbt build` por caso forçado.
-- [ ] Onda 20, os 7 pontos da conferência do 7872a93: feitos na árvore de trabalho, commit feito nesta onda. Decisões do Claude 129 a 133, no
-  plano; a 133 diz o que a regra da dose citada ainda não acerta.
+- [x] Onda 20, os 7 pontos da conferência do 7872a93: commit f9a1ed3, no PR #69. Decisões do Claude 129 a 133, no plano; a
+  133 diz o que a regra da dose citada ainda não acerta.
   - Dose citada: o ponto de abreviatura não corta mais a frase; "D2 a 7 mg/h" não é faixa; número antes das duas drogas e faixa
     duvidosa saem sem comparação; ",9" e ".9" são lidos como 0,9.
   - Laboratório: a Hb do laudo de exemplo coincidia com uma das leituras e foi trocada por outra, fictícia.
@@ -98,13 +98,13 @@ Entrega: ramo + PR em rascunho. Nada da tentativa anterior é reaproveitado.
     droga e decimal sem zero: 0 mudas e 0 divergências indevidas pela regra escrita, sem contar os casos da 133. O SQL do
     7872a93, em 20.000 dessas frases, dá 9.557 mudas e 78 divergências indevidas. `plantao gerar` com código 0 nos 3
     plantões, com os mesmos avisos de antes; `uv run pytest testes -q`: 30 passed.
+  - Do f9a1ed3, conferência independente: PASS nos 7 pontos; 30 passed; gerar 0, 0, 0.
 
 ## O que segue
 
-1. Commit da onda 20, no PR #69.
-2. Nova conferência independente dela; e outro agente sem contexto roda um plantão pelas skills novas, o que ainda não foi feito.
-3. PR #69 sai do rascunho e entra na `main` só com o "prosseguir" dele.
-4. Levar a ele a seção A de `docs/PENDENTE.md`.
+1. Nova conferência independente dela; e outro agente sem contexto roda um plantão pelas skills novas, o que ainda não foi feito.
+2. PR #69 sai do rascunho e entra na `main` só com o "prosseguir" dele.
+3. Levar a ele a seção A de `docs/PENDENTE.md`.
 
 ## Pontos abertos para o relatório final
 
