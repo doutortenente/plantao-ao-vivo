@@ -88,13 +88,17 @@ Exame de urina não é gaso nem hemograma: pH, leucócitos e hemoglobina da urin
 
 ## Laudo escaneado
 
-PDF sem camada de texto não passa pela conferência automática (`exame_fora_do_texto_do_laudo` não o alcança). Outro agente transcreve o mesmo laudo sem abrir a primeira leitura e grava em `P/leitura/segunda-leitura/exames_de_laboratorio.<leito>.json`, com o mesmo `identificador_do_laudo`. O laudo que entra na segunda leitura entra inteiro.
+PDF sem camada de texto não passa pela conferência automática (`exame_fora_do_texto_do_laudo` não o alcança). Outro agente transcreve o mesmo laudo sem abrir a primeira leitura e grava em `P/leitura/segunda-leitura/`, com os mesmos nomes de arquivo: `exames_de_laboratorio`, `culturas` e `exames_pendentes`. O laudo que entra na segunda leitura entra inteiro, com o mesmo `identificador_do_laudo` em cada linha: é por ele que o banco sabe quem foi relido.
 
-A comparação é do banco, e `gerar` sai com 2 enquanto houver valor diferente:
+A comparação é do banco: valor e unidade de cada exame, resultado da cultura e exames pendentes. `gerar` sai com 2 enquanto houver diferença:
 
 `L02: as duas leituras divergem em exames_de_laboratorio.json, ldh (primeira × segunda): 18/12 05:55: 310 × 370`
 
-Decidir no recorte de 300 dpi, pelo traço, e corrigir a leitura que errou; o que o traço não decide fica fora do JSON e vai em `itens_para_conferir`. O banco só compara o valor: unidade, cultura e pendência são conferidas a olho. Sem ferramenta de agente não há segunda leitura: reler cada valor em recorte de 300 dpi.
+Decidir no recorte de 300 dpi, pelo traço, e corrigir a leitura que errou; o que o traço não decide fica fora das duas leituras e vai em `itens_para_conferir`. Maiúscula, acento, pontuação e zero à direita não contam; palavra a mais ou a menos na cultura conta, por isso as duas copiam o resultado inteiro, como está no laudo.
+
+Laudo escaneado sem segunda leitura sai no aviso `laudo_sem_segunda_leitura`. Sem ferramenta de agente ele fica: reler cada valor, unidade e cultura em recorte de 300 dpi, e a mensagem ao médico leva a linha do passo 4 de `rodar-plantao`.
+
+O PDF do laudo tem de estar em `P/inputs/laudos/`: só ali o banco procura o texto. Em outra pasta de `inputs/`, sai o aviso `laudo_fora_da_pasta`; copiar para lá.
 
 Para saber se tem texto: `uv run python -c "import pymupdf,sys; print(sum(len(p.get_text()) for p in pymupdf.open(sys.argv[1])))" <laudo.pdf>`. Zero ou quase zero é escaneado.
 

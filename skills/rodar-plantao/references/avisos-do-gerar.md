@@ -7,12 +7,15 @@
 | Aviso | O que fazer |
 |---|---|
 | `folha_sem_segunda_leitura` | Fazer a segunda leitura desse leito. Sem ferramenta de agente, a linha do chat (passo 4) |
+| `laudo_sem_segunda_leitura` | Fazer a segunda leitura desse laudo, por `ler-exames-do-laboratorio`. "Sem nenhuma linha na leitura": falta ler, ou falta o `identificador_do_laudo` nas linhas dele. Sem ferramenta de agente, a linha do chat (passo 4) |
+| `laudo_fora_da_pasta` | Copiar o PDF para `inputs/laudos/` e gerar de novo: só ali o banco compara os valores com o texto do laudo |
 | `impressao_diverge_do_balanco` | A Impressão cita diurese, débito ou BH (em ml ou em litros) diferente do calculado: reescrever a frase com o número do banco, ou sem número |
 | `dose_citada_diverge` | A Impressão, o Plano ou a pendência cita dose ou vazão de bomba diferente da última da folha: reler a vazão, a diluição e o peso, e corrigir quem errou, o texto ou a leitura |
+| `dose_citada_sem_comparacao` | O banco achou uma dose citada e não pôde compará-la; o aviso diz por quê. Comparar à mão com a folha. Se está certa, escrever com o nome da droga e a unidade da ficha ("Noradrenalina 0,1 mcg/kg/min"), e o aviso some. Droga que não corre em bomba na folha: ver se já foi desligada |
 | `bomba_em_duas_colunas` | Ver na folha se são duas bombas correndo juntas ou troca de bolsa. Na troca, a hora escrita nas duas sai em dobro: levar ao Conferir dele, em `itens_para_conferir` |
 | `historico_de_outro_atendimento` | Exames de outro atendimento ficaram fora da série. Faltam as datas: preencher `internado_em` e `admitido_na_uti_em`. São de antes da entrada: conferir a data; se está certa, nada a fazer |
-| `glicemia_ilegivel_com_alerta` | Já está em Alertas. Conferir só se o alerta é da mesma hora |
-| `glicemia_ilegivel_sem_alerta` | Reler em recorte de 300 dpi. Continua `?` e pode ser grave: escrever em `alertas_do_plantao` e avisar no chat na hora |
+| `glicemia_ilegivel_com_alerta` | Nada a fazer: um alerta do leito já cita a glicemia dessa hora |
+| `glicemia_ilegivel_sem_alerta` | Reler em recorte de 300 dpi. Continua `?` e pode ser grave: escrever em `alertas_do_plantao`, com a hora ("glicemia das 15 h ilegível"), e avisar no chat na hora. Sem a hora, ela continua no Conferir |
 | `folha_sem_hora_do_escaneamento` | Preencher `folha_escaneada_em` do leito, como em `ler-folha-de-controle` |
 | `vazao_depois_do_escaneamento` | Conferir a hora do escaneamento. Está certa: nada a fazer, a vazão adiantada fica fora |
 | `prescricao_fora_da_ficha` | Conferir se cada item contado é mesmo cuidado, aferição ou correção de glicemia. Remédio com `tipo` errado some da ficha: corrigir o `tipo` |

@@ -44,42 +44,45 @@ codigos (codigo, depende_do_medico, e_alerta, prioridade) as (
     ('vm_sem_altura', true, false, 32),
     ('impressao_diverge_do_balanco', false, false, 33),
     ('dose_citada_diverge', false, false, 34),
-    ('glicemia_ilegivel_sem_alerta', false, false, 35),
-    ('glicemia_ilegivel_com_alerta', false, false, 36),
-    ('historico_de_outro_atendimento', false, false, 37),
-    ('paciente_com_outro_nome', false, false, 38),
-    ('paciente_com_outro_numero', false, false, 39),
-    ('paciente_sem_atendimento', false, false, 40),
-    ('leito_diverge', false, false, 41),
-    ('entrada_sem_tipo', false, false, 42),
-    ('entrada_faltando', false, false, 43),
-    ('entrada_paginas_impares', false, false, 44),
-    ('entrada_pares_diferentes', false, false, 45),
-    ('janela_sem_fim', false, false, 46),
-    ('janela_com_falha', false, false, 47),
-    ('folha_sem_segunda_leitura', false, false, 48),
-    ('folha_sem_hora_do_escaneamento', false, false, 49),
-    ('vazao_depois_do_escaneamento', false, false, 50),
-    ('bomba_em_duas_colunas', false, false, 51),
-    ('farmaco_fora_da_tabela', false, false, 52),
-    ('balanco_reclassificado', false, false, 53),
-    ('balanco_fora_do_dicionario', false, false, 54),
-    ('balanco_sem_volume', false, false, 55),
-    ('rodape_ilegivel', false, false, 56),
-    ('clearance_dialise', false, false, 57),
-    ('clearance_cr_subindo', false, false, 58),
-    ('clearance_imc', false, false, 59),
-    ('exame_com_unidade_diferente', false, false, 60),
-    ('exame_fora_da_tabela', false, false, 61),
-    ('pendencia_antiga', false, false, 62),
-    ('profilaxia_sem_tev_lamg', false, false, 63),
-    ('prescricao_fora_da_ficha', false, false, 64),
-    ('sonda_sem_agua', false, false, 65),
-    ('impressao_com_seta', false, false, 66),
-    ('plano_sem_profilaxias', false, false, 67),
-    ('plano_com_menos_temas', false, false, 68),
-    ('pendencias_fora_de_3_a_7', false, false, 69),
-    ('alertas_demais', false, false, 70)
+    ('dose_citada_sem_comparacao', false, false, 35),
+    ('glicemia_ilegivel_sem_alerta', false, false, 36),
+    ('glicemia_ilegivel_com_alerta', false, false, 37),
+    ('historico_de_outro_atendimento', false, false, 38),
+    ('paciente_com_outro_nome', false, false, 39),
+    ('paciente_com_outro_numero', false, false, 40),
+    ('paciente_sem_atendimento', false, false, 41),
+    ('leito_diverge', false, false, 42),
+    ('entrada_sem_tipo', false, false, 43),
+    ('entrada_faltando', false, false, 44),
+    ('entrada_paginas_impares', false, false, 45),
+    ('entrada_pares_diferentes', false, false, 46),
+    ('janela_sem_fim', false, false, 47),
+    ('janela_com_falha', false, false, 48),
+    ('folha_sem_segunda_leitura', false, false, 49),
+    ('laudo_sem_segunda_leitura', false, false, 50),
+    ('laudo_fora_da_pasta', false, false, 51),
+    ('folha_sem_hora_do_escaneamento', false, false, 52),
+    ('vazao_depois_do_escaneamento', false, false, 53),
+    ('bomba_em_duas_colunas', false, false, 54),
+    ('farmaco_fora_da_tabela', false, false, 55),
+    ('balanco_reclassificado', false, false, 56),
+    ('balanco_fora_do_dicionario', false, false, 57),
+    ('balanco_sem_volume', false, false, 58),
+    ('rodape_ilegivel', false, false, 59),
+    ('clearance_dialise', false, false, 60),
+    ('clearance_cr_subindo', false, false, 61),
+    ('clearance_imc', false, false, 62),
+    ('exame_com_unidade_diferente', false, false, 63),
+    ('exame_fora_da_tabela', false, false, 64),
+    ('pendencia_antiga', false, false, 65),
+    ('profilaxia_sem_tev_lamg', false, false, 66),
+    ('prescricao_fora_da_ficha', false, false, 67),
+    ('sonda_sem_agua', false, false, 68),
+    ('impressao_com_seta', false, false, 69),
+    ('plano_sem_profilaxias', false, false, 70),
+    ('plano_com_menos_temas', false, false, 71),
+    ('pendencias_fora_de_3_a_7', false, false, 72),
+    ('alertas_demais', false, false, 73)
 ),
 
 -- sinais vitais e janela
@@ -90,10 +93,24 @@ aferidos as (
     inner join {{ ref('sinais_vitais') }} as sinais on sinais.codigo = vitais.codigo
 ),
 
-alertas_de_glicemia as (
-    select distinct leito
-    from {{ ref('preparado_alertas_do_plantao') }}
-    where regexp_matches({{ sem_acento('texto') }}, 'glicemi|dextro|\b(dx|hgt)\b')
+-- aferição de glicemia que um alerta do leito cita pela hora: "15 h", "15h", "15:00", "13:30", "13h30", "15 e 17 h"
+glicemias_com_alerta as (
+    select distinct aferidos.leito, aferidos.posicao, aferidos.minuto
+    from aferidos
+    inner join (
+        -- a hora de outro dado do mesmo alerta ("; FC 130 às 15 h") não conta
+        select leito, unnest(regexp_split_to_array({{ sem_acento('texto') }}, '[;.]')) as trecho
+        from {{ ref('preparado_alertas_do_plantao') }}
+    ) as alertas on alertas.leito = aferidos.leito
+    where
+        aferidos.codigo = 'dx'
+        and regexp_matches(alertas.trecho, 'glicemi|dextro|\b(dx|hgt)\b')
+        and regexp_matches(
+            alertas.trecho,
+            '(^|[^\d:,/])0?' || aferidos.hora || case
+                when aferidos.minuto = 0 then '((\s*(,|e)\s*\d{1,2})*\s*h(r?s?|oras?)\b|\s*[:h]\s*00\b)'
+                else '\s*[:h]\s*' || lpad(cast(aferidos.minuto as varchar), 2, '0') || '\b'
+            end)
 ),
 
 faixas as (
@@ -158,16 +175,20 @@ janelas_parciais as (
 ),
 
 dos_vitais as (
-    -- a glicemia ilegível que já está em Alertas não gasta um dos lugares do Conferir
+    -- a glicemia ilegível que já está em Alertas, com a hora, não gasta um dos lugares do Conferir; a de outra hora vai para lá
     select
         aferidos.leito,
         case when alertas.leito is null then 'vital_ilegivel' else 'glicemia_ilegivel_com_alerta' end as codigo,
         aferidos.rotulo || ': ' || count(*) || ' aferição(ões) ilegível(is) fora do Máx - Mín ('
         || string_agg(aferidos.horario, ', ' order by aferidos.posicao, aferidos.minuto) || ')'
-        || case when alertas.leito is not null then ': há alerta de glicemia do leito, conferir se é o desta hora' else '' end
+        || case when alertas.leito is not null then ': fora do Conferir, porque um alerta do leito já cita essa hora' else '' end
         as texto
     from aferidos
-    left join alertas_de_glicemia as alertas on alertas.leito = aferidos.leito and aferidos.codigo = 'dx'
+    left join glicemias_com_alerta as alertas
+        on alertas.leito = aferidos.leito
+        and alertas.posicao = aferidos.posicao
+        and alertas.minuto = aferidos.minuto
+        and aferidos.codigo = 'dx'
     where aferidos.ilegivel
     group by aferidos.leito, aferidos.rotulo, alertas.leito
     union all
@@ -200,13 +221,12 @@ dos_vitais as (
         aferidos.leito,
         'glicemia_ilegivel_sem_alerta',
         'Dx ilegível às ' || string_agg(aferidos.horario, ', ' order by aferidos.posicao, aferidos.minuto)
-        || ', e nenhum alerta da leitura fala da glicemia: reler em recorte de 300 dpi; se um dos valores possíveis passa do '
-        || 'limiar, escrever o alerta em alertas_do_plantao.json'
+        || ', e nenhum alerta da leitura cita a glicemia dessa hora: reler em recorte de 300 dpi; se um dos valores possíveis '
+        || 'passa do limiar, escrever o alerta, com a hora, em alertas_do_plantao.json'
     from aferidos
-    where
-        aferidos.codigo = 'dx'
-        and aferidos.ilegivel
-        and aferidos.leito not in (select leito from alertas_de_glicemia)
+    anti join glicemias_com_alerta as alertas
+        on alertas.leito = aferidos.leito and alertas.posicao = aferidos.posicao and alertas.minuto = aferidos.minuto
+    where aferidos.codigo = 'dx' and aferidos.ilegivel
     group by aferidos.leito
 ),
 
@@ -740,6 +760,44 @@ ultimas_coletas as (
     group by pacientes.leito, pacientes.internado_em, plantao.exames_ate
 ),
 
+-- o que cada leitura tirou dos laudos: exame, cultura ou pedido pendente
+linhas_dos_laudos as (
+    {% for tabela in ['exames_de_laboratorio', 'culturas', 'exames_pendentes'] -%}
+    select leito, identificador_do_laudo, false as da_segunda from {{ linhas_da_ultima_carga(tabela) }}
+    union
+    select leito, identificador_do_laudo, true from {{ linhas_da_ultima_carga('segunda_leitura_' ~ tabela) }}
+    {{ 'union' if not loop.last }}
+    {% endfor %}
+),
+
+-- laudo sem texto (PDF escaneado ou foto), com os leitos em que a primeira leitura o usou
+laudos_escaneados as (
+    select
+        laudos.identificador_do_laudo,
+        lidos.leito,
+        exists (
+            select 1
+            from linhas_dos_laudos as relidos
+            where relidos.da_segunda
+                and relidos.leito = lidos.leito
+                and relidos.identificador_do_laudo = laudos.identificador_do_laudo
+        ) as na_segunda
+    from (
+        select identificador_do_laudo
+        from {{ ref('preparado_textos_dos_laudos') }}
+        where escaneado and chave_plantao = '{{ var("chave_plantao") }}'
+        union
+        select regexp_extract(arquivo, '([^/]+)\.[^.]+$', 1)
+        from {{ ref('preparado_arquivos_de_entrada') }}
+        where tipo = 'laudo' and regexp_matches(lower(arquivo), '\.(jpe?g|png|heic|webp|tiff?)$')
+    ) as laudos
+    left join linhas_dos_laudos as lidos
+        on lidos.identificador_do_laudo = laudos.identificador_do_laudo
+        and not lidos.da_segunda
+    -- a versão antiga de um laudo reemitido não se lê
+    where not regexp_matches(laudos.identificador_do_laudo, '-anterior-\d+$')
+),
+
 dos_exames as (
     select distinct leito, 'gaso_sem_hora' as codigo, 'Gaso de ' || strftime(coletado_em, '%d/%m') || ' sem hora no laudo' as texto
     from exames
@@ -776,6 +834,22 @@ dos_exames as (
     where
         not em_outra_escala
         and replace({{ sem_acento('unidade') }}, ' ', '') <> replace({{ sem_acento('unidade_na_planilha') }}, ' ', '')
+    union all
+    select
+        lidos.leito,
+        'laudo_sem_segunda_leitura',
+        'laudo escaneado ' || lidos.identificador_do_laudo
+        || ' lido uma vez só: nenhuma linha dele em leitura/segunda-leitura/, e sem texto o banco não confere os valores'
+    from laudos_escaneados as lidos
+    where lidos.leito is not null and not lidos.na_segunda
+    union all
+    select
+        null,
+        'laudo_sem_segunda_leitura',
+        'laudo escaneado ' || identificador_do_laudo || ' sem nenhuma linha na leitura: ler duas vezes ou, se já foi lido, '
+        || 'escrever o identificador_do_laudo nas linhas dele'
+    from laudos_escaneados
+    where leito is null
     union all
     select
         sem_fonte.leito,
@@ -896,6 +970,13 @@ dos_textos as (
     from {{ ref('regras_doses_citadas') }}
     where diverge
     union all
+    select
+        leito,
+        'dose_citada_sem_comparacao',
+        onde || ' cita "' || trecho || '", que o banco não comparou com a folha: ' || sem_comparacao || '. Conferir à mão'
+    from {{ ref('regras_doses_citadas') }}
+    where sem_comparacao is not null
+    union all
     select leito, 'plano_sem_profilaxias', 'plano sem a linha de Profilaxias (TEV, LAMG, cabeceira)'
     from secoes
     where ordens_do_plano > 0 and not tem_profilaxias
@@ -951,6 +1032,19 @@ da_entrada as (
     select 'entrada_faltando', 'nenhum arquivo de ' || esperados.nome || ' na entrada'
     from tipos_esperados as esperados
     where esperados.tipo not in (select tipo from {{ ref('preparado_arquivos_de_entrada') }} where tipo is not null)
+    union all
+    select
+        'laudo_fora_da_pasta',
+        arquivos.arquivo || ': laudo fora de inputs/laudos/, sem conferência dos valores. Copiar para lá'
+    from {{ ref('preparado_arquivos_de_entrada') }} as arquivos
+    where
+        arquivos.tipo = 'laudo'
+        and arquivos.paginas is not null
+        and not starts_with(arquivos.arquivo, 'laudos/')
+        and regexp_extract(arquivos.arquivo, '([^/]+)\.[^.]+$', 1) not in (
+            select identificador_do_laudo
+            from {{ ref('preparado_textos_dos_laudos') }}
+            where chave_plantao = '{{ var("chave_plantao") }}')
     union all
     select
         'entrada_pares_diferentes',

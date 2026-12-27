@@ -36,6 +36,22 @@ trim(regexp_replace({{ sem_acento(texto) }}, '[^a-z0-9]+', ' ', 'g'))
 {%- endmacro %}
 
 
+{#
+  Resultado de cultura para comparar duas transcrições: sem acento, e só palavras, números e sinais ("+", "<", "="), com
+  ou sem espaço em volta do sinal e antes da unidade.
+#}
+{% macro resultado_comparado(texto) -%}
+{%- set numeros = numeros_com_virgula("replace(replace(" ~ sem_acento(texto) ~ ", '≤', '<='), '≥', '>=')") -%}
+{%- set so_o_que_conta -%}
+    {# "_" guarda a vírgula decimal enquanto a pontuação sai #}
+    regexp_replace(regexp_replace({{ numeros }}, '(\d),(\d)', '\1_\2', 'g'), '[^a-z0-9_+<>=/%]+', ' ', 'g')
+{%- endset -%}
+trim(replace(
+    regexp_replace(regexp_replace({{ so_o_que_conta }}, '\s*([<>=]+)\s*', ' \1 ', 'g'), '(\d)([a-z])', '\1 \2', 'g'),
+    '_', ','))
+{%- endmacro %}
+
+
 {# Fecha a frase com o sinal (";" ou "."), menos a que acaba em ":", que anuncia a linha seguinte. #}
 {% macro fechar_frase(texto, sinal) -%}
 {{ texto }} || case when ends_with({{ texto }}, ':') then '' else {{ sinal }} end

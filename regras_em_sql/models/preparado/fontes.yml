@@ -51,6 +51,8 @@ sources:
       - name: segunda_leitura_rodape_do_balanco
       - name: segunda_leitura_vazoes_das_bombas
       - name: segunda_leitura_exames_de_laboratorio
+      - name: segunda_leitura_culturas
+      - name: segunda_leitura_exames_pendentes
       # gravadas pelo pipeline
       - name: arquivos_de_entrada
         description: Arquivos de inputs/, com as páginas contadas. Mesma carga da leitura.

@@ -30,9 +30,10 @@ models:
         data_tests: [not_null]
   - name: regras_doses_citadas
     description: >
-      Dose ou vazão de bomba citada na Impressão, no Plano ou nas pendências. citado é como está no texto; ultima e na_folha
-      (a sequência inteira) são as de contas_bombas, na mesma unidade. Texto sem número com unidade, ou droga sem dose
-      calculada, não entra.
+      Dose ou vazão de bomba citada na Impressão, no Plano ou nas pendências. trecho é a citação já com o nome e a unidade por
+      extenso; ultima e na_folha (a sequência inteira) são as de contas_bombas, na mesma unidade. sem_comparacao diz por que
+      a dose não foi comparada (falta a unidade, unidade que não é a da folha, droga fora das bombas do leito, droga que não
+      se reconhece); nesse caso ultima e na_folha são nulas e diverge é falso.
     columns:
       - name: diverge
         data_tests: [not_null]

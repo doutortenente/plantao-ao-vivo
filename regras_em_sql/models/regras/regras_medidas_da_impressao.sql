@@ -3,11 +3,11 @@
 -- usa. Numa série ("300 => 400 ml") vale o último. Meta, alvo e valor de outro dia não são citação. O volume em litros vira
 -- ml em citado, e escala (1000) diz que o texto está em litros.
 with trechos as (
-    -- "1.600" vira "1600", a meta sai, e cada trecho começa na medida
+    -- "1.600 ml" vira "1600 ml"; "9.8 L" e "1.388 L", "9,8 L" e "1,388 L". A meta sai, e cada trecho começa na medida
     select
         leito,
         unnest(regexp_split_to_array(regexp_replace(regexp_replace(
-            regexp_replace({{ sem_acento('texto') }}, '(\d)\.(\d{3})\b', '\1\2', 'g'),
+            {{ numeros_com_virgula("regexp_replace(" ~ sem_acento('texto') ~ ", '(\\d)\\.(\\d{3}\\s*(l|litros?)\\b)', '\\1,\\2', 'g')") }},
             '\b(meta|alvo)( \w+)? (diurese|bh|balanco hidrico)\b', '', 'g'),
             '\b(diurese|bh|balanco hidrico)\b', '|\1', 'g'), '\|')) as trecho
     from {{ ref('preparado_textos_da_evolucao') }}

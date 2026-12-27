@@ -42,7 +42,8 @@ Entrega: ramo + PR em rascunho. Nada da tentativa anterior é reaproveitado.
 - [x] Ondas 13 e 14: 14b (pytest), 15 (skills e docs), 16 (apagar o antigo), 17 (CI), 18 (MotherDuck) e 19 (verificador e
   revisores Data e QA) feitas; commits ebe44b9 e 6aa451b. `uv run pytest testes -q`: 20 passed.
   - MotherDuck provado com o plantão de 20/12; o banco de prova foi apagado depois.
-  - Leitura de prova guardada no OneDrive, na subpasta `leitura/` de cada um dos 3 plantões.
+  - Leitura de prova guardada no OneDrive, na subpasta `leitura/` de cada um dos 3 plantões (versão anterior; a atual é a
+    `leitura-v2/`, da onda 17).
   - Os revisores acharam defeitos no código, e um agente sem contexto que rodou o plantão só pelas skills parou em 12 pontos.
     Lista: relatório final da sessão.
 - [x] Onda 15, os consertos desses achados: commit 053f779. Decisões do Claude 65 a 96, no plano.
@@ -50,8 +51,8 @@ Entrega: ramo + PR em rascunho. Nada da tentativa anterior é reaproveitado.
   - Contas e avisos: buraco na folha, amostra inteira por coleta, hora do escaneamento, Impressão comparada com o balanço.
   - Python: erros em português, falhas de rede e de instalação com código 2, conferência dos Word em modelo do dbt.
   - Textos: as skills respondem aos 12 pontos; a segunda leitura entra pelo dlt e o banco a compara com a primeira.
-- [ ] Onda 16, os casos vizinhos que a segunda conferência achou (três conferentes: geral, dados e QA): feitos na árvore de
-  trabalho, ainda sem commit. Decisões do Claude 97 a 108, no plano.
+- [x] Onda 16, os casos vizinhos que a segunda conferência achou (três conferentes: geral, dados e QA): commit 8ad7f2f, já
+  no GitHub, no PR #69, em rascunho. Decisões do Claude 97 a 108, no plano.
   - Folha: pressão de meia em meia hora não barra mais (`minuto`); duas bombas da mesma droga na mesma hora (`coluna`).
   - Laboratório: segunda leitura do laudo escaneado comparada pelo banco; dois valores para o mesmo exame barram; refazer um
     plantão antigo não traz de volta o valor corrigido; pendente não some porque outro exame da coleta voltou.
@@ -59,12 +60,20 @@ Entrega: ramo + PR em rascunho. Nada da tentativa anterior é reaproveitado.
   - Textos: Impressão em litros e dose de bomba citada comparadas com a folha; Conferir sem repetir a glicemia do alerta.
   - Comandos: pasta que não existe e NaN no JSON respondem em português.
   - Prova: `plantao gerar` com código 0 nos 3 plantões; `uv run pytest testes -q`: 30 passed; um caso forçado por item, numa cópia.
+- [ ] Onda 17, 6 dos 7 pontos que a conferência da onda 16 deixou (o sétimo fica como está): feitos na árvore de trabalho,
+  ainda sem commit. Decisões do Claude 109 a 113, no plano.
+  - Dose citada: vale "U/min", "NA", ponto decimal, "mcg/kg.min" e a dose antes do nome; a que não dá para comparar avisa.
+  - Laudo escaneado: sem segunda leitura, sai aviso; e ela cobre também unidade, cultura e exame pendente.
+  - Glicemia ilegível: só sai do Conferir se o alerta cita a mesma hora. Impressão: "9.8 L" com ponto é comparado.
+  - Prova: `plantao gerar` com código 0 nos 3 plantões; `uv run pytest testes -q`: 30 passed; um caso forçado por item, numa cópia.
+  - Leitura de prova atualizada dos 3 plantões: no OneDrive, na subpasta `leitura-v2/` de cada um. A `leitura/` é a versão
+    anterior.
 
 ## O que segue
 
-1. Commit da onda 16.
+1. Commit da onda 17, no PR #69.
 2. Nova conferência independente dela; e outro agente sem contexto roda um plantão pelas skills novas, o que ainda não foi feito.
-3. PR em rascunho. Merge só com o "prosseguir" dele.
+3. PR #69 sai do rascunho e entra na `main` só com o "prosseguir" dele.
 4. Levar a ele a seção A de `docs/PENDENTE.md`.
 
 ## Pontos abertos para o relatório final
@@ -84,7 +93,7 @@ Entrega: ramo + PR em rascunho. Nada da tentativa anterior é reaproveitado.
   entregas.
 - Nome de paciente nas amostras de OCR antigas continua no histórico do git, mesmo depois de apagadas.
 - Site do laboratório: implementado, não provado (sem credencial).
-- Para o pytest rodar em outra sessão, baixar a `leitura/` dos 3 plantões do OneDrive.
+- Para o pytest rodar em outra sessão, baixar do OneDrive a `leitura-v2/` dos 3 plantões e gravá-la como `leitura/`.
 - Achados da leitura que o médico pode querer olhar: uma glicemia ilegível que pode ser grave (19/12), uma alergia que diverge
   entre folha e prescrição (15/12) e um peso que diverge entre ficha e evolução (20/12). Leitos e valores: relatório final
   da sessão.

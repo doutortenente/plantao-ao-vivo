@@ -122,7 +122,8 @@ seeds:
   - name: apelidos_das_bombas
     description: >
       Nome curto e outras grafias da droga em bomba nos textos do leitor ("Nora"), para achar a dose citada
-      (regras_doses_citadas). Escrita pelo Claude na onda 16 (decisão 107).
+      (regras_doses_citadas). Em maiúsculas é sigla, e só vale em maiúsculas: "NA" é noradrenalina, "na" não. Escrita pelo
+      Claude nas ondas 16 e 17 (decisões 107 e 109).
     config:
       column_types:
         apelido: varchar
@@ -136,6 +137,26 @@ seeds:
               arguments:
                 to: ref('drogas_em_bomba')
                 field: droga
+  - name: grafias_das_unidades
+    description: >
+      Cada jeito de escrever a unidade de uma dose nos textos do leitor, sem acento e em minúsculas, para reconhecer a dose
+      citada (regras_doses_citadas): quantidade é o que vem antes da barra, tempo é o que vem depois. "gama" é o micrograma.
+      Escrita pelo Claude na onda 17 (decisão 109).
+    config:
+      column_types:
+        grafia: varchar
+        parte: varchar
+        unidade: varchar
+    columns:
+      - name: grafia
+        data_tests: [unique, not_null]
+      - name: parte
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [quantidade, tempo]
+      - name: unidade
+        data_tests: [not_null]
   - name: farmacos
     description: >
       Genérico → classe. Transcrita de DROGAS, checagens.py l.31-104, mais rabeprazol, ranitidina, famotidina

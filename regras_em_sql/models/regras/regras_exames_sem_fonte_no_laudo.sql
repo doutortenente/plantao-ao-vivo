@@ -1,18 +1,12 @@
 -- Exame transcrito cujo valor não aparece no texto do laudo de onde foi lido. Laudo escaneado, sem camada de texto, não
--- entra: o texto vazio não prova nada.
-with laudos as (
-    select chave_plantao, identificador_do_laudo, string_agg(texto, ' ' order by pagina) as texto
-    from {{ linhas_da_ultima_carga('textos_dos_laudos', todos_os_plantoes=true) }}
-    group by chave_plantao, identificador_do_laudo
-),
-
-com_numeros as (
+-- entra: o texto vazio não prova nada, e ele é conferido pela segunda leitura (aviso laudo_sem_segunda_leitura).
+with com_numeros as (
     select
         *,
         -- "7.297" no laudo pode ser 7,297 ou 7.297 mil: os dois contam, para não acusar o que está certo
         list_concat({{ numeros_do_texto('texto') }}, {{ numeros_do_texto("replace(texto, '.', ',')") }}) as numeros
-    from laudos
-    where trim(texto) <> ''
+    from {{ ref('preparado_textos_dos_laudos') }}
+    where not escaneado
 )
 
 select

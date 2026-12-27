@@ -239,21 +239,41 @@ def test_segunda_leitura_que_diverge_barra(banco_novo: Path, pasta_dos_plantoes:
                             ignore=shutil.ignore_patterns("outputs"))
     das_13_30 = {"leito": "02", "hora": 13, "minuto": 30, "pas": "101"}  # a das 13 h continua sendo outra linha
     _acrescentar(copia, "sinais_vitais", das_13_30)
-    escaneado = {"leito": "02", "coletado_em": "2026-12-18 05:55", "analito": "ldh", "identificador_do_laudo": "escaneado"}
-    _acrescentar(copia, "exames_de_laboratorio", escaneado | {"valor": "310"})
+    do_laudo = {"leito": "02", "identificador_do_laudo": "escaneado"}
+    escaneado = do_laudo | {"coletado_em": "2026-12-18 05:55", "analito": "ldh", "unidade": "U/L"}
+    cultura = do_laudo | {"coletado_em": "2026-12-18 05:55", "liberado_em": "2026-12-19 10:00", "exame": "UROCULTURA"}
+    pendente = do_laudo | {"solicitado_em": "2026-12-18 05:55"}
+    _acrescentar(copia, "exames_de_laboratorio", escaneado | {"valor": "310"},
+                 {"leito": "13", "coletado_em": "2026-12-18 05:55", "analito": "ferro", "valor": "33",
+                  "identificador_do_laudo": "lido-uma-vez"})
+    _acrescentar(copia, "culturas", cultura | {"resultado": "E. coli > 100.000 UFC/mL. Amicacina: S (MIC 0,25)"})
+    _acrescentar(copia, "exames_pendentes", pendente | {"exames": "UREIA, HEMOGRAMA"})
+    (copia / "inputs" / "laudos").mkdir(exist_ok=True)
+    for nome in ("escaneado", "lido-uma-vez", "nao-lido"):
+        with pymupdf.open() as pdf:
+            pdf.new_page()  # sem texto, como o escaneado
+            pdf.save(copia / "inputs" / "laudos" / f"{nome}.pdf")
     segunda = copia / "leitura" / "segunda-leitura"
     segunda.mkdir()
     for nome in ("sinais_vitais", "balanco_celulas", "rodape_do_balanco", "vazoes_das_bombas"):
         for arquivo in (copia / "leitura").glob(f"{nome}*.json"):
             shutil.copy(arquivo, segunda)
     # do laudo só se compara o que foi lido duas vezes: os outros exames da primeira leitura não contam
-    laudo = segunda / "exames_de_laboratorio.json"
-    laudo.write_text(json.dumps([escaneado | {"valor": "310,0"}]), encoding="utf-8")
+    def reler_o_laudo(valor: str, unidade: str, resultado: str, pendentes: str) -> None:
+        for nome, linha in (("exames_de_laboratorio", escaneado | {"valor": valor, "unidade": unidade}),
+                            ("culturas", cultura | {"resultado": resultado}),
+                            ("exames_pendentes", pendente | {"exames": pendentes})):
+            (segunda / f"{nome}.json").write_text(json.dumps([linha]), encoding="utf-8")
+
+    reler_o_laudo("310,0", "u/l", "E. COLI >100000 UFC/ml; amicacina S, MIC 0.25", "Hemograma, uréia")
     _carregar_e_calcular(copia, saida)  # iguais: não reprova nem avisa
     with duckdb.connect(banco_novo) as banco:
-        assert banco.sql("select 1 from regras.regras_avisos where codigo = 'folha_sem_segunda_leitura'").fetchall() == []
+        assert banco.sql("""
+            select codigo, leito from regras.regras_avisos
+            where codigo in ('folha_sem_segunda_leitura', 'laudo_sem_segunda_leitura') order by leito nulls last
+            """).fetchall() == [("laudo_sem_segunda_leitura", "13"), ("laudo_sem_segunda_leitura", None)]
 
-    laudo.write_text(json.dumps([escaneado | {"valor": "370"}]), encoding="utf-8")
+    reler_o_laudo("370", "mg/dL", "E. COLI >100000 UFC/ml; amicacina R, MIC 0.25", "Hemograma")
     (segunda / "sinais_vitais.extra.json").write_text(json.dumps([das_13_30 | {"pas": "107"}]), encoding="utf-8")
     arquivo = next(arquivo for arquivo in segunda.glob("sinais_vitais*.json") if "extra" not in arquivo.name)
     linhas = json.loads(arquivo.read_bytes())
@@ -265,7 +285,12 @@ def test_segunda_leitura_que_diverge_barra(banco_novo: Path, pasta_dos_plantoes:
     assert sorted(rodada.erros) == sorted([
         f"L{trocada['leito']}: as duas leituras divergem em sinais_vitais.json, fc (primeira × segunda): {celula}",
         "L02: as duas leituras divergem em sinais_vitais.json, pas (primeira × segunda): 13:30 h 101 × 107",
-        "L02: as duas leituras divergem em exames_de_laboratorio.json, ldh (primeira × segunda): 18/12 05:55: 310 × 370"])
+        "L02: as duas leituras divergem em exames_de_laboratorio.json, ldh (primeira × segunda): 18/12 05:55: 310 × 370",
+        "L02: as duas leituras divergem em exames_de_laboratorio.json, ldh, unidade (primeira × segunda): 18/12 05:55: u/l × mg/dl",
+        ("L02: as duas leituras divergem em culturas.json, urocultura (primeira × segunda): 18/12 05:55: "
+         "e coli > 100000 ufc/ml amicacina s mic 0,25 × e coli > 100000 ufc/ml amicacina r mic 0,25"),
+        ("L02: as duas leituras divergem em exames_pendentes.json, exames (primeira × segunda): 18/12 05:55: "
+         "hemograma e ureia × hemograma")])
 
 
 def test_historico_nao_volta_atras_nem_corta_calado(banco_novo: Path, pasta_dos_plantoes: Path) -> None:
@@ -320,11 +345,15 @@ def test_numero_citado_no_texto_e_comparado_com_a_folha(banco_novo: Path, pasta_
         arquivo.write_text(json.dumps([
             *linhas, *(linha | {"coluna": "Nora 2", "ml_por_hora": "2"} for linha in linhas if linha["droga"] == "noradrenalina")
         ]), encoding="utf-8")
-    citados = {"02": ("Diurese 9,9 L.", "Diurese em CN 2 L/min."),
-               "13": ("Nora 9,9 mcg/kg/min.", "Nora a 14 ml/h.", "Desmame se nora < 0,05 mcg/kg/min.")}
+    citados = {"02": ("Diurese 9,9 L.", "Diurese 9.8 L.", "Diurese em CN 2 L/min."),
+               "13": ("Nora 9,9 mcg/kg/min.", "Nora a 14 ml/h.", "Desmame se nora < 0,05 mcg/kg/min.",
+                      "NA 9.8 mcg/kg.min.", "Dose de 9,7 ug/kg/minuto de noradrenalina.", "Nora 9,6 mcg/min.", "Nora 9,5.",
+                      "Vaso 9,4 U/min.")}
     _acrescentar(copia, "textos_da_evolucao", *(
         {"leito": leito, "secao": "impressao", "ordem": 90 + ordem, "texto": texto}
         for leito, textos in citados.items() for ordem, texto in enumerate(textos)))
+    _acrescentar(copia, "sinais_vitais", {"leito": "02", "hora": 2, "dx": "?"}, {"leito": "02", "hora": 4, "dx": "?"})
+    _acrescentar(copia, "alertas_do_plantao", {"leito": "02", "ordem": 90, "texto": "glicemia das 2 h ilegível"})
     _carregar_e_calcular(copia, banco_novo.parent / "saida")
     with duckdb.connect(banco_novo) as banco:
         assert banco.sql("""
@@ -334,8 +363,20 @@ def test_numero_citado_no_texto_e_comparado_com_a_folha(banco_novo: Path, pasta_
             select texto from regras.regras_avisos
             where codigo in ('dose_citada_diverge', 'impressao_diverge_do_balanco')""").fetchall()]
         assert banco.sql("select 1 from regras.regras_avisos where codigo = 'bomba_em_duas_colunas'").fetchall() == [(1,)]
-    assert sum("Diurese 9,9 L e o balanço dá" in aviso for aviso in avisos) == 1
-    assert sum("Noradrenalina 9,9 mcg/kg/min e a folha dá" in aviso for aviso in avisos) == 1
+        sem_comparacao = banco.sql("""
+            select trecho, sem_comparacao from regras.regras_doses_citadas
+            where leito = '13' and sem_comparacao is not null order by trecho""").fetchall()
+        # só a glicemia da hora que o alerta cita sai do Conferir
+        glicemias = banco.sql("""
+            select codigo, regexp_extract(texto, '\\d\\d h') from regras.regras_avisos
+            where leito = '02' and starts_with(texto, 'Dx') order by codigo""").fetchall()
+    assert sum(f"Diurese {volume} L e o balanço dá" in aviso for aviso in avisos for volume in ("9,9", "9,8")) == 2
+    assert sum(f"Noradrenalina {dose} mcg/kg/min e a folha dá" in aviso for aviso in avisos for dose in ("9,9", "9,8", "9,7")) == 3
+    assert sem_comparacao == [("Noradrenalina 9,5", "falta a unidade"),
+                              ("Noradrenalina 9,6 mcg/min", "a conta da folha é em mcg/kg/min"),
+                              ("Vasopressina 9,4 UI/min", "Vasopressina não está nas bombas deste leito")]
+    assert glicemias == [("glicemia_ilegivel_com_alerta", "02 h"), ("glicemia_ilegivel_sem_alerta", "04 h"),
+                         ("vital_ilegivel", "04 h")]
     assert not any("ml/h" in aviso or "0,05" in aviso or "Diurese 2 L" in aviso for aviso in avisos)
 
 

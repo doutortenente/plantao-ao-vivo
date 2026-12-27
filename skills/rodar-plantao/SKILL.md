@@ -59,7 +59,7 @@ Copiar e marcar:
 
 4. **Segunda leitura.** Outro agente transcreve de novo as folhas de controle em `P/leitura/segunda-leitura/`, sem ver a primeira. O banco compara as duas, e `gerar` sai com 2 enquanto houver valor diferente. Como decidir está em `ler-folha-de-controle`. O laudo escaneado também se lê duas vezes, como diz `ler-exames-do-laboratorio`.
 
-   **Sem ferramenta de agente**, não criar `segunda-leitura/`: quem já leu não lê às cegas, e uma cópia da primeira leitura passaria por conferência que não houve. Reler em recorte de 300 dpi as células de "O que olhar primeiro" daquela skill. `gerar` vai avisar `folha_sem_segunda_leitura` em cada leito, e a mensagem ao médico leva uma linha, fora do Conferir: "As folhas de controle foram lidas uma vez só, sem segunda leitura."
+   **Sem ferramenta de agente**, não criar `segunda-leitura/`: quem já leu não lê às cegas, e uma cópia da primeira leitura passaria por conferência que não houve. Reler em recorte de 300 dpi as células de "O que olhar primeiro" daquela skill. `gerar` vai avisar `folha_sem_segunda_leitura` em cada leito, e a mensagem ao médico leva uma linha, fora do Conferir: "As folhas de controle foram lidas uma vez só, sem segunda leitura." Com laudo escaneado, o aviso é `laudo_sem_segunda_leitura` e a linha diz "As folhas de controle e os laudos escaneados".
 
 5. **Laudos.** `uv run plantao buscar-laudos P`, depois ler os que ele listar. Vem depois da leitura da folha porque o comando exige `plantao`, `pacientes` e `sinais_vitais` válidos. Sem credencial ele sai com 2 ("falta a credencial do Banco de Resultados"): é esperado, e a skill dos exames tem o outro caminho.
 

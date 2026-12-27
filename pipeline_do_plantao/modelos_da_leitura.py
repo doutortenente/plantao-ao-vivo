@@ -387,7 +387,8 @@ PASTA_DA_SEGUNDA_LEITURA = "segunda-leitura"
 PREFIXO_DA_SEGUNDA_LEITURA = "segunda_leitura_"
 ARQUIVOS_DA_SEGUNDA_LEITURA: dict[str, type[BaseModel]] = {
     PREFIXO_DA_SEGUNDA_LEITURA + nome: ARQUIVOS_DA_LEITURA[nome]
-    for nome in ("sinais_vitais", "balanco_celulas", "rodape_do_balanco", "vazoes_das_bombas", "exames_de_laboratorio")}
+    for nome in ("sinais_vitais", "balanco_celulas", "rodape_do_balanco", "vazoes_das_bombas",
+                 "exames_de_laboratorio", "culturas", "exames_pendentes")}
 QUANTAS_LINHAS: dict[str, FieldInfo] = {
     "plantao": Field(min_length=1, max_length=1),
     "pacientes": Field(min_length=1),

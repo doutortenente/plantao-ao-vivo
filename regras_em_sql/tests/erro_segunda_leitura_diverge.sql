@@ -1,5 +1,6 @@
 -- Valor que as duas leituras da folha de controle ou do laudo escaneado não escreveram igual. O papel decide, e quem errou se
--- corrige: sem isso o plantão não sai. Leito sem segunda leitura da folha não reprova: vira o aviso folha_sem_segunda_leitura.
+-- corrige: sem isso o plantão não sai. O que não teve segunda leitura não reprova: vira o aviso folha_sem_segunda_leitura ou
+-- laudo_sem_segunda_leitura.
 with lidos as (
     select
         leitura,
@@ -12,7 +13,7 @@ with lidos as (
     from {{ ref('preparado_leituras_da_folha') }}
     where leito in (select leito from {{ ref('preparado_leituras_da_folha') }} where leitura = 'segunda')
     union all
-    select leitura, leito, 'exames_de_laboratorio', coluna, coleta || ': ', null, valor
+    select leitura, leito, arquivo, coluna, coleta || ': ', null, valor
     from {{ ref('preparado_leituras_dos_laudos') }}
 ),
 

@@ -70,15 +70,23 @@ regexp_replace(trim({{ texto }}), '^([<>≥≤])\s*', '\1 ')
 
 {#
   Texto de um número brasileiro → decimal. "14.300" é milhar (1 a 3 dígitos e grupos de 3 depois do ponto);
-  "1.7" e "12,3" são decimais.
+  "1.7", "0.125" e "12,3" são decimais.
 #}
 {% macro decimal_do_texto(texto) -%}
 try_cast(
     case
-        when regexp_full_match({{ texto }}, '-?\d{1,3}(\.\d{3})+(,\d+)?') then replace(replace({{ texto }}, '.', ''), ',', '.')
+        when regexp_full_match({{ texto }}, '-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?') then replace(replace({{ texto }}, '.', ''), ',', '.')
         else replace({{ texto }}, ',', '.')
     end
 as decimal(18, 6))
+{%- endmacro %}
+
+
+{# Os números de um texto corrido só com a vírgula decimal: "1.600 ml" → "1600 ml", "9.8 L" → "9,8 L", "0.125" → "0,125". #}
+{% macro numeros_com_virgula(texto) -%}
+regexp_replace(
+    regexp_replace({{ texto }}, '\b([1-9]\d{0,2})\.(\d{3})\b', '\1\2', 'g'),
+    '(\d)\.(\d)', '\1,\2', 'g')
 {%- endmacro %}
 
 
@@ -87,6 +95,12 @@ as decimal(18, 6))
 coalesce(
     {{ sem_zeros("replace(cast(" ~ decimal_do_texto('trim(' ~ texto ~ ')') ~ " as varchar), '.', ',')") }},
     {{ sem_acento(texto) }})
+{%- endmacro %}
+
+
+{# Unidade para comparar duas transcrições: "mg/dL" = "mg/dl", "/mm³" = "/mm3", "µg/mL" = "ug/ml". Vazia → nulo. #}
+{% macro unidade_comparada(texto) -%}
+nullif(translate(replace({{ sem_acento(texto) }}, ' ', ''), '²³µμ', '23uu'), '')
 {%- endmacro %}
 
 
@@ -124,7 +138,7 @@ coalesce(
             end
     end
     for p in [regexp_extract(
-        trim({{ texto }}), '^([<>≥≤]?)\s*(-?)(\d{1,3}(?:\.\d{3})+|\d+)(?:[,.](\d+))?$',
+        trim({{ texto }}), '^([<>≥≤]?)\s*(-?)([1-9]\d{0,2}(?:\.\d{3})+|\d+)(?:[,.](\d+))?$',
         ['sinal', 'menos', 'inteiro', 'decimais'])]
 ][1]
 {%- endmacro %}
