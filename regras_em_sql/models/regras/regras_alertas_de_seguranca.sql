@@ -1,0 +1,104 @@
+-- Leito × alerta: os cruzamentos de segurança da prescrição e das bombas (checagens.py). Conta o item em uso e o "se
+-- necessário"; o ACM, a princípio suspenso, só conta na alergia, porque pode ser dado; o suspenso, nunca. Alergia e
+-- duplicidade só veem fármaco da seed farmacos: o de fora dela sai no aviso farmaco_fora_da_tabela.
+with prescritos as (
+    select *, coalesce(try_cast(item as integer), 0) as lugar  -- bomba (sem número) antes da prescrição
+    from {{ ref('preparado_farmacos_prescritos') }}
+    where situacao in ('em_uso', 'se_necessario')
+),
+
+classes_da_alergia as (
+    select leito, como_escrita, unnest(classes) as classe
+    from {{ ref('preparado_alergias') }}
+),
+
+classes_de_risco as (
+    select leito, como_escrita, classe, false as cruzada
+    from classes_da_alergia
+    union all
+    select alergias.leito, alergias.como_escrita, cruzadas.classe_do_farmaco as classe, true as cruzada
+    from classes_da_alergia as alergias
+    inner join {{ ref('reacoes_cruzadas') }} as cruzadas on cruzadas.classe_da_alergia = alergias.classe
+),
+
+-- um alerta por fármaco, com todas as alergias escritas que o cobrem; a da própria classe vence a cruzada
+alergias_prescritas as (
+    select
+        prescritos.leito,
+        prescritos.farmaco,
+        prescritos.classe,
+        riscos.cruzada,
+        string_agg(distinct riscos.como_escrita, ', ' order by riscos.como_escrita) as escritas
+    from {{ ref('preparado_farmacos_prescritos') }} as prescritos
+    inner join classes_de_risco as riscos
+        on riscos.leito = prescritos.leito
+        and riscos.classe = prescritos.classe
+    where prescritos.situacao <> 'suspenso'
+    group by prescritos.leito, prescritos.farmaco, prescritos.classe, riscos.cruzada
+    qualify row_number() over (partition by prescritos.leito, prescritos.farmaco order by riscos.cruzada) = 1
+),
+
+-- só leito com prescrição lida: na admissão não há o que cruzar
+sem_profilaxia_de_tev as (
+    select leito
+    from {{ ref('preparado_pacientes') }}
+    where
+        leito in (select leito from {{ ref('preparado_prescricao') }})
+        and coalesce(trim(justificativa_sem_tev), '') = ''
+        and leito not in (select leito from prescritos where classe = 'anticoagulante' and tipo <> 'heparina_de_selo')
+        and leito not in (
+            select leito
+            from {{ ref('preparado_prescricao') }}
+            where tipo = 'profilaxia_mecanica' and situacao in ('em_uso', 'se_necessario')
+        )
+),
+
+por_farmaco as (
+    select leito, farmaco, classe, count(distinct item) as itens, min(lugar) as lugar
+    from prescritos
+    where classe is not null
+    group by leito, farmaco, classe
+),
+
+da_mesma_classe as (
+    select leito, classe, string_agg(farmaco, ', ' order by lugar, farmaco) as farmacos
+    from por_farmaco
+    where classe in ('ibp', 'anticoagulante')
+    group by leito, classe
+    having count(*) > 1
+),
+
+alertas as (
+    select
+        leito,
+        1 as grupo,
+        'alergia a ' || escritas || ' e ' || farmaco || ' prescrito'
+        || case when cruzada then ': reação cruzada possível, conferir a reação prévia' else ' (' || classe || ')' end as texto
+    from alergias_prescritas
+    union all
+    select leito, 2 as grupo, 'sem profilaxia de TEV nem anticoagulação prescrita, e o plano não diz por quê' as texto
+    from sem_profilaxia_de_tev
+    union all
+    select leito, 3 as grupo, farmaco || ' aparece em ' || itens || ' itens da prescrição' as texto
+    from por_farmaco
+    where itens > 1
+    union all
+    select
+        leito,
+        4 as grupo,
+        'dois ' || case classe when 'ibp' then 'IBP' else classe end || ' prescritos (' || farmacos || ')' as texto
+    from da_mesma_classe
+    union all
+    select distinct
+        suspensoes.leito,
+        5 as grupo,
+        'o plano anterior mandou suspender ' || suspensoes.farmaco || ' e ele continua na prescrição' as texto
+    from {{ ref('preparado_suspensoes') }} as suspensoes
+    inner join prescritos on prescritos.leito = suspensoes.leito and prescritos.farmaco = suspensoes.farmaco
+)
+
+select
+    leito,
+    row_number() over (partition by leito order by grupo, texto) as ordem,
+    'ALERTA: ' || texto as texto
+from alertas

@@ -1,0 +1,41 @@
+version: 2
+
+models:
+  - name: regras_alertas_de_seguranca
+    description: >
+      texto pronto, com "ALERTA: " na frente. ordem segue a do checagens.py: alergia, TEV, fármaco repetido, dois da mesma
+      classe, suspenso que continua. O fármaco sai pelo código da seed farmacos, sem acento.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || ordem"
+      - unique:
+          name: regras_alertas_de_seguranca_sem_repetir
+          arguments:
+            column_name: "leito || '-' || texto"
+    columns:
+      - name: texto
+        data_tests: [not_null]
+  - name: regras_avisos
+    description: >
+      leito nulo é aviso da entrada. depende_do_medico vai para o Conferir, em ordem crescente de prioridade, salvo o que
+      tem e_alerta, que sai em Alertas. dose_em_bomba_alta é o efeito 'aviso' de regras_alertas_de_dose. prioridade nula é
+      código que falta na lista do modelo.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "coalesce(leito, 'entrada') || '-' || codigo || '-' || texto"
+    columns:
+      - name: texto
+        data_tests: [not_null]
+      - name: prioridade
+        data_tests: [not_null]
+  - name: regras_itens_para_conferir
+    description: No máximo maximo_para_conferir itens por leito; os que passam disso continuam em regras_avisos.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || ordem"
+    columns:
+      - name: texto
+        data_tests: [not_null]
