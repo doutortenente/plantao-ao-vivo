@@ -1,0 +1,403 @@
+version: 2
+
+# A origem citada como arquivo .py, .js ou SKILL.md é do código antigo, que saiu do repositório. Para ver:
+# `git show 5961578:<caminho>`. Pastas: build_passagem, bic, checagens, labs e peso em skills/sasi-ingest-export/scripts/;
+# conferir, estilo, ficha_cola, gerar_admissao, labs_72h e validar em gerador/.
+seeds:
+  - name: sinais_vitais
+    description: >
+      Os 8 sinais da folha: rótulo, unidade, casas e lugar na grade da ficha (Dx fica fora dela). O sufixo já traz o
+      espaço da frente. Transcrita de build_passagem.py l.103-105.
+    config:
+      column_types:
+        codigo: varchar
+        rotulo: varchar
+        unidade: varchar
+        casas: integer
+        ordem: integer
+        coluna_na_ficha: integer
+        linha_na_ficha: integer
+        sufixo_na_ficha: varchar
+    columns:
+      - name: codigo
+        data_tests: [unique, not_null]
+  - name: limiares_dos_sinais_vitais
+    description: >
+      Flags da evolução e da ficha; comparação estrita. Transcrita de LIMIARES, build_passagem.py l.93-102.
+    config:
+      column_types:
+        codigo: varchar
+        ordem: integer
+        operador: varchar
+        limite: decimal(12,3)
+        texto: varchar
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "codigo || '-' || ordem"
+  - name: faixas_plausiveis
+    description: >
+      Fora da faixa de efeito "aviso", vai para o Conferir; fora da de efeito "erro", não gera.
+    config:
+      column_types:
+        grandeza: varchar
+        minimo: decimal(12,3)
+        maximo: decimal(12,3)
+        efeito: varchar
+        origem: varchar
+    columns:
+      - name: grandeza
+        data_tests: [unique, not_null]
+  - name: itens_do_balanco
+    description: >
+      Dicionário do balanço: radical sem acento → lado e categoria. Transcrita de CANON, build_passagem.py l.64-91.
+    config:
+      column_types:
+        radical: varchar
+        lado: varchar
+        categoria: varchar
+        palavra_inteira: boolean
+    columns:
+      - name: radical
+        data_tests: [unique, not_null]
+  - name: rotulos_curtos_do_balanco
+    description: >
+      Nome que cabe na coluna do balanço da ficha. Transcrita de ficha_cola.py l.288 e l.356.
+    config:
+      column_types:
+        rotulo: varchar
+        rotulo_curto: varchar
+    columns:
+      - name: rotulo
+        data_tests: [unique, not_null]
+  - name: drogas_em_bomba
+    description: >
+      Apresentação da ampola (mg; vasopressina em UI), unidade da dose e teto. Transcrita de TABELA, bic.py l.28-56
+      (app calculadoras-uti).
+    config:
+      column_types:
+        droga: varchar
+        nome: varchar
+        mg_por_ampola: decimal(12,3)
+        ml_por_ampola: decimal(12,3)
+        unidade_da_concentracao: varchar
+        unidade_da_dose: varchar
+        teto: decimal(12,3)
+        fonte_do_teto: varchar
+        grupo: varchar
+        ordem: integer
+    columns:
+      - name: droga
+        data_tests: [unique, not_null]
+  - name: avisos_de_dose_em_bomba
+    description: >
+      Avisos além do teto. Transcrita de ALEM_DO_TETO, bic.py l.61-62.
+    config:
+      column_types:
+        droga: varchar
+        limite: decimal(12,3)
+        efeito: varchar
+        texto: varchar
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "droga || '-' || limite"
+  - name: marcas_das_bombas
+    description: >
+      Marca que a ficha imprime no lugar do genérico quando está na prescrição ("Hyponor"). Transcrita de MARCAS,
+      bic.py l.57-58, com a droga de cada uma pelos apelidos de TABELA.
+    config:
+      column_types:
+        marca: varchar
+        droga: varchar
+    columns:
+      - name: marca
+        data_tests: [unique, not_null]
+      - name: droga
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('drogas_em_bomba')
+                field: droga
+  - name: apelidos_das_bombas
+    description: >
+      Nome curto e outras grafias da droga em bomba nos textos do leitor ("Nora"), sem acento e em minúsculas, para achar a
+      dose citada (regras_doses_citadas). Sigla ambígua não entra: "NA" é também o sódio, e "NE", a dieta enteral. Escrita
+      pelo Claude nas ondas 16 a 19 (decisões 107 e 122).
+    config:
+      column_types:
+        apelido: varchar
+        droga: varchar
+    columns:
+      - name: apelido
+        data_tests: [unique, not_null]
+      - name: droga
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('drogas_em_bomba')
+                field: droga
+  - name: grafias_das_unidades
+    description: >
+      Cada jeito de escrever a unidade de uma dose nos textos do leitor, sem acento e em minúsculas, para reconhecer a dose
+      citada (regras_doses_citadas): quantidade é o que vem antes da barra, tempo é o que vem depois. "gama" é o micrograma.
+      Escrita pelo Claude na onda 17 (decisões 109 e 122).
+    config:
+      column_types:
+        grafia: varchar
+        parte: varchar
+        unidade: varchar
+    columns:
+      - name: grafia
+        data_tests: [unique, not_null]
+      - name: parte
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [quantidade, tempo]
+      - name: unidade
+        data_tests: [not_null]
+  - name: farmacos
+    description: >
+      Genérico → classe. Transcrita de DROGAS, checagens.py l.31-104, mais rabeprazol, ranitidina, famotidina
+      (ficha_cola.py l.450) e sucralfato (validar.py l.49). Fármaco fora dela é aviso, nunca erro.
+    config:
+      column_types:
+        farmaco: varchar
+        classe: varchar
+    columns:
+      - name: farmaco
+        data_tests: [unique, not_null]
+  - name: classes_de_alergia
+    description: >
+      Termo que o leitor marca → classes que ele cobre. De ALERGIA_CLASSE, checagens.py l.107-119.
+    config:
+      column_types:
+        termo: varchar
+        classe: varchar
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "termo || '-' || classe"
+  - name: reacoes_cruzadas
+    description: >
+      Transcrita de CRUZADA, checagens.py l.120.
+    config:
+      column_types:
+        classe_da_alergia: varchar
+        classe_do_farmaco: varchar
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "classe_da_alergia || '-' || classe_do_farmaco"
+  - name: analitos
+    description: >
+      Cada exame: nome, unidade, grupo e ordem na planilha (dentro do grupo); rótulo, linha e ordem na evolução;
+      rótulo e ordem na ficha. linha_na_evolucao: 1, 2, 3, gaso ou outros; nula com rótulo = só sai se pedido em
+      exames_a_mais_na_evolucao. O sufixo da ficha já traz o espaço da frente; a unidade da evolução, não. casas_minimas
+      vazia = as casas ficam como no laudo: é o que build_passagem.py (lab_limpo) e labs_72h.py (_valor) não limpam.
+      sempre_na_planilha = a linha sai na planilha mesmo sem resultado, como nas de 19/12 e 20/12.
+    config:
+      column_types:
+        codigo: varchar
+        nome_na_planilha: varchar
+        unidade_na_planilha: varchar
+        grupo: varchar
+        ordem_na_planilha: integer
+        rotulo_na_evolucao: varchar
+        linha_na_evolucao: varchar
+        ordem_na_evolucao: integer
+        unidade_na_evolucao: varchar
+        em_serie: boolean
+        rotulo_na_ficha: varchar
+        ordem_na_ficha: integer
+        divisor_na_ficha: integer
+        sufixo_na_ficha: varchar
+        casas_minimas_na_evolucao: integer
+        casas_minimas_na_ficha: integer
+        decimal_obrigatorio: boolean
+        casas_fixas_na_ficha: integer
+        e_da_gasometria: boolean
+        sempre_na_planilha: boolean
+    columns:
+      - name: codigo
+        data_tests: [unique, not_null]
+  - name: grupos_de_exames
+    description: >
+      Grupos da planilha de exames, com as cores.
+    config:
+      column_types:
+        grupo: varchar
+        ordem: integer
+        cor_do_titulo: varchar
+        cor_da_faixa: varchar
+    columns:
+      - name: grupo
+        data_tests: [unique, not_null]
+  - name: unidades_em_outra_escala
+    description: >
+      Unidade do laudo que daria um valor 10 ou 1000 vezes errado. Transcrita de OUTRA_ESCALA, labs.py l.70-73.
+    config:
+      column_types:
+        codigo: varchar
+        padrao: varchar
+    columns:
+      - name: codigo
+        data_tests: [unique, not_null]
+  - name: colunas_da_planilha
+    description: >
+      Larguras (em caracteres) e títulos da planilha; o título de "coleta" é a data e a hora. "culturas" é o bloco do fim da
+      aba do paciente: cada coluna dele ocupa colunas_ocupadas da aba, e a largura é a soma delas.
+    config:
+      column_types:
+        aba: varchar
+        ordem: integer
+        titulo: varchar
+        largura: decimal(5,2)
+        colunas_ocupadas: integer
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "aba || '-' || ordem"
+  - name: formato_da_planilha
+    description: >
+      Fonte, cor, fio, alinhamento, altura da linha em pontos e painel da planilha. O fundo da seção é a cor do grupo e o de
+      exame, unidade e célula é a faixa dele. A altura de "cultura" é a de uma linha de texto. alinhamento_vertical e
+      alinhamento com os nomes do XlsxWriter.
+    config:
+      column_types:
+        elemento: varchar
+        fonte: varchar
+        tamanho: decimal(4,1)
+        negrito: boolean
+        italico: boolean
+        cor_da_letra: varchar
+        cor_do_fundo: varchar
+        cor_do_fio: varchar
+        alinhamento: varchar
+        alinhamento_vertical: varchar
+        quebra_de_linha: boolean
+        altura: decimal(5,1)
+        celula_do_painel: varchar
+    columns:
+      - name: elemento
+        data_tests: [unique, not_null]
+  - name: formato_permitido
+    description: >
+      Fonte e tamanhos aprovados no Word. De conferir.py l.37-39 e estilo.py.
+    config:
+      column_types:
+        documento: varchar
+        fonte: varchar
+        tamanho_em_pontos: decimal(4,1)
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "documento || '-' || tamanho_em_pontos"
+  - name: pares_de_exames_da_ficha
+    description: >
+      Rótulos da ficha que dividem a linha quando cabem. Transcrita de PARES, labs_72h.py l.39-40.
+    config:
+      column_types:
+        primeiro: varchar
+        segundo: varchar
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "primeiro || '-' || segundo"
+  - name: rotulos_da_prescricao
+    description: >
+      Quadros da prescrição na ficha. O SN aparece em dois blocos: a variante do ajuste escolhe um. O quadro
+      CUIDADOS está sem uso: documento_ficha_prescricao deixa de fora o item de tipo "cuidado".
+    config:
+      column_types:
+        codigo: varchar
+        texto: varchar
+        bloco: varchar
+        ordem: integer
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "codigo || '-' || bloco"
+  - name: secoes_da_evolucao
+    description: >
+      Seções da evolução; a 1, de vitais e balanço, tem título calculado. Transcrita de TITULOS, build_passagem.py
+      l.107-115.
+    config:
+      column_types:
+        secao: varchar
+        titulo: varchar
+        ordem: integer
+        sai_vazia: boolean
+    columns:
+      - name: secao
+        data_tests: [unique, not_null]
+  - name: campos_da_admissao
+    description: >
+      Rótulos da admissão, com a marca que os separa do valor. O modelo põe um espaço depois do rótulo e troca {data}
+      pela da admissão na UTI (sem ela, a do plantão). Com sai_vazio falso, o campo sem dado some. De
+      skills/admissao-uti/SKILL.md, "Modelo".
+    config:
+      column_types:
+        campo: varchar
+        secao: varchar
+        rotulo: varchar
+        ordem: integer
+        prefixo: varchar
+        sai_vazio: boolean
+    columns:
+      - name: campo
+        data_tests: [unique, not_null]
+  - name: variantes_do_ajuste
+    description: >
+      Tentativas para a ficha caber em 1 folha, da mais arejada para a mais apertada. De VARIANTES e do ajustar,
+      ficha_cola.py l.722-760.
+    config:
+      column_types:
+        ordem: integer
+        grupo: integer
+        denso: boolean
+        se_necessario_na_direita: boolean
+        corpo_em_meios_pontos: integer
+        rotulo_em_meios_pontos: integer
+        linhas_de_anotacao: integer
+        linhas_de_intercorrencia: integer
+    columns:
+      - name: ordem
+        data_tests: [unique, not_null]
+  - name: degraus_do_kdigo
+    description: >
+      KDIGO pelo débito urinário; vale o primeiro que casar, do 3 para o 1. Transcrita de peso.py l.81-89.
+    config:
+      column_types:
+        estagio: integer
+        horas_minimas: integer
+        limite: decimal(12,3)
+    columns:
+      - name: estagio
+        data_tests: [unique, not_null]
+  - name: parametros_das_regras
+    description: >
+      Números soltos das regras, com a origem de cada um.
+    config:
+      column_types:
+        parametro: varchar
+        valor: decimal(12,4)
+        origem: varchar
+    columns:
+      - name: parametro
+        data_tests: [unique, not_null]
+  - name: textos_proibidos
+    description: >
+      Padrões RE2 que não podem aparecer no documento (erro) ou que pedem conferência na leitura (aviso). De
+      conferir.py l.41-45, gerar_admissao.py l.100 e validar.py l.52.
+    config:
+      column_types:
+        padrao: varchar
+        onde: varchar
+        efeito: varchar
+        motivo: varchar
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "padrao || '-' || onde"

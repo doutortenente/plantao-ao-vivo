@@ -1,0 +1,16 @@
+droga,nome,mg_por_ampola,ml_por_ampola,unidade_da_concentracao,unidade_da_dose,teto,fonte_do_teto,grupo,ordem
+noradrenalina,Noradrenalina,4,4,mcg/ml,mcg/kg/min,1,definido por você,DVA,1
+vasopressina,Vasopressina,20,1,UI/ml,UI/min,0.07,bula,DVA,2
+adrenalina,Adrenalina,1,1,mcg/ml,mcg/kg/min,2,planilha e bula,DVA,3
+dobutamina,Dobutamina,250,20,mcg/ml,mcg/kg/min,20,planilha,DVA,4
+milrinone,Milrinone,10,10,mcg/ml,mcg/kg/min,0.785,"planilha, 1,13 mg/kg/dia",DVA,5
+nitroprussiato,Nitroprussiato,50,2,mcg/ml,mcg/kg/min,10,planilha e bula,DVA,6
+nitroglicerina,Nitroglicerina,50,10,mcg/ml,mcg/min,200,planilha,DVA,7
+dopamina,Dopamina,50,10,mcg/ml,mcg/kg/min,20,planilha,DVA,8
+fentanil,Fentanil,0.5,10,mcg/ml,mcg/h,200,planilha,SEDAÇÃO,9
+midazolam,Midazolam,50,10,mg/ml,mg/kg/h,,,SEDAÇÃO,10
+propofol,Propofol,200,20,mcg/ml,mcg/kg/min,67,limite clínico de UTI (4 mg/kg/h),SEDAÇÃO,11
+cetamina,Cetamina,100,2,mg/ml,mg/kg/h,1,planilha,SEDAÇÃO,12
+dexmedetomidina,Dexmedetomidina,0.2,2,mcg/ml,mcg/kg/h,1.4,planilha,SEDAÇÃO,13
+morfina,Morfina,10,1,mg/ml,mg/h,,,SEDAÇÃO,14
+rocuronio,Rocurônio,50,5,mcg/ml,mcg/kg/min,12,planilha (bula vai até 16),BNM,15

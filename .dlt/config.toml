@@ -1,0 +1,14 @@
+# Destinos do banco. O alvo sai de ALVO_DO_BANCO; caminho e token, do ambiente (pipeline_do_plantao/escolher_banco.py).
+[destination.local]
+destination_type = "duckdb"
+
+[destination.nuvem]
+destination_type = "motherduck"
+
+# Só o endereço. usuario, senha, campo_do_usuario e campo_da_senha (os nomes dos campos do formulário de login) ficam em
+# .dlt/secrets.toml, na mesma seção, ou no ambiente (SOURCES__BANCO_DE_RESULTADOS__USUARIO…); nunca aqui.
+[sources.banco_de_resultados]
+endereco = "https://www.resultados.com.br"
+
+[runtime]
+dlthub_telemetry = false

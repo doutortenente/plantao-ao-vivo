@@ -1,0 +1,135 @@
+# As células das quatro tabelas têm as mesmas colunas, descritas em documento_planilha_resumo.
+models:
+  - name: documento_planilha_abas
+    description: "Uma linha por aba da planilha de exames. O Resumo tem leito nulo"
+    columns:
+      - name: ordem
+        data_tests: [not_null, unique]
+      - name: aba
+        data_tests: [not_null, unique]
+      - name: titulo
+        data_tests: [not_null]
+      - name: nota
+        description: "DIH é a mais antiga das datas de internação e de UTI da leitura; '?' se faltam as duas"
+        data_tests: [not_null]
+      - name: celula_do_painel
+        description: "A primeira célula que rola; o que está acima e à esquerda dela fica parado"
+        data_tests: [not_null]
+
+  - name: documento_planilha_resumo
+    description: "Aba × linha × coluna: as células da aba Resumo"
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "aba || '-' || linha || '-' || coluna"
+    columns:
+      - name: aba
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('documento_planilha_abas')
+                field: aba
+      - name: linha
+        description: "Conta do zero"
+        data_tests: [not_null]
+      - name: coluna
+        description: "Conta do zero"
+        data_tests: [not_null]
+      - name: ultima_coluna
+        description: "Maior que coluna quando a célula é mesclada"
+        data_tests: [not_null]
+      - name: texto
+        description: "Nulo quando a célula é número ou está vazia"
+      - name: numero
+        description: "Nulo quando a célula é texto ou está vazia"
+      - name: elemento
+        description: "O formato, na seed formato_da_planilha"
+        data_tests: &elemento_da_seed
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('formato_da_planilha')
+                field: elemento
+      - name: cor_do_fundo
+        description: "A cor do grupo de exames; nula = a do elemento"
+      - name: formato_do_numero
+        description: "Formato de número do Excel, com as casas do laudo"
+      - name: altura
+        description: "Altura da linha em pontos; nula = a do Excel"
+
+  - name: documento_planilha_exames
+    description: "Aba × linha × coluna: do título até o último exame de cada paciente"
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "aba || '-' || linha || '-' || coluna"
+    columns:
+      - name: aba
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('documento_planilha_abas')
+                field: aba
+      - name: linha
+        data_tests: [not_null]
+      - name: coluna
+        data_tests: [not_null]
+      - name: elemento
+        data_tests: *elemento_da_seed
+
+  - name: documento_planilha_culturas
+    description: "Aba × linha × coluna: o bloco CULTURAS; paciente sem cultura tem a linha 'sem registro'"
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "aba || '-' || linha || '-' || coluna"
+    columns:
+      - name: linha
+        data_tests: [not_null]
+      - name: coluna
+        data_tests: [not_null]
+      - name: texto
+        data_tests: [not_null]
+      - name: elemento
+        data_tests: *elemento_da_seed
+
+  - name: documento_planilha_pendentes
+    description: "Aba × linha: o bloco PENDENTES NO SITE; paciente sem pendência tem a linha 'nenhum'"
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "aba || '-' || linha"
+    columns:
+      - name: linha
+        data_tests: [not_null]
+      - name: texto
+        data_tests: [not_null]
+      - name: elemento
+        data_tests: *elemento_da_seed
+
+  - name: documento_planilha_colunas
+    description: "Aba × faixa de colunas: a largura"
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "aba || '-' || primeira"
+    columns:
+      - name: primeira
+        data_tests: [not_null]
+      - name: ultima
+        data_tests: [not_null]
+      - name: largura_em_pixels
+        data_tests: [not_null]
+
+  - name: documento_planilha_formato
+    description: "Elemento × cor do fundo × formato do número: os formatos que as células usam"
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "concat_ws(' ', elemento, coalesce(cor_do_fundo, '-'), coalesce(formato_do_numero, '-'))"
+    columns:
+      - name: propriedades
+        description: "Com os nomes de propriedade do add_format do XlsxWriter; a nula fica no padrão dele"
+        data_tests: [not_null]

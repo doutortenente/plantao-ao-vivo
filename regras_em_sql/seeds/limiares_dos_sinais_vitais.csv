@@ -1,0 +1,11 @@
+codigo,ordem,operador,limite,texto
+pas,1,menor,90,< 90
+pad,1,menor,50,< 50
+pam,1,menor,65,< 65
+fc,1,maior,100,> 100
+fr,1,maior,20,> 20
+spo2,1,menor,92,< 92
+tax,1,menor,35.5,"< 35,5"
+tax,2,maior,37.8,"> 37,8"
+dx,1,maior,180,> 180
+dx,2,menor,70,< 70

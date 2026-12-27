@@ -1,0 +1,12 @@
+{% for bloco in linhas|groupby('ordem_do_bloco') %}
+{% if not loop.first %}
+
+{% endif %}
+{% set titulo = bloco.list[0].titulo %}
+{% if titulo %}
+**{{ titulo }}**
+{% endif %}
+{% for linha in bloco.list %}
+{{ '- ' if titulo }}{{ linha.texto }}
+{% endfor %}
+{% endfor %}

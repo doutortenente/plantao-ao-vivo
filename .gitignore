@@ -9,9 +9,19 @@ leito*.json
 nota*.txt
 *.docx
 *.pdf
-!gerador/exemplo/*.json
+*.xlsx
 __pycache__/
 *.pyc
 .env
 .env.*
 .DS_Store
+# pipeline novo: banco, estado do dlt, saída do dbt, segredo e leitura do plantão ficam fora
+*.duckdb
+*.duckdb.wal
+*.estado_do_dlt/
+.dlt/secrets.toml
+regras_em_sql/target/
+regras_em_sql/logs/
+leitura/
+.venv/
+!modelos_word/*.docx

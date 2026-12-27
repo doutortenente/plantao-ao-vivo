@@ -1,0 +1,6 @@
+codigo,padrao
+hb,(?i)g\s*/\s*l\b|mmol
+ureia,(?i)m?mol|[µu]mol|mg\s*/\s*l\b
+creatinina,(?i)m?mol|[µu]mol|mg\s*/\s*l\b
+plaquetas,(?i)x\s*10|10\s*\^|10\s*[³3]\s*/|mil\b
+leucocitos,(?i)x\s*10|10\s*\^|10\s*[³3]\s*/|mil\b

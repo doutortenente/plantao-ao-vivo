@@ -1,51 +1,56 @@
 # plantao-ao-vivo
 
-Material do plantão de UTI → evolução do dia e ficha-cola, em Word, prontos para imprimir.
+Material do plantão de UTI → evolução do dia, ficha-cola, admissão e planilha de exames, prontos para imprimir.
 
-Repositório independente: tudo que o fluxo precisa está aqui dentro, em arquivos reais (sem symlink).
-Montado em 11/10/2026 a partir de `doutortenente/claude-workspace` (pastas `EXTRACAO-CLINICA-SASI/`,
-`extracao-plantao/`, `skills-que-prestam/01-pacote-skills-medicas/` e `.github/workflows/plantao*`), com as
-correções listadas em `docs/DECISOES.md`.
+É um pipeline de dados: o Claude lê o papel e grava o que está escrito; o banco calcula, aplica as regras e escreve
+os documentos. O médico não roda comando.
 
 ## O que entra e o que sai
 
 | Entra | Sai |
 |---|---|
-| Evoluções anteriores (docx/txt) | `DD-MM-AA-utiN-evolucoes-<turno>.docx` (ex.: `11-10-26-uti2-evolucoes-diurno.docx`) — por leito, só os 7 blocos que mudam |
-| Folhas de controle (scan PDF) | `DD-MM-AA-utiN-ficha-cola-<turno>.docx` — 1 folha paisagem por leito |
-| Prescrições do dia (scan PDF) | Rodapé "Conferir" (ilegíveis e divergências) — no chat, fora do bloco |
-| Laboratório: direto do Banco de Resultados (skills `exames-navegador` e `exames-lab`) ou laudo em PDF | Alertas e bloco final de conduta — no chat |
+| Evoluções anteriores (docx/txt) | `DD-MM-AA-utiN-evolucoes-<turno>.docx` (ex.: `11-10-26-uti2-evolucoes-diurno.docx`), só com o que muda |
+| Folhas de controle (scan PDF) | `DD-MM-AA-utiN-ficha-cola-<turno>.docx` e `.pdf`, 1 folha paisagem por leito |
+| Prescrições do dia (scan PDF) | `DD-MM-AA-utiN-exames-internacao.xlsx`, todos os exames da internação |
+| Material de paciente recém-chegado | `DD-MM-AA-utiN-admissao-leitoLL.docx` |
+| Laboratório: Banco de Resultados ou laudo em PDF | `mensagem.md`, o rascunho do chat: alertas, "Conferir" e conduta |
 
-## Fluxo
-
-1. `gerador/preparar.py` arruma a pasta de entrada: inventário, recortes das folhas, labs em texto e evolução
-   anterior. O laboratório vem do Banco de Resultados (`skills/exames-navegador` no Claude in Chrome,
-   `skills/exames-lab` pelo n8n), com o leitor calibrado em laudos reais; PDF solto vai pelo `labs.py`.
-2. O Claude lê o material (skill `skills/plantao/SKILL.md`, doutrina em `skills/controles-vitais-janela/`), ou a
-   página `extracao-web` exporta o JSON.
-3. O Claude monta um JSON no contrato `gerador/schema-plantao.md` com os números **crus** (células, séries).
-   Hipóteses diagnósticas: campo `hd` no leito (`vitais.Dx` continua sendo glicemia).
-4. O motor `skills/sasi-ingest-export/scripts/build_passagem.py` faz toda a conta e cruza a prescrição
-   (`checagens.py`):
-   - Máx - Mín, flags e balanço pela soma das células;
-   - dias de ATB (início = D0) e de UTI (admissão = D1);
-   - com peso: dose das bombas pela diluição prescrita (`bic.py`, tabela e contas do app
-     calculadoras-uti), débito urinário em ml/kg/h com KDIGO pelo débito, ClCr de Cockcroft-Gault e, em VM, peso
-     predito e VC alvo (`peso.py`).
-5. `gerador/gerar_docx.py` gera os dois Word.
-   - Antes de gerar, valida o JSON (`validar.py`).
-   - Ajusta a ficha-cola para 1 folha por leito.
-   - Depois confere os dois Word (`conferir.py`), guarda a versão anterior e rascunha a mensagem do chat
-     (`entrega.py`).
+## O caminho do dado
 
 ```
-python3 gerador/preparar.py entrada/ --saida saida/preparo     # opcional
-python3 gerador/gerar_docx.py plantao.json --saida saida/       # saída ≠ 0 = não entregar
-python3 gerador/gerar_admissao.py nota.txt saida/               # admissão (A4)
-python3 gerador/validar.py plantao.json                         # só validar
+papel, laudo, ditado
+  → leitura/*.json          o Claude transcreve; o Pydantic confere campo por campo
+  → bruto                   dlt carrega no banco (MotherDuck, ou um arquivo DuckDB)
+  → preparado               dbt: texto lido vira número, data e hora
+  → contas                  dbt: máximos e mínimos, balanço, doses, clearance, dias, séries de exame
+  → regras                  dbt: alertas, avisos, o que impede gerar
+  → documentos              dbt: cada linha pronta para imprimir
+  → Word, PDF, Excel, chat  docxtpl, LibreOffice, XlsxWriter e Jinja2, que só leem o esquema documentos
 ```
 
-O que falta e os achados ainda não conferidos: `docs/PENDENTE.md`.
+O banco fica no meio do caminho: sem ele não sai documento, e é dele que vêm os exames dos plantões anteriores.
+Não há conta clínica em Python.
+
+## Comandos
+
+`<pasta>` é a pasta do plantão, com `inputs/` e `leitura/`. O passo a passo está em `skills/rodar-plantao/SKILL.md`.
+
+```
+uv sync                                     instala tudo
+uv run plantao formulario <pasta>           grava o formato de cada arquivo da leitura
+uv run plantao paginas <pdf> <destino> --pagina 1    página ou recorte do PDF em PNG
+uv run plantao conferir-leitura <pasta>     "0 erros" ou a lista, com arquivo, linha e campo
+uv run plantao buscar-laudos <pasta>        baixa do Banco de Resultados os laudos que falta ler
+uv run plantao gerar <pasta>                calcula, grava os documentos e os confere; saída ≠ 0 = não entregar
+uv run plantao registrar-entrega <pasta>    anota que a última rodada foi entregue
+```
+
+`criar-tabelas` e `carregar-leitura` servem para montar ou carregar o banco sem gerar documento.
+
+O banco padrão é a nuvem (MotherDuck), com `MOTHERDUCK_TOKEN` no ambiente. `--alvo local` usa um arquivo DuckDB
+nesta máquina.
+
+O que ficou em aberto: `docs/PENDENTE.md`.
 
 ## Estrutura
 
@@ -54,54 +59,46 @@ CLAUDE.md                       instruções para o Claude rodar o plantão (lei
 docs/
   BRIEFING.md                   formato do texto clínico — fonte única
   formato-entrega.md            como ficam os dois Word
-  DECISOES.md                   decisões do operador e correções feitas neste repo
+  DECISOES.md                   decisões do operador e, à parte, as do Claude
   PENDENTE.md                   o que ficou em aberto entre sessões (ler antes de continuar)
   instrucoes-projeto.md         texto das instruções do projeto no claude.ai (versionado)
+  reescrita-plano.md            plano da reescrita como pipeline, com o motivo de cada escolha
+  reescrita-andamento.md        em que ponto a reescrita está
 skills/
-  plantao/                      orquestrador do plantão
-  controles-vitais-janela/      transcrição das folhas de controle (+ referências e amostras)
-  sasi-ingest-export/           ingest SASI, templates e o MOTOR (scripts/build_passagem.py)
-  hemodinamica-calculada/       calculadora hemodinâmica por eco (scripts/calc_hemo.py)
-  admissao-uti/                 nota de admissão
-  analise-ecott/                leitura de ecocardiograma
-  exames-lab/                   Hermes chama o fluxo n8n de exames (labs da internação, presos à data da coleta)
-  exames-navegador/             o mesmo fluxo na aba do Chrome dele (Claude in Chrome), sem n8n e sem PDF baixado
-n8n/
-  exames/                       fluxo "Exames - Banco de Resultados": leitor do laudo, resposta, fluxo exportado e
-                                navegador.js (o fluxo rodando na página do site)
-gerador/
-  gerar_docx.py                 gera evolução + ficha-cola (chama validar, conferir e entrega)
-  ficha_cola.py                 a ficha-cola (modelo de 12/10/2026) e o ajuste em 1 folha
-  estilo.py                     fonte, tamanhos, cinzas, fios e margens (tokens do design system)
-  validar.py / conferir.py      antes de gerar / depois de gerar
-  entrega.py                    histórico, diff por leito e rascunho do chat (mensagem.md)
-  preparar.py                   pasta de entrada: inventário, recortes, labs em texto
-  labs_72h.py                   laboratório seriado de 72 h para a ficha-cola (BETA)
-  evolucao_anterior.py          exame físico, plano e labs da evolução de ontem
-  gerar_admissao.py             nota de admissão em A4
-  office.py                     LibreOffice com perfil próprio por processo
-  schema-plantao.md             contrato do JSON
-  exemplo/plantao-exemplo.json  caso fictício para teste
-  requirements.txt
-extracao-web/                   página-artefato que lê os scans no navegador e exporta o JSON (ver README dela)
-sync/                           OneDrive ↔ Tijolão pelo rclone, rodado pelo Claude sob demanda (ver README dela)
-.github/workflows/              testes.yml (a cada push e PR)
-docs/superpowers/               desenhos e planos de implementação
-tests/                          motor, checagens, dias, janela, validar, conferir, gerador, página, doutrina…
+  rodar-plantao/                o plantão do começo ao fim: começar por aqui
+  ler-folha-de-controle/        sinais vitais, balanço e vazões da folha de enfermagem
+  ler-prescricao-e-bombas/      prescrição inteira, diluição das bombas, alergia
+  ler-exames-do-laboratorio/    buscar e transcrever os laudos
+  escrever-evolucao/            exame físico, eventos, impressão, plano e quadros da ficha
+  escrever-admissao-uti/        nota do primeiro dia de UTI
+  trocar-arquivos-com-onedrive/ baixar o material, subir a entrega
+pipeline_do_plantao/            Python que liga as peças: carga, busca de laudos, dbt, Word, Excel, conferência
+  comandos.py                   os comandos acima
+  modelos_da_leitura.py         o contrato da leitura, um modelo por arquivo
+regras_em_sql/                  projeto dbt
+  seeds/                        dicionários e limiares: analitos, fármacos, drogas em bomba, faixas
+  models/                       preparado, contas, regras, documentos
+  tests/                        o que impede gerar
+modelos_word/                   modelos do Word: evolução, ficha-cola e admissão, sem dado de paciente
+modelos_texto/                  modelo da mensagem do chat e as mensagens de erro da leitura em português
+testes/                         refazem três plantões reais e comparam com o que foi entregue
+.dlt/config.toml                destinos do banco e endereço do site de exames, sem senha
+.github/workflows/testes.yml    CI, sem dado real
 ```
 
 ## Requisitos
 
-- Python 3.10+ e `pip install -r gerador/requirements.txt` (python-docx).
-- LibreOffice (`soffice`) e poppler-utils (`pdfinfo`, `pdftoppm`, `pdftotext`) para o ajuste da ficha-cola, a
-  conferência e o preparo. Sem LibreOffice, `--sem-ajuste` gera os Word, mas a conferência dá erro: sem PDF não se
-  contam as folhas.
-- Testes: `python3 -m unittest discover -s tests`. Os testes em JavaScript do leitor de exames (n8n e navegador)
-  precisam de node 18+; o da página `extracao-web`, de node e playwright. Sem eles, são pulados.
+- [uv](https://docs.astral.sh/uv/), que instala o Python 3.13 e as dependências de `pyproject.toml`.
+- LibreOffice (`soffice`), para o PDF e para medir a ficha-cola. Sem ele, `gerar` para com código 2 e diz o que falta.
+- Testes: `uv run pytest testes`, com `PASTA_DOS_PLANTOES` apontando para os três plantões de prova
+  (`skills/trocar-arquivos-com-onedrive/SKILL.md`).
+
+## Senhas
+
+Nenhuma fica no repositório. A do Banco de Resultados vai em `.dlt/secrets.toml` (fora do git) ou no ambiente, e quem
+coloca é o dono (`skills/ler-exames-do-laboratorio/SKILL.md`). O token do MotherDuck vai só no ambiente.
 
 ## Dados de paciente
 
-Os plantões do dia não são versionados: a pasta `saida/`, os Word gerados e os JSON de plantão (`DD-MM-AA-utiN-plantao.json`)
-estão no `.gitignore`. O único JSON versionado é o exemplo fictício. As amostras OCR em
-`skills/controles-vitais-janela/references/amostras/` são folhas reais de 2026 (as mesmas do `claude-workspace`),
-mantidas como referência de layout.
+Plantão nenhum é versionado: `leitura/`, Word, PDF e banco estão no `.gitignore`, menos os modelos de
+`modelos_word/`. O material e as entregas ficam no OneDrive e, durante o trabalho, em `~/plantao-ao-vivo-dados/`.

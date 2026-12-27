@@ -1,0 +1,71 @@
+version: 2
+
+models:
+  - name: contas_janela
+    description: >
+      Duas linhas por leito, 'vitais' e 'balanco'. inicio e fim são posições da folha (07 h = 0; no balanço, fim é o
+      fim da última célula, até 24). de_ponta_a_ponta: começa e acaba perto das pontas da folha, com ou sem buraco no meio;
+      completa: sem buraco. buracos é texto, "das 09 às 04 h". rotulo_da_janela vai no título da evolução;
+      rotulo_na_ficha, no da ficha.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || parte"
+    columns:
+      - name: de_ponta_a_ponta
+        data_tests: [not_null]
+      - name: completa
+        data_tests: [not_null]
+  - name: contas_sinais_vitais
+    description: >
+      Um sinal por leito, só os que têm aferição. texto_do_valor sai sem unidade; flags é lista vazia quando nada cruza
+      o limiar; ilegiveis conta as aferições "?".
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || codigo"
+    columns:
+      - name: codigo
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('sinais_vitais')
+                field: codigo
+      - name: texto_do_valor
+        data_tests: [not_null]
+      - name: flags
+        data_tests: [not_null]
+  - name: contas_itens_do_balanco
+    description: >
+      Uma coluna da folha por linha. categoria 'diurese', 'evacuacao', 'dialise' ou 'outros'; no_dicionario falso é
+      item que soma no lado lido e pede aviso.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || lado || '-' || item"
+    columns:
+      - name: categoria
+        data_tests: [not_null]
+  - name: contas_balanco
+    description: >
+      Ganhos, perdas, diurese e BH do leito, em ml. ganhos ou perdas nulos: há célula ilegível no lado e nenhum volume que se
+      leia; o bh também sai nulo. texto_do_bh é o da evolução ("+ N ml"), e "?" quando o bh é nulo.
+    columns:
+      - name: leito
+        data_tests: [unique, not_null]
+      - name: texto_do_bh
+        data_tests: [not_null]
+  - name: contas_debito_urinario
+    description: >
+      debito nulo sem peso, sem diurese, com diurese 0, com célula de diurese ilegível ou com buraco no balanço; kdigo nulo
+      também em diálise.
+    columns:
+      - name: leito
+        data_tests: [unique, not_null]
+      - name: horas
+        data_tests: [not_null]
+  - name: contas_peso
+    description: Peso predito em kg e volume corrente alvo em ml, nulos fora da VM.
+    columns:
+      - name: leito
+        data_tests: [unique, not_null]

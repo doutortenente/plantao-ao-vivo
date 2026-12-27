@@ -1,0 +1,101 @@
+version: 2
+
+models:
+  - name: regras_alertas_de_seguranca
+    description: >
+      texto pronto, com "ALERTA: " na frente. ordem: alergia, TEV, fármaco repetido, dois da mesma
+      classe, suspenso que continua. O remédio sai com o nome que está na prescrição e na ficha, não com o código da seed
+      farmacos. A alergia compara a classe e o nome do remédio (genérico ou marca), por isso vale também fora da seed; fora
+      dela o texto termina em "(mesmo remédio)". Droga que só aparece na folha sai como "em bomba na folha".
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || ordem"
+      - unique:
+          name: regras_alertas_de_seguranca_sem_repetir
+          arguments:
+            column_name: "leito || '-' || texto"
+    columns:
+      - name: texto
+        data_tests: [not_null]
+  - name: regras_medidas_da_impressao
+    description: >
+      medida 'Diurese' (ml), 'Débito urinário' (ml/kg/h; "DU" no texto) ou 'BH' (ml). citado e calculado estão nessas unidades; casas são as
+      do texto, e escala 1000 é o texto em litros. calculado nulo: o balanço não calcula a medida (sem célula, ilegível, com
+      buraco), e o número da Impressão também diverge.
+    columns:
+      - name: citado
+        data_tests: [not_null]
+      - name: diverge
+        data_tests: [not_null]
+  - name: regras_doses_citadas
+    description: >
+      Uma linha por droga em bomba da folha do leito e frase da Impressão, do Plano ou das pendências que a cita e tem algum
+      número. Frase sem número e droga que não está em contas_bombas não têm linha. ultima e na_folha (a sequência inteira)
+      são as de contas_bombas. citado são os números com a unidade da folha, os únicos que se comparam. diverge: nenhum deles
+      é a última dose. sem_comparacao: todo o resto que não bate, seja qual for a palavra em volta, inclusive vazão em ml/h,
+      número que vem antes das duas drogas da frase e faixa que só contém a última dose. Os dois falsos: a dose bate, e não
+      há aviso.
+    columns:
+      - name: frase
+        data_tests: [not_null]
+      - name: diverge
+        data_tests: [not_null]
+      - name: sem_comparacao
+        data_tests: [not_null]
+  - name: regras_avisos
+    description: >
+      leito nulo é aviso da entrada. depende_do_medico vai para o Conferir, em ordem crescente de prioridade, salvo o que
+      tem e_alerta, que sai em Alertas. dose_em_bomba_alta é o efeito 'aviso' de regras_alertas_de_dose. prioridade nula é
+      código que falta na lista do modelo.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "coalesce(leito, 'entrada') || '-' || codigo || '-' || texto"
+    columns:
+      - name: texto
+        data_tests: [not_null]
+      - name: prioridade
+        data_tests: [not_null]
+  - name: regras_itens_para_conferir
+    description: >
+      No máximo maximo_para_conferir itens por leito; os que passam disso continuam em regras_avisos. rodape_diverge e
+      balanco_depois_do_escaneamento têm lugar garantido: quando ficariam de fora, quem sai é o último dos outros.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || ordem"
+    columns:
+      - name: texto
+        data_tests: [not_null]
+  - name: regras_alertas_novos
+    description: >
+      Todos os alertas da rodada, sem "ALERTA: " na frente. ja_dado compara o texto inteiro com o da última entrega
+      registrada do plantão: valor que mudou é alerta novo. A mensagem mostra os que não são ja_dado e conta os outros.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || texto"
+    columns:
+      - name: ordem
+        data_tests: [not_null, unique]
+      - name: texto
+        data_tests: [not_null]
+      - name: ja_dado
+        data_tests: [not_null]
+  - name: regras_mudancas_desde_a_entrega
+    description: Quantas linhas de cada seção da evolução mudaram desde a última entrega registrada do plantão.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || secao"
+    columns:
+      - name: linhas
+        data_tests: [not_null]
+  - name: regras_pacientes_a_pesquisar_no_site
+    description: >
+      O pedido de `plantao buscar-laudos`. Sem nome completo ou sem data, o teste erro_busca_sem_nome_ou_internacao barra a
+      busca antes de falar com o site.
+    columns:
+      - name: leito
+        data_tests: [not_null, unique]

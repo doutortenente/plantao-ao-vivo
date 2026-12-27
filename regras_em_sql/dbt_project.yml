@@ -1,0 +1,43 @@
+name: regras_em_sql
+version: "2.0.0"
+config-version: 2
+profile: plantao
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+# plantão em foco (AAAA-MM-DD-utiN-turno); pipeline_do_plantao/calcular_regras_com_dbt.py preenche
+vars:
+  chave_plantao: ""
+
+seeds:
+  regras_em_sql:
+    +schema: referencia
+
+models:
+  regras_em_sql:
+    preparado:
+      +schema: preparado
+      +materialized: view
+    contas:
+      +schema: contas
+      +materialized: table
+    regras:
+      +schema: regras
+      +materialized: table
+    documentos:
+      +schema: documentos
+      +materialized: table
+
+# a linha que reprova fica em falhas.<teste>; é dali que sai a mensagem do erro
+data_tests:
+  regras_em_sql:
+    +store_failures: true
+    +schema: falhas

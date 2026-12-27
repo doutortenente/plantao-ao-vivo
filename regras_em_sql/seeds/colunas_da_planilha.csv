@@ -1,0 +1,16 @@
+aba,ordem,titulo,largura,colunas_ocupadas
+resumo,1,Leito,7,1
+resumo,2,Paciente,36,1
+resumo,3,DIH,12,1
+resumo,4,Coletas,9,1
+resumo,5,Primeira,15,1
+resumo,6,Última,15,1
+resumo,7,Culturas,10,1
+resumo,8,Pendentes,11,1
+paciente,1,Exame,16,1
+paciente,2,Unid.,8,1
+paciente,3,coleta,8.5,1
+culturas,1,Coleta,16,1
+culturas,2,Liberado,16.5,2
+culturas,3,Exame,34,4
+culturas,4,Resultado,119,14

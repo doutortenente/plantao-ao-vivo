@@ -1,0 +1,193 @@
+models:
+  - name: documento_ficha_cabecalho
+    description: "O topo de cada leito da ficha-cola e os títulos das seções dele. Leito que só tem admissão não entra"
+    columns:
+      - name: ordem
+        data_tests: [not_null, unique]
+      - name: leito
+        data_tests: [not_null, unique]
+      - name: nome
+        data_tests: [not_null]
+      - name: identificacao
+        description: "Dia de UTI, idade, sexo, peso e altura; o que falta sai '?'"
+        data_tests: [not_null]
+      - name: hipoteses
+        data_tests: [not_null]
+      - name: dispositivos
+        data_tests: [not_null]
+      - name: alergia_em_caixa
+        description: "Falso só quando o paciente nega alergia"
+        data_tests: [not_null]
+      - name: alergia
+        data_tests: [not_null]
+      - name: turno_e_data
+        data_tests: [not_null]
+      - name: titulos
+        description: "O título de cada seção. Fica aqui, e não na tabela da seção, para a seção sem linha não perder o título"
+        data_tests: [not_null]
+
+  - name: documento_ficha_controles
+    description: "Leito × grade × linha: os sinais vitais em duas colunas e, na última linha, a glicemia"
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || grade || '-' || ordem"
+    columns:
+      - name: leito
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('documento_ficha_cabecalho')
+                field: leito
+      - name: ordem_da_grade
+        data_tests: [not_null]
+      - name: ordem
+        data_tests: [not_null]
+      - name: grade
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [vitais, glicemia]
+      - name: rotulo_1
+        data_tests: [not_null]
+      - name: valor_1
+        description: "Máximo e mínimo da janela; em negrito quando há destaque"
+        data_tests: [not_null]
+      - name: destaque_1
+        description: "Quantas medidas passaram do limite, em caixa, como em '3x>100'"
+
+  - name: documento_ficha_balanco
+    description: "Leito × linha do balanço. Os ganhos não saem na ficha"
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || ordem"
+    columns:
+      - name: leito
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('documento_ficha_cabecalho')
+                field: leito
+      - name: ordem
+        data_tests: [not_null]
+      - name: tipo
+        description: "'par': dois rótulos na linha. 'larga': um rótulo, com o valor na largura toda"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [par, larga]
+      - name: rotulo_1
+        data_tests: [not_null]
+      - name: valor_1
+        data_tests: [not_null]
+
+  - name: documento_ficha_exames
+    description: "Leito × linha do laboratório: a série de 72 h, dois exames por linha, e a depuração de creatinina no fim"
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || ordem"
+    columns:
+      - name: leito
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('documento_ficha_cabecalho')
+                field: leito
+      - name: ordem
+        data_tests: [not_null]
+      - name: partes
+        data_tests: [not_null]
+
+  - name: documento_ficha_prescricao
+    description: "Leito × bloco × rótulo × linha: a prescrição inteira, sem a aferição de glicemia e a escala de correção"
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || bloco || '-' || ordem_do_rotulo || '-' || ordem"
+    columns:
+      - name: leito
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('documento_ficha_cabecalho')
+                field: leito
+      - name: bloco
+        description: "Onde sai: 'infusoes' e 'sistemas' na coluna 2, 'direita' na 3; 'esquerda', embaixo do laboratório, está sem uso"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [infusoes, sistemas, direita, esquerda]
+      - name: ordem_do_rotulo
+        description: "O modelo Word agrupa as linhas por ela"
+        data_tests: [not_null]
+      - name: ordem
+        data_tests: [not_null]
+      - name: codigo_do_rotulo
+        data_tests: [not_null]
+      - name: rotulo
+        data_tests: [not_null]
+      - name: se_necessario_na_direita
+        description: "Só no item 'se necessário', que está nos blocos 'sistemas' e 'direita': a variante do ajuste escolhe um. Nulo nos outros"
+      - name: itens
+        description: "Os itens da prescrição que a linha traz: a `ordem` da leitura ou 'bomba-<droga>'. Contar itens é contar os distintos daqui. Vazia na linha do volume corrente, que é conta"
+        data_tests: [not_null]
+      - name: partes
+        data_tests: [not_null]
+
+  - name: documento_ficha_quadros
+    description: "Leito × quadro × linha: pendências e exames de imagem, com a marca da frente"
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || quadro || '-' || ordem"
+    columns:
+      - name: leito
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('documento_ficha_cabecalho')
+                field: leito
+      - name: quadro
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [pendencia, exame_de_imagem]
+      - name: ordem
+        data_tests: [not_null]
+      - name: partes
+        data_tests: [not_null]
+
+  - name: documento_ficha_variantes
+    description: "As tentativas para a ficha caber em 1 folha, da mais arejada para a mais apertada"
+    columns:
+      - name: ordem
+        data_tests: [not_null, unique]
+      - name: grupo
+        description: "O ajuste acha primeiro o grupo em que o leito cabe, pela última linha do grupo, e depois a mais arejada dele"
+        data_tests: [not_null]
+      - name: sufixo_do_estilo
+        description: "Vazio ou 'Denso': o par de estilos de parágrafo do modelo Word"
+        data_tests: [not_null]
+      - name: tamanhos
+        description: "Tamanho do corpo e do rótulo, em meios pontos"
+        data_tests: [not_null]
+      - name: se_necessario_na_direita
+        data_tests: [not_null]
+      - name: linhas_de_anotacao
+        data_tests: [not_null]
+      - name: linhas_de_intercorrencia
+        data_tests: [not_null]
+      - name: folga_da_medicao_em_cm
+        description: "Somada à margem de baixo só para medir"
+        data_tests: [not_null]

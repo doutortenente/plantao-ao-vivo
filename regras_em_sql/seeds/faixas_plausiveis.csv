@@ -1,0 +1,15 @@
+grandeza,minimo,maximo,efeito,origem
+pas,50,260,aviso,5961578:skills/controles-vitais-janela/SKILL.md l.205-206
+pam,30,200,aviso,5961578:skills/controles-vitais-janela/SKILL.md l.205-206
+fc,20,250,aviso,5961578:skills/controles-vitais-janela/SKILL.md l.205-206
+fr,4,80,aviso,5961578:skills/controles-vitais-janela/SKILL.md l.205-206
+spo2,50,100,aviso,5961578:skills/controles-vitais-janela/SKILL.md l.203 e 205
+tax,30,43,aviso,5961578:skills/controles-vitais-janela/SKILL.md l.205-206
+dx,20,800,aviso,5961578:skills/controles-vitais-janela/SKILL.md l.205-206
+diurese,0,5000,aviso,5961578:skills/controles-vitais-janela/SKILL.md l.205-206
+bh,-5000,5000,aviso,5961578:skills/controles-vitais-janela/SKILL.md l.205-206
+peso_kg,30,250,erro,5961578:gerador/validar.py l.63
+altura_cm,120,230,erro,5961578:gerador/validar.py l.63
+ampolas,0.1,50,erro,5961578:gerador/validar.py l.63
+ml,0,1000,erro,5961578:gerador/validar.py l.63
+ml_por_hora,0,999,erro,5961578:gerador/validar.py l.63

@@ -1,0 +1,30 @@
+campo,secao,rotulo,ordem,prefixo,sai_vazio
+chegada,texto_corrido,Admissão ({data}):,1,,true
+historia,texto_corrido,HPMA:,2,,true
+antecedentes,texto_corrido,Antecedentes:,3,,true
+medicamentos_de_uso_domiciliar,texto_corrido,Medicamentos de uso domiciliar:,4,,true
+alergias,texto_corrido,ALERGIAS:,5,,true
+iot,dispositivos,IOT -,1,,true
+cvc,dispositivos,CVC -,2,,true
+cateter_arterial,dispositivos,Cateter arterial -,3,,true
+svd,dispositivos,SVD -,4,,true
+sne_sng,dispositivos,SNE/SNG -,5,,true
+powerpicc,dispositivos,PowerPICC -,6,,false
+outros_dispositivos,dispositivos,Outros -,7,,false
+drogas_vasoativas,uso,Drogas Vasoativas:,1,,true
+sedacao,uso,Sedação:,2,,true
+antibioticos,uso,Antibióticos:,3,,true
+npt,uso,NPT:,4,,true
+tne,uso,TNE:,5,,true
+pa,sinais_vitais,PA:,1,,true
+fc,sinais_vitais,FC:,2,,true
+spo2,sinais_vitais,SpO2:,3,,true
+fr,sinais_vitais,FR:,4,,true
+dx,sinais_vitais,DX:,5,,true
+temperatura,sinais_vitais,Temp:,6,,true
+exame_geral,exame_fisico,Geral:,1,- ,true
+exame_neurologico,exame_fisico,Sistema Nervoso Central:,2,- ,true
+exame_cardiovascular,exame_fisico,Sistema Cardiovascular:,3,- ,true
+exame_respiratorio,exame_fisico,Sistema Respiratório:,4,- ,true
+exame_digestorio,exame_fisico,Sistema Digestório:,5,- ,true
+exame_das_extremidades,exame_fisico,Extremidades:,6,- ,true

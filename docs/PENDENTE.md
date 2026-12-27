@@ -2,6 +2,91 @@
 
 O que ficou em aberto entre sessões. Quem continuar o trabalho lê isto primeiro e risca o que fechar.
 
+Estado em 27/12/2026: o repositório foi reescrito como pipeline de dados (`docs/reescrita-andamento.md`,
+`docs/reescrita-plano.md`). As seções A e B valem agora. Da seção 1 em diante é histórico do código antigo.
+
+## A. Aberto para o Dr. Nicolas
+
+O código segue as entregas de 19/12 e 20/12. Onde um documento dele diz outra coisa, o documento ficou como estava.
+
+- [ ] **EXAME FÍSICO na ficha:** `docs/formato-entrega.md` manda o quadro; as fichas de 19 e 20/12 não têm. Qual vale?
+- [ ] **"1 leito por página" na evolução:** o documento diz isso no título da seção; as entregas de 19 e 20/12 saíram
+  corridas, um leito depois do outro. Qual vale?
+- [ ] **"Filete" sob os títulos da evolução:** está no documento; não está nas entregas. Qual vale?
+- [ ] **Cuidados de enfermagem, aferição e correção de glicemia na ficha** (decúbito, monitor, fisioterapia, dextro,
+  insulina e glicose conforme o dextro): a regra é "a prescrição inteira"; nenhuma das três fichas entregues os traz, e o
+  código os deixa fora. O Claude recebe um aviso com a contagem. Entram ou ficam fora?
+- [ ] **Zero à direita no laboratório:** o BRIEFING manda tirar; as entregas deixam gaso, INR e PCR como no laudo, e o
+  código fez como elas.
+- [ ] **D escrito à mão:** o `CLAUDE.md` diz que é corrigido e vira aviso. Agora ele barra: `gerar` sai com código 2 e pede a
+  data de início; início sem o ano também barra. Trocar a frase (texto pronto abaixo) ou o comportamento?
+- [ ] **Banco na nuvem como padrão, com dado real:** sem `--alvo local`, a leitura inteira do paciente (nome, atendimento,
+  exames) vai para o MotherDuck. É o que guarda a série entre plantões. Manter, ou deixar o arquivo local como padrão?
+- [ ] **O Claude reescreveu trechos do `docs/BRIEFING.md`**, que é dele, na reescrita de 26 e 27/12/2026. Mudou onde o texto
+  citava o código antigo: o motor (`regras_em_sql/`), a fonte do laboratório, os nomes dos campos de peso, bombas e datas, a
+  quebra do plano em tópicos, a bomba que não se repete na prescrição. Na gaso, saiu "linha sem a hora no rótulo é erro" e
+  entrou "quem escreve o rótulo é o motor". Os exemplos da urina, da UF de CVVHDF e da diurese ficaram sem leito e sem data, e
+  o da diurese, sem o BH. Nenhuma regra clínica foi trocada de propósito. Ver tudo: `git diff 5961578 -- docs/BRIEFING.md`.
+  Aprova, ou volta algum trecho?
+- [ ] **Quatro frases do `CLAUDE.md`** citam peças ou comportamento do código antigo. O arquivo é dele e não foi mexido. Texto
+  pronto:
+
+  | Está | Passa a ser |
+  |---|---|
+  | "O gerador move sozinho IBP e anti-H2 escritos em outro sistema." | "O banco move sozinho IBP e anti-H2 escritos em outro sistema." |
+  | "nada roda sozinho a cada 2 min; o sync só roda quando o Claude chama." | "nada roda sozinho a cada 2 min; a troca com o OneDrive só acontece quando o Claude chama." |
+  | "a cada rodada do sync, os anteriores com 12 h sem mexida vão para `Plantao-ao-vivo-historico/`." | "os anteriores com 12 h sem mexida vão para `Plantao-ao-vivo-historico/` (`skills/trocar-arquivos-com-onedrive`)." |
+  | "D escrito à mão que diverge é corrigido e vira aviso." | "D escrito à mão, ou início sem o ano, barra o `gerar` (código 2): escrever a data de início." |
+- [ ] **Peso ou altura diferentes em duas fontes:** qual vale? Hoje o Claude grava `?`, leva os dois valores ao Conferir, e
+  nada sai por kg até ele dizer.
+- [ ] **Ficha anotada à mão:** o que quer dizer um item riscado, sem frase (suspenso, já feito, já visto)? E uma caixinha com
+  um nome do lado (prescrever, discutir, cobrar)? Hoje nenhum dos dois muda a prescrição: vão ao Conferir como pergunta.
+- [ ] **Bomba prescrita ACM com vazão na folha:** o Claude a trata como em uso, porque está correndo. Confirma?
+- [ ] **Credencial do Banco de Resultados:** só ele coloca (`skills/ler-exames-do-laboratorio/SKILL.md`). Sem ela, os
+  exames vêm pelo Claude in Chrome.
+- [ ] **Nome de paciente no histórico do git:** as amostras de OCR apagadas
+  (`skills/controles-vitais-janela/references/amostras/` e, com nome abreviado e idade, `exemplo-resolvido.md` da mesma
+  pasta `references/`) continuam lá. Limpar reescreve a `main`.
+- [ ] **Instruções do projeto no claude.ai:** colar a v1.5 de `docs/instrucoes-projeto.md`.
+- [ ] **Skills da conta com nome das antigas** (`sasi-ingest-export`, `admissao-uti`): apagar, para não competirem com as
+  daqui.
+- [ ] **No papel:** os cinzas da ficha aparecem na impressora do plantão? A ficha "densa" (menos ar entre as linhas) é
+  legível para ele?
+- [ ] **Exame pedido há semanas** e ainda pendente no site: o site marca exame cancelado como pendente?
+- [ ] **Droga em bomba que corre sem diluição prescrita:** o código a põe nas infusões da evolução e da ficha, com a vazão
+  e "sem diluição", e dá alerta. Na v4 da evolução de 15/12, que ele editou à mão, a linha dessa droga foi tirada. Qual vale?
+- [ ] **Critérios que a skill da folha trazia sem regra escrita por ele:** PAM ≤ 55 numa aferição ou < 65 em três, BH acima
+  de +1000 com diurese baixa e Dx > 250 repetida. Viram alerta do banco, ou ficam de fora?
+- [ ] **Plaquetas baixas com anticoagulante prescrito:** não há alerta, porque não há regra escrita por ele. Quer um, e com que
+  limiar?
+- [ ] **Coluna da diurese em branco por muitas horas**, com o resto do balanço preenchido: a partir de quantas horas avisar?
+
+- [ ] **Leitura de prova no OneDrive:** em 27/12/2026 o Claude subiu uma subpasta `leitura-v2/` em cada um dos plantões de 15/12,
+  19/12 e 20/12, por decisão própria, sem o aval dele. São 84 arquivos, conferidos por listagem (tamanho e hash iguais), e
+  nada foi trocado nem apagado. Ficam, ou apago as três `leitura-v2/`?
+
+## B. Ainda não conferido
+
+- [ ] As skills de 27/12/2026 nas mãos de um agente sem contexto: foram reescritas a partir das falhas do primeiro, e ninguém
+  ainda rodou um plantão por elas.
+- [ ] Busca no site de exames com a credencial real: login, páginas e PDF.
+- [ ] Word e Excel abertos nos programas de verdade: só foi visto pelo LibreOffice.
+- [ ] Clone do repositório no PC dele (`~/src/plantao-ao-vivo`): tem mudanças locais de 15/11 não versionadas. Perguntar
+  o que fica antes de atualizar.
+- [ ] **Limites conhecidos da conferência de dose citada** (decisão do Claude 133, em `docs/reescrita-plano.md`):
+  - dose depois de abreviatura seguida de maiúscula ("Noradr. EV 0,5", texto todo em caixa alta) não gera aviso;
+  - "Nora mantida. 33 mcg/kg/min de propofol." acusa a nora (número atribuído à droga citada antes);
+  - sinais "≥ ≤ ≈ —" antes de ",9" ainda leem 9;
+  - faixa decrescente com a última dose no meio sai "sem comparação";
+  - droga citada que não está nas bombas do leito e dose escrita em outra frase não geram aviso.
+- [ ] **Tempo da suíte de testes:** de 590 a 650 s.
+- [ ] **Balanço real no histórico do git:** um valor de balanço real (sem nome nem leito) saiu dos arquivos, mas segue no
+  histórico do commit 7e6d0ab. Squash no merge o tira da história da `main`; a decisão é do dono.
+
+---
+
+# Histórico do código antigo (até 29/11/2026)
+
 Estado em 29/11/2026:
 - PR [#21](https://github.com/doutortenente/plantao-ao-vivo/pull/21) (janela real da folha, agentes de extração e
   clínico) aberto, à espera do "prosseguir".
