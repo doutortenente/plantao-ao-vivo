@@ -1,0 +1,53 @@
+version: 2
+
+models:
+  - name: contas_bombas
+    description: >
+      Uma linha por droga em bomba com diluição prescrita; vazão sem diluição não entra. vazoes e doses são texto, sem
+      unidade ("3 => 2"); ultima_vazao, ultima_dose e maior_dose, número. nome é o genérico, da evolução; nome_na_ficha,
+      a marca quando a prescrição a traz. ordem põe DVA, SEDAÇÃO e BNM em sequência. sem_vazao: nada legível na folha;
+      sem_peso: há vazão e falta o kg de uma dose por kg.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || droga"
+    columns:
+      - name: droga
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('drogas_em_bomba')
+                field: droga
+      - name: diluicao
+        data_tests: [not_null]
+      - name: concentracao
+        data_tests: [not_null]
+  - name: contas_dias
+    description: dia_de_uti nulo com data de admissão na UTI preenchida é data implausível e pede aviso.
+    columns:
+      - name: leito
+        data_tests: [unique, not_null]
+  - name: contas_dias_do_antibiotico
+    description: >
+      origem 'evolucao', 'quadro_da_ficha' ou 'prescricao'. trecho é o "(I: dd/mm/aaaa)" como lido. dia nulo em quem não
+      está suspenso é início depois do plantão (o documento sai sem D); inicio nulo é data que não existe.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || origem || '-' || trecho || '-' || suspenso"
+    columns:
+      - name: origem
+        data_tests: [not_null]
+      - name: suspenso
+        data_tests: [not_null]
+  - name: regras_alertas_de_dose
+    description: efeito 'alerta' vai para os Alertas; 'aviso', para o Conferir.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || droga || '-' || texto"
+    columns:
+      - name: texto
+        data_tests: [not_null]
+      - name: efeito
+        data_tests: [not_null]

@@ -10,40 +10,40 @@ neutrofilos_pct,Neutrófilos,%,HEMOGRAMA,8,,,,,false,,,,,0,0,false,,false
 neutrofilos_abs,Neutrófilos,/mm³,HEMOGRAMA,9,,,,,false,,,,,0,0,false,,false
 plaquetas,Plaquetas,/mm³,HEMOGRAMA,10,PLAQ,1,3,/mm3,true,Plaq,2,1000, mil,0,0,false,,false
 gaso_tipo,Tipo,,GASOMETRIA,1,,,,,false,,,,,0,0,false,,true
-gaso_ph,pH,,GASOMETRIA,2,pH,gaso,1,,false,pH,13,,,0,0,false,2,true
-gaso_pco2,pCO2,mmHg,GASOMETRIA,3,pCO2,gaso,2,,false,pCO2,14,,,0,0,false,,true
-gaso_po2,pO2,mmHg,GASOMETRIA,4,pO2,gaso,3,,false,,,,,0,0,false,,true
-gaso_hco3,HCO3,mmol/L,GASOMETRIA,5,HCO3,gaso,4,,false,HCO3,15,,,0,0,false,,true
-gaso_be,BE,mmol/L,GASOMETRIA,6,BE,gaso,5,,false,,,,,0,0,false,,true
-gaso_so2,SO2,%,GASOMETRIA,7,SatO2,gaso,6,,false,,,,,0,0,false,,true
-gaso_lactato,Lactato,mmol/L,GASOMETRIA,8,Lactato,gaso,7,,false,Lac,16,,,0,0,false,,true
+gaso_ph,pH,,GASOMETRIA,2,pH,gaso,1,,false,pH,13,,,,0,false,2,true
+gaso_pco2,pCO2,mmHg,GASOMETRIA,3,pCO2,gaso,2,,false,pCO2,14,,,,0,false,,true
+gaso_po2,pO2,mmHg,GASOMETRIA,4,pO2,gaso,3,,false,,,,,,0,false,,true
+gaso_hco3,HCO3,mmol/L,GASOMETRIA,5,HCO3,gaso,4,,false,HCO3,15,,,,0,false,,true
+gaso_be,BE,mmol/L,GASOMETRIA,6,BE,gaso,5,,false,,,,,,0,false,,true
+gaso_so2,SO2,%,GASOMETRIA,7,SatO2,gaso,6,,false,,,,,,0,false,,true
+gaso_lactato,Lactato,mmol/L,GASOMETRIA,8,Lactato,gaso,7,,false,Lac,16,,,,,false,,true
 ureia,Ureia,mg/dL,FUNÇÃO RENAL,1,UR,3,1,mg/dl,true,Ur,4,,,0,1,false,,false
 creatinina,Creatinina,mg/dL,FUNÇÃO RENAL,2,CR,3,2,mg/dl,true,Cr,5,,,1,1,true,,false
 sodio,Na,mmol/L,ELETRÓLITOS,1,NA,3,3,,false,Na,6,,,0,0,false,,false
 potassio,K,mmol/L,ELETRÓLITOS,2,K,3,4,,false,K,7,,,1,1,true,,false
 magnesio,Mg,mg/dL,ELETRÓLITOS,3,MG,3,5,,false,Mg,8,,,1,1,true,,false
-calcio_ionico,Ca iônico,mmol/L,ELETRÓLITOS,4,CAI,3,6,,false,CaI,11,,,0,0,false,,false
-calcio_total,Ca total,mg/dL,ELETRÓLITOS,5,,,,,false,Ca,10,,,0,0,false,,false
-fosforo,Fósforo,mg/dL,ELETRÓLITOS,6,P,3,7,,false,P,9,,,0,0,false,,false
-tgo,TGO,U/L,HEPATO,1,TGO,,,,false,,,,,0,0,false,,false
-tgp,TGP,U/L,HEPATO,2,TGP,,,,false,,,,,0,0,false,,false
-ggt,GGT,U/L,HEPATO,3,GGT,,,,false,,,,,0,0,false,,false
-fosfatase_alcalina,FA,U/L,HEPATO,4,FA,,,,false,,,,,0,0,false,,false
-bt,BT,mg/dL,HEPATO,5,BT,,,,false,,,,,0,0,false,,false
-bd,BD,mg/dL,HEPATO,6,BD,,,,false,,,,,0,0,false,,false
-bi,BI,mg/dL,HEPATO,7,BI,,,,false,,,,,0,0,false,,false
-albumina,Albumina,g/dL,HEPATO,8,Albumina,,,,false,Alb,12,,,0,0,false,,false
+calcio_ionico,Ca iônico,mmol/L,ELETRÓLITOS,4,CAI,3,6,,false,CaI,11,,,0,,false,,false
+calcio_total,Ca total,mg/dL,ELETRÓLITOS,5,,,,,false,Ca,10,,,0,,false,,false
+fosforo,Fósforo,mg/dL,ELETRÓLITOS,6,P,3,7,,false,P,9,,,0,,false,,false
+tgo,TGO,U/L,HEPATO,1,TGO,,,,false,,,,,,0,false,,false
+tgp,TGP,U/L,HEPATO,2,TGP,,,,false,,,,,,0,false,,false
+ggt,GGT,U/L,HEPATO,3,GGT,,,,false,,,,,,0,false,,false
+fosfatase_alcalina,FA,U/L,HEPATO,4,FA,,,,false,,,,,,0,false,,false
+bt,BT,mg/dL,HEPATO,5,BT,,,,false,,,,,,0,false,,false
+bd,BD,mg/dL,HEPATO,6,BD,,,,false,,,,,,0,false,,false
+bi,BI,mg/dL,HEPATO,7,BI,,,,false,,,,,,0,false,,false
+albumina,Albumina,g/dL,HEPATO,8,Albumina,,,,false,Alb,12,,,,,false,,false
 proteinas_totais,Proteínas totais,g/dL,HEPATO,9,,,,,false,,,,,0,0,false,,false
 globulina,Globulina,g/dL,HEPATO,10,,,,,false,,,,,0,0,false,,false
 relacao_ag,Relação A/G,,HEPATO,11,,,,,false,,,,,0,0,false,,false
-inr,INR,,COAGULAÇÃO,1,INR,outros,4,,false,INR,19,,,0,0,false,,false
+inr,INR,,COAGULAÇÃO,1,INR,outros,4,,false,INR,19,,,,,false,,false
 tp,TP,s,COAGULAÇÃO,2,,,,,false,,,,,0,0,false,,false
 ttpa,TTPA,s,COAGULAÇÃO,3,TTPA,outros,5,s,true,TTPA,20,,,0,0,false,,false
 atividade_de_protrombina,Ativ. protromb.,%,COAGULAÇÃO,4,,,,,false,,,,,0,0,false,,false
-d_dimero,D-dímero,µg/mL,COAGULAÇÃO,5,D-dímero,outros,3,,false,,,,,0,0,false,,false
-pcr,PCR,mg/L,INFLAMATÓRIOS,1,PCR,outros,1,,false,PCR,17,,,0,0,false,,false
+d_dimero,D-dímero,µg/mL,COAGULAÇÃO,5,D-dímero,outros,3,,false,,,,,,0,false,,false
+pcr,PCR,mg/L,INFLAMATÓRIOS,1,PCR,outros,1,,false,PCR,17,,,,,false,,false
 vhs,VHS,mm/h,INFLAMATÓRIOS,2,,,,,false,,,,,0,0,false,,false
-troponina,Troponina,ng/mL,MARCADORES CARDÍACOS,1,Troponina,outros,2,,false,Trop,18,,,0,0,false,,false
+troponina,Troponina,ng/mL,MARCADORES CARDÍACOS,1,Troponina,outros,2,,false,Trop,18,,,,,false,,false
 ck_mb,CK-MB,ng/mL,MARCADORES CARDÍACOS,2,,,,,false,,,,,0,0,false,,false
 cpk,CPK,U/L,MARCADORES CARDÍACOS,3,,,,,false,,,,,0,0,false,,false
 nt_probnp,NT-proBNP,pg/mL,MARCADORES CARDÍACOS,4,,,,,false,,,,,0,0,false,,false

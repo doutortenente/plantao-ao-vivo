@@ -42,3 +42,12 @@ sources:
       - name: documentos_gerados
       - name: formato_dos_documentos
       - name: textos_entregues
+  - name: site_de_exames
+    schema: site_de_exames
+    description: >
+      Banco de Resultados, bruto como o site devolve, gravado só por `plantao buscar-laudos`. O esquema não existe antes da
+      primeira busca: os modelos leem pela macro linhas_do_site, que sem ele devolve 0 linhas.
+    tables:
+      - name: pacientes_pesquisados
+      - name: laudos
+      - name: pdfs_dos_laudos

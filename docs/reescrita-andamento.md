@@ -27,9 +27,25 @@ Entrega: ramo + PR em rascunho. Nada da tentativa anterior é reaproveitado.
   `scratchpad/levantamento/critica-do-plano.md`). A ordem das tarefas é a tabela de ondas da seção 6 do plano.
 - [x] Tarefa 1 (uv, Pydantic, dlt): provada com 1 leito real de 19/12. Versões: dlt 1.34.0, duckdb 1.5.5,
   dbt-core 1.12.8, dbt-duckdb 1.11.1, docxtpl 0.20.2, pydantic 2.14.4.
-- [ ] Onda 2 (workflow `wf_c63fb82b-d8d`): commit da Tarefa 1; Tarefa 2 (leitura de prova: 16 leitores, junção,
-  3 conferentes às cegas, em `<plantao>/leitura/`); Tarefa 3 (projeto dbt); Tarefa 14a (comparador).
-- [ ] Depois: Tarefas 4, 5, 6, 7 (uma por vez, árvore dbt), 13 em paralelo; 8, 9, 10, 11; 11b; 12; 14b; 15 a 19.
+- [x] Onda 2: commit 20411a8 (Tarefa 1). Tarefa 2: leitura de prova dos 3 plantões em `<plantao>/leitura/`, 0 erros,
+  conferida às cegas (1.455 células, 24 divergências resolvidas no papel; registro em
+  `leitura/conferencia-da-leitura.md`). Tarefa 3: 24 seeds, 25 modelos `preparado`, 13 testes de erro.
+  Tarefa 14a: comparador (`testes/comparar_com_a_entrega.py`), 17 entregas contra si mesmas = 0 diferenças.
+  Relato da junção (itens sem par, dúvidas abertas): `scratchpad/levantamento/onda2-juncao.md`.
+- [ ] Ondas 3 a 6 (workflow `wf_a48c8984-91b`): Tarefas 4, 5, 6 em sequência, depois 7 com a 13 em paralelo; commits.
+  Decisão do Claude: item de balanço fora do dicionário vira aviso; soma ou não conforme reproduzir o BH entregue.
+- [ ] Depois: 8, 9, 10, 11 (documentos); 11b (conferente das diferenças); 12; 14b; 15 a 19.
+
+## Pontos abertos para o relatório final
+
+- Ficha: `docs/formato-entrega.md` manda o quadro EXAME FÍSICO; as entregas de 19/12 e 20/12 não têm. Seguimos as
+  entregas.
+- Nome de paciente nas amostras de OCR antigas continua no histórico do git, mesmo depois de apagadas.
+- Site do laboratório: implementado, não provado (sem credencial). MotherDuck: a provar na Tarefa 18.
+- Leitura de prova só existe no scratchpad desta sessão; para o pytest rodar em outra sessão precisa ir ao OneDrive.
+- Achados da leitura que o médico pode querer olhar: 19/12 leito 13, glicemia das 15 h ilegível ("40" ou "LO");
+  15/12 leito 03, alergia "nega" na folha e camarão na prescrição; 20/12 leito 13, peso 35 kg na ficha e 55 na
+  evolução.
 
 ## Achados dos plantões reais que mudam o desenho
 

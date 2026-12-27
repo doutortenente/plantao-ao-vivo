@@ -1,0 +1,80 @@
+version: 2
+
+models:
+  - name: preparado_laudos_do_site
+    description: >
+      Só laudo de nome exato ou parecido com o de um paciente do plantão. exames e pendentes são listas de nomes;
+      incluido_em é o que laudos.json leva e o leitor copia para laudos_lidos. Sem o esquema site_de_exames, 0 linhas.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || id_doc"
+  - name: contas_exames_da_evolucao
+    description: >
+      Só exame da tabela com valor atual; leito sem linha nenhuma não tem seção Laboratório. atual e anterior já saem como o
+      documento imprime. texto_da_serie é o que vai depois do rótulo, com a unidade e, no LEUCO, com seg e bast. Na
+      gasometria, coletado_em é a data do rótulo ("?" no lugar da hora se coleta_com_hora é falso).
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || analito"
+    columns:
+      - name: analito
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('analitos')
+                field: codigo
+      - name: atual
+        data_tests: [not_null]
+      - name: texto_da_serie
+        data_tests: [not_null]
+  - name: contas_clearance_de_creatinina
+    description: >
+      Um leito por linha; clearance em ml/min, nulo quando não se calcula. creatinina_subindo só é verdadeiro com clearance
+      calculado: é o caso do aviso.
+    columns:
+      - name: leito
+        data_tests: [unique, not_null]
+      - name: creatinina_subindo
+        data_tests: [not_null]
+  - name: contas_exames_72h
+    description: >
+      serie é "200 => 250 mil", sem o rótulo. dias é a lista das datas do título, igual em todas as linhas do leito;
+      ultimo_dia_sem_coleta pede o "(dd/mm sem coleta)". ordem é a da coluna LABORATÓRIO.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || analito"
+    columns:
+      - name: serie
+        data_tests: [not_null]
+      - name: dias
+        data_tests: [not_null]
+      - name: ultimo_dia_sem_coleta
+        data_tests: [not_null]
+  - name: contas_linhas_de_exames_da_ficha
+    description: Texto pronto da linha, "Hb 10,0   |   Plaq 200 mil". A do ClCr não está aqui.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || linha"
+    columns:
+      - name: texto
+        data_tests: [not_null]
+  - name: regras_laudos_ainda_nao_lidos
+    description: Os laudos que `plantao buscar-laudos` baixa. id_doc é o identificador_do_laudo da leitura.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || id_doc"
+  - name: regras_avisos_do_site
+    description: codigo 'site_sem_laudo' ou 'site_sem_pdf'; os dois dependem do médico.
+    columns:
+      - name: texto
+        data_tests: [not_null]
+  - name: regras_exames_sem_fonte_no_laudo
+    description: valor como lido. Vira o aviso exame_fora_do_texto_do_laudo.
+    columns:
+      - name: valor
+        data_tests: [not_null]

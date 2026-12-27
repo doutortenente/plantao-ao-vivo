@@ -99,6 +99,23 @@ seeds:
       - unique:
           arguments:
             column_name: "droga || '-' || limite"
+  - name: marcas_das_bombas
+    description: >
+      Marca que a ficha imprime no lugar do genérico quando está na prescrição ("Hyponor"). Transcrita de MARCAS,
+      bic.py l.57-58, com a droga de cada uma pelos apelidos de TABELA.
+    config:
+      column_types:
+        marca: varchar
+        droga: varchar
+    columns:
+      - name: marca
+        data_tests: [unique, not_null]
+      - name: droga
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('drogas_em_bomba')
+                field: droga
   - name: farmacos
     description: >
       Genérico → classe. Transcrita de DROGAS, checagens.py l.31-104, mais rabeprazol, ranitidina, famotidina
@@ -136,7 +153,8 @@ seeds:
     description: >
       Cada exame: nome, unidade, grupo e ordem na planilha (dentro do grupo); rótulo, linha e ordem na evolução;
       rótulo e ordem na ficha. linha_na_evolucao: 1, 2, 3, gaso ou outros; nula com rótulo = só sai se pedido em
-      exames_a_mais_na_evolucao. O sufixo da ficha já traz o espaço da frente; a unidade da evolução, não.
+      exames_a_mais_na_evolucao. O sufixo da ficha já traz o espaço da frente; a unidade da evolução, não. casas_minimas
+      vazia = as casas ficam como no laudo: é o que build_passagem.py (lab_limpo) e labs_72h.py (_valor) não limpam.
     config:
       column_types:
         codigo: varchar

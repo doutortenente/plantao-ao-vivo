@@ -13,6 +13,18 @@ as decimal(12, 3))
 {%- endmacro %}
 
 
+{# O contrário: posição na folha → hora com dois dígitos ("07"). #}
+{% macro hora_da_posicao(posicao) -%}
+format('{:02d}', ({{ posicao }} + 7) % 24)
+{%- endmacro %}
+
+
+{# Valor da seed parametros_das_regras. #}
+{% macro parametro(nome) -%}
+(select valor from {{ ref('parametros_das_regras') }} where parametro = '{{ nome }}')
+{%- endmacro %}
+
+
 {# Arredonda meio para cima, como o toFixed do app das calculadoras. #}
 {% macro meio_para_cima(expr, casas) -%}
 cast(floor(cast({{ expr }} as decimal(24, 9)) * {{ 10 ** casas }} + 0.5) / {{ 10 ** casas }} as decimal(18, {{ casas }}))
@@ -71,9 +83,10 @@ as decimal(18, 6))
 
 
 {#
-  Valor de exame como o documento imprime: zeros à direita saem até casas_minimas; com decimal_obrigatorio, inteiro
-  ganha a casa ("1" → "1,0"); com casas_fixas, arredonda ("7,297" → "7,30"); milhar com ponto; "<" e ">" com espaço
-  antes do número. O que não é número passa como está. Os três argumentos aceitam coluna da seed `analitos`.
+  Valor de exame como o documento imprime: zeros à direita saem até casas_minimas (nula = as casas ficam como no laudo);
+  com decimal_obrigatorio, inteiro ganha a casa ("1" → "1,0"); com casas_fixas, arredonda ("7,297" → "7,30"; no empate,
+  como o round do Python: "7,305" → "7,30"); milhar com ponto; "<" e ">" com espaço antes do número. O que não é número
+  passa como está. Os três argumentos aceitam coluna da seed `analitos`.
 #}
 {% macro valor_de_exame(texto, casas_minimas=0, decimal_obrigatorio='false', casas_fixas='null') -%}
 [
@@ -83,11 +96,12 @@ as decimal(18, 6))
             case when p.sinal <> '' then p.sinal || ' ' else '' end || p.menos
             || case
                 when {{ casas_fixas }} is not null then {{ separadores_br(
-                    "format('{:,.' || " ~ casas_fixas ~ " || 'f}', floor(cast(replace(p.inteiro, '.', '') || '.' || p.decimais || '0' as decimal(18, 6))"
-                    ~ " * cast(power(10, " ~ casas_fixas ~ ") as decimal(6, 0)) + 0.5) / power(10, " ~ casas_fixas ~ "))") }}
+                    "format('{:,.' || " ~ casas_fixas
+                    ~ " || 'f}', cast(replace(p.inteiro, '.', '') || '.' || p.decimais || '0' as double))") }}
                 else {{ separadores_br("format('{:,}', cast(replace(p.inteiro, '.', '') as bigint))") }}
                     || case
                         when p.decimais = '' and not {{ decimal_obrigatorio }} then ''
+                        when {{ casas_minimas }} is null and p.decimais <> '' then ',' || p.decimais
                         when rtrim(p.decimais, '0') = '' and {{ casas_minimas }} = 0 then ''
                         else ',' || rpad(
                             rtrim(p.decimais, '0'),
