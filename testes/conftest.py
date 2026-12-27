@@ -1,6 +1,6 @@
 """Fixtures do pytest: a pasta dos plantões reais e uma rodada do pipeline por plantão, sempre no banco local."""
 import os
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 
@@ -20,17 +20,16 @@ def pasta_dos_plantoes() -> Path:
 
 
 @pytest.fixture(scope="session")
-def rodar_plantao(pasta_dos_plantoes: Path, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Callable]:
+def rodar_plantao(pasta_dos_plantoes: Path, tmp_path_factory: pytest.TempPathFactory) -> Callable:
     """`rodar_plantao(um dos PLANTOES)` gera os documentos na primeira chamada e devolve o mesmo resultado nas outras."""
-    with pytest.MonkeyPatch.context() as ambiente:
-        ambiente.setenv("ALVO_DO_BANCO", "local")
-        ambiente.delenv("MOTHERDUCK_TOKEN", raising=False)
-
-        @cache
-        def rodar(plantao: str):
-            from pipeline_do_plantao.comandos import gerar_documentos  # aqui, para a coleta não depender do pipeline
-            pasta = tmp_path_factory.mktemp(Path(plantao).name)
+    @cache
+    def rodar(plantao: str):
+        from pipeline_do_plantao.comandos import gerar_documentos  # aqui, para a coleta não depender do pipeline
+        pasta = tmp_path_factory.mktemp(Path(plantao).name)
+        with pytest.MonkeyPatch.context() as ambiente:  # só nesta geração: o teste que chama pode ter o banco dele
+            ambiente.setenv("ALVO_DO_BANCO", "local")
             ambiente.setenv("ARQUIVO_DO_BANCO", str(pasta / "banco.duckdb"))
+            ambiente.delenv("MOTHERDUCK_TOKEN", raising=False)
             return gerar_documentos(pasta_dos_plantoes / plantao, pasta / "saida")
 
-        yield rodar
+    return rodar

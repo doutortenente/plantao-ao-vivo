@@ -142,11 +142,15 @@ def test_versao_continua_a_da_pasta(
     assert entregas_antes[P15].items() <= _sha256_por_arquivo(saida).items()
 
 
-def test_recarregar_o_plantao_substitui_a_leitura(banco_novo: Path, pasta_dos_plantoes: Path) -> None:
+def test_recarregar_o_plantao_substitui_a_leitura(
+        banco_novo: Path, rodar_plantao: Callable, pasta_dos_plantoes: Path) -> None:
     leito, saida = "09", banco_novo.parent / "saida"
     copia = shutil.copytree(pasta_dos_plantoes / P15, banco_novo.parent / "plantao",
                             ignore=shutil.ignore_patterns("outputs"))
-    assert gerar_documentos(copia, saida).codigo == 0
+    # a primeira geração é a mesma dos outros testes: o banco, o estado do dlt e a saída dela vêm numa cópia
+    primeira = rodar_plantao(P15)
+    assert primeira.codigo == 0
+    shutil.copytree(primeira.arquivos[0].parents[1], banco_novo.parent, dirs_exist_ok=True)
     completa = _linhas_por_tabela_e_leito(banco_novo)
 
     # só o leito 09 tem linha extra no balanço: sem ela o arquivo fica vazio, e a linha velha tem de sumir do texto
@@ -237,7 +241,7 @@ def test_segunda_leitura_que_diverge_barra(banco_novo: Path, pasta_dos_plantoes:
     saida = banco_novo.parent / "saida"
     copia = shutil.copytree(pasta_dos_plantoes / P20, banco_novo.parent / "plantao",
                             ignore=shutil.ignore_patterns("outputs"))
-    das_13_30 = {"leito": "02", "hora": 13, "minuto": 30, "pas": "101"}  # a das 13 h continua sendo outra linha
+    das_13_30 = {"leito": "02", "hora": 13, "minuto": 30, "pas": "207"}  # a das 13 h continua sendo outra linha
     _acrescentar(copia, "sinais_vitais", das_13_30)
     do_laudo = {"leito": "02", "identificador_do_laudo": "escaneado"}
     escaneado = do_laudo | {"coletado_em": "2026-12-18 05:55", "analito": "ldh", "unidade": "U/L"}
@@ -273,8 +277,8 @@ def test_segunda_leitura_que_diverge_barra(banco_novo: Path, pasta_dos_plantoes:
             where codigo in ('folha_sem_segunda_leitura', 'laudo_sem_segunda_leitura') order by leito nulls last
             """).fetchall() == [("laudo_sem_segunda_leitura", "13"), ("laudo_sem_segunda_leitura", None)]
 
-    reler_o_laudo("370", "mg/dL", "E. COLI >100000 UFC/ml; amicacina R, MIC 0.25", "Hemograma")
-    (segunda / "sinais_vitais.extra.json").write_text(json.dumps([das_13_30 | {"pas": "107"}]), encoding="utf-8")
+    reler_o_laudo("350", "mg/dL", "E. COLI >100000 UFC/ml; amicacina R, MIC 0.25", "Hemograma")
+    (segunda / "sinais_vitais.extra.json").write_text(json.dumps([das_13_30 | {"pas": "217"}]), encoding="utf-8")
     arquivo = next(arquivo for arquivo in segunda.glob("sinais_vitais*.json") if "extra" not in arquivo.name)
     linhas = json.loads(arquivo.read_bytes())
     trocada = next(linha for linha in linhas if linha.get("fc") not in (None, "?"))
@@ -284,8 +288,8 @@ def test_segunda_leitura_que_diverge_barra(banco_novo: Path, pasta_dos_plantoes:
     assert (rodada.codigo, rodada.arquivos) == (2, [])
     assert sorted(rodada.erros) == sorted([
         f"L{trocada['leito']}: as duas leituras divergem em sinais_vitais.json, fc (primeira × segunda): {celula}",
-        "L02: as duas leituras divergem em sinais_vitais.json, pas (primeira × segunda): 13:30 h 101 × 107",
-        "L02: as duas leituras divergem em exames_de_laboratorio.json, ldh (primeira × segunda): 18/12 05:55: 310 × 370",
+        "L02: as duas leituras divergem em sinais_vitais.json, pas (primeira × segunda): 13:30 h 207 × 217",
+        "L02: as duas leituras divergem em exames_de_laboratorio.json, ldh (primeira × segunda): 18/12 05:55: 310 × 350",
         "L02: as duas leituras divergem em exames_de_laboratorio.json, ldh, unidade (primeira × segunda): 18/12 05:55: u/l × mg/dl",
         ("L02: as duas leituras divergem em culturas.json, urocultura (primeira × segunda): 18/12 05:55: "
          "e coli > 100000 ufc/ml amicacina s mic 0,25 × e coli > 100000 ufc/ml amicacina r mic 0,25"),
@@ -339,50 +343,60 @@ def test_historico_nao_volta_atras_nem_corta_calado(banco_novo: Path, pasta_dos_
 def test_numero_citado_no_texto_e_comparado_com_a_folha(banco_novo: Path, pasta_dos_plantoes: Path) -> None:
     copia = shutil.copytree(pasta_dos_plantoes / P20, banco_novo.parent / "plantao",
                             ignore=shutil.ignore_patterns("outputs"))
-    # duas bombas da mesma droga: contam as duas vazões da mesma hora
+    # vazões fictícias; duas bombas da mesma droga: contam as duas vazões da mesma hora
     for arquivo in (copia / "leitura").glob("vazoes_das_bombas*.json"):
-        linhas = json.loads(arquivo.read_bytes())
+        nora = [linha | {"ml_por_hora": "7" if linha["hora"] == 6 else "4"}
+                for linha in json.loads(arquivo.read_bytes()) if linha["droga"] == "noradrenalina"]
         arquivo.write_text(json.dumps([
-            *linhas, *(linha | {"coluna": "Nora 2", "ml_por_hora": "2"} for linha in linhas if linha["droga"] == "noradrenalina")
-        ]), encoding="utf-8")
-    citados = {"02": ("Diurese 9,9 L.", "Diurese 9.8 L.", "Diurese em CN 2 L/min.", "DU: 9,7 ml/kg/hr."),
-               "13": ("Nora 9,9 mcg/kg/min.", "Nora a 14 ml/h.", "Desmame se nora < 0,05 mcg/kg/min.",
-                      "NA 9.8 mcg/kg.min.", "Dose de 9,7 ug/kg/minuto de noradrenalina.", "Nora 9,6 mcg/min.", "Nora 9,5.",
-                      "Vaso 9,4 U/min.", "Nora 9,3 em desmame.", "Nora se mantém em 9,2 mcg/kg/min.", "Dieta NE 63 ml/h.",
-                      "Nora em desmame, DU 100 ml/h.", "Nora diluída em SF a 99 ml/h.")}
+            *nora, *(linha | {"coluna": "Nora 2", "ml_por_hora": "1"} for linha in nora),
+            *(linha | {"droga": "morfina", "ml_por_hora": "7"} for linha in nora)]), encoding="utf-8")
+    citados = ("Diurese 9,9 L.", "Diurese 9.8 L.", "Diurese em CN 2 L/min.", "DU: 9,7 ml/kg/hr.", "DU 9,6ml/kg/hr.")
+    doses = {  # com número, só fica muda a dose que bate; diverge é só a mesma unidade com outro valor
+        "Nora 9,9 mcg/kg/min.": ["Noradrenalina diverge"],
+        "PAM no alvo com nora 9.8 mcg/kg.min.": ["Noradrenalina diverge"],
+        "Dose de 9,7 ug/kg/minuto de noradrenalina.": ["Noradrenalina diverge"],
+        "Desmame se nora < 9,6 mcg/kg/min.": ["Noradrenalina diverge"],
+        "Morfina 7 mg/h, PAM 207.": ["Morfina confere"],
+        "Morfina 7 mg/h => 9 mg/h.": ["Morfina sem comparação"],
+        "Nora 9,5 em desmame.": ["Noradrenalina sem comparação"],
+        "Nora 9,4 mcg/min.": ["Noradrenalina sem comparação"],
+        "Nora após hidratação em 99 ml/h.": ["Noradrenalina sem comparação"],
+        "Nora com morfina 7 mg/h.": ["Morfina confere", "Noradrenalina sem comparação"],
+        "9,3 mcg/kg/min de nora e 7 mg/h de morfina.": ["Morfina sem comparação", "Noradrenalina sem comparação"],
+        "Nora mantida.": None, "Dieta NE 63 ml/h, NA 167.": None}
     _acrescentar(copia, "textos_da_evolucao", *(
         {"leito": leito, "secao": "impressao", "ordem": 90 + ordem, "texto": texto}
-        for leito, textos in citados.items() for ordem, texto in enumerate(textos)))
+        for leito, textos in (("02", citados), ("13", doses)) for ordem, texto in enumerate(textos)))
     _acrescentar(copia, "sinais_vitais", {"leito": "02", "hora": 2, "dx": "?"}, {"leito": "02", "hora": 4, "dx": "?"})
-    _acrescentar(copia, "alertas_do_plantao", {"leito": "02", "ordem": 90, "texto": "glicemia das 2 h ilegível, Dx a cada 4 h"})
+    _acrescentar(copia, "alertas_do_plantao", {
+        "leito": "02", "ordem": 90, "texto": "glicemia das 2 h ilegível, instável durante as 4 h e há quase 4h00"})
     _carregar_e_calcular(copia, banco_novo.parent / "saida")
     with duckdb.connect(banco_novo) as banco:
         assert banco.sql("""
             select vazoes, colunas_na_folha from contas.contas_bombas
-            where droga = 'noradrenalina'""").fetchall() == [("8 => 12 => 14", 2)]
+            where droga = 'noradrenalina'""").fetchall() == [("5 => 8", 2)]
         avisos = [texto for texto, in banco.sql("""
             select texto from regras.regras_avisos
-            where codigo in ('dose_citada_diverge', 'impressao_diverge_do_balanco')""").fetchall()]
+            where codigo in ('dose_citada_diverge', 'dose_citada_sem_comparacao', 'impressao_diverge_do_balanco')""").fetchall()]
         assert banco.sql("select 1 from regras.regras_avisos where codigo = 'bomba_em_duas_colunas'").fetchall() == [(1,)]
-        sem_comparacao = banco.sql("""
-            select trecho, sem_comparacao from regras.regras_doses_citadas
-            where leito = '13' and sem_comparacao is not null order by trecho""").fetchall()
-        # só a glicemia da hora que o alerta cita sai do Conferir; "a cada 4 h" não é hora
+        situacao = dict(banco.sql("""
+            select frase || '.', list(nome || case
+                when diverge then ' diverge' when sem_comparacao then ' sem comparação' else ' confere' end order by nome)
+            from regras.regras_doses_citadas where onde = 'a Impressão' group by frase""").fetchall())
+        # só a glicemia da hora que o alerta cita sai do Conferir; duração não é hora
         glicemias = banco.sql("""
             select codigo, regexp_extract(texto, '\\d\\d h') from regras.regras_avisos
             where leito = '02' and starts_with(texto, 'Dx') order by codigo""").fetchall()
+    assert {frase: situacao.get(frase) for frase in doses} == doses
     assert sum(f"Diurese {volume} L e o balanço dá" in aviso for aviso in avisos for volume in ("9,9", "9,8")) == 2
-    assert sum("Débito urinário 9,7 ml/kg/h e o balanço dá" in aviso for aviso in avisos) == 1
-    assert sum(f"Noradrenalina {dose} e a folha dá" in aviso for aviso in avisos for dose in (
-        "9,9 mcg/kg/min", "9,8 mcg/kg/min", "9,7 mcg/kg/min", "9,2 mcg/kg/min", "99 ml/h")) == 5
-    assert sem_comparacao == [("Noradrenalina 9,3", "falta a unidade"),
-                              ("Noradrenalina 9,5", "falta a unidade"),
-                              ("Noradrenalina 9,6 mcg/min", "a conta da folha é em mcg/kg/min"),
-                              ("Vasopressina 9,4 UI/min", "Vasopressina não está nas bombas deste leito")]
+    assert sum(f"Débito urinário {debito} ml/kg/h e o balanço dá" in aviso for aviso in avisos for debito in ("9,7", "9,6")) == 2
+    assert sum("a Impressão diz Noradrenalina 9,9 mcg/kg/min e a folha dá " in aviso for aviso in avisos) == 1
+    assert sum("a Impressão cita Noradrenalina com número que o banco não comparou, e a folha dá " in aviso
+               and 'conferir à mão em "Nora 9,5 em desmame"' in aviso for aviso in avisos) == 1
     assert glicemias == [("glicemia_ilegivel_com_alerta", "02 h"), ("glicemia_ilegivel_sem_alerta", "04 h"),
                          ("vital_ilegivel", "04 h")]
-    # a vazão certa, o limite, a dieta enteral, a diurese por hora e o fluxo do cateter não são dose errada
-    assert not any(texto in aviso for aviso in avisos for texto in ("14 ml/h e", "0,05", "63", "100 ml", "Diurese 2 L"))
+    # o fluxo do cateter e o débito colado à unidade não são volume errado
+    assert not any(texto in aviso for aviso in avisos for texto in ("Diurese 2 L", "Diurese 9,6 ml"))
 
 
 def test_conferir_cheio_ainda_traz_o_que_muda_o_balanco(banco_novo: Path, pasta_dos_plantoes: Path) -> None:

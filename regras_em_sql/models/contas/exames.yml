@@ -53,7 +53,7 @@ models:
         data_tests: [not_null]
   - name: contas_exames_72h
     description: >
-      serie é "200 => 250 mil", sem o rótulo. dias é a lista das datas do título, igual em todas as linhas do leito;
+      serie é "310 => 335 mil", sem o rótulo. dias é a lista das datas do título, igual em todas as linhas do leito;
       ultimo_dia_sem_coleta pede o "(dd/mm sem coleta)". ordem é a da coluna LABORATÓRIO.
     data_tests:
       - unique:
@@ -67,7 +67,7 @@ models:
       - name: ultimo_dia_sem_coleta
         data_tests: [not_null]
   - name: contas_linhas_de_exames_da_ficha
-    description: Texto pronto da linha, "Hb 10,0   |   Plaq 200 mil". A do ClCr não está aqui.
+    description: Texto pronto da linha, "Hb 17,4   |   Plaq 310 mil". A do ClCr não está aqui.
     data_tests:
       - unique:
           arguments:

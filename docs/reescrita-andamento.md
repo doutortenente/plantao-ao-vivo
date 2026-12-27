@@ -69,19 +69,28 @@ Entrega: ramo + PR em rascunho. Nada da tentativa anterior é reaproveitado.
   - Leitura de prova atualizada dos 3 plantões: no OneDrive, na subpasta `leitura-v2/` de cada um, conferida por listagem
     (84 arquivos, tamanho e hash iguais). A `leitura/` é a versão anterior. Foi decisão do Claude, sem aval do dono; para
     desfazer, apagar as três `leitura-v2/`.
-- [ ] Onda 18, os 8 pontos da conferência do 7e6d0ab: feitos na árvore de trabalho, à espera de commit. Decisões do Claude
-  114 a 121, no plano.
-  - Dose citada: número solto perto da droga avisa ("Nora 9,9 em desmame"); "NE 63 ml/h", "NA DOSE DE" e a vazão de dieta,
-    diurese, soro ou outro remédio não viram mais noradrenalina. Seed nova: `palavras_da_dose_citada`.
+- [x] Onda 18, os 8 pontos da conferência do 7e6d0ab: commit 4e8939f, no PR #69. Decisões do Claude 114 a 121, no plano. A
+  conferência independente reprovou esse commit; a onda 19 fecha o que ela achou.
+  - Dose citada: classificador de frases com uma lista de palavras. Saiu na onda 19.
   - Glicemia ilegível: só hora de relógio no alerta a tira do Conferir; "a cada 2 h" não.
   - Laudo escaneado com marca d'água conta como escaneado; cultura sem data de liberação sai com a célula vazia.
   - Impressão: "DU" e "ml/kg/hr" são comparados. Exemplos com número de paciente trocados por fictícios.
-  - Prova: `plantao gerar` com código 0 nos 3 plantões, com os mesmos avisos de antes; `uv run pytest testes -q`: 30 passed;
-    264 frases fictícias numa cópia (as 110 da onda 17 e 154 novas), mais um caso forçado por item.
+  - Prova: `plantao gerar` com código 0 nos 3 plantões, com os mesmos avisos de antes; `uv run pytest testes -q`: 30 passed.
+- [ ] Onda 19, os pontos da conferência do 4e8939f: feitos na árvore de trabalho, sem commit. Decisões do Claude 122 a 128, no
+  plano; a 109, a 114, a 115, a 116 e a 119 foram substituídas.
+  - Dose citada: a regra curta da decisão 122 no lugar do classificador. O modelo foi de 357 para 108 linhas, e a seed
+    `palavras_da_dose_citada` foi apagada.
+  - Glicemia ilegível: "durante as 2 h", "ao longo das 2 h" e "há quase 2h00" não contam mais como hora.
+  - Impressão: "9,75ml/kg/hr" colado é débito, e não volume. Mais exemplos que coincidiam com as leituras trocados.
+  - Prova: 20.000 frases fictícias geradas por combinação, 0 mudas e 0 divergências indevidas; `plantao gerar` com código 0 nos
+    3 plantões, com 1 divergência e 3 citações sem comparação a mais (ruído aceito), e as duas divergências de antes mantidas;
+    `uv run pytest testes -q`: 30 passed.
+  - Tempo do pytest: o teste da recarga caiu de 131 s para 88 s, sem gerar o mesmo plantão duas vezes; a suíte não caiu (614 s
+    antes, 653 s depois, com os outros testes mais lentos nessa rodada). O resto é um `dbt build` por caso forçado.
 
 ## O que segue
 
-1. Commit da onda 18, no PR #69.
+1. Commit da onda 19, no PR #69.
 2. Nova conferência independente dela; e outro agente sem contexto roda um plantão pelas skills novas, o que ainda não foi feito.
 3. PR #69 sai do rascunho e entra na `main` só com o "prosseguir" dele.
 4. Levar a ele a seção A de `docs/PENDENTE.md`.

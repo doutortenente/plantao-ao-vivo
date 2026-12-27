@@ -93,34 +93,38 @@ aferidos as (
     inner join {{ ref('sinais_vitais') }} as sinais on sinais.codigo = vitais.codigo
 ),
 
--- aferição de glicemia que um alerta do leito cita pela hora do relógio: "às 15 h", "das 15h", "15:00", "13h30", "das 15 e 17 h".
--- Intervalo e duração ("a cada 2 h", "há 2 h", "em 2 h", "após 2h30") não são hora; "Dx 2 h", sem "às", fica na dúvida e não conta
+-- aferição de glicemia que um alerta do leito cita pela hora do relógio: "às" com crase, "das" junto da glicemia ("glicemia
+-- das 21 h", "Dx 35 das 9 e 21 h"), ou hora com minuto junto dela, depois de vírgula ou entre parênteses ("Dx 21h30").
+-- Qualquer outra forma ("durante as 2 h", "ao longo das 2 h", "há quase 2h00", "Dx 2 h") fica na dúvida e não conta
+{% set glicemia = '\\b(?:glicemias?|hipoglicemias?|hiperglicemias?|dextros?|dx|hgt)(?:\\s+(?:\\d+|capilar|ilegive(?:l|is)))*\\s+' -%}
 glicemias_com_alerta as (
     select distinct aferidos.leito, aferidos.posicao, aferidos.minuto
     from aferidos
     inner join (
-        -- a hora de outro dado do mesmo alerta ("; FC 130 às 15 h") não conta
-        select leito, unnest(regexp_split_to_array({{ sem_acento('texto') }}, '[;.]')) as trecho
+        -- "às" vira "@s", para a crase não sair com o acento; "21h30" vira "21:30"; o intervalo "de 2:00 em 2:00" sai. A hora
+        -- de outro dado do mesmo alerta ("; FC 167 às 21 h") não conta
+        select
+            leito,
+            unnest(regexp_split_to_array(
+                regexp_replace(regexp_replace(
+                    {{ sem_acento("translate(texto, 'àÀ', '@@')") }},
+                    '(\d)\s*h\s*(\d{2})\b', '\1:\2', 'g'),
+                    '\bde\s+\d{1,2}:\d{2}\s*(h\s*)?em\s+\d{1,2}:\d{2}\b', '', 'g'),
+                '[;.]')) as trecho
         from {{ ref('preparado_alertas_do_plantao') }}
     ) as alertas on alertas.leito = aferidos.leito
     where
         aferidos.codigo = 'dx'
         and regexp_matches(alertas.trecho, 'glicemi|dextro|\b(dx|hgt)\b')
-        and (
-            regexp_matches(
-                regexp_replace(
-                    alertas.trecho,
-                    '\b(cada|ha|faz|em|apos|depois de|por|durante|dentro de|ultim\w*|proxim\w*|primeir\w*)\s+(cerca de\s+)?'
-                    || '\d{1,2}\s*[:h]\s*\d{2}\b', ' ', 'g'),
-                '(^|[^\d:,/])0?' || aferidos.hora || '\s*[:h]\s*' || lpad(cast(aferidos.minuto as varchar), 2, '0') || '\b')
-            or (
-                aferidos.minuto = 0
-                and regexp_matches(
-                    alertas.trecho,
-                    '\b(as|das?)\s+(\d{1,2}\s*(h(r?s?|oras?)\b\s*)?(,|e)\s*)*0?' || aferidos.hora
-                    || '(\s*(,|e)\s*\d{1,2})*\s*h(r?s?|oras?)\b')
-            )
-        )
+        and regexp_matches(
+            alertas.trecho,
+            '(?:@s?\s+|{{ glicemia }}das?\s+)(?:\d{1,2}(?::\d{2})?\s*(?:h(?:rs?|s|oras?)?\b\s*)?(?:,|e)\s*)*0?' || aferidos.hora
+            || case
+                when aferidos.minuto = 0 then '(?::00|(?:\s*(?:,|e)\s*\d{1,2})*\s*h(?:rs?|s|oras?)?)\b'
+                else ':' || lpad(cast(aferidos.minuto as varchar), 2, '0') || '\b'
+            end
+            || '|(?:^|[(,:]|{{ glicemia }}(?:de\s+)?|\d/\d+\s+)\s*0?' || aferidos.hora || ':'
+            || lpad(cast(aferidos.minuto as varchar), 2, '0') || '\s*h?(?:[^\w/]|$)')
 ),
 
 faixas as (
@@ -973,19 +977,23 @@ dos_textos as (
     union all
     select
         leito,
-        'dose_citada_diverge',
-        onde || ' diz ' || nome || ' ' || citado || ' ' || unidade || ' e a folha dá ' || {{ sem_zeros(numero_br('ultima', 3)) }}
-        || ' ' || unidade || case when contains(na_folha, '=>') then ' (' || na_folha || ')' else '' end
-        || ': conferir na folha e corrigir quem errou'
-    from {{ ref('regras_doses_citadas') }}
-    where diverge
-    union all
-    select
-        leito,
-        'dose_citada_sem_comparacao',
-        onde || ' cita "' || trecho || '", que o banco não comparou com a folha: ' || sem_comparacao || '. Conferir à mão'
-    from {{ ref('regras_doses_citadas') }}
-    where sem_comparacao is not null
+        case when diverge then 'dose_citada_diverge' else 'dose_citada_sem_comparacao' end,
+        case
+            when diverge then onde || ' diz ' || nome || ' ' || citado || ' ' || unidade || ' e ' || da_folha
+                || ': conferir na folha e corrigir quem errou'
+            else onde || ' cita ' || nome || ' com número que o banco não comparou, e ' || da_folha || ': conferir à mão em "'
+                || frase || '"'
+        end
+    from (
+        select
+            *,
+            coalesce(
+                'a folha dá ' || {{ sem_zeros(numero_br('ultima', 3)) }} || ' ' || unidade
+                || case when contains(na_folha, '=>') then ' (' || na_folha || ')' else '' end,
+                'a folha não dá a dose') as da_folha
+        from {{ ref('regras_doses_citadas') }}
+        where diverge or sem_comparacao
+    )
     union all
     select leito, 'plano_sem_profilaxias', 'plano sem a linha de Profilaxias (TEV, LAMG, cabeceira)'
     from secoes

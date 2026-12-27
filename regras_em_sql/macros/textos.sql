@@ -30,7 +30,7 @@ contains(
 {%- endmacro %}
 
 
-{# sem_acento, com espaço no lugar de tudo que não é letra nem número: "Crestor® (20 mg)" → "crestor 20 mg". #}
+{# sem_acento, com espaço no lugar de tudo que não é letra nem número: "Xismed® (35 mg)" → "xismed 35 mg". #}
 {% macro so_palavras(texto) -%}
 trim(regexp_replace({{ sem_acento(texto) }}, '[^a-z0-9]+', ' ', 'g'))
 {%- endmacro %}

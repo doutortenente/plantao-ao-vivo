@@ -30,12 +30,17 @@ models:
         data_tests: [not_null]
   - name: regras_doses_citadas
     description: >
-      Dose, vazão ou número solto perto do nome de uma droga em bomba, na Impressão, no Plano ou nas pendências. O que é outra
-      coisa (medida, diurese, dieta, data, limite, ordem) não tem linha. trecho é a citação já com o nome e a unidade por extenso; ultima e na_folha (a sequência inteira) são as de contas_bombas, na mesma unidade. sem_comparacao diz por que
-      a dose não foi comparada (falta a unidade, unidade que não é a da folha, droga fora das bombas do leito, droga que não
-      se reconhece, vazão ou dose que pode não ser dela ou não ser a de agora); nesse caso ultima e na_folha são nulas e diverge é falso.
+      Uma linha por droga em bomba da folha do leito e frase da Impressão, do Plano ou das pendências que a cita e tem algum
+      número. Frase sem número e droga que não está em contas_bombas não têm linha. ultima e na_folha (a sequência inteira)
+      são as de contas_bombas. citado são os números com a unidade da folha, os únicos que se comparam. diverge: nenhum deles
+      é a última dose. sem_comparacao: todo o resto que não bate, seja qual for a palavra em volta, inclusive vazão em ml/h e
+      dose que vem antes das duas drogas da frase. Os dois falsos: a dose bate, e não há aviso.
     columns:
+      - name: frase
+        data_tests: [not_null]
       - name: diverge
+        data_tests: [not_null]
+      - name: sem_comparacao
         data_tests: [not_null]
   - name: regras_avisos
     description: >

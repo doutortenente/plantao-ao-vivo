@@ -87,7 +87,7 @@ Dose, via, diluição ou vazão que ele não disse não se completam: uma linha 
 | `droga` | O código da tabela |
 | `nome_na_prescricao` | O texto do papel, com a marca e o "ACM", se houver |
 | `ampolas` | Quantas foram prescritas |
-| `diluente_ml` **ou** `volume_final_ml` | Um só. "+ 234 ml de SF" é diluente; "completar para 250 ml" é volume final; droga pura é `diluente_ml` "0" |
+| `diluente_ml` **ou** `volume_final_ml` | Um só. "+ 230 ml de SF" é diluente; "completar para 250 ml" é volume final; droga pura é `diluente_ml` "0" |
 | `miligramas_por_ampola`, `mililitros_por_ampola` | Só se a apresentação for diferente da tabela. Nulo usa a tabela |
 
 **Noradrenalina:** a conta é em base. "8 mg/4 ml (4 mg de base)" é ampola de 4 mg, a da tabela: deixar nulo. Gravar 8 dobra a dose.
@@ -99,16 +99,16 @@ Dose, via, diluição ou vazão que ele não disse não se completam: uma linha 
 
 ## Exemplo
 
-Papel: item 1, dieta enteral 60 ml/h por SNE, com água 200 ml 6/6 h; item 2, noradrenalina 4 ampolas + SF 234 ml; item 3, pantoprazol 40 mg EV 1x/dia; item 4, creme de barreira se necessário.
+Papel: item 1, dieta enteral 60 ml/h por SNE, com água 110 ml 6/6 h; item 2, noradrenalina 5 ampolas + SF 230 ml; item 3, pantoprazol 40 mg EV 1x/dia; item 4, creme de barreira se necessário.
 
 ```json
 [{"leito": "02", "ordem": 1, "rotulo": "dieta", "nome": "Dieta enteral", "complemento": "60 ml/h SNE", "situacao": "em_uso", "tipo": "dieta", "dieta_por_sonda": true, "fonte": "prescricao", "pagina": 1},
- {"leito": "02", "ordem": 2, "rotulo": "dieta", "nome": "Água", "complemento": "200 ml 6/6 h", "situacao": "em_uso", "tipo": "agua_pela_sonda", "dieta_por_sonda": true, "fonte": "prescricao", "pagina": 1},
+ {"leito": "02", "ordem": 2, "rotulo": "dieta", "nome": "Água", "complemento": "110 ml 6/6 h", "situacao": "em_uso", "tipo": "agua_pela_sonda", "dieta_por_sonda": true, "fonte": "prescricao", "pagina": 1},
  {"leito": "02", "ordem": 3, "rotulo": "profilaxia", "nome": "Pantoprazol", "complemento": "40 mg EV 1x/dia", "farmacos": ["pantoprazol"], "situacao": "em_uso", "tipo": "medicamento", "fonte": "prescricao", "pagina": 1},
  {"leito": "02", "ordem": 4, "rotulo": "pele", "nome": "Creme de barreira", "situacao": "se_necessario", "tipo": "medicamento", "fonte": "prescricao", "pagina": 1}]
 ```
 ```json
-[{"leito": "02", "droga": "noradrenalina", "nome_na_prescricao": "Noradrenalina 4 ampolas + SF 0,9% 234 ml", "ampolas": "4", "diluente_ml": "234", "fonte": "prescricao", "pagina": 1}]
+[{"leito": "02", "droga": "noradrenalina", "nome_na_prescricao": "Noradrenalina 5 ampolas + SF 0,9% 230 ml", "ampolas": "5", "diluente_ml": "230", "fonte": "prescricao", "pagina": 1}]
 ```
 
 Conferência: 4 itens no papel, 1 deles com dieta e água = 4 linhas de `prescricao` + 1 bomba.

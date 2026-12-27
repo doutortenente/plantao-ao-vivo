@@ -92,7 +92,7 @@ PDF sem camada de texto não passa pela conferência automática (`exame_fora_do
 
 A comparação é do banco: valor e unidade de cada exame, resultado da cultura e exames pendentes. `gerar` sai com 2 enquanto houver diferença:
 
-`L02: as duas leituras divergem em exames_de_laboratorio.json, ldh (primeira × segunda): 18/12 05:55: 310 × 370`
+`L02: as duas leituras divergem em exames_de_laboratorio.json, ldh (primeira × segunda): 18/12 05:55: 310 × 350`
 
 Decidir no recorte de 300 dpi, pelo traço, e corrigir a leitura que errou; o que o traço não decide fica fora das duas leituras e vai em `itens_para_conferir`. Maiúscula, acento, pontuação e zero à direita não contam; palavra a mais ou a menos na cultura conta, por isso as duas copiam o resultado inteiro, como está no laudo.
 
@@ -104,13 +104,13 @@ Para saber se tem texto: `uv run python -c "import pymupdf,sys; print(sum(len(p.
 
 ## Exemplo
 
-Laudo 4501, coleta às 0 h 34 de 05/12, liberado às 2 h 10. Hemoglobina 9,50 g/dL, plaquetas 187.000 /mm³. Bloco da gasometria: pH 7,38, Na 139, Lac 1,2.
+Laudo 4501, coleta às 0 h 34 de 05/12, liberado às 2 h 10. Hemoglobina 9,50 g/dL, plaquetas 187.000 /mm³. Bloco da gasometria: pH 7,38, Na 167, Lac 6,9.
 
 ```json
 [{"leito": "02", "coletado_em": "2026-12-05 00:34", "liberado_em": "2026-12-05 02:10", "analito": "hb", "nome_no_laudo": "Hemoglobina", "valor": "9,50", "unidade": "g/dL", "identificador_do_laudo": "4501", "fonte": "laudo", "pagina": 1},
  {"leito": "02", "coletado_em": "2026-12-05 00:34", "liberado_em": "2026-12-05 02:10", "analito": "plaquetas", "nome_no_laudo": "Plaquetas", "valor": "187.000", "unidade": "/mm³", "identificador_do_laudo": "4501", "fonte": "laudo", "pagina": 1},
  {"leito": "02", "coletado_em": "2026-12-05 00:34", "liberado_em": "2026-12-05 02:10", "analito": "gaso_ph", "nome_no_laudo": "pH", "valor": "7,38", "identificador_do_laudo": "4501", "fonte": "laudo", "pagina": 2},
- {"leito": "02", "coletado_em": "2026-12-05 00:34", "liberado_em": "2026-12-05 02:10", "analito": "gaso_lactato", "nome_no_laudo": "Lac", "valor": "1,2", "identificador_do_laudo": "4501", "fonte": "laudo", "pagina": 2}]
+ {"leito": "02", "coletado_em": "2026-12-05 00:34", "liberado_em": "2026-12-05 02:10", "analito": "gaso_lactato", "nome_no_laudo": "Lac", "valor": "6,9", "identificador_do_laudo": "4501", "fonte": "laudo", "pagina": 2}]
 ```
 
 O Na da gaso ficou de fora.
