@@ -5,13 +5,16 @@ with plantao as (
     select * from {{ ref('preparado_plantao') }}
 ),
 
--- prioridade: primeiro o que muda conduta, depois o que muda uma conta, por fim o que só falta. A ordem é do Claude.
+-- prioridade: primeiro o que muda conduta, depois o que muda uma conta, por fim o que só falta. A ordem é do Claude; os
+-- três de prioridade 4 valem o mesmo e saem em ordem alfabética.
 codigos (codigo, depende_do_medico, e_alerta, prioridade) as (
     values
     ('janela_sem_comeco', true, true, 1),
     ('alergia_diverge', true, false, 2),
     ('alergia_sem_registro', true, false, 3),
     ('dose_em_bomba_alta', true, false, 4),
+    ('bomba_sem_diluicao', true, false, 4),
+    ('bomba_com_duas_diluicoes', true, false, 4),
     ('exame_fora_do_texto_do_laudo', true, false, 5),
     ('exame_em_outra_escala', true, false, 6),
     ('vital_fora_da_faixa', true, false, 7),
@@ -249,6 +252,20 @@ do_peso as (
     where em_vm and peso_kg is not null and altura_cm is null
 ),
 
+-- vazão zero não é droga correndo; vazão ilegível pode ser
+correndo_sem_diluicao as (
+    select
+        vazoes.leito,
+        drogas.nome,
+        {{ hora_da_posicao('min(vazoes.posicao)') }} as primeira,
+        {{ hora_da_posicao('max(vazoes.posicao)') }} as ultima
+    from {{ ref('preparado_vazoes') }} as vazoes
+    inner join {{ ref('drogas_em_bomba') }} as drogas on drogas.droga = vazoes.droga
+    left join {{ ref('contas_bombas') }} as bombas on bombas.leito = vazoes.leito and bombas.droga = vazoes.droga
+    where bombas.leito is null and (vazoes.ilegivel or vazoes.ml_por_hora > 0)
+    group by vazoes.leito, drogas.nome
+),
+
 das_bombas as (
     select leito, 'bomba_sem_vazao' as codigo, nome || ': sem vazão na folha' as texto
     from {{ ref('contas_bombas') }}
@@ -261,6 +278,24 @@ das_bombas as (
     select leito, 'bomba_vazao_ilegivel', nome || ': ' || vazoes_ilegiveis || ' célula(s) de vazão ilegível(is), fora da sequência'
     from {{ ref('contas_bombas') }}
     where vazoes_ilegiveis > 0
+    union all
+    select
+        leito,
+        'bomba_com_duas_diluicoes',
+        nome || ': ' || diluicoes_prescritas || ' diluições na prescrição (' || diluicao || ')'
+        || case
+            when concentracao_unica then ', mesma concentração: conferir se é repetição'
+            else ': dose não calculada, confirmar qual está correndo'
+        end
+    from {{ ref('contas_bombas') }}
+    where diluicoes_prescritas > 1
+    union all
+    select
+        leito,
+        'bomba_sem_diluicao',
+        nome || ': corre na folha ' || case when primeira = ultima then 'às ' else 'das ' || primeira || ' às ' end || ultima
+        || ' h sem diluição na prescrição: dose não calculada, fora da evolução e da ficha'
+    from correndo_sem_diluicao
     union all
     select leito, 'dose_em_bomba_alta', texto
     from {{ ref('regras_alertas_de_dose') }}
@@ -386,7 +421,7 @@ da_prescricao as (
     select distinct
         leito,
         'farmaco_fora_da_tabela',
-        farmaco || ': fora da tabela de fármacos, alergia e duplicidade não conferidas para ele'
+        farmaco || ': fora da tabela de fármacos, alergia conferida só pelo nome e duplicidade não conferida'
     from {{ ref('preparado_farmacos_prescritos') }}
     where classe is null
     union all

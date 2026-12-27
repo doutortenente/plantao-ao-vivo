@@ -16,6 +16,20 @@ regexp_replace(lower(strip_accents(trim({{ col }}))), '\s+', ' ', 'g')
 {%- endmacro %}
 
 
+{# O nome aparece no texto com as palavras inteiras e na mesma ordem? "ferro" não está em "ferroso". Nome sem letra → nulo. #}
+{% macro contem_o_nome(texto, nome) -%}
+contains(
+    ' ' || {{ so_palavras(texto) }} || ' ',
+    ' ' || nullif({{ so_palavras(nome) }}, '') || ' ')
+{%- endmacro %}
+
+
+{# sem_acento, com espaço no lugar de tudo que não é letra nem número: "Crestor® (20 mg)" → "crestor 20 mg". #}
+{% macro so_palavras(texto) -%}
+trim(regexp_replace({{ sem_acento(texto) }}, '[^a-z0-9]+', ' ', 'g'))
+{%- endmacro %}
+
+
 {#
   Escreve o D do antibiótico: "(I: 10/12/2026)" → "(D5, I: 10/12)", com o dia de início = D0. Início depois do plantão
   sai sem D. O suspenso não é recontado: "(D7 final, I: 10/12/2026)" → "(D7, I: 10/12)".

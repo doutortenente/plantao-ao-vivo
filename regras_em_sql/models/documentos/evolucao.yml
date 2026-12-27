@@ -1,0 +1,70 @@
+models:
+  - name: documento_nomes_dos_arquivos
+    description: "O nome de cada arquivo que a geração grava, com a versão que ainda não existe na pasta de saída. A mensagem e a planilha saem sempre; evolução, ficha e admissão só se algum leito pede"
+    columns:
+      - name: ordem
+        data_tests: [not_null]
+      - name: documento
+        description: "'evolucao', 'ficha', 'admissao', 'planilha' ou 'mensagem'"
+        data_tests: [not_null]
+      - name: leito
+        description: "Só na admissão, que é um arquivo por leito"
+      - name: extensao
+        description: "Sem ponto. A ficha sai em docx e pdf, com a mesma versão"
+        data_tests: [not_null]
+      - name: versao
+        description: "1 sai sem sufixo; de 2 em diante, -v2, -v3"
+        data_tests: [not_null]
+      - name: nome
+        data_tests: [not_null, unique]
+
+  - name: documento_evolucao_cabecalho
+    description: "As duas linhas do topo de cada leito da evolução. Leito que só tem admissão não entra"
+    columns:
+      - name: ordem
+        data_tests: [not_null, unique]
+      - name: leito
+        data_tests: [not_null, unique]
+      - name: titulo
+        data_tests: [not_null]
+      - name: subtitulo
+        description: "Idade e sexo, dia de UTI, turno e data; a parte sem fonte sai fora"
+        data_tests: [not_null]
+
+  - name: documento_evolucao_linhas
+    description: "Leito × seção × ordem: cada parágrafo da evolução, na ordem em que o Word imprime"
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || secao || '-' || ordem"
+    columns:
+      - name: leito
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('documento_evolucao_cabecalho')
+                field: leito
+      - name: ordem_da_secao
+        description: "O modelo Word agrupa as linhas por ela"
+        data_tests: [not_null]
+      - name: secao
+        data_tests: [not_null]
+      - name: titulo_da_secao
+        description: "O dos sinais vitais traz a janela da folha; os outros vêm da seed `secoes_da_evolucao`"
+        data_tests: [not_null]
+      - name: ordem
+        data_tests: [not_null]
+      - name: tipo
+        description: "Escolhe o parágrafo do modelo Word. 'em_branco': a seção sai só com o título, para o médico escrever à mão"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [normal, numerada, item_do_plano, item_do_exame, em_branco]
+      - name: partes
+        description: "Trechos com texto, negrito, caixa e tamanho, na ordem"
+        data_tests: [not_null]
+      - name: texto
+        description: "As partes juntas, para os testes e para o registro da entrega"
+        data_tests: [not_null]

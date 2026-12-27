@@ -6,7 +6,9 @@ models:
       Uma linha por droga em bomba com diluição prescrita; vazão sem diluição não entra. vazoes e doses são texto, sem
       unidade ("3 => 2"); ultima_vazao, ultima_dose e maior_dose, número. nome é o genérico, da evolução; nome_na_ficha,
       a marca quando a prescrição a traz. ordem põe DVA, SEDAÇÃO e BNM em sequência. sem_vazao: nada legível na folha;
-      sem_peso: há vazão e falta o kg de uma dose por kg.
+      sem_peso: há vazão e falta o kg de uma dose por kg. diluicoes_prescritas conta as linhas da prescrição; com mais de
+      uma, diluicao e concentracao trazem todas ("16 mg/250 ml ou 32 mg/250 ml"). concentracao_unica falso: doses,
+      ultima_dose e maior_dose nulas, e sem_peso falso.
     data_tests:
       - unique:
           arguments:
@@ -21,6 +23,8 @@ models:
       - name: diluicao
         data_tests: [not_null]
       - name: concentracao
+        data_tests: [not_null]
+      - name: concentracao_unica
         data_tests: [not_null]
   - name: contas_dias
     description: dia_de_uti nulo com data de admissão na UTI preenchida é data implausível e pede aviso.
