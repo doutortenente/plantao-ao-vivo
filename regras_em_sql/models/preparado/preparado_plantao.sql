@@ -9,5 +9,6 @@ select
     janela_pedida,
     case when janela_pedida = 'noturno' then 12 else 0 end as primeira_posicao_pedida,
     case when janela_pedida = 'diurno' then 11 else 23 end as ultima_posicao_pedida,
-    cast(consulta_de_exames_em as timestamp) as consulta_de_exames_em
+    cast(consulta_de_exames_em as timestamp) as consulta_de_exames_em,
+    length(consulta_de_exames_em) > 10 as consulta_com_hora
 from {{ linhas_da_ultima_carga('plantoes') }}

@@ -155,6 +155,7 @@ seeds:
       rótulo e ordem na ficha. linha_na_evolucao: 1, 2, 3, gaso ou outros; nula com rótulo = só sai se pedido em
       exames_a_mais_na_evolucao. O sufixo da ficha já traz o espaço da frente; a unidade da evolução, não. casas_minimas
       vazia = as casas ficam como no laudo: é o que build_passagem.py (lab_limpo) e labs_72h.py (_valor) não limpam.
+      sempre_na_planilha = a linha sai na planilha mesmo sem resultado, como nas de 19/12 e 20/12.
     config:
       column_types:
         codigo: varchar
@@ -176,6 +177,7 @@ seeds:
         decimal_obrigatorio: boolean
         casas_fixas_na_ficha: integer
         e_da_gasometria: boolean
+        sempre_na_planilha: boolean
     columns:
       - name: codigo
         data_tests: [unique, not_null]
@@ -203,28 +205,37 @@ seeds:
         data_tests: [unique, not_null]
   - name: colunas_da_planilha
     description: >
-      Larguras e títulos da planilha; o título de "coleta" é a data e a hora.
+      Larguras (em caracteres) e títulos da planilha; o título de "coleta" é a data e a hora. "culturas" é o bloco do fim da
+      aba do paciente: cada coluna dele ocupa colunas_ocupadas da aba, e a largura é a soma delas.
     config:
       column_types:
         aba: varchar
         ordem: integer
         titulo: varchar
         largura: decimal(5,2)
+        colunas_ocupadas: integer
     data_tests:
       - unique:
           arguments:
             column_name: "aba || '-' || ordem"
   - name: formato_da_planilha
     description: >
-      Fonte, cor, altura e painel da planilha; o fundo da seção é a cor do grupo.
+      Fonte, cor, fio, alinhamento, altura da linha em pontos e painel da planilha. O fundo da seção é a cor do grupo e o de
+      exame, unidade e célula é a faixa dele. A altura de "cultura" é a de uma linha de texto. alinhamento_vertical e
+      alinhamento com os nomes do XlsxWriter.
     config:
       column_types:
         elemento: varchar
         fonte: varchar
         tamanho: decimal(4,1)
         negrito: boolean
+        italico: boolean
         cor_da_letra: varchar
         cor_do_fundo: varchar
+        cor_do_fio: varchar
+        alinhamento: varchar
+        alinhamento_vertical: varchar
+        quebra_de_linha: boolean
         altura: decimal(5,1)
         celula_do_painel: varchar
     columns:
@@ -283,7 +294,8 @@ seeds:
   - name: campos_da_admissao
     description: >
       Rótulos da admissão, com a marca que os separa do valor. O modelo põe um espaço depois do rótulo e troca {data}
-      pela do plantão. Com sai_vazio falso, o campo sem dado some. De skills/admissao-uti/SKILL.md, "Modelo".
+      pela da admissão na UTI (sem ela, a do plantão). Com sai_vazio falso, o campo sem dado some. De
+      skills/admissao-uti/SKILL.md, "Modelo".
     config:
       column_types:
         campo: varchar

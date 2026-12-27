@@ -27,7 +27,9 @@ models:
       - name: concentracao_unica
         data_tests: [not_null]
   - name: contas_dias
-    description: dia_de_uti nulo com data de admissão na UTI preenchida é data implausível e pede aviso.
+    description: >
+      dia_de_uti nulo com data de admissão na UTI preenchida é data implausível e pede aviso. internado_desde é a DIH da
+      planilha de exames; nulo se a leitura não traz nenhuma das duas datas.
     columns:
       - name: leito
         data_tests: [unique, not_null]

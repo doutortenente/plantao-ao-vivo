@@ -1,0 +1,58 @@
+models:
+  - name: documento_admissao_cabecalho
+    description: "O topo da nota de admissão de cada leito. Só entra leito que pede admissão"
+    columns:
+      - name: ordem
+        data_tests: [not_null, unique]
+      - name: leito
+        data_tests: [not_null, unique]
+      - name: arquivo
+        description: "Nome do Word a gravar, de documento_nomes_dos_arquivos"
+        data_tests: [not_null, unique]
+      - name: linha_1
+        data_tests: [not_null]
+      - name: linha_2
+        data_tests: [not_null]
+      - name: abertura
+        description: "A frase que apresenta os problemas; idade e descritor sem fonte saem fora"
+        data_tests: [not_null]
+
+  - name: documento_admissao_linhas
+    description: "Leito × bloco × ordem: cada parágrafo da nota de admissão, na ordem em que o Word imprime"
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || bloco || '-' || ordem"
+    columns:
+      - name: leito
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('documento_admissao_cabecalho')
+                field: leito
+      - name: ordem_do_bloco
+        description: "O modelo Word agrupa as linhas por ela e põe uma linha em branco entre os blocos"
+        data_tests: [not_null]
+      - name: bloco
+        data_tests: [not_null]
+      - name: titulo_do_bloco
+        description: "Nulo nos problemas, que têm a abertura do cabeçalho, e nos campos de texto corrido"
+      - name: ordem
+        data_tests: [not_null]
+      - name: tipo
+        description: "Escolhe o parágrafo do modelo Word. 'em_branco': o bloco sai só com o título, para o médico escrever à mão"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [normal, do_plano, em_branco]
+      - name: partes
+        description: "Trechos com texto, negrito, caixa e tamanho, na ordem"
+        data_tests: [not_null]
+      - name: texto
+        description: "As partes juntas. Linha lida que sairia vazia reprova: seria conduta ou problema perdido"
+        data_tests:
+          - not_null:
+              config:
+                where: "tipo <> 'em_branco'"

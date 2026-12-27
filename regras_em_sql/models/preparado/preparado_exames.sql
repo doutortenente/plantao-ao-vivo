@@ -1,5 +1,5 @@
--- Paciente × coleta × analito × amostra, com todos os plantões do banco: o histórico junta pela chave_paciente, não
--- pelo leito. Exame repetido fica com a liberação mais recente e, no empate, com a carga mais recente. A amostra da
+-- Paciente × coleta × analito × amostra, com este plantão e os anteriores do banco (refazer um plantão antigo não traz o
+-- que só se soube depois): o histórico junta pela chave_paciente, não pelo leito. Exame repetido fica com a liberação mais recente e, no empate, com a carga mais recente. A amostra da
 -- máquina de diálise não é do paciente. A coleta fica na hora do laudo, sem fuso.
 with lidos as (
     select
@@ -20,7 +20,10 @@ with lidos as (
     inner join {{ ref('preparado_todos_os_pacientes') }} as pacientes
         on pacientes.chave_plantao = exames.chave_plantao
         and pacientes.leito = exames.leito
-    where not exames.amostra_da_maquina_de_dialise
+    where
+        not exames.amostra_da_maquina_de_dialise
+        -- a chave começa pela data, e "diurno" vem antes de "noturno"
+        and exames.chave_plantao <= '{{ var("chave_plantao") }}'
     qualify row_number() over (
         partition by pacientes.chave_paciente, cast(exames.coletado_em as timestamp), exames.analito, exames.amostra
         order by cast(exames.liberado_em as timestamp) desc nulls last, carga desc, exames.chave_plantao desc

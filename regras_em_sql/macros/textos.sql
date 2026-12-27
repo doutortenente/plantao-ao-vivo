@@ -49,3 +49,10 @@ regexp_replace(
     ], ''), ''),
     '\(D(\d+) final, I: (\d{2}/\d{2})/\d{4}', '(D\1, I: \2', 'g')
 {%- endmacro %}
+
+
+{# "25/11 13:40"; coleta sem hora no laudo sai "25/11 ?". O dia é um formato do strftime. #}
+{% macro dia_e_hora(momento, com_hora, dia='%d/%m', separador="' '") -%}
+strftime({{ momento }}, '{{ dia }}') || {{ separador }}
+    || case when {{ com_hora }} then strftime({{ momento }}, '%H:%M') else '?' end
+{%- endmacro %}
