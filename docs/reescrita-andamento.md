@@ -37,11 +37,20 @@ Entrega: ramo + PR em rascunho. Nada da tentativa anterior é reaproveitado.
   - T5 (bombas, dias): 54 de 60. T6 (exames): 159 de 213 (17 por zero à direita perdido na planilha; 12 TTPA; 9 "seg 54%").
   - T7 (alertas, avisos, Conferir até 5): igual ao código antigo em 3.000 prescrições sorteadas. T13 (site): não provado contra o site; faltam credencial e nomes dos campos do login.
   - Resultados inteiros: scratchpad/levantamento/ondas-3-a-6-resultados.md; tabelas em scratchpad/scripts-de-prova/tarefa-N/.
-- [ ] Ondas 7 a 12: T7b (alergia por nome, ampola ilegível, vazão sem diluição), 8, 9, 10, 11, 11b, 12, uma por vez.
+- [x] Ondas 7 a 12: T7b, 8, 9, 10, 11, 11b, 12 feitas; commits 15a8758, 24925e0, e563763, f580ae5. `plantao gerar` dá código 0 nos 3 plantões (dbt PASS=374).
+  - Com as aceitas do conferente (338 + 200 + 372, todas com fonte): 0 diferenças em 10 de 11 documentos; na evolução de 20/12 sobram 2 (trocar ":." e ":;" na lista de aceitas; cópia pronta em scratchpad/saidas/tarefa-12/).
+  - Decisões do Claude 52 a 60 no plano: evolução corrida (sem quebra, fio, recuo), ficha sem CUIDADOS de enfermagem, SN da pele em PELE.
+  - Resultados inteiros: scratchpad/levantamento/ondas-7-a-12-resultados.md.
+- [ ] Ondas 13 e 14: 14b (pytest), 15 (skills e docs), 16 (apagar o antigo), 17 (CI), 18 (MotherDuck), 19 (verificador + revisores Data e QA).
   Decisão do Claude: item de balanço fora do dicionário vira aviso; soma ou não conforme reproduzir o BH entregue.
 - [ ] Depois: 14b; 15 a 19; PR em rascunho.
 
 ## Pontos abertos para o relatório final
+
+- Ficha sem os cuidados de enfermagem (como nas entregas), mas o CLAUDE.md diz "toda a prescrição": dono confirma.
+- Duas amostras na mesma hora na planilha: duas colunas (como 19 e 20/12) ou "a / b".
+- Achados clínicos do conferente (entregue contra o papel): lista em ondas-7-a-12-resultados.md, seção t11b.
+- Word e Excel de verdade não abertos (só LibreOffice, sem Times New Roman instalada).
 
 - Balanço: 3 entregas param o balanço no último vital (20 h) e a folha vai a 22 h; o código vai até a última célula.
 - Morfina do leito 13 (19 e 20/12): bolsa pode ter 100 mg ou 10 mg (diferença de 10 vezes); mantido 100 mg/100 ml.
