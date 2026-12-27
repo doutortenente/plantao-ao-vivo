@@ -3,14 +3,30 @@
 O texto entre aspas embaixo de cada campo vai para o JSON Schema (`plantao formulario`): é a instrução de quem lê.
 """
 from datetime import date, datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, ClassVar, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from dlt.common.libs.pydantic import DltConfig
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic.fields import FieldInfo
 from pydantic.json_schema import SkipJsonSchema
+from pydantic_core import PydanticCustomError
+
+
+def _data_que_existe(texto: str) -> str:
+    """O padrão deixa passar 31/11; sem isto o erro só aparece no banco, sem leito nem campo."""
+    try:
+        datetime.fromisoformat(texto)
+    except ValueError:
+        raise PydanticCustomError("data_que_nao_existe", "data que não existe no calendário") from None
+    return texto
+
 
 NumeroLido = Annotated[str, Field(
-    pattern=r"^(\?|[<>]?-?\d{1,6}(,\d{1,3})?)$",
-    description="Número como está na fonte, com vírgula decimal e sem ponto de milhar; '?' se ilegível.")]
+    pattern=r"^(\?|[<>]?\d{1,6}(,\d{1,3})?)$",
+    description="Número como está na fonte, com vírgula decimal, sem ponto de milhar e sem sinal; '?' se ilegível.")]
+SaldoLido = Annotated[str, Field(
+    pattern=r"^(\?|-?\d{1,6}(,\d{1,3})?)$",
+    description="Como os outros números, mas aceita '-' na frente.")]
 NumeroDaAdmissao = Annotated[str, Field(
     pattern=r"^[<>≥≤]? ?-?\d{1,6}(,\d{1,3})?$",
     description="Número da admissão como escrito ('≥ 38' vale). Ilegível fica nulo e vai para itens_para_conferir.")]
@@ -18,16 +34,24 @@ Leito = Annotated[str, Field(pattern=r"^\d{2}$", description="Leito de saída, o
 Hora = Annotated[int, Field(ge=0, le=23, description="Hora da coluna da folha; 24 vira 0.")]
 DataHora = Annotated[str, Field(
     pattern=r"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])( ([01]\d|2[0-3]):[0-5]\d)?$",
-    description="'AAAA-MM-DD HH:MM', ou 'AAAA-MM-DD' quando o laudo não traz a hora.")]
+    description="'AAAA-MM-DD HH:MM', ou 'AAAA-MM-DD' quando o laudo não traz a hora."), AfterValidator(_data_que_existe)]
 DataComHora = Annotated[str, Field(
     pattern=r"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]) ([01]\d|2[0-3]):[0-5]\d$",
-    description="'AAAA-MM-DD HH:MM'.")]
+    description="'AAAA-MM-DD HH:MM'."), AfterValidator(_data_que_existe)]
+Identificacao = Annotated[str, Field(
+    pattern=r"^\d+$", description="Só os algarismos, como na etiqueta. Ilegível fica nulo: o número liga os plantões.")]
 Fonte = Literal["folha_de_controle", "prescricao", "admissao", "evolucao_anterior", "laudo", "anotacao", "ditado",
                 "entrega"]
 
 
+# dlt: campo novo vira coluna no banco que já existe, desde que seja opcional (`| None`), porque as linhas antigas não o têm.
+# O campo que o modelo não tem continua recusado.
+O_MODELO_MANDA_NA_TABELA: DltConfig = {"is_authoritative_model": True}
+
+
 class LinhaDaLeitura(BaseModel):
     model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+    dlt_config: ClassVar[DltConfig] = O_MODELO_MANDA_NA_TABELA
 
     chave_plantao: SkipJsonSchema[str] = ""
     fonte: Fonte | None = None
@@ -66,8 +90,8 @@ class ArquivoDaEntrada(LinhaDaLeitura):
 
 
 class Paciente(LinhaDoLeito):
-    numero_de_atendimento: str | None = None
-    prontuario: str | None = None
+    numero_de_atendimento: Identificacao | None = None
+    prontuario: Identificacao | None = None
     nome: str
     idade_anos: int | None = None
     sexo: Literal["M", "F"] | None = None
@@ -81,6 +105,9 @@ class Paciente(LinhaDoLeito):
     dieta: str | None = None
     evacuacao: str | None = None
     """Texto da folha, como '++P'."""
+    folha_escaneada_em: DataComHora | None = None
+    """Hora em que a folha de controle deste leito foi escaneada, em hora de Brasília: a do arquivo no OneDrive. O banco
+    deixa fora o volume anotado para depois dela."""
     leito_na_folha: str | None = None
     leito_na_prescricao: str | None = None
     leito_na_evolucao_anterior: str | None = None
@@ -122,9 +149,11 @@ class SinalVital(LinhaDoLeito):
 
 
 class CelulaDoBalanco(LinhaDoLeito):
-    """Uma linha por célula preenchida. Texto como 'jejum' ou '-' não vira linha; '++P' vai para `evacuacao`.
+    """Uma linha por célula preenchida, também a anotada para depois do escaneamento. Texto como 'jejum' ou '-' não vira
+    linha; '++P' vai para `evacuacao`.
 
-    Coluna de perda que só tem '-' no período inteiro: cada '-' vira uma célula '0'.
+    Coluna de perda que só tem '-' no período inteiro: cada '-' vira uma célula '0'. A de evacuação não: só '-' ou em branco
+    é `evacuacao` 'ausente', e célula dela só com volume em ml.
     """
 
     lado: Literal["ganho", "perda"]
@@ -140,7 +169,7 @@ class RodapeDoBalanco(LinhaDoLeito):
     ganhos_ml: NumeroLido | None = None
     perdas_ml: NumeroLido | None = None
     diurese_ml: NumeroLido | None = None
-    bh_ml: NumeroLido | None = None
+    bh_ml: SaldoLido | None = None
 
 
 class LinhaExtraDoBalanco(LinhaDoLeito):
@@ -348,10 +377,22 @@ ARQUIVOS_DA_LEITURA: dict[str, type[BaseModel]] = {
     "admissoes": Admissao,
     "textos_da_admissao": TextoDaAdmissao,
 }
+# as folhas de controle transcritas de novo, às cegas: o mesmo formulário, em tabelas próprias do banco, que as compara
+PASTA_DA_SEGUNDA_LEITURA = "segunda-leitura"
+PREFIXO_DA_SEGUNDA_LEITURA = "segunda_leitura_"
+ARQUIVOS_DA_SEGUNDA_LEITURA: dict[str, type[BaseModel]] = {
+    PREFIXO_DA_SEGUNDA_LEITURA + nome: ARQUIVOS_DA_LEITURA[nome]
+    for nome in ("sinais_vitais", "balanco_celulas", "rodape_do_balanco", "vazoes_das_bombas")}
+QUANTAS_LINHAS: dict[str, FieldInfo] = {
+    "plantao": Field(min_length=1, max_length=1),
+    "pacientes": Field(min_length=1),
+    "sinais_vitais": Field(min_length=1),
+}
 
 
 class LinhaDoPipeline(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    dlt_config: ClassVar[DltConfig] = O_MODELO_MANDA_NA_TABELA
 
     chave_plantao: str = ""
 
@@ -389,6 +430,14 @@ class FormatoDoDocumento(LinhaDoPipeline):
     quantidade: int
 
 
+class FolhasDaFicha(LinhaDoPipeline):
+    arquivo: str
+    leito: str
+    variante: int
+    folhas: int
+    coube_com_folga: bool
+
+
 class TextoEntregue(LinhaDoPipeline):
     versao: int
     tipo: Literal["alerta", "evolucao"]
@@ -403,5 +452,6 @@ TABELAS_DO_PIPELINE: dict[str, type[BaseModel]] = {
     "textos_dos_laudos": TextoDoLaudo,
     "documentos_gerados": DocumentoGerado,
     "formato_dos_documentos": FormatoDoDocumento,
+    "folhas_da_ficha": FolhasDaFicha,
     "textos_entregues": TextoEntregue,
 }

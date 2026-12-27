@@ -1,4 +1,6 @@
--- Bloco × ordem: cada linha do rascunho da mensagem do chat, pronta. Bloco sem linha não aparece na mensagem.
+{{ config(tags=['depois_de_gerar']) }}
+-- Bloco × ordem: cada linha do rascunho da mensagem do chat, pronta. Bloco sem linha não aparece na mensagem. Roda depois de
+-- gerar, porque começa pelo que a conferência dos documentos reprovou.
 with arquivos as (
     select string_agg(nome, ', ' order by ordem, leito, extensao) as nomes
     from {{ ref('documento_nomes_dos_arquivos') }}
@@ -81,9 +83,18 @@ condutas as (
 
 linhas as (
     select
-        1 as ordem_do_bloco, 'abertura' as bloco, null as titulo, 1 as ordem, null as leito,
+        0 as ordem_do_bloco,
+        'nao_entregar' as bloco,
+        'Não entregar ainda: a conferência achou erro' as titulo,
+        row_number() over (order by codigo_de_saida, texto) as ordem,
+        leito,
+        texto
+    from {{ ref('documento_conferencia') }}
+    union all
+    select
+        1, 'abertura', null, 1, null,
         saida.frase || (select count(*) from para_conferir)
-        || case when (select count(*) from para_conferir) = 1 then ' item' else ' itens' end || ' para conferir.' as texto
+        || case when (select count(*) from para_conferir) = 1 then ' item' else ' itens' end || ' para conferir.'
     from saida
     union all
     select
@@ -113,7 +124,7 @@ linhas as (
     union all
     select
         4, 'conferir', 'Conferir', row_number() over (order by leito), leito,
-        'L' || leito || ': ' || string_agg(texto, '; ' order by ordem)
+        'L' || leito || ': ' || string_agg(rtrim(texto, ' .;'), '; ' order by ordem)
     from para_conferir
     group by leito
     union all

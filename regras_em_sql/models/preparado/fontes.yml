@@ -15,6 +15,15 @@ sources:
       - name: situacoes_da_alergia
       - name: alergias
       - name: sinais_vitais
+        data_tests:
+          - unique:
+              name: erro_hora_repetida_nos_sinais_vitais  # aqui, porque preparado_sinais_vitais já separa os oito sinais
+              arguments:
+                column_name: "'L' || leito || ': sinais_vitais.json tem mais de uma linha das ' || hora || ' h'"
+              config:
+                where: >-  # o mesmo recorte da macro linhas_da_ultima_carga, que o yml não alcança
+                  _dlt_load_id = (
+                  select _dlt_load_id from bruto.plantoes where chave_plantao = '{{ var("chave_plantao") }}')
       - name: balanco_celulas
       - name: rodape_do_balanco
       - name: linhas_extras_do_balanco
@@ -32,6 +41,11 @@ sources:
       - name: alertas_do_plantao
       - name: admissoes
       - name: textos_da_admissao
+      # segunda leitura às cegas das folhas de controle (leitura/segunda-leitura/), só para comparar com a primeira
+      - name: segunda_leitura_sinais_vitais
+      - name: segunda_leitura_balanco_celulas
+      - name: segunda_leitura_rodape_do_balanco
+      - name: segunda_leitura_vazoes_das_bombas
       # gravadas pelo pipeline
       - name: arquivos_de_entrada
         description: Arquivos de inputs/, com as páginas contadas. Mesma carga da leitura.
@@ -41,6 +55,9 @@ sources:
         description: Texto de cada página dos PDF de inputs/laudos/. Mesma carga da leitura.
       - name: documentos_gerados
       - name: formato_dos_documentos
+        description: Fonte, tamanho e cores de cada Word gravado. Carga própria, depois de gerar.
+      - name: folhas_da_ficha
+        description: Folhas de cada leito na ficha-cola gravada. Carga própria, depois de gerar.
       - name: textos_entregues
   - name: site_de_exames
     schema: site_de_exames

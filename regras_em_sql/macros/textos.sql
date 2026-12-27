@@ -12,7 +12,7 @@ array_to_string([trecho.texto for trecho in {{ partes }}], '')
 
 {# Junta expressões de texto com o separador, sem as nulas; nenhuma → nulo. #}
 {% macro juntar(textos, separador) -%}
-nullif(array_to_string([{{ textos | join(', ') }}], '{{ separador }}'), '')
+nullif(concat_ws('{{ separador }}', {{ textos | join(', ') }}), '')
 {%- endmacro %}
 
 

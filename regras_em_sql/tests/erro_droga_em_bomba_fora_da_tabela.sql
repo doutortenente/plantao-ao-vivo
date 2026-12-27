@@ -2,7 +2,7 @@
 with lidas as (
     select leito, droga, 'bombas_de_infusao' as arquivo from {{ ref('preparado_bombas') }}
     union
-    select leito, droga, 'vazoes_das_bombas' as arquivo from {{ ref('preparado_vazoes') }}
+    select leito, droga, 'vazoes_das_bombas' as arquivo from {{ ref('preparado_vazoes_da_folha') }}
 )
 
 select

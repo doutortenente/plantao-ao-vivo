@@ -51,8 +51,8 @@ ficha, nem em aviso ou alerta, e não se compara com o sérico. Dia só com gaso
 dia ficam sem valor. A data e a hora da coleta vão SEMPRE no rótulo, "Gaso (05/12 00:34): pH ...", e nunca saem
 (ordem dele, 05/12/2026). Sem a hora no laudo, "Gaso (05/12 ?):"; sem data nem hora, "Gaso (?):" — nunca completar
 de cabeça; o "?" vai para o Conferir. Quem escreve o rótulo é o motor, a partir de `coletado_em`. Exame de
-urina não é gasometria: o pH, os leucócitos e a hemoglobina dele não entram (05/12/2026: o pH 5,5 da urina do leito
-12 entrou como pH da gaso). A regra é cumprida nas duas pontas: a leitura do laudo transcreve só
+urina não é gasometria: o pH, os leucócitos e a hemoglobina dele não entram (em 05/12/2026 o pH de um
+exame de urina entrou como pH da gaso). A regra é cumprida nas duas pontas: a leitura do laudo transcreve só
 os 7 (`skills/ler-exames-do-laboratorio`), e o motor imprime só os 7, nesta ordem, na evolução e na série da ficha.)
 
 (Números, 05/12/2026: sem zero à direita no laboratório — UR 42,0 => 42, HB 15,50 => 15,5 —, menos CR, K e MG, que
@@ -151,10 +151,10 @@ Impressão), sem "encher linguiça" e sem "Mantenho cuidados intensivos". Profil
 
 - Some TODAS as células de diurese (não a última). BH = Σganhos − Σperdas.
 - Nunca confie no total manuscrito. Quem soma é o motor (`regras_em_sql/`).
-- Caso 11/10/2026 L10: UF de CVVHDF 70 ml/h × 4 + 80 ml/h × 8 = 920 ml no diurno; o rodapé dizia 960.
+- UF de CVVHDF se soma hora a hora: 70 ml/h × 4 + 80 ml/h × 8 = 920 ml, mesmo com 960 no rodapé.
 - Resíduo gástrico e débito de SNG são perdas e entram na soma, mesmo quando o rodapé da folha não os soma.
-- Caso 04/07 L04: última célula 600, mas diurese total 780 (100+30+10+40+600) → BH +1369 (folha escreveu +1449 com
-  perdas 700). No bloco vai só 780/+1369; divergência no rodapé.
+- A última célula da diurese não é o total: 100+30+10+40+600 = 780, e não 600. O BH sai com 780. No bloco vai só o
+  valor das células; divergência no rodapé.
 
 ## 5. Checklist final (todos ou refaz)
 

@@ -91,7 +91,7 @@ qualquer uma muda se ele disser. O motivo de cada uma está em `docs/reescrita-p
 | 21 | O laudo é lido pelo Claude; o texto extraído só confere o valor. |
 | 22 | A lista de arquivos da entrada vai para o banco; o tipo de cada um é dado em `arquivos_da_entrada.json`. |
 | 23 | Item de balanço fora do dicionário soma no lado da coluna em que está e vira aviso. |
-| 24 | Volume anotado para depois da hora do escaneamento não se transcreve. |
+| 24 | Volume anotado para depois da hora do escaneamento não se transcreve. **Derrubada pela 75 do plano:** transcreve-se, e o banco corta e avisa. |
 | 25 | A marca da droga em bomba sai de uma tabela; sem marca na prescrição, sai o genérico. |
 | 26 | Gaso, INR, PCR, troponina e D-dímero ficam com as casas do laudo, como nas entregas (aberto para ele). |
 | 27 | A ficha também obedece ao corte `exames_ate`. |
@@ -99,7 +99,7 @@ qualquer uma muda se ele disser. O motivo de cada uma está em `docs/reescrita-p
 | 29 | Alergia a remédio fora da tabela gera alerta pelo nome. |
 | 30 | Conteúdo da ampola ilegível ou zero barra o plantão. |
 | 31 | Duas diluições da mesma droga são aviso; com concentrações diferentes, a dose não é calculada. |
-| 32 | Droga que corre sem diluição prescrita é aviso do médico. |
+| 32 | Droga que corre sem diluição prescrita é aviso do médico. **Derrubada pela 77 do plano:** é alerta, e a droga sai na evolução e na ficha. |
 | 33 | As tabelas finais são lidas com `order by all`. |
 | 34 | No laboratório da evolução, só o primeiro rótulo de cada linha vai em negrito. |
 | 35 | A linha do peso sai sem fonte e data. |
@@ -139,7 +139,7 @@ Das skills e dos documentos (Tarefa 15), também do Claude:
 |---|
 | `docs/formato-entrega.md` fica como está em três pontos que o código não segue: EXAME FÍSICO na ficha, "1 leito por página" e "filete" na evolução. Estão em `docs/PENDENTE.md`, para ele decidir. |
 | Pasta local do plantão em `~/plantao-ao-vivo-dados/plantoes/<plantão>/`, ao lado da pasta de saída e fora do repositório. |
-| Um leitor por leito, com o leito no nome do arquivo (`sinais_vitais.02.json`); a segunda leitura às cegas fica em `leitura/segunda-leitura/`. |
+| Um leitor por leito, com o leito no nome do arquivo (`sinais_vitais.02.json`); a segunda leitura às cegas fica em `leitura/segunda-leitura/`, e quem a compara com a primeira é o banco (decisão 89 do plano). |
 | OneDrive pelo caminho da pasta, sem guardar id. |
 | Arquivo desta máquina sobe pela sessão de envio do Microsoft Graph, com `fail` em nome repetido; a ferramenta de envio do Composio só aceita arquivo que já está com ele. Ainda não testado. |
 | D de antibiótico escrito à mão barra o `gerar`; o `CLAUDE.md` ainda diz que ele é corrigido e vira aviso (em `docs/PENDENTE.md`). |
@@ -152,8 +152,8 @@ Origem: `doutortenente/claude-workspace`. O que estava desatualizado ou errado e
 1. **Symlinks.** `EXTRACAO-CLINICA-SASI/` era feita de 7 symlinks para `skills-que-prestam/`. Aqui tudo é arquivo real.
 2. **Balanço pelo rodapé × pelas células.** A skill `controles-vitais-janela` dizia "rodapés = verdade"; o BRIEFING
    dizia "some as células, nunca o total escrito". Vale o BRIEFING. Corrigidos a skill, o `exemplo-resolvido.md`, a
-   skill `plantao` e a página `extracao-web` (diurese). Caso real que mostrou o erro: L10 de 11/10/2026, UF diurno
-   920 ml pelas células, 960 ml no rodapé.
+   skill `plantao` e a página `extracao-web` (diurese). O erro apareceu num plantão real: a UF das células não fechava com
+   a do rodapé.
 3. **Separador do Máx - Mín.** Skill e motor usavam "–"; BRIEFING e exemplo usam " - ". Padronizado " - ".
 4. **Sup O2.** Skill: "na linha do SpO2 com ` | `". BRIEFING: AA/cateter entre parênteses; VM em linha própria.
    Vale o BRIEFING (skill, exemplo, motor e página corrigidos).

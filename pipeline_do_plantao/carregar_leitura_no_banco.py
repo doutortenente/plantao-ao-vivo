@@ -10,13 +10,22 @@ from dlt.extract import DltResource
 from pydantic import BaseModel
 
 from pipeline_do_plantao.conferir_leitura import LeituraComErros, LeituraConferida
-from pipeline_do_plantao.listar_arquivos_do_plantao import (arquivos_de_entrada, arquivos_na_pasta_de_saida,
-                                                            textos_dos_laudos)
-from pipeline_do_plantao.modelos_da_leitura import ARQUIVOS_DA_LEITURA, TABELAS_DO_PIPELINE
+from pipeline_do_plantao.listar_arquivos_do_plantao import (
+    arquivos_de_entrada,
+    arquivos_na_pasta_de_saida,
+    textos_dos_laudos,
+)
+from pipeline_do_plantao.modelos_da_leitura import (
+    ARQUIVOS_DA_LEITURA,
+    ARQUIVOS_DA_SEGUNDA_LEITURA,
+    TABELAS_DO_PIPELINE,
+)
 
-TABELA_DO_ARQUIVO = {nome: nome for nome in ARQUIVOS_DA_LEITURA} | {"plantao": "plantoes"}
+FORMULARIO = ARQUIVOS_DA_LEITURA | ARQUIVOS_DA_SEGUNDA_LEITURA
+TABELA_DO_ARQUIVO = {nome: nome for nome in FORMULARIO} | {"plantao": "plantoes"}
 TABELAS_DO_BRUTO: dict[str, type[BaseModel]] = {
-    TABELA_DO_ARQUIVO[nome]: modelo for nome, modelo in ARQUIVOS_DA_LEITURA.items()} | TABELAS_DO_PIPELINE
+    TABELA_DO_ARQUIVO[nome]: modelo for nome, modelo in FORMULARIO.items()} | TABELAS_DO_PIPELINE
+# campo novo do modelo entra mesmo assim: os modelos mandam na tabela (dlt_config, em modelos_da_leitura.py)
 MODO_DE_CARGA = {
     "write_disposition": {"disposition": "merge", "strategy": "delete-insert"},
     "merge_key": "chave_plantao",

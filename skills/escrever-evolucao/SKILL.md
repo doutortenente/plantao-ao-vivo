@@ -9,12 +9,24 @@ A evolução é **só o que muda**. Sinais vitais, balanço, laboratório, doses
 
 ## Fontes, em ordem
 
-1. O que ele ditou ou anotou neste plantão.
+1. O que ele ditou ou escreveu à mão neste plantão (abaixo, "Ficha anotada à mão").
 2. A evolução anterior dele: exame físico, impressão, plano. Conferir primeiro que o nome é o do paciente de hoje; leito muda de dono.
 3. Prescrição e folha de controle de hoje, para saber o que mudou.
 4. Laudos.
 
 Dado sem fonte não entra. Seção sem fonte: não criar linha.
+
+## Ficha anotada à mão
+
+É a ficha-cola de uma rodada anterior, impressa, com a letra dele por cima. Em `arquivos_da_entrada.json` o `tipo` é `anotacao`. Abrir só depois de transcrever a folha de controle e a prescrição de hoje.
+
+| Na página | O que fazer |
+|---|---|
+| Tudo o que é impresso: vitais, balanço, dose, exame, peso, prescrição | Não é fonte. É a conta da rodada passada. Não copiar, nem para desempatar um algarismo |
+| Frase escrita à mão ("Suspendo…", "Início…", "Solicito…") | Vale como ditado, com `fonte` `anotacao`: plano, pendências e, se for droga, a prescrição (`ler-prescricao-e-bombas`) |
+| Número escrito à mão (altura, peso) | É fonte, `anotacao` |
+| Item impresso riscado, sem frase | Ele não disse o que o risco quer dizer. O item fica como está na prescrição de hoje. Uma linha só em `itens_para_conferir`, com todos: "Riscados na ficha anotada, sem ordem escrita: A, B e C. Suspensos?" |
+| Caixinha, seta, círculo ou grifo com um nome do lado, sem verbo | Também não disse. O nome vai em `pendencia`, como escrito, e numa linha só em `itens_para_conferir`: "Anotados sem ordem: X, Y. Prescrever ou discutir?". Não entra em `prescricao` |
 
 ## Textos da evolução (`textos_da_evolucao.<leito>.json`)
 
@@ -62,7 +74,7 @@ A conduta que ele ditar no plantão entra no `plano`, nas pendências e, se for 
 
 | Arquivo | O que vai |
 |---|---|
-| `itens_para_conferir` | Só o que depende dele. A lista sai com no máximo 5 por leito, somados os avisos do banco |
+| `itens_para_conferir` | Só o que depende dele, **até 3 por leito**, o que muda conduta primeiro. Uma linha por assunto, juntando os parecidos, sem ponto final. A lista dele tem no máximo 5 por leito, e os outros lugares são dos avisos do banco (rodapé que não fecha, alergia que diverge, dose alta): item a mais empurra um deles para fora |
 | `alertas_do_plantao` | Achado clínico que muda conduta agora, visto no material. Até 3, frase curta, sem "ALERTA:". Alergia, duplicidade, dose alta e falta de TEV o banco já dá |
 | `linhas_extras_do_balanco` | `rotulo` e `texto` que saem na evolução junto do balanço, como a UF programada |
 

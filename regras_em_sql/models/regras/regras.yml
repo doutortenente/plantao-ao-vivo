@@ -4,9 +4,9 @@ models:
   - name: regras_alertas_de_seguranca
     description: >
       texto pronto, com "ALERTA: " na frente. ordem: alergia, TEV, fármaco repetido, dois da mesma
-      classe, suspenso que continua. O fármaco sai pelo código da seed farmacos, sem acento. A alergia compara a classe e o
-      nome do remédio (genérico ou marca), por isso vale também fora da seed; fora dela o texto termina em "(mesmo
-      remédio)". Droga que só aparece na folha sai como "em bomba na folha".
+      classe, suspenso que continua. O remédio sai com o nome que está na prescrição e na ficha, não com o código da seed
+      farmacos. A alergia compara a classe e o nome do remédio (genérico ou marca), por isso vale também fora da seed; fora
+      dela o texto termina em "(mesmo remédio)". Droga que só aparece na folha sai como "em bomba na folha".
     data_tests:
       - unique:
           arguments:
@@ -17,6 +17,15 @@ models:
             column_name: "leito || '-' || texto"
     columns:
       - name: texto
+        data_tests: [not_null]
+  - name: regras_medidas_da_impressao
+    description: >
+      medida 'Diurese' (ml), 'Débito urinário' (ml/kg/h) ou 'BH' (ml). casas são as do texto. calculado nulo: o balanço não
+      calcula a medida (sem célula, ilegível, com buraco), e o número da Impressão também diverge.
+    columns:
+      - name: citado
+        data_tests: [not_null]
+      - name: diverge
         data_tests: [not_null]
   - name: regras_avisos
     description: >
@@ -33,7 +42,9 @@ models:
       - name: prioridade
         data_tests: [not_null]
   - name: regras_itens_para_conferir
-    description: No máximo maximo_para_conferir itens por leito; os que passam disso continuam em regras_avisos.
+    description: >
+      No máximo maximo_para_conferir itens por leito; os que passam disso continuam em regras_avisos. rodape_diverge tem lugar
+      garantido: quando ficaria de fora, quem sai é o último dos outros.
     data_tests:
       - unique:
           arguments:
@@ -67,8 +78,8 @@ models:
         data_tests: [not_null]
   - name: regras_pacientes_a_pesquisar_no_site
     description: >
-      O pedido de `plantao buscar-laudos`. Sem nome completo ou sem data, a busca recusa o paciente antes de falar com o
-      site.
+      O pedido de `plantao buscar-laudos`. Sem nome completo ou sem data, o teste erro_busca_sem_nome_ou_internacao barra a
+      busca antes de falar com o site.
     columns:
       - name: leito
         data_tests: [not_null, unique]

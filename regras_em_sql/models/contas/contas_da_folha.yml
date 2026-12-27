@@ -4,12 +4,16 @@ models:
   - name: contas_janela
     description: >
       Duas linhas por leito, 'vitais' e 'balanco'. inicio e fim são posições da folha (07 h = 0; no balanço, fim é o
-      fim da última célula, até 24). rotulo_da_janela vai no título da evolução; rotulo_na_ficha, no da ficha.
+      fim da última célula, até 24). de_ponta_a_ponta: começa e acaba perto das pontas da folha, com ou sem buraco no meio;
+      completa: sem buraco. buracos é texto, "das 09 às 04 h". rotulo_da_janela vai no título da evolução;
+      rotulo_na_ficha, no da ficha.
     data_tests:
       - unique:
           arguments:
             column_name: "leito || '-' || parte"
     columns:
+      - name: de_ponta_a_ponta
+        data_tests: [not_null]
       - name: completa
         data_tests: [not_null]
   - name: contas_sinais_vitais
@@ -43,15 +47,18 @@ models:
       - name: categoria
         data_tests: [not_null]
   - name: contas_balanco
-    description: Ganhos, perdas, diurese e BH do leito, em ml. texto_do_bh é o da evolução ("+ N ml").
+    description: >
+      Ganhos, perdas, diurese e BH do leito, em ml. ganhos ou perdas nulos: há célula ilegível no lado e nenhum volume que se
+      leia; o bh também sai nulo. texto_do_bh é o da evolução ("+ N ml"), e "?" quando o bh é nulo.
     columns:
       - name: leito
         data_tests: [unique, not_null]
-      - name: bh
+      - name: texto_do_bh
         data_tests: [not_null]
   - name: contas_debito_urinario
     description: >
-      debito nulo sem peso, sem diurese, com diurese 0 ou com célula de diurese ilegível; kdigo nulo também em diálise.
+      debito nulo sem peso, sem diurese, com diurese 0, com célula de diurese ilegível ou com buraco no balanço; kdigo nulo
+      também em diálise.
     columns:
       - name: leito
         data_tests: [unique, not_null]

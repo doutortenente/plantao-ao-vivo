@@ -13,13 +13,29 @@ O código segue as entregas de 19/12 e 20/12. Onde um documento dele diz outra c
 - [ ] **"1 leito por página" na evolução:** o documento diz isso no título da seção; as entregas de 19 e 20/12 saíram
   corridas, um leito depois do outro. Qual vale?
 - [ ] **"Filete" sob os títulos da evolução:** está no documento; não está nas entregas. Qual vale?
-- [ ] **Cuidados de enfermagem na ficha** (decúbito, monitor, fisioterapia): a regra é "a prescrição inteira"; nenhuma
-  das três fichas entregues os traz, e o código os deixa fora.
+- [ ] **Cuidados de enfermagem, aferição e correção de glicemia na ficha** (decúbito, monitor, fisioterapia, dextro,
+  insulina e glicose conforme o dextro): a regra é "a prescrição inteira"; nenhuma das três fichas entregues os traz, e o
+  código os deixa fora. O Claude recebe um aviso com a contagem. Entram ou ficam fora?
 - [ ] **Zero à direita no laboratório:** o BRIEFING manda tirar; as entregas deixam gaso, INR e PCR como no laudo, e o
   código fez como elas.
-- [ ] **D escrito à mão:** o `CLAUDE.md` diz que é corrigido e vira aviso. Agora o `gerar` para e pede a data de início.
-  Trocar a frase ou o comportamento?
-- [ ] **Banco na nuvem:** o padrão é o MotherDuck, com dado real de paciente. Manter, ou deixar o arquivo local?
+- [ ] **D escrito à mão:** o `CLAUDE.md` diz que é corrigido e vira aviso. Agora ele barra: `gerar` sai com código 2 e pede a
+  data de início; início sem o ano também barra. Trocar a frase (texto pronto abaixo) ou o comportamento?
+- [ ] **Banco na nuvem como padrão, com dado real:** sem `--alvo local`, a leitura inteira do paciente (nome, atendimento,
+  exames) vai para o MotherDuck. É o que guarda a série entre plantões. Manter, ou deixar o arquivo local como padrão?
+- [ ] **Quatro frases do `CLAUDE.md`** citam peças ou comportamento do código antigo. O arquivo é dele e não foi mexido. Texto
+  pronto:
+
+  | Está | Passa a ser |
+  |---|---|
+  | "O gerador move sozinho IBP e anti-H2 escritos em outro sistema." | "O banco move sozinho IBP e anti-H2 escritos em outro sistema." |
+  | "nada roda sozinho a cada 2 min; o sync só roda quando o Claude chama." | "nada roda sozinho a cada 2 min; a troca com o OneDrive só acontece quando o Claude chama." |
+  | "a cada rodada do sync, os anteriores com 12 h sem mexida vão para `Plantao-ao-vivo-historico/`." | "os anteriores com 12 h sem mexida vão para `Plantao-ao-vivo-historico/` (`skills/trocar-arquivos-com-onedrive`)." |
+  | "D escrito à mão que diverge é corrigido e vira aviso." | "D escrito à mão, ou início sem o ano, barra o `gerar` (código 2): escrever a data de início." |
+- [ ] **Peso ou altura diferentes em duas fontes:** qual vale? Hoje o Claude grava `?`, leva os dois valores ao Conferir, e
+  nada sai por kg até ele dizer.
+- [ ] **Ficha anotada à mão:** o que quer dizer um item riscado, sem frase (suspenso, já feito, já visto)? E uma caixinha com
+  um nome do lado (prescrever, discutir, cobrar)? Hoje nenhum dos dois muda a prescrição: vão ao Conferir como pergunta.
+- [ ] **Bomba prescrita ACM com vazão na folha:** o Claude a trata como em uso, porque está correndo. Confirma?
 - [ ] **Credencial do Banco de Resultados:** só ele coloca (`skills/ler-exames-do-laboratorio/SKILL.md`). Sem ela, os
   exames vêm pelo Claude in Chrome.
 - [ ] **Nome de paciente no histórico do git:** as amostras de OCR apagadas
@@ -31,9 +47,18 @@ O código segue as entregas de 19/12 e 20/12. Onde um documento dele diz outra c
 - [ ] **No papel:** os cinzas da ficha aparecem na impressora do plantão? A ficha "densa" (menos ar entre as linhas) é
   legível para ele?
 - [ ] **Exame pedido há semanas** e ainda pendente no site: o site marca exame cancelado como pendente?
+- [ ] **Droga em bomba que corre sem diluição prescrita:** o código a põe nas infusões da evolução e da ficha, com a vazão
+  e "sem diluição", e dá alerta. Na v4 da evolução de 15/12, que ele editou à mão, a linha dessa droga foi tirada. Qual vale?
+- [ ] **Critérios que a skill da folha trazia sem regra escrita por ele:** PAM ≤ 55 numa aferição ou < 65 em três, BH acima
+  de +1000 com diurese baixa e Dx > 250 repetida. Viram alerta do banco, ou ficam de fora?
+- [ ] **Plaquetas baixas com anticoagulante prescrito:** não há alerta, porque não há regra escrita por ele. Quer um, e com que
+  limiar?
+- [ ] **Coluna da diurese em branco por muitas horas**, com o resto do balanço preenchido: a partir de quantas horas avisar?
 
 ## B. Ainda não conferido
 
+- [ ] As skills de 27/12/2026 nas mãos de um agente sem contexto: foram reescritas a partir das falhas do primeiro, e ninguém
+  ainda rodou um plantão por elas.
 - [ ] Busca no site de exames com a credencial real: login, páginas e PDF.
 - [ ] Subida de arquivo para o OneDrive: escreve na conta dele.
 - [ ] Word e Excel abertos nos programas de verdade: só foi visto pelo LibreOffice.

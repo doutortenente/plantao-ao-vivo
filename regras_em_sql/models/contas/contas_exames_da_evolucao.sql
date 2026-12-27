@@ -3,31 +3,18 @@
 -- recente; segmentados e bastões, só da coleta do LEUCO.
 with coletas as (
     select
-        pacientes.leito,
+        exames.leito,
         exames.analito,
-        case
-            when analitos.e_da_gasometria then 'gasometria'
-            when exames.analito in ('segmentados_pct', 'bastoes_pct') then 'leucocitos'
-            else exames.analito
-        end as coleta_de,
+        exames.coleta_de,
         exames.coletado_em,
         exames.coleta_com_hora,
         {{ valor_de_exame('exames.valor', 'analitos.casas_minimas_na_evolucao', 'analitos.decimal_obrigatorio') }} as valor,
         analitos.em_serie,
         analitos.unidade_na_evolucao,
         plantao.exames_ate
-    from {{ ref('preparado_exames') }} as exames
-    inner join {{ ref('preparado_pacientes') }} as pacientes on pacientes.chave_paciente = exames.chave_paciente
+    from {{ ref('contas_exames_por_coleta') }} as exames
     inner join {{ ref('analitos') }} as analitos on analitos.codigo = exames.analito
     cross join {{ ref('preparado_plantao') }} as plantao
-    where
-        exames.coletado_em <= plantao.exames_ate
-        and not exames.em_outra_escala
-    -- duas amostras na mesma hora: a de liberação mais recente e, no empate, a primeira
-    qualify row_number() over (
-        partition by pacientes.leito, exames.analito, exames.coletado_em
-        order by exames.liberado_em desc nulls last, exames.amostra
-    ) = 1
 ),
 
 com_a_anterior as (

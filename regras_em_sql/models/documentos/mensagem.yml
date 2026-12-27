@@ -17,6 +17,22 @@ models:
       - name: texto
         data_tests: [not_null]
 
+  - name: documento_conferencia
+    description: "O que reprova os documentos já gravados, uma frase por linha. Nenhuma linha → pode entregar"
+    columns:
+      - name: codigo_de_saida
+        description: "O de `plantao gerar`; com os dois, vale o menor"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [3, 4]
+                quote: false
+      - name: leito
+        description: "Nulo no erro de formato, que é do arquivo"
+      - name: texto
+        data_tests: [not_null]
+
   - name: documento_mensagem
     description: "O rascunho da mensagem do chat, uma linha pronta por linha. O modelo Jinja só põe o título de cada bloco e o travessão da lista"
     data_tests:
@@ -29,7 +45,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: [abertura, mudancas, alertas, conferir, conduta]
+                values: [nao_entregar, abertura, mudancas, alertas, conferir, conduta]
       - name: titulo
         description: "Nulo nas linhas soltas do começo"
       - name: leito

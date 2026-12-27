@@ -1,6 +1,6 @@
 ---
 name: ler-folha-de-controle
-description: Use quando houver folha de controle de enfermagem da UTI para transcrever (scan, foto ou PDF manuscrito com sinais vitais, balanço hídrico, ganhos e perdas, vazão de bomba), quando uma célula da folha estiver ilegível ou duvidosa, ou quando o balanço transcrito não bater com o rodapé.
+description: Use quando houver folha de controle de enfermagem da UTI para transcrever (scan, foto ou PDF manuscrito com sinais vitais, balanço hídrico, ganhos e perdas, vazão de bomba), quando uma célula da folha estiver ilegível ou duvidosa, quando o balanço transcrito não bater com o rodapé, ou quando `plantao gerar` disser que as duas leituras divergem.
 ---
 
 # Ler a folha de controle
@@ -32,7 +32,7 @@ Modelo da folha: Beneficência Portuguesa, Mod. 0120-01, 2 páginas por leito. C
 | `situacoes_da_alergia` | folha | O campo "Alergias": `nega`, `tem` ou `sem_registro` |
 | `alergias` | alergia escrita | Só quando a situação é `tem` |
 
-`suporte_de_o2`, `tipo_de_suporte`, `dieta`, `evacuacao` e `peso_kg` vão na linha do paciente, em `pacientes`.
+`suporte_de_o2`, `tipo_de_suporte`, `dieta`, `evacuacao`, `peso_kg` e `folha_escaneada_em` vão na linha do paciente, em `pacientes`.
 
 ## Regras de leitura
 
@@ -47,14 +47,16 @@ Modelo da folha: Beneficência Portuguesa, Mod. 0120-01, 2 páginas por leito. C
 | Suporte escrito em coluna errada ou sem título | Vale o que está escrito ("AA", "2 L"), não a coluna |
 | VNI ou CPAP intermitente, na folha ou na prescrição | Entra no suporte: "AA · VNI (CPAP) intermitente", `tipo_de_suporte` `vni` |
 | Símbolo na coluna Dil. ou Infus. Rápida | Pela legenda impressa: + 10, ○ 20, * 50, △ 100, ▲ 250 ml |
-| Coluna de perda só com "-" ou traço no período inteiro | Cada marca vira uma célula `0` |
-| "-", "jejum", traço solto em outra coluna | Não vira linha |
-| "++P" na evacuação | Vai para `evacuacao`, como escrito |
-| Evacuação em branco nas 24 h | `evacuacao`: "ausente" |
+| Evacuação com "++P" | Vai para `evacuacao`, como escrito. Célula do balanço, só se houver volume em ml |
+| Evacuação em branco ou só com "-" nas 24 h | `evacuacao`: "ausente". Nenhuma célula |
+| Outra coluna de perda (diurese, SNG, dreno, diálise) só com "-" ou traço no período inteiro | Cada marca vira uma célula `0` |
+| "-", "jejum", traço solto em qualquer outro lugar | Não vira linha |
 | Marca "I" ou risco junto da vazão | Pode ser "início", não o número 1. Sem certeza, `?` |
 | Hora 24 | `hora` 0 |
 
-**Célula adiantada não se transcreve.** Volume anotado para uma hora depois do escaneamento (água da madrugada numa folha escaneada às 22 h) ainda não aconteceu. Se entrar, o balanço vira "24 h" e o débito sai errado. A hora do escaneamento é a do arquivo no OneDrive.
+**Célula adiantada também se transcreve.** Volume ou vazão anotados para uma hora depois do escaneamento (água da madrugada numa folha escaneada às 21:22) vão para a leitura como qualquer outra célula. Quem corta é o banco, por `folha_escaneada_em`, e o corte sai em aviso com os ml que ficaram fora. O leitor nunca descarta célula escrita.
+
+**`folha_escaneada_em`** ("2026-12-15 21:22"): a hora do arquivo da folha no OneDrive, passada de UTC para Brasília (3 h a menos). Vai em cada leito que está nessa folha; folha escaneada em outra hora leva a hora dela. Sem a hora, o campo fica nulo, nada é cortado e o banco avisa.
 
 **Janela.** Transcrever tudo o que a folha cobre. Quem recorta é o banco, por `janela_pedida` em `plantao.json`: `24h`, salvo pedido dele. O título sai com a janela real.
 
@@ -64,30 +66,26 @@ Modelo da folha: Beneficência Portuguesa, Mod. 0120-01, 2 páginas por leito. C
 
 ## Segunda leitura às cegas
 
-Um segundo leitor transcreve as mesmas folhas sem abrir a primeira leitura e grava em `P/leitura/segunda-leitura/`, com os mesmos nomes. O comando não lê essa subpasta. Depois, na pasta `P`:
+Outro agente transcreve as mesmas folhas sem abrir a primeira leitura e grava em `P/leitura/segunda-leitura/`, com os mesmos nomes de arquivo: `sinais_vitais`, `balanco_celulas`, `rodape_do_balanco` e `vazoes_das_bombas`, e só esses quatro. O leito que entra na segunda leitura entra inteiro.
 
-```bash
-for nome in sinais_vitais balanco_celulas rodape_do_balanco vazoes_das_bombas; do
-  echo "== $nome"
-  diff <(jq -cS '.[] | del(.pagina, .fonte) | with_entries(select(.value != null))' leitura/$nome.*.json | sort) \
-       <(jq -cS '.[] | del(.pagina, .fonte) | with_entries(select(.value != null))' leitura/segunda-leitura/$nome.*.json | sort)
-done
-```
+A comparação é do banco. As duas leituras são carregadas, e `gerar` sai com 2 enquanto houver valor diferente:
 
-Cada diferença se decide no recorte de 300 dpi, pelo traço, e não por quem leu nem pela soma. Corrigir a primeira leitura e anotar em `P/leitura/conferencia-da-leitura.md`: leito, página, hora, campo, as duas leituras, o que ficou e por quê. O que o traço não decide fica `?`.
+`L02: as duas leituras divergem em sinais_vitais.json, fc (primeira × segunda): 9 h 88 × 98, 15 h ? × 91`
+
+1. Cada diferença se decide no recorte de 300 dpi, pelo traço, e não por quem leu nem pela soma.
+2. Corrigir a leitura que errou, seja a primeira ou a segunda. O que o traço não decide fica `?` nas duas.
+3. Anotar em `P/leitura/conferencia-da-leitura.md`: leito, página, hora, campo, as duas leituras, o que ficou e por quê. É onde fica o que cada um tinha lido.
+4. Coluna inteira "em branco" de um lado, com os mesmos números em outra coluna do outro: é o nome da coluna que mudou. Reler o cabeçalho e igualar o `item`. Maiúscula, acento e ponto não contam.
+
+Sem ferramenta de agente não há segunda leitura: o que fazer está no passo 4 de `rodar-plantao`.
 
 ## O que olhar primeiro
 
-Orientação de leitura, não regra calculada: serve para reler com mais cuidado e escolher o que vai em `alertas_do_plantao` (até 3 por leito, frase curta, sem "ALERTA:"). As flags dos documentos são do banco.
+O leitor não aplica limiar. Os que valem estão em `regras_em_sql/seeds/limiares_dos_sinais_vitais.csv` e em `regras_em_sql/seeds/degraus_do_kdigo.csv`, e a flag é o banco que põe. Aqui eles só dizem onde reler com mais cuidado: célula perto de um limiar, sinal alterado em várias horas seguidas, diurese em branco ou baixa, vasopressor correndo.
 
-- PAM < 65 em 3 aferições ou mais, ou ≤ 55 em qualquer uma
-- Diurese baixa com balanço muito positivo (acima de +1000)
-- FC > 100 sustentada com hipotensão na mesma janela
-- SpO2 < 92 repetida apesar de O2
-- Dx > 250 repetida
-- Vasopressor correndo
+Em `alertas_do_plantao` (até 3 por leito, frase curta, sem "ALERTA:") vai só o fato grave que o banco não tem como ver: o que está escrito em palavras na folha e a célula ilegível que pode ser grave.
 
-Glicemia que pode ser "40" ou "LO" é risco imediato: avisar no chat na hora e gravar `?`.
+Glicemia que pode ser "40" ou "LO" é risco imediato: avisar no chat na hora, gravar `?` e escrever o alerta em `alertas_do_plantao`. Se o alerta faltar, o banco avisa.
 
 ## Exemplo
 

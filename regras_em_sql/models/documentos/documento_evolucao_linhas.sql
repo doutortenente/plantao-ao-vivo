@@ -76,8 +76,10 @@ itens_da_folha as (
     union all
     select
         leito, 8, ordem, 1, nome,
-        diluicao || ' (' || concentracao || '), '
-            || coalesce(vazoes || ' ml/h' || coalesce(' (' || doses || ' ' || unidade_da_dose || ')', ''),
+        coalesce(diluicao || ' (' || concentracao || ')', 'sem diluição') || ', '
+            || coalesce(
+                vazoes || ' ml/h' || coalesce(' (' || doses || ' ' || unidade_da_dose || ')', ''),
+                case when vazoes_ilegiveis > 0 then '? ml/h' end,
                 'sem vazão na folha'),
         []
     from {{ ref('contas_bombas') }}

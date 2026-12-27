@@ -15,12 +15,6 @@ achados as (
     from pesquisados
     left join {{ ref('preparado_laudos_do_site') }} as laudos on laudos.leito = pesquisados.leito
     group by pesquisados.leito, pesquisados.internado_em
-),
-
-respostas as (
-    select id_doc, resposta_do_site
-    from {{ linhas_do_site('pdfs_dos_laudos', ['id_doc', 'resposta_do_site']) }}
-    qualify row_number() over (partition by id_doc order by cast(_dlt_load_id as double) desc) = 1
 )
 
 select
@@ -36,8 +30,5 @@ select
     'site_sem_pdf' as codigo,
     'laudo colhido em ' || strftime(laudos.coletado_em, '%d/%m %H:%M') || ': o site não devolveu o PDF' as texto
 from {{ ref('preparado_laudos_do_site') }} as laudos
-inner join respostas on respostas.id_doc = laudos.id_doc
-where
-    laudos.e_do_paciente
-    -- "JVBERi0" é o começo de todo PDF em base64; a resposta vem às vezes entre aspas
-    and not starts_with(ltrim(coalesce(respostas.resposta_do_site, ''), '" '), 'JVBERi0')
+inner join {{ ref('preparado_pdfs_dos_laudos') }} as pdfs on pdfs.id_doc = laudos.id_doc
+where laudos.e_do_paciente and pdfs.pdf is null

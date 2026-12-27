@@ -5,64 +5,77 @@ with plantao as (
     select * from {{ ref('preparado_plantao') }}
 ),
 
--- prioridade: primeiro o que muda conduta, depois o que muda uma conta, por fim o que só falta. A ordem é do Claude; os
--- três de prioridade 4 valem o mesmo e saem em ordem alfabética.
+-- prioridade: primeiro o que muda conduta, depois o que muda uma conta, por fim o que só falta. A ordem é do Claude;
+-- dose_em_bomba_alta e bomba_com_duas_diluicoes valem o mesmo e saem em ordem alfabética.
 codigos (codigo, depende_do_medico, e_alerta, prioridade) as (
     values
     ('janela_sem_comeco', true, true, 1),
-    ('alergia_diverge', true, false, 2),
-    ('alergia_sem_registro', true, false, 3),
-    ('dose_em_bomba_alta', true, false, 4),
-    ('bomba_sem_diluicao', true, false, 4),
-    ('bomba_com_duas_diluicoes', true, false, 4),
-    ('exame_fora_do_texto_do_laudo', true, false, 5),
-    ('exame_em_outra_escala', true, false, 6),
-    ('vital_fora_da_faixa', true, false, 7),
-    ('balanco_fora_da_faixa', true, false, 8),
-    ('antibiotico_inicio_diverge', true, false, 9),
-    ('antibiotico_inicio_depois', true, false, 10),
-    ('antibiotico_ha_muito_tempo', true, false, 11),
-    ('bomba_sem_vazao', true, false, 12),
-    ('bomba_vazao_ilegivel', true, false, 13),
-    ('bomba_sem_peso', true, false, 14),
-    ('diurese_ilegivel', true, false, 15),
-    ('diurese_zero', true, false, 16),
-    ('balanco_ilegivel', true, false, 17),
-    ('rodape_diverge', true, false, 18),
-    ('exame_sem_coleta_recente', true, false, 19),
-    ('exame_nenhum', true, false, 20),
-    ('gaso_sem_hora', true, false, 21),
-    ('site_sem_laudo', true, false, 22),
-    ('site_sem_pdf', true, false, 23),
-    ('vital_ilegivel', true, false, 24),
-    ('duvida_no_texto', true, false, 25),
-    ('uti_implausivel', true, false, 26),
-    ('vm_sem_altura', true, false, 27),
-    ('leito_diverge', false, false, 40),
-    ('entrada_sem_tipo', false, false, 41),
-    ('entrada_faltando', false, false, 42),
-    ('entrada_paginas_impares', false, false, 43),
-    ('entrada_pares_diferentes', false, false, 44),
-    ('janela_sem_fim', false, false, 45),
-    ('janela_com_falha', false, false, 46),
-    ('farmaco_fora_da_tabela', false, false, 47),
-    ('balanco_reclassificado', false, false, 48),
-    ('balanco_fora_do_dicionario', false, false, 49),
-    ('balanco_sem_volume', false, false, 50),
-    ('rodape_ilegivel', false, false, 51),
-    ('clearance_dialise', false, false, 52),
-    ('clearance_cr_subindo', false, false, 53),
-    ('clearance_imc', false, false, 54),
-    ('exame_com_unidade_diferente', false, false, 55),
-    ('exame_fora_da_tabela', false, false, 56),
-    ('pendencia_antiga', false, false, 57),
-    ('profilaxia_sem_tev_lamg', false, false, 58),
-    ('sonda_sem_agua', false, false, 59),
-    ('impressao_com_seta', false, false, 60),
-    ('plano_sem_profilaxias', false, false, 61),
-    ('plano_com_menos_temas', false, false, 62),
-    ('pendencias_fora_de_3_a_7', false, false, 63),
-    ('alertas_demais', false, false, 64)
+    ('bomba_sem_diluicao', true, true, 2),
+    ('alergia_diverge', true, false, 3),
+    ('alergia_sem_registro', true, false, 4),
+    ('dose_em_bomba_alta', true, false, 5),
+    ('bomba_com_duas_diluicoes', true, false, 5),
+    ('exame_fora_do_texto_do_laudo', true, false, 6),
+    ('exame_em_outra_escala', true, false, 7),
+    ('vital_fora_da_faixa', true, false, 8),
+    ('balanco_fora_da_faixa', true, false, 9),
+    ('antibiotico_inicio_diverge', true, false, 10),
+    ('antibiotico_inicio_depois', true, false, 11),
+    ('antibiotico_ha_muito_tempo', true, false, 12),
+    ('bomba_sem_vazao', true, false, 13),
+    ('bomba_vazao_ilegivel', true, false, 14),
+    ('bomba_sem_peso', true, false, 15),
+    ('balanco_lado_ilegivel', true, false, 16),
+    ('balanco_com_buraco', true, false, 17),
+    ('balanco_depois_do_escaneamento', true, false, 18),
+    ('balanco_lado_vazio', true, false, 19),
+    ('diurese_ilegivel', true, false, 20),
+    ('diurese_zero', true, false, 21),
+    ('balanco_ilegivel', true, false, 22),
+    ('rodape_diverge', true, false, 23),
+    ('exame_sem_coleta_recente', true, false, 24),
+    ('exame_nenhum', true, false, 25),
+    ('gaso_sem_hora', true, false, 26),
+    ('site_sem_laudo', true, false, 27),
+    ('site_sem_pdf', true, false, 28),
+    ('vital_ilegivel', true, false, 29),
+    ('duvida_no_texto', true, false, 30),
+    ('uti_implausivel', true, false, 31),
+    ('vm_sem_altura', true, false, 32),
+    ('impressao_diverge_do_balanco', false, false, 33),
+    ('glicemia_ilegivel_sem_alerta', false, false, 34),
+    ('paciente_com_outro_nome', false, false, 35),
+    ('paciente_com_outro_numero', false, false, 36),
+    ('paciente_sem_atendimento', false, false, 37),
+    ('leito_diverge', false, false, 38),
+    ('entrada_sem_tipo', false, false, 39),
+    ('entrada_faltando', false, false, 40),
+    ('entrada_paginas_impares', false, false, 41),
+    ('entrada_pares_diferentes', false, false, 42),
+    ('janela_sem_fim', false, false, 43),
+    ('janela_com_falha', false, false, 44),
+    ('folha_sem_segunda_leitura', false, false, 45),
+    ('folha_sem_hora_do_escaneamento', false, false, 46),
+    ('vazao_depois_do_escaneamento', false, false, 47),
+    ('farmaco_fora_da_tabela', false, false, 48),
+    ('balanco_reclassificado', false, false, 49),
+    ('balanco_fora_do_dicionario', false, false, 50),
+    ('balanco_sem_volume', false, false, 51),
+    ('rodape_ilegivel', false, false, 52),
+    ('clearance_dialise', false, false, 53),
+    ('clearance_cr_subindo', false, false, 54),
+    ('clearance_imc', false, false, 55),
+    ('exame_com_unidade_diferente', false, false, 56),
+    ('exame_fora_da_tabela', false, false, 57),
+    ('pendencia_antiga', false, false, 58),
+    ('profilaxia_sem_tev_lamg', false, false, 59),
+    ('prescricao_fora_da_ficha', false, false, 60),
+    ('sonda_sem_agua', false, false, 61),
+    ('impressao_com_seta', false, false, 62),
+    ('plano_sem_profilaxias', false, false, 63),
+    ('plano_com_menos_temas', false, false, 64),
+    ('pendencias_fora_de_3_a_7', false, false, 65),
+    ('alertas_demais', false, false, 66)
 ),
 
 -- sinais vitais e janela
@@ -110,7 +123,7 @@ horas_que_faltam as (
         and horas_aferidas.posicao = da_folha.posicao
     where
         janela.parte = 'vitais'
-        and janela.completa
+        and janela.de_ponta_a_ponta
         and horas_aferidas.leito is null
         and janela.leito in (select leito from horas_aferidas where posicao % 2 = 0)
     group by janela.leito
@@ -122,12 +135,16 @@ janelas_parciais as (
         janela.inicio,
         janela.fim,
         janela.rotulo_da_janela,
-        janela.inicio > {{ parametro('posicao_maxima_do_inicio_de_24h') }} as sem_comeco,
+        -- quem entrou na UTI no dia da folha não tem as horas de antes: não falta nada
+        janela.inicio > {{ parametro('posicao_maxima_do_inicio_de_24h') }}
+        and coalesce(pacientes.admitido_na_uti_em < plantao.data_da_folha, true) as sem_comeco,
+        janela.fim < {{ parametro('posicao_minima_do_fim_de_24h') }} as sem_fim,
         {{ hora_da_posicao('janela.inicio') }} as primeira_hora,
         {{ hora_da_posicao('janela.fim') }} as ultima_hora
     from {{ ref('contas_janela') }} as janela
     inner join plantao on plantao.janela_pedida = '24h'
-    where janela.parte = 'vitais' and janela.inicio is not null and not janela.completa
+    inner join {{ ref('preparado_pacientes') }} as pacientes on pacientes.leito = janela.leito
+    where janela.parte = 'vitais'
 ),
 
 dos_vitais as (
@@ -163,10 +180,27 @@ dos_vitais as (
         'janela real ' || rotulo_da_janela || ': a folha não tem dados depois das ' || ultima_hora || ' h ('
         || case when fim <= 12 then 'faltou o noturno' else 'faltou o fim do noturno' end || ')'
     from janelas_parciais
-    where not sem_comeco
+    where sem_fim and not sem_comeco
+    union all
+    select
+        aferidos.leito,
+        'glicemia_ilegivel_sem_alerta',
+        'Dx ilegível às ' || string_agg({{ hora_da_posicao('aferidos.posicao') }} || ' h', ', ' order by aferidos.posicao)
+        || ', e nenhum alerta da leitura fala da glicemia: reler em recorte de 300 dpi; se um dos valores possíveis passa do '
+        || 'limiar, escrever o alerta em alertas_do_plantao.json'
+    from aferidos
+    where
+        aferidos.codigo = 'dx'
+        and aferidos.ilegivel
+        and aferidos.leito not in (
+            select leito
+            from {{ ref('preparado_alertas_do_plantao') }}
+            where regexp_matches({{ sem_acento('texto') }}, 'glicemi|dextro|\b(dx|hgt)\b')
+        )
+    group by aferidos.leito
 ),
 
--- balanço, débito e peso
+-- balanço, débito e peso. Lado sem volume legível é nulo e não se compara com o rodapé: já sai em balanco_lado_ilegivel
 rodapes as (
     select
         rodape.leito,
@@ -177,11 +211,27 @@ rodapes as (
                 nome := 'Perdas', lido := rodape.perdas_lido, na_folha := rodape.perdas_ml, nas_celulas := balanco.perdas),
             struct_pack(
                 nome := 'Diurese', lido := rodape.diurese_lido, na_folha := rodape.diurese_ml,
-                nas_celulas := balanco.diurese),
+                nas_celulas := case when balanco.diurese_ilegiveis = 0 then coalesce(balanco.diurese, 0) else balanco.diurese end),
             struct_pack(nome := 'BH', lido := rodape.bh_lido, na_folha := rodape.bh_ml, nas_celulas := balanco.bh)
-        ]) as total
+        ]) as total,
+        balanco.leito is null as sem_celulas
     from {{ ref('preparado_rodape_do_balanco') }} as rodape
     left join {{ ref('contas_balanco') }} as balanco on balanco.leito = rodape.leito
+),
+
+-- o que está escrito na folha para uma hora que ainda não tinha chegado quando ela foi escaneada
+adiantadas as (
+    select celulas.leito, celulas.lado, celulas.posicao, celulas.valor_ml, celulas.ilegivel
+    from {{ ref('preparado_balanco_da_folha') }} as celulas
+    inner join plantao on celulas.posicao between plantao.primeira_posicao_pedida and plantao.ultima_posicao_pedida
+    where celulas.depois_do_escaneamento
+),
+
+escaneamentos as (
+    select
+        leito,
+        'a folha foi escaneada às ' || strftime(folha_escaneada_em, '%H:%M de %d/%m') as quando
+    from {{ ref('preparado_pacientes') }}
 ),
 
 do_balanco as (
@@ -200,11 +250,80 @@ do_balanco as (
     where not no_dicionario
     union all
     select
-        leito,
+        itens.leito,
         'balanco_ilegivel',
-        '''' || item || ''': ' || ilegiveis || ' célula(s) ilegível(is) — soma pode estar subestimada'
-    from {{ ref('contas_itens_do_balanco') }}
-    where ilegiveis > 0
+        '''' || itens.item || ''': ' || itens.ilegiveis || ' célula(s) ilegível(is) — soma pode estar subestimada'
+    from {{ ref('contas_itens_do_balanco') }} as itens
+    inner join {{ ref('contas_balanco') }} as balanco on balanco.leito = itens.leito
+    where itens.ilegiveis > 0 and case itens.lado when 'ganho' then balanco.ganhos else balanco.perdas end is not null
+    union all
+    select
+        leito,
+        'balanco_lado_ilegivel',
+        'BH saiu "?": nenhum volume de ' || {{ juntar([
+            "case when ganhos is null then 'ganho' end", "case when perdas is null then 'perda' end"
+        ], ' nem de ') }} || ' se lê na folha'
+    from {{ ref('contas_balanco') }}
+    where bh is null
+    union all
+    select
+        leito,
+        'balanco_lado_vazio',
+        case when ganhos = 0 then 'nenhum ganho anotado no balanço: o BH saiu só com as perdas'
+            else 'nenhuma perda anotada no balanço: o BH saiu só com os ganhos' end
+    from {{ ref('contas_balanco') }}
+    -- sem perda: só na janela em que o débito já contaria para o KDIGO; diurese 0 tem aviso próprio
+    where
+        ganhos = 0
+        or (
+            perdas = 0 and diurese is null
+            and leito in (
+                select leito
+                from {{ ref('contas_janela') }}
+                where parte = 'balanco'
+                    and fim - inicio >= (select min(horas_minimas) from {{ ref('degraus_do_kdigo') }})
+            )
+        )
+    union all
+    select
+        leito,
+        'balanco_com_buraco',
+        'balanço sem nada anotado ' || buracos || ': o BH é só das horas anotadas; débito urinário e KDIGO não calculados'
+    from {{ ref('contas_janela') }}
+    where parte = 'balanco' and buracos is not null
+    union all
+    select
+        adiantadas.leito,
+        'balanco_depois_do_escaneamento',
+        any_value(escaneamentos.quando) || ' e já trazia volume das '
+        || array_to_string([
+            {{ hora_da_posicao('posicao') }} || ' h' for posicao in list(distinct adiantadas.posicao order by adiantadas.posicao)
+        ], ', ')
+        || ': ' || {{ juntar([
+            "nullif(" ~ numero_br("coalesce(sum(adiantadas.valor_ml) filter (where adiantadas.lado = 'ganho'), 0)") ~ ", '0') || ' ml de ganho'",
+            "nullif(" ~ numero_br("coalesce(sum(adiantadas.valor_ml) filter (where adiantadas.lado = 'perda'), 0)") ~ ", '0') || ' ml de perda'",
+            "nullif(count_if(adiantadas.ilegivel), 0) || ' célula(s) ilegível(is)'",
+            "case when coalesce(sum(adiantadas.valor_ml), 0) = 0 and count_if(adiantadas.ilegivel) = 0 then '0 ml' end"
+        ], ' e ') }} || ' fora do balanço'
+    from adiantadas
+    inner join escaneamentos on escaneamentos.leito = adiantadas.leito
+    group by adiantadas.leito
+    union all
+    select
+        pacientes.leito,
+        'folha_sem_hora_do_escaneamento',
+        'folha_escaneada_em vazio em pacientes.json: volume anotado para depois do escaneamento entrou no balanço, se houver'
+    from {{ ref('preparado_pacientes') }} as pacientes
+    where
+        pacientes.folha_escaneada_em is null
+        and pacientes.leito in (select leito from {{ ref('preparado_balanco_da_folha') }})
+    union all
+    select distinct
+        leito,
+        'folha_sem_segunda_leitura',
+        'folha de controle lida uma vez só: nenhuma linha dela em leitura/segunda-leitura/'
+    from {{ ref('preparado_leituras_da_folha') }}
+    where leito not in (select leito from {{ ref('preparado_leituras_da_folha') }} where leitura = 'segunda')
     union all
     select leito, 'balanco_sem_volume', '''' || item || ''' sem volume legível — fora da conta'
     from {{ ref('contas_itens_do_balanco') }}
@@ -219,13 +338,19 @@ do_balanco as (
     inner join faixas on faixas.grandeza = balanco.grandeza
     where balanco.ml < faixas.minimo or balanco.ml > faixas.maximo
     union all
+    -- um item por leito: três totais do mesmo rodapé não ocupam três dos cinco lugares do Conferir
     select
         leito,
         'rodape_diverge',
-        'CONFERÊNCIA — ' || total.nome || ': folha diz ' || {{ numero_br('total.na_folha') }} || ', células somam '
-        || {{ numero_br('coalesce(total.nas_celulas, 0)') }}
+        'CONFERÊNCIA — ' || string_agg(
+            total.nome || ': folha diz ' || {{ numero_br('total.na_folha') }} || ', células somam '
+            || {{ numero_br('coalesce(total.nas_celulas, 0)') }}, ' | '
+            order by list_position(['Ganhos', 'Perdas', 'Diurese', 'BH'], total.nome))
     from rodapes
-    where abs(coalesce(total.nas_celulas, 0) - total.na_folha) > {{ parametro('tolerancia_do_rodape_ml') }}
+    where
+        (total.nas_celulas is not null or sem_celulas)
+        and abs(coalesce(total.nas_celulas, 0) - total.na_folha) > {{ parametro('tolerancia_do_rodape_ml') }}
+    group by leito
     union all
     select leito, 'rodape_ilegivel', 'CONFERÊNCIA — ' || total.nome || ': rodapé ilegível ("' || total.lido || '"), não conferido'
     from rodapes
@@ -252,24 +377,10 @@ do_peso as (
     where em_vm and peso_kg is not null and altura_cm is null
 ),
 
--- vazão zero não é droga correndo; vazão ilegível pode ser
-correndo_sem_diluicao as (
-    select
-        vazoes.leito,
-        drogas.nome,
-        {{ hora_da_posicao('min(vazoes.posicao)') }} as primeira,
-        {{ hora_da_posicao('max(vazoes.posicao)') }} as ultima
-    from {{ ref('preparado_vazoes') }} as vazoes
-    inner join {{ ref('drogas_em_bomba') }} as drogas on drogas.droga = vazoes.droga
-    left join {{ ref('contas_bombas') }} as bombas on bombas.leito = vazoes.leito and bombas.droga = vazoes.droga
-    where bombas.leito is null and (vazoes.ilegivel or vazoes.ml_por_hora > 0)
-    group by vazoes.leito, drogas.nome
-),
-
 das_bombas as (
     select leito, 'bomba_sem_vazao' as codigo, nome || ': sem vazão na folha' as texto
     from {{ ref('contas_bombas') }}
-    where sem_vazao
+    where sem_vazao and vazoes_ilegiveis = 0
     union all
     select leito, 'bomba_sem_peso', nome || ': sem peso, dose por kg não calculada'
     from {{ ref('contas_bombas') }}
@@ -293,9 +404,23 @@ das_bombas as (
     select
         leito,
         'bomba_sem_diluicao',
-        nome || ': corre na folha ' || case when primeira = ultima then 'às ' else 'das ' || primeira || ' às ' end || ultima
-        || ' h sem diluição na prescrição: dose não calculada, fora da evolução e da ficha'
-    from correndo_sem_diluicao
+        'ALERTA: ' || nome || ' corre na folha '
+        || case when corre_desde = corre_ate then 'às ' else 'das ' || {{ hora_da_posicao('corre_desde') }} || ' às ' end
+        || {{ hora_da_posicao('corre_ate') }} || ' h sem diluição na prescrição: dose não calculada'
+    from {{ ref('contas_bombas') }}
+    where sem_diluicao
+    union all
+    select
+        vazoes.leito,
+        'vazao_depois_do_escaneamento',
+        escaneamentos.quando || ' e já trazia a vazão de ' || drogas.nome || ' das '
+        || string_agg({{ hora_da_posicao('vazoes.posicao') }} || ' h', ', ' order by vazoes.posicao) || ': fora da sequência'
+    from {{ ref('preparado_vazoes_da_folha') }} as vazoes
+    inner join plantao on vazoes.posicao between plantao.primeira_posicao_pedida and plantao.ultima_posicao_pedida
+    inner join escaneamentos on escaneamentos.leito = vazoes.leito
+    inner join {{ ref('drogas_em_bomba') }} as drogas on drogas.droga = vazoes.droga
+    where vazoes.depois_do_escaneamento
+    group by vazoes.leito, drogas.nome, escaneamentos.quando
     union all
     select leito, 'dose_em_bomba_alta', texto
     from {{ ref('regras_alertas_de_dose') }}
@@ -383,7 +508,53 @@ dos_dias as (
     where not coalesce(list_contains(prescritos.inicios, textos.inicio), false)
 ),
 
--- identificação, alergia e prescrição
+-- identificação: o atendimento e o prontuário ligam os plantões, e o nome só confere
+outras_leituras as (
+    select
+        pacientes.leito,
+        pacientes.chave_paciente = outras.chave_paciente as mesma_chave,
+        {{ nome_comparado('pacientes.nome') }} = {{ nome_comparado('outras.nome') }} as mesmo_nome,
+        outras.chave_plantao || ', leito ' || outras.leito as onde
+    from {{ ref('preparado_pacientes') }} as pacientes
+    cross join plantao
+    inner join {{ ref('preparado_todos_os_pacientes') }} as outras
+        on (outras.chave_paciente = pacientes.chave_paciente)
+        <> ({{ nome_comparado('outras.nome') }} = {{ nome_comparado('pacientes.nome') }})
+        and (outras.data_do_plantao, outras.turno_do_plantao) <= (plantao.data, plantao.turno)
+    -- uma por paciente ou por nome diferente: a leitura mais recente
+    qualify row_number() over (
+        partition by pacientes.leito, outras.chave_paciente, {{ nome_comparado('outras.nome') }}
+        order by outras.data_do_plantao desc, outras.turno_do_plantao desc, outras.leito
+    ) = 1
+),
+
+da_identificacao as (
+    select
+        leito,
+        'paciente_com_outro_nome' as codigo,
+        'mesmo atendimento ou prontuário de ' || onde || ', com outro nome: os exames dos dois saíram juntos. Se não é a mesma '
+        || 'pessoa, corrigir o número na leitura' as texto
+    from outras_leituras
+    where mesma_chave
+    union all
+    select
+        leito,
+        'paciente_com_outro_numero',
+        'mesmo nome em ' || onde || ', sem atendimento nem prontuário em comum: o que foi lido lá não entrou no histórico. Se é a '
+        || 'mesma pessoa, corrigir o número na leitura'
+    from outras_leituras
+    where mesmo_nome
+    union all
+    select
+        leito,
+        'paciente_sem_atendimento',
+        'sem número de atendimento em pacientes.json: os plantões se ligam só pelo '
+        || case when prontuario is null then 'nome, e o de outro plantão com número não se junta' else 'prontuário' end
+    from {{ ref('preparado_pacientes') }}
+    where numero_de_atendimento is null
+),
+
+-- alergia e prescrição
 fontes_da_alergia as (
     select
         situacoes.leito,
@@ -402,6 +573,21 @@ fontes_da_alergia as (
         on alergias.leito = situacoes.leito
         and list_contains(alergias.fontes, por_fonte.item.fonte)
     group by situacoes.leito, por_fonte.item
+),
+
+nomes_dos_tipos (tipo, nome) as (
+    values
+    ('cuidado', 'cuidado(s) de enfermagem'), ('correcao_de_glicemia', 'correção(ões) de glicemia'),
+    ('afericao_de_glicemia', 'aferição(ões) de glicemia')
+),
+
+fora_da_ficha as (
+    select itens.leito, coalesce(nomes.nome, itens.tipo) as nome, count(*) as itens
+    from {{ ref('preparado_prescricao') }} as itens
+    inner join {{ ref('preparado_pacientes') }} as pacientes on pacientes.leito = itens.leito
+    left join nomes_dos_tipos as nomes on nomes.tipo = itens.tipo
+    where itens.fora_da_ficha and list_contains(pacientes.documentos, 'ficha')
+    group by all
 ),
 
 da_prescricao as (
@@ -448,6 +634,13 @@ da_prescricao as (
             where list_contains(itens.farmacos, farmacos.farmaco)
                 and farmacos.classe in ('anticoagulante', 'ibp', 'antagonista_h2', 'protetor_da_mucosa')
         )
+    union all
+    select
+        leito,
+        'prescricao_fora_da_ficha',
+        sum(itens) || ' item(ns) da prescrição fora da ficha: ' || string_agg(itens || ' ' || nome, ', ' order by itens desc, nome)
+    from fora_da_ficha
+    group by leito
     union all
     select
         leito,
@@ -625,6 +818,23 @@ dos_textos as (
     from {{ ref('preparado_textos_da_evolucao') }}
     where secao = 'impressao' and regexp_matches(texto, '[↑↓→]|(^|[^<>=!])=([^=>]|$)')
     union all
+    select
+        leito,
+        'impressao_diverge_do_balanco',
+        'a Impressão diz ' || medida || ' ' || case when medida <> 'BH' then '' when citado < 0 then '- ' else '+ ' end
+        || {{ separadores_br("format('{:,.' || casas || 'f}', cast(abs(citado) as double))") }} || unidade
+        || ' e o balanço dá '
+        || coalesce(
+            case when medida <> 'BH' then '' when calculado < 0 then '- ' else '+ ' end
+            || case when medida = 'Débito urinário' then {{ numero_br('calculado', 2) }} else {{ numero_br('abs(calculado)') }} end
+            || unidade,
+        '"?"') || ': reescrever a Impressão'
+    from (
+        select *, case when medida = 'Débito urinário' then ' ml/kg/h' else ' ml' end as unidade
+        from {{ ref('regras_medidas_da_impressao') }}
+        where diverge
+    )
+    union all
     select leito, 'plano_sem_profilaxias', 'plano sem a linha de Profilaxias (TEV, LAMG, cabeceira)'
     from secoes
     where ordens_do_plano > 0 and not tem_profilaxias
@@ -700,6 +910,8 @@ avisos as (
     select leito, aviso.codigo, aviso.texto from do_clearance where aviso is not null
     union
     select leito, codigo, texto from dos_dias
+    union
+    select leito, codigo, texto from da_identificacao
     union
     select leito, codigo, texto from da_prescricao
     union

@@ -5,7 +5,6 @@ medidos juntos: um Word preenchido e uma conversão em PDF por volta.
 """
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
 from itertools import accumulate
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -23,15 +22,8 @@ SECOES = ("controles", "balanco", "exames", "prescricao", "quadros")
 COMECO_DA_FOLHA = "LEITO"
 
 
-@dataclass(frozen=True)
-class FichaAjustada:
-    docx: Path
-    pdf: Path
-    variante_por_leito: dict[str, int]
-    nao_couberam: list[str]
-
-
-def preencher_ficha(pipeline: dlt.Pipeline, destino: Path) -> FichaAjustada:
+def preencher_ficha(pipeline: dlt.Pipeline, destino: Path) -> list[dict]:
+    """Grava o Word em `destino` e o PDF ao lado, e devolve as linhas de `bruto.folhas_da_ficha`: é o dbt que reprova."""
     linhas_das_secoes = {secao: ler(pipeline, f"documento_ficha_{secao}") for secao in SECOES}
     pacientes = [
         cabecalho | {secao: [linha for linha in linhas if linha["leito"] == cabecalho["leito"]]
@@ -45,7 +37,8 @@ def preencher_ficha(pipeline: dlt.Pipeline, destino: Path) -> FichaAjustada:
         def transbordam(escolhidas: Mapping[str, dict]) -> set[str]:
             medida = Path(pasta) / "medida.docx"
             _preencher(pacientes, escolhidas, medida, Cm(variantes[0]["folga_da_medicao_em_cm"]))
-            return _com_mais_de_uma_folha(converter(medida, medida.parent), leitos)
+            folhas = _folhas_por_leito(converter(medida, medida.parent), leitos)
+            return {leito for leito in leitos if folhas[leito] > 1}
 
         # primeiro o grupo em que o leito cabe, medido pela variante mais apertada; depois, a mais arejada desse grupo
         limites, nao_couberam = _primeira_que_cabe(
@@ -56,10 +49,9 @@ def preencher_ficha(pipeline: dlt.Pipeline, destino: Path) -> FichaAjustada:
              for leito, limite in limites.items()}, transbordam)
 
     _preencher(pacientes, escolhidas, destino)
-    pdf = converter(destino, destino.parent)
-    nao_couberam |= _com_mais_de_uma_folha(pdf, leitos)
-    return FichaAjustada(destino, pdf, {leito: variante["ordem"] for leito, variante in escolhidas.items()},
-                         sorted(nao_couberam))
+    folhas = _folhas_por_leito(converter(destino, destino.parent), leitos)
+    return [{"arquivo": destino.name, "leito": leito, "variante": variante["ordem"], "folhas": folhas[leito],
+             "coube_com_folga": leito not in nao_couberam} for leito, variante in escolhidas.items()]
 
 
 def paragrafo(partes: Iterable[Mapping], estilo: str, variante: Mapping) -> RichTextParagraph:
@@ -90,10 +82,10 @@ def _primeira_que_cabe(tentativas: Mapping[str, list[dict]],
         posicao |= {leito: posicao[leito] + 1 for leito in avancam}
 
 
-def _com_mais_de_uma_folha(pdf: Path, leitos: list[str]) -> set[str]:
+def _folhas_por_leito(pdf: Path, leitos: list[str]) -> dict[str, int]:
     """A página que não começa pela caixa do leito é sobra do leito anterior."""
     with pymupdf.open(pdf) as paginas:
         folha_de = list(accumulate(pagina.get_text().startswith(COMECO_DA_FOLHA) for pagina in paginas))
     if folha_de[0] != 1 or folha_de[-1] != len(leitos):
         raise RuntimeError(f"{pdf.name}: {folha_de[-1]} folha(s) com a caixa do leito para {len(leitos)} leito(s)")
-    return {leitos[numero - 1] for numero, paginas in Counter(folha_de).items() if paginas > 1}
+    return {leitos[numero - 1]: folhas for numero, folhas in Counter(folha_de).items()}

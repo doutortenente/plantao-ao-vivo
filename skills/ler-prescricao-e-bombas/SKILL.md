@@ -11,12 +11,12 @@ A ficha leva a prescrição **inteira**. Cada item que está no papel vira uma l
 
 1. Imagens: `uv run plantao paginas <prescricao.pdf> <destino> --pagina N` (150 dpi). Dúvida: `--dpi 300 --recorte x0 y0 x1 y1`, em pontos (pixel da imagem de 150 dpi × 0,48).
 2. Confirmar o paciente pelo nome e pelo atendimento da etiqueta. O leito da prescrição vai em `leito_na_prescricao`, mesmo se divergir.
-3. Contar os itens do papel antes de transcrever.
+3. Contar os itens do papel antes de transcrever. Conta cada item numerado e cada ordem dos quadros de procedimentos, com número ou sem (decúbito, dextro, insulina conforme dextro, cateter: ali cada bloco entre os traços é um item). Não contam a linha do diluente ("|---SORO…") nem a "Observação", que são do item de cima.
 4. Gravar os itens em `prescricao.<leito>.json` e as bombas em `bombas_de_infusao.<leito>.json`.
-5. Contar de novo: itens do papel = linhas de `prescricao` + linhas de `bombas_de_infusao`. Dieta e água da sonda no mesmo item do papel viram duas linhas. Não fechou, falta item.
+5. Contar de novo: itens do papel = linhas de `prescricao` + linhas de `bombas_de_infusao`, só as de `fonte` `prescricao`. Dieta e água da sonda no mesmo item do papel viram duas linhas; itens de dieta escritos juntos numa linha contam cada um. Não fechou, falta item. O que ele ditou ou escreveu fora do papel tem outra `fonte` e fica fora da conta.
 6. Alergia escrita na prescrição: `situacoes_da_alergia` (fonte `prescricao`) e, se houver, `alergias`. **Alergia a algo prescrito vai para o chat na hora.**
 
-**O manuscrito vale.** Riscado, "suspenso", "modificado", dose trocada à mão: transcrever como ficou. Dose ilegível é `?`, e a dúvida vai em `itens_para_conferir`. Dose, via e frequência só como escritas, nunca de memória.
+**O manuscrito na prescrição vale.** Riscado, "suspenso", "modificado", dose trocada à mão na folha da prescrição: transcrever como ficou. Risco na ficha-cola impressa é outra coisa: "Ficha anotada à mão", em `escrever-evolucao`. Dose ilegível é `?`, e a dúvida vai em `itens_para_conferir`. Dose, via e frequência só como escritas, nunca de memória.
 
 ## Um item (`prescricao`)
 
@@ -48,7 +48,7 @@ Uma droga por linha. A mesma droga em duas doses pode ficar numa linha só.
 
 | No papel | Como gravar |
 |---|---|
-| ACM, "a critério médico" | `situacao` `acm`, `rotulo` `acm`. É a princípio suspenso |
+| ACM, "a critério médico" | `situacao` `acm`, `rotulo` `acm`. É a princípio suspenso. Bomba ACM que corre na folha de controle está em uso: ver "Bombas" |
 | SN, "se necessário", "se dor", "se febre" | `situacao` `se_necessario`, `rotulo` `sn`; na pele, `rotulo` `pele` |
 | Suspenso, riscado | `situacao` `suspenso`, `rotulo` `suspenso` |
 | Pantoprazol e outros protetores | `rotulo` `profilaxia` |
@@ -65,16 +65,27 @@ Uma droga por linha. A mesma droga em duas doses pode ficar numa linha só.
 
 Glicemia, escala de correção e cuidado não saem na ficha, mas entram na leitura: é o banco que decide o que imprimir.
 
+**Droga que ele ditou ou escreveu hoje e que não está no papel.** Entra na ficha, com `fonte` `ditado` ou `anotacao` e `ordem` depois da última do papel.
+
+| A droga | Como gravar |
+|---|---|
+| Fora de bomba | Linha em `prescricao`: `situacao` `em_uso`, `rotulo` do sistema, `complemento` só com o que ele disse |
+| Em bomba, com a diluição dita | Linha em `bombas_de_infusao`. Sem vazão na folha, a ficha diz "sem vazão na folha" |
+| Em bomba, sem a diluição | Linha em `prescricao`: `situacao` `em_uso`, `rotulo` `dva`, `sedacao` ou `bnm`, `complemento` "a iniciar", para a ficha não a mostrar como se já corresse |
+| Suspensa por ele hoje | O item do papel passa a `suspenso`. Bomba que ainda tem vazão na folha continua em `bombas_de_infusao`, e a ordem vai no plano e nas pendências |
+
+Dose, via, diluição ou vazão que ele não disse não se completam: uma linha em `itens_para_conferir` ("Vasopressina iniciada hoje: qual diluição e vazão?").
+
 **Antibiótico.** No `complemento`, o início com o ano, "(I: dd/mm/aaaa)", e a mesma data em `inicio_do_antibiotico`. O D é do banco. Suspenso: "(D7 final, I: dd/mm/aaaa)", com o D que a fonte traz, também em `dia_final_do_antibiotico`. Início que nenhuma fonte diz: escrever sem a data e pôr em `itens_para_conferir`.
 
 ## Bombas (`bombas_de_infusao`)
 
-Entra aqui a bomba **em uso** cuja droga está em `regras_em_sql/seeds/drogas_em_bomba.csv`: noradrenalina, vasopressina, adrenalina, dobutamina, milrinone, nitroprussiato, nitroglicerina, dopamina, fentanil, midazolam, propofol, cetamina, dexmedetomidina, morfina, rocurônio. Ela **sai** de `prescricao`: nos dois lugares, `gerar` barra. Outra droga em bomba fica em `prescricao`. Bomba ACM ou suspensa também.
+**Em uso** é a bomba com vazão escrita na folha de controle, mesmo que a prescrição diga ACM, ou a prescrita sem ACM e sem suspensão. Entra aqui a bomba em uso cuja droga está em `regras_em_sql/seeds/drogas_em_bomba.csv`: noradrenalina, vasopressina, adrenalina, dobutamina, milrinone, nitroprussiato, nitroglicerina, dopamina, fentanil, midazolam, propofol, cetamina, dexmedetomidina, morfina, rocurônio. Ela **sai** de `prescricao`: nos dois lugares, `gerar` barra. Ficam em `prescricao` a outra droga em bomba e a bomba ACM ou suspensa sem vazão na folha.
 
 | Campo | O que pôr |
 |---|---|
 | `droga` | O código da tabela |
-| `nome_na_prescricao` | O texto do papel, com a marca |
+| `nome_na_prescricao` | O texto do papel, com a marca e o "ACM", se houver |
 | `ampolas` | Quantas foram prescritas |
 | `diluente_ml` **ou** `volume_final_ml` | Um só. "+ 234 ml de SF" é diluente; "completar para 250 ml" é volume final; droga pura é `diluente_ml` "0" |
 | `miligramas_por_ampola`, `mililitros_por_ampola` | Só se a apresentação for diferente da tabela. Nulo usa a tabela |

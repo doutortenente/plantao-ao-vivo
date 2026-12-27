@@ -35,7 +35,7 @@ Folha de controle, prescrição e laudos do leito também se leem, pelas skills 
 |---|---|
 | `descritor` | Curto, só se relevante ("em pós-operatório imediato de …"). Sai depois da idade |
 | `reinternacao` | Verdadeiro sai "1º dia de reinternação em UTI" |
-| `chegada` | Retrato da chegada em 2 a 4 linhas, na voz dele: "Admito paciente em leito de UTI devido a …", "Chega do PS em ar ambiente, orientado, PA 126/87 mmHg …". Achado-chave, exame-âncora e conduta inicial. Não é a história |
+| `chegada` | Retrato da chegada em 2 a 4 linhas, na voz dele: "Admito paciente em leito de UTI devido a …", "Chega do PS em …, com PA …". Achado-chave, exame-âncora e conduta inicial. Não é a história |
 | `historia` | HPMA: um parágrafo cronológico, de 6 a 10 linhas no máximo. Início, evolução, atendimento de origem com os sinais vitais e os exames de lá, indicação de UTI, chegada. Lacuna não se preenche |
 | `antecedentes` | Linha única, em ordem de relevância. Tabagismo e etilismo só se forem fator de risco do quadro |
 | `medicamentos_de_uso_domiciliar` | "Genérico (Marca) dose posologia", separados por ";". Anticoagulante e antiagregante primeiro |
@@ -54,7 +54,7 @@ Folha de controle, prescrição e laudos do leito também se leem, pelas skills 
 
 | `parte` | Como preencher |
 |---|---|
-| `problema` | `numero_do_tema`, `ordem` e `texto`. Específico, com o número que justifica UTI: "Urgência hipertensiva (PA 220/110 mmHg na origem)". Nunca diagnóstico nu |
+| `problema` | `numero_do_tema`, `ordem` e `texto`. Diagnóstico específico e, entre parênteses, o número que justifica a UTI e onde foi medido. Nunca diagnóstico nu |
 | `subproblema` | O mesmo `numero_do_tema` do problema. Sai com "=>" |
 | `exame` | `tema` é "Exame (dd/mm/aa hh:mm)"; `texto`, o resultado resumido. Só o que muda conduta. Um exame por `ordem`. ECG com os valores do aparelho; traçado por foto não se interpreta |
 | `subexame` | A `ordem` do exame de cima em `numero_do_tema`, `tema` "Demais achados" |
@@ -78,18 +78,17 @@ No plano, `na_linha_do_tema` verdadeiro põe a ação na linha do tema ("5. Nutr
 | Pós-operatório imediato | Problema 1 é o procedimento com a intercorrência; cirurgia e data na história |
 | Duas fontes em conflito | Vale a mais próxima da chegada à UTI. Se muda a conduta, vira alerta |
 
-## Exemplo
+## Como as linhas se encaixam
 
-```json
-[{"leito": "02", "parte": "problema", "numero_do_tema": 1, "ordem": 1, "texto": "Abdome agudo obstrutivo", "fonte": "admissao"},
- {"leito": "02", "parte": "subproblema", "numero_do_tema": 1, "ordem": 1, "texto": "Suboclusão intestinal em paciente com cirurgia colorretal prévia", "fonte": "admissao"},
- {"leito": "02", "parte": "exame", "ordem": 1, "tema": "TC de abdome sem contraste (10/10/26)", "texto": "sugestiva de quadro suboclusivo, sem líquido livre.", "fonte": "laudo"},
- {"leito": "02", "parte": "subexame", "numero_do_tema": 1, "ordem": 1, "tema": "Demais achados", "texto": "cistos renais corticais bilaterais.", "fonte": "laudo"},
- {"leito": "02", "parte": "plano", "numero_do_tema": 1, "tema": "TGI", "ordem": 1, "texto": "Dieta zero e SNG aberta, com quantificação do débito", "fonte": "ditado"},
- {"leito": "02", "parte": "plano", "numero_do_tema": 1, "tema": "TGI", "ordem": 2, "texto": "Solicito parecer da Cirurgia Geral", "fonte": "ditado"},
- {"leito": "02", "parte": "plano", "numero_do_tema": 2, "tema": "Fisioterapia respiratória e motora", "ordem": 1, "fonte": "ditado"},
- {"leito": "02", "parte": "plano", "numero_do_tema": 3, "tema": "Profilaxias", "ordem": 1, "texto": "TEV: Enoxaparina 40 mg SC 1x/dia; LAMG: Pantoprazol 40 mg EV; cabeceira 45º", "na_linha_do_tema": true, "fonte": "prescricao"}]
-```
+`leito`, `parte`, `ordem` e `fonte` vão em toda linha. `ordem` recomeça em 1 dentro de cada `parte` e, em `subproblema`, `subexame` e `plano`, dentro de cada número. Sem exemplo preenchido aqui: texto de paciente não fica no repositório.
+
+| O que sai no Word | Linhas que fazem isso |
+|---|---|
+| `1. Problema` com `=> detalhe` embaixo | `problema` com `numero_do_tema` 1; `subproblema` com `numero_do_tema` 1 |
+| `Exame (data): resultado`, com `Demais achados:` embaixo | `exame` com `ordem` 1 e `tema` "Exame (data)"; `subexame` com `numero_do_tema` 1 e `tema` "Demais achados" |
+| `1. Tema:` com duas ações em tópico | Duas linhas `plano`: mesmo `numero_do_tema` e mesmo `tema`, `ordem` 1 e 2 |
+| `2. Tema: ação` numa linha só | Uma linha `plano` com `na_linha_do_tema` verdadeiro |
+| `3. Tema` que já é a frase inteira | Uma linha `plano` com `texto` nulo |
 
 ## Entrega
 

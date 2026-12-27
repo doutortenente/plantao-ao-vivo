@@ -11,8 +11,7 @@ MODELOS_DE_TEXTO = Environment(loader=FileSystemLoader(RAIZ_DO_REPOSITORIO / "mo
                                trim_blocks=True, lstrip_blocks=True, keep_trailing_newline=True)
 
 
-def escrever_mensagem(pipeline: dlt.Pipeline, erros: list[str], destino: Path) -> Path:
-    """`erros` é o que a conferência dos documentos achou: com algum, a mensagem começa por "Não entregar ainda"."""
+def escrever_mensagem(pipeline: dlt.Pipeline, destino: Path) -> Path:
     modelo = MODELOS_DE_TEXTO.get_template("mensagem_do_chat.md.j2")
-    destino.write_text(modelo.render(linhas=ler(pipeline, "documento_mensagem"), erros=erros), encoding="utf-8")
+    destino.write_text(modelo.render(linhas=ler(pipeline, "documento_mensagem")), encoding="utf-8")
     return destino

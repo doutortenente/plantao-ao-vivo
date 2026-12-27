@@ -11,9 +11,9 @@ O laudo vem do Banco de Resultados, e o médico não baixa PDF. O Claude transcr
 
 `uv run plantao buscar-laudos P`, com `P` a pasta do plantão. Precisa de `plantao`, `pacientes` (nome completo e `internado_em`) e `sinais_vitais` já lidos.
 
-Ele grava os PDF em `P/inputs/laudos/<id>.pdf` e o índice em `P/inputs/laudos/laudos.json`, e termina com "N laudos para ler". Ler **só os ids que estão no `laudos.json`** e ainda não têm linha em `laudos_lidos`. Arquivo `<id>-anterior-N.pdf` é a versão antiga de um laudo reemitido: ignorar. Laudo reemitido se lê de novo.
+Ele grava os PDF em `P/inputs/laudos/<id>.pdf` e o índice em `P/inputs/laudos/laudos.json`, e termina com "N laudos para ler". O `laudos.json` traz o leito, o id, a coleta, a inclusão e a pendência de cada laudo que falta ler, e cada busca troca a lista inteira: o que já foi lido sai dela. Ler **só os ids que estão ali** e ainda não têm linha em `laudos_lidos`. Arquivo `<id>-anterior-N.pdf` é a versão antiga de um laudo reemitido: ignorar. Laudo reemitido se lê de novo.
 
-O comando carrega a leitura de novo no banco. Depois dele, sempre `gerar` antes de `registrar-entrega`.
+O comando carrega a leitura de novo no banco. Depois dele, sempre `gerar` antes de `registrar-entrega`. Ele não aceita `--saida`: em teste, `--alvo local` com `ARQUIVO_DO_BANCO` próprio basta.
 
 **Credencial.** O comando lê, da seção `[sources.banco_de_resultados]` de `.dlt/secrets.toml` ou do ambiente (`SOURCES__BANCO_DE_RESULTADOS__USUARIO` e assim por diante):
 
@@ -25,6 +25,8 @@ O comando carrega a leitura de novo no banco. Depois dele, sempre `gerar` antes 
 Quem coloca é o dono. Não pedir a senha no chat, não digitá-la, não gravá-la. Login recusado: não repetir (o site pode bloquear a conta), dizer em uma linha e seguir pelo Chrome.
 
 ### Sem credencial: Claude in Chrome
+
+Sem credencial o comando sai com código 2 e "falta a credencial do Banco de Resultados". É esperado: a leitura já foi carregada, nada se perdeu.
 
 Na aba do Banco de Resultados (`https://www.resultados.com.br/Lista`) em que ele já está logado:
 
@@ -86,7 +88,7 @@ Exame de urina não é gaso nem hemograma: pH, leucócitos e hemoglobina da urin
 
 ## Laudo escaneado
 
-PDF sem camada de texto não passa pela conferência automática (`exame_fora_do_texto_do_laudo` não o alcança). Fazer segunda leitura às cegas, por outro agente, e resolver cada diferença em recorte de 300 dpi, como na folha de controle.
+PDF sem camada de texto não passa pela conferência automática (`exame_fora_do_texto_do_laudo` não o alcança). Fazer segunda leitura às cegas, por outro agente, e resolver cada diferença em recorte de 300 dpi. A pasta `segunda-leitura/` não aceita exames: comparar valor a valor. Sem ferramenta de agente, reler cada valor em recorte de 300 dpi.
 
 Para saber se tem texto: `uv run python -c "import pymupdf,sys; print(sum(len(p.get_text()) for p in pymupdf.open(sys.argv[1])))" <laudo.pdf>`. Zero ou quase zero é escaneado.
 

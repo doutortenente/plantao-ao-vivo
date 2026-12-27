@@ -14,57 +14,72 @@ Entrega: ramo + PR em rascunho. Nada da tentativa anterior é reaproveitado.
 
 ## Feito
 
-- [x] Levantamento do repositório (88 arquivos, 17.618 linhas), 9 leitores. Resultado bruto fora do repositório, em
-  `/tmp/claude-0/-home-user-plantao-ao-vivo/24b71e15-fb2e-53fc-89a7-82539c0247e6/tasks/wvwbhqy7h.output`.
-- [x] Inventário do OneDrive (907 itens; 1 plantão vigente + 19 no histórico): `scratchpad/onedrive-arvore.md`.
+- [x] Levantamento do repositório (88 arquivos, 17.618 linhas), 9 leitores. Resultado bruto fora do repositório (relatório final da sessão).
+- [x] Inventário do OneDrive (907 itens; 1 plantão vigente + 19 no histórico).
 - [x] Documentação da stack conferida no Context7 (uv, dlt, dbt-duckdb, docxtpl, MotherDuck, pymupdf, LibreOffice).
-- [x] Baixados e abertos os 3 plantões mais recentes (15/12 noite, 19/12 noite, 20/12 dia), 30 arquivos, em
-  `/tmp/claude-0/s/944017952390/scratchpad/plantoes/`. Relatórios do formato real em
-  `scratchpad/levantamento/abrir-*.md`; inventário do código antigo em `scratchpad/levantamento/*.md`.
+- [x] Baixados e abertos os 3 plantões mais recentes (15/12 noite, 19/12 noite, 20/12 dia), 30 arquivos, fora do
+  repositório. Formato real de cada um e inventário do código antigo: relatório final da sessão.
   Receita do download pelo Composio: `ONE_DRIVE_LIST_FOLDER_CHILDREN` + `ONE_DRIVE_DOWNLOAD_FILE` (URL em
   `data.content.s3url`), pelo `COMPOSIO_REMOTE_WORKBENCH`.
-- [x] Plano em `docs/reescrita-plano.md`; crítico independente achou 57 pontos, todos aplicados (lista em
-  `scratchpad/levantamento/critica-do-plano.md`). A ordem das tarefas é a tabela de ondas da seção 6 do plano.
+- [x] Plano em `docs/reescrita-plano.md`; crítico independente achou 57 pontos, todos aplicados (lista no
+  relatório final da sessão). A ordem das tarefas é a tabela de ondas da seção 6 do plano.
 - [x] Tarefa 1 (uv, Pydantic, dlt): provada com 1 leito real de 19/12. Versões: dlt 1.34.0, duckdb 1.5.5,
   dbt-core 1.12.8, dbt-duckdb 1.11.1, docxtpl 0.20.2, pydantic 2.14.4.
 - [x] Onda 2: commit 20411a8 (Tarefa 1). Tarefa 2: leitura de prova dos 3 plantões em `<plantao>/leitura/`, 0 erros,
   conferida às cegas (1.455 células, 24 divergências resolvidas no papel; registro em
   `leitura/conferencia-da-leitura.md`). Tarefa 3: 24 seeds, 25 modelos `preparado`, 13 testes de erro.
   Tarefa 14a: comparador (`testes/comparar_com_a_entrega.py`), 17 entregas contra si mesmas = 0 diferenças.
-  Relato da junção (itens sem par, dúvidas abertas): `scratchpad/levantamento/onda2-juncao.md`.
+  Itens sem par e dúvidas abertas da junção: relatório final da sessão.
 - [x] Ondas 3 a 6: Tarefas 4, 5, 6, 7 e 13 feitas; commits ee1e17d, f86e4ca, 57dce2f. dbt build PASS=179 nos 3 plantões.
   - T4 (folha): 331 de 388 linhas iguais à entrega. Decisão do Claude: item de balanço fora do dicionário SOMA (acerta 4 BH exatos; não somar acerta 0) e vira aviso.
   - T5 (bombas, dias): 54 de 60. T6 (exames): 159 de 213 (17 por zero à direita perdido na planilha; 12 TTPA; 9 "seg 54%").
   - T7 (alertas, avisos, Conferir até 5): igual ao código antigo em 3.000 prescrições sorteadas. T13 (site): não provado contra o site; faltam credencial e nomes dos campos do login.
-  - Resultados inteiros: scratchpad/levantamento/ondas-3-a-6-resultados.md; tabelas em scratchpad/scripts-de-prova/tarefa-N/.
+  - Resultados inteiros: relatório final da sessão.
 - [x] Ondas 7 a 12: T7b, 8, 9, 10, 11, 11b, 12 feitas; commits 15a8758, 24925e0, e563763, f580ae5. `plantao gerar` dá código 0 nos 3 plantões (dbt PASS=374).
-  - Com as aceitas do conferente (338 + 200 + 372, todas com fonte): 0 diferenças em 10 de 11 documentos; na evolução de 20/12 sobram 2 (trocar ":." e ":;" na lista de aceitas; cópia pronta em scratchpad/saidas/tarefa-12/).
+  - Com as aceitas do conferente (338 + 200 + 372, todas com fonte): 0 diferenças em 10 de 11 documentos; na evolução de 20/12 sobram 2 (trocar ":." e ":;" na lista de aceitas), fechadas na onda 13.
   - Decisões do Claude 52 a 60 no plano: evolução corrida (sem quebra, fio, recuo), ficha sem CUIDADOS de enfermagem, SN da pele em PELE.
-  - Resultados inteiros: scratchpad/levantamento/ondas-7-a-12-resultados.md.
-- [ ] Ondas 13 e 14: 14b (pytest), 15 (skills e docs), 16 (apagar o antigo), 17 (CI), 18 (MotherDuck), 19 (verificador + revisores Data e QA).
-  Decisão do Claude: item de balanço fora do dicionário vira aviso; soma ou não conforme reproduzir o BH entregue.
-- [ ] Depois: 14b; 15 a 19; PR em rascunho.
+  - Resultados inteiros: relatório final da sessão.
+- [x] Ondas 13 e 14: 14b (pytest), 15 (skills e docs), 16 (apagar o antigo), 17 (CI), 18 (MotherDuck) e 19 (verificador e
+  revisores Data e QA) feitas; commits ebe44b9 e 6aa451b. `uv run pytest testes -q`: 20 passed.
+  - MotherDuck provado com o plantão de 20/12; o banco de prova foi apagado depois.
+  - Leitura de prova guardada no OneDrive, na subpasta `leitura/` de cada um dos 3 plantões.
+  - Os revisores acharam defeitos no código, e um agente sem contexto que rodou o plantão só pelas skills parou em 12 pontos.
+    Lista: relatório final da sessão.
+- [ ] Onda 15, os consertos desses achados: feitos na árvore de trabalho, ainda sem commit. Decisões do Claude 65 em diante, no
+  plano.
+  - Dados: linha repetida e leito órfão barram; plantões se ligam por atendimento ou prontuário; data impossível é recusada.
+  - Contas e avisos: buraco na folha, amostra inteira por coleta, hora do escaneamento, Impressão comparada com o balanço.
+  - Python: erros em português, falhas de rede e de instalação com código 2, conferência dos Word em modelo do dbt.
+  - Textos: as skills respondem aos 12 pontos; a segunda leitura entra pelo dlt e o banco a compara com a primeira.
+
+## O que segue
+
+1. Commit da onda 15.
+2. Nova conferência independente: outro agente sem contexto roda um plantão pelas skills novas, o que ainda não foi feito.
+3. PR em rascunho. Merge só com o "prosseguir" dele.
+4. Levar a ele a seção A de `docs/PENDENTE.md`.
 
 ## Pontos abertos para o relatório final
 
 - Ficha sem os cuidados de enfermagem (como nas entregas), mas o CLAUDE.md diz "toda a prescrição": dono confirma.
 - Duas amostras na mesma hora na planilha: duas colunas (como 19 e 20/12) ou "a / b".
-- Achados clínicos do conferente (entregue contra o papel): lista em ondas-7-a-12-resultados.md, seção t11b.
+- Achados clínicos do conferente (entregue contra o papel): relatório final da sessão.
 - Word e Excel de verdade não abertos (só LibreOffice, sem Times New Roman instalada).
 
 - Balanço: 3 entregas param o balanço no último vital (20 h) e a folha vai a 22 h; o código vai até a última célula.
-- Morfina do leito 13 (19 e 20/12): bolsa pode ter 100 mg ou 10 mg (diferença de 10 vezes); mantido 100 mg/100 ml.
+- Bolsa de opioide com duas leituras possíveis da quantidade, dez vezes diferentes (19 e 20/12): ficou a da entrega. O leito
+  e os valores estão no relatório final da sessão.
 - Zero à direita do laboratório: BRIEFING manda tirar; entregas deixam gaso, INR e PCR como no laudo; seguidas as entregas.
 - Ficha de 20/12 entregue com ClCr da creatinina da véspera (leitos 04 e 13).
 
 - Ficha: `docs/formato-entrega.md` manda o quadro EXAME FÍSICO; as entregas de 19/12 e 20/12 não têm. Seguimos as
   entregas.
 - Nome de paciente nas amostras de OCR antigas continua no histórico do git, mesmo depois de apagadas.
-- Site do laboratório: implementado, não provado (sem credencial). MotherDuck: a provar na Tarefa 18.
-- Leitura de prova só existe no scratchpad desta sessão; para o pytest rodar em outra sessão precisa ir ao OneDrive.
-- Achados da leitura que o médico pode querer olhar: 19/12 leito 13, glicemia das 15 h ilegível ("40" ou "LO");
-  15/12 leito 03, alergia "nega" na folha e camarão na prescrição; 20/12 leito 13, peso 35 kg na ficha e 55 na
-  evolução.
+- Site do laboratório: implementado, não provado (sem credencial).
+- Para o pytest rodar em outra sessão, baixar a `leitura/` dos 3 plantões do OneDrive.
+- Achados da leitura que o médico pode querer olhar: uma glicemia ilegível que pode ser grave (19/12), uma alergia que diverge
+  entre folha e prescrição (15/12) e um peso que diverge entre ficha e evolução (20/12). Leitos e valores: relatório final
+  da sessão.
 
 ## Achados dos plantões reais que mudam o desenho
 
@@ -87,5 +102,5 @@ Entrega: ramo + PR em rascunho. Nada da tentativa anterior é reaproveitado.
 
 ## Ambiente desta sessão
 
-uv 0.11.32, Python 3.13, LibreOffice (`soffice`), poppler, node 22. Sem `MOTHERDUCK_TOKEN` no ambiente
-(o conector MotherDuck da sessão existe; token curto pelo conector, a conferir).
+uv 0.11.32, Python 3.13, LibreOffice (`soffice`), poppler, node 22. Sem `MOTHERDUCK_TOKEN` no ambiente: o token curto vem
+do conector MotherDuck da sessão.

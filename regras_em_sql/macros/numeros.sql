@@ -25,9 +25,9 @@ format('{:02d}', ({{ posicao }} + 7) % 24)
 {%- endmacro %}
 
 
-{# Arredonda meio para cima, como o toFixed do app das calculadoras. #}
-{% macro meio_para_cima(expr, casas) -%}
-cast(floor(cast({{ expr }} as decimal(24, 9)) * {{ 10 ** casas }} + 0.5) / {{ 10 ** casas }} as decimal(18, {{ casas }}))
+{# round() sobre decimal: no meio, afasta do zero ("1,005" → "1,01"). Sobre double, sairia 1,00. #}
+{% macro arredondar(expr, casas) -%}
+round(cast({{ expr }} as decimal(24, 9)), {{ casas }})
 {%- endmacro %}
 
 
@@ -40,7 +40,7 @@ translate({{ texto }}, ',.', '.,')
 {# Número no padrão BR. Com casas, casas fixas; sem, inteiro sem casa e decimal com 1. #}
 {% macro numero_br(expr, casas=none) -%}
 {%- if casas is not none -%}
-{{ separadores_br("format('{:,." ~ casas ~ "f}', cast(" ~ meio_para_cima(expr, casas) ~ " as double))") }}
+{{ separadores_br("format('{:,." ~ casas ~ "f}', cast(" ~ arredondar(expr, casas) ~ " as double))") }}
 {%- else -%}
 case
     when {{ expr }} = floor({{ expr }}) then {{ separadores_br("format('{:,}', cast(" ~ expr ~ " as bigint))") }}

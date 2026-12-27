@@ -16,7 +16,7 @@ valores as (
     from bombas
     union all
     select leito, droga, 'ml_por_hora', 'vazão das ' || hora || ' h', ml_por_hora, texto_lido
-    from {{ ref('preparado_vazoes') }}
+    from {{ ref('preparado_vazoes_da_folha') }}
     where not ilegivel
 ),
 

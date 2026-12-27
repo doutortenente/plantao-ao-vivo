@@ -1,6 +1,7 @@
 -- Leito × ordem: um item da prescrição por linha. `rotulo_impresso` é o quadro em que ele sai: SN, ACM e suspenso pela
 -- situação, menos o "se necessário" da pele, que fica em PELE; protetor gástrico (IBP e anti-H2) sempre em PROFILAXIA;
--- o resto, no rótulo que o leitor deu.
+-- o resto, no rótulo que o leitor deu. fora_da_ficha: aferição de glicemia, escala de correção e cuidado de enfermagem, que
+-- nenhuma ficha entregue traz (docs/reescrita-plano.md, decisão 53).
 with itens as (
     select
         * exclude (farmacos),
@@ -30,6 +31,7 @@ select
     itens.farmacos,
     itens.situacao,
     itens.tipo,
+    itens.tipo in ('afericao_de_glicemia', 'correcao_de_glicemia', 'cuidado') as fora_da_ficha,
     itens.dieta_por_sonda,
     itens.inicio_do_antibiotico,
     itens.dia_final_do_antibiotico,

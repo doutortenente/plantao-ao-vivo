@@ -9,6 +9,19 @@ models:
       - unique:
           arguments:
             column_name: "leito || '-' || id_doc"
+  - name: preparado_pdfs_dos_laudos
+    description: pdf nulo é o laudo que o site não devolveu em PDF.
+    columns:
+      - name: id_doc
+        data_tests: [not_null, unique]
+  - name: contas_exames_por_coleta
+    description: >
+      coleta_de é o que se colhe junto: 'gasometria', 'leucocitos' (LEUCO, seg e bast) ou o próprio analito. valor como no
+      laudo. O teste garante uma amostra só por coleta.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || coletado_em || '-' || analito"
   - name: contas_exames_da_evolucao
     description: >
       Só exame da tabela com valor atual; leito sem linha nenhuma não tem seção Laboratório. atual e anterior já saem como o
@@ -68,6 +81,15 @@ models:
       - unique:
           arguments:
             column_name: "leito || '-' || id_doc"
+  - name: documento_laudos_para_ler
+    description: O que o leitor abre depois da busca. incluido_em e pendente ele copia para laudos_lidos.json.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || id_doc"
+    columns:
+      - name: pdf
+        data_tests: [not_null]
   - name: regras_avisos_do_site
     description: codigo 'site_sem_laudo' ou 'site_sem_pdf'; os dois dependem do médico.
     columns:

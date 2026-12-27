@@ -1,9 +1,11 @@
--- O plantão em foco: 1 linha. As posições pedidas são o recorte da folha: 07 h = 0, 19 h = 12, 06 h = 23.
+-- O plantão em foco: 1 linha. As posições pedidas são o recorte da folha: 07 h = 0, 19 h = 12, 06 h = 23. A folha começa
+-- às 07 h de data_da_folha: a do dia no noturno, a da véspera no diurno, salvo se só o diurno foi pedido.
 select
     chave_plantao,
     unidade,
     data,
     turno,
+    case when turno = 'diurno' and janela_pedida <> 'diurno' then data - 1 else data end as data_da_folha,
     data_da_prescricao,
     cast(exames_ate as timestamp) as exames_ate,
     janela_pedida,

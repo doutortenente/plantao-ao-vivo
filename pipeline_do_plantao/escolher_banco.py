@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 import dlt
+import duckdb
 
 RAIZ_DO_REPOSITORIO = Path(__file__).resolve().parent.parent
 PASTA_DOS_DADOS = Path.home() / "plantao-ao-vivo-dados"
@@ -12,6 +13,13 @@ class FaltaTokenDoMotherDuck(RuntimeError):
     def __init__(self) -> None:
         super().__init__(
             "falta MOTHERDUCK_TOKEN; para rodar no arquivo local, repita o comando com --alvo local")
+
+
+class MotherDuckNaoAbriu(RuntimeError):
+    def __init__(self, erro: duckdb.Error) -> None:
+        motivo = ("recusou o MOTHERDUCK_TOKEN, vencido ou inválido; pegue outro"
+                  if "authenticat" in str(erro) else f"não abriu ({erro}); tente de novo")
+        super().__init__(f"o MotherDuck {motivo}, ou repita o comando com --alvo local")
 
 
 def alvo() -> str:
@@ -32,6 +40,11 @@ def _abrir_na_nuvem(esquema: str) -> dlt.Pipeline:
     if not os.environ.get("MOTHERDUCK_TOKEN"):
         raise FaltaTokenDoMotherDuck
     banco = os.environ["BANCO_NA_NUVEM"]
+    try:  # o dlt e o dbt só criam esquemas; em banco que não existe, a conexão falha
+        with duckdb.connect("md:") as nuvem:
+            nuvem.execute(f'create database if not exists "{banco}"')
+    except duckdb.Error as erro:
+        raise MotherDuckNaoAbriu(erro) from erro
     os.environ["DESTINATION__NUVEM__CREDENTIALS__DATABASE"] = banco
     os.environ["DESTINATION__NUVEM__CREDENTIALS__PASSWORD"] = os.environ["MOTHERDUCK_TOKEN"]
     return _pipeline(esquema, PASTA_DOS_DADOS / f"{banco}.estado_do_dlt")

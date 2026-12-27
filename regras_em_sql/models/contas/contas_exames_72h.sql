@@ -1,8 +1,9 @@
--- Leito × analito: a série de 72 h da ficha, "a => b => c", um valor por dia (a última coleta do dia). Os dias são os que
--- têm coleta de algum exame da ficha; dia sem este exame sai "—", para a série ficar alinhada às datas do título.
+-- Leito × analito: a série de 72 h da ficha, "a => b => c", um valor por dia (a última coleta do dia; a gasometria do dia
+-- sai inteira de uma coleta só). Os dias são os que têm coleta de algum exame da ficha; dia sem este exame sai "—", para a
+-- série ficar alinhada às datas do título.
 with do_dia as (
     select
-        pacientes.leito,
+        exames.leito,
         exames.analito,
         analitos.rotulo_na_ficha as rotulo,
         analitos.ordem_na_ficha as ordem,
@@ -18,20 +19,15 @@ with do_dia as (
         analitos.casas_minimas_na_ficha,
         analitos.decimal_obrigatorio,
         analitos.casas_fixas_na_ficha
-    from {{ ref('preparado_exames') }} as exames
-    inner join {{ ref('preparado_pacientes') }} as pacientes on pacientes.chave_paciente = exames.chave_paciente
+    from {{ ref('contas_exames_por_coleta') }} as exames
     inner join {{ ref('analitos') }} as analitos on analitos.codigo = exames.analito
     cross join {{ ref('preparado_plantao') }} as plantao
     where
         analitos.rotulo_na_ficha is not null
-        and not exames.em_outra_escala
-        and exames.coletado_em <= plantao.exames_ate
         and date_diff('day', cast(exames.coletado_em as date), cast(plantao.exames_ate as date))
             < {{ parametro('dias_da_serie_da_ficha') }}
-    -- duas amostras na mesma hora: a de liberação mais recente e, no empate, a primeira
-    qualify row_number() over (
-        partition by pacientes.leito, exames.analito, cast(exames.coletado_em as date)
-        order by exames.coletado_em desc, exames.liberado_em desc nulls last, exames.amostra
+    qualify rank() over (
+        partition by exames.leito, exames.coleta_de, cast(exames.coletado_em as date) order by exames.coletado_em desc
     ) = 1
 ),
 

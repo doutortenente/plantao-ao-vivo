@@ -24,7 +24,7 @@ trim(regexp_replace(upper(strip_accents({{ col }})), '[^A-Z]+', ' ', 'g'))
 {%- endmacro %}
 
 
-{# "/Date(<milissegundos>)/" do site → data e hora de Brasília (sem horário de verão desde 2019), sem fuso. #}
+{# "/Date(<milissegundos>)/" do site → data e hora de Brasília, sem fuso. #}
 {% macro data_do_site(col) -%}
-epoch_ms(try_cast(regexp_extract({{ col }}, '-?\d{10,}') as bigint)) - interval 3 hours
+timezone('America/Sao_Paulo', to_timestamp(try_cast(regexp_extract({{ col }}, '-?\d{10,}') as bigint) / 1000))
 {%- endmacro %}

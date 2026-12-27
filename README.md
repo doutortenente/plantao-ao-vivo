@@ -80,7 +80,7 @@ regras_em_sql/                  projeto dbt
   models/                       preparado, contas, regras, documentos
   tests/                        o que impede gerar
 modelos_word/                   modelos do Word: evolução, ficha-cola e admissão, sem dado de paciente
-modelos_texto/                  modelo da mensagem do chat
+modelos_texto/                  modelo da mensagem do chat e as mensagens de erro da leitura em português
 testes/                         refazem três plantões reais e comparam com o que foi entregue
 .dlt/config.toml                destinos do banco e endereço do site de exames, sem senha
 .github/workflows/testes.yml    CI, sem dado real
@@ -89,7 +89,7 @@ testes/                         refazem três plantões reais e comparam com o q
 ## Requisitos
 
 - [uv](https://docs.astral.sh/uv/), que instala o Python 3.13 e as dependências de `pyproject.toml`.
-- LibreOffice (`soffice`), para o PDF e para medir a ficha-cola. Sem ele, `gerar` dá erro.
+- LibreOffice (`soffice`), para o PDF e para medir a ficha-cola. Sem ele, `gerar` para com código 2 e diz o que falta.
 - Testes: `uv run pytest testes`, com `PASTA_DOS_PLANTOES` apontando para os três plantões de prova
   (`skills/trocar-arquivos-com-onedrive/SKILL.md`).
 

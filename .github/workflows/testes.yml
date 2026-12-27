@@ -32,7 +32,7 @@ jobs:
         run: uv sync --locked
 
       - name: Formulários da leitura
-        run: uv run plantao formulario /tmp/plantao-vazio
+        run: mkdir -p /tmp/plantao-vazio && uv run plantao formulario /tmp/plantao-vazio
 
       - name: Tabelas vazias do esquema bruto
         run: uv run plantao criar-tabelas
