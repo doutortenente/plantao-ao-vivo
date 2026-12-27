@@ -23,7 +23,7 @@ Embaixo dela: `Data` (a da folha, à mão), `Alergias` e `Recomendações`.
 | T | `tax` |
 | FR | `fr` |
 | FC | `fc` |
-| Pressão Arterial, :00h e :30h, "Sist/Diast (Méd)" | `pas`, `pad`, `pam` |
+| Pressão Arterial, :00h e :30h, "Sist/Diast (Méd)" | `pas`, `pad`, `pam`; a de :30h em outra linha, com `minuto` 30 |
 | Glicemia mg/dl | `dx` |
 | Saturação Arterial | `spo2` |
 | Dor, PVC, RASS | Quase sempre em branco |
@@ -39,7 +39,7 @@ Não tem nome nem leito. No alto, a grade de dor (quase sempre vazia), `Última 
 **Ganhos**
 
 - Nutrição: 3 colunas com o título à mão (dieta, água, VO, SNE, suco)
-- Endovenoso (bomba de infusão): 7 colunas com o nome da droga à mão. É daqui que sai `vazoes_das_bombas`
+- Endovenoso (bomba de infusão): 7 colunas com o nome da droga à mão. É daqui que sai `vazoes_das_bombas`; a mesma droga em duas colunas leva `coluna`
 - Infus. Rápida: 2 colunas. Na segunda, `item` "Infus. Rápida 2"
 - Dil.: símbolo ou número. Legenda impressa: + 10, ○ 20, * 50, △ 100, ▲ 250 ml
 

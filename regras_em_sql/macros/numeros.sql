@@ -19,6 +19,12 @@ format('{:02d}', ({{ posicao }} + 7) % 24)
 {%- endmacro %}
 
 
+{# ":30" para juntar à hora; vazio na hora cheia, escrita com 0 ou sem minuto. #}
+{% macro minuto_escrito(minuto) -%}
+coalesce(':' || lpad(cast(nullif({{ minuto }}, 0) as varchar), 2, '0'), '')
+{%- endmacro %}
+
+
 {# Valor da seed parametros_das_regras. #}
 {% macro parametro(nome) -%}
 (select valor from {{ ref('parametros_das_regras') }} where parametro = '{{ nome }}')
@@ -73,6 +79,14 @@ try_cast(
         else replace({{ texto }}, ',', '.')
     end
 as decimal(18, 6))
+{%- endmacro %}
+
+
+{# Valor de exame para comparar duas transcrições: "4,10" = "4,1" e "14.300" = "14300"; o que não é número, sem_acento. #}
+{% macro valor_comparado(texto) -%}
+coalesce(
+    {{ sem_zeros("replace(cast(" ~ decimal_do_texto('trim(' ~ texto ~ ')') ~ " as varchar), '.', ',')") }},
+    {{ sem_acento(texto) }})
 {%- endmacro %}
 
 

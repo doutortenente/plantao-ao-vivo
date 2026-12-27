@@ -59,7 +59,7 @@ Sem site e sem PDF: gerar assim mesmo. O banco avisa que não há exame. Valor v
 | `analito` | O código de `regras_em_sql/seeds/analitos.csv` |
 | `nome_no_laudo`, `unidade` | Como estão no laudo |
 | `valor` | **Como está no laudo**: com o ponto de milhar e os zeros à direita ("12.300", "1,00"). O banco é que limpa |
-| `amostra` | 2 para a segunda amostra do mesmo horário |
+| `amostra` | 2 para a segunda amostra do mesmo horário. Dois valores para o mesmo exame e a mesma hora, sem isso, barram o `gerar`. Laudo retificado não é outra amostra: gravar só o liberado por último |
 | `amostra_da_maquina_de_dialise` | Verdadeiro se o laudo diz que é da máquina |
 
 Analito que não está na tabela: gravar com um código em minúsculas e o nome do laudo. O banco avisa.
@@ -88,7 +88,13 @@ Exame de urina não é gaso nem hemograma: pH, leucócitos e hemoglobina da urin
 
 ## Laudo escaneado
 
-PDF sem camada de texto não passa pela conferência automática (`exame_fora_do_texto_do_laudo` não o alcança). Fazer segunda leitura às cegas, por outro agente, e resolver cada diferença em recorte de 300 dpi. A pasta `segunda-leitura/` não aceita exames: comparar valor a valor. Sem ferramenta de agente, reler cada valor em recorte de 300 dpi.
+PDF sem camada de texto não passa pela conferência automática (`exame_fora_do_texto_do_laudo` não o alcança). Outro agente transcreve o mesmo laudo sem abrir a primeira leitura e grava em `P/leitura/segunda-leitura/exames_de_laboratorio.<leito>.json`, com o mesmo `identificador_do_laudo`. O laudo que entra na segunda leitura entra inteiro.
+
+A comparação é do banco, e `gerar` sai com 2 enquanto houver valor diferente:
+
+`L02: as duas leituras divergem em exames_de_laboratorio.json, ldh (primeira × segunda): 18/12 05:55: 310 × 370`
+
+Decidir no recorte de 300 dpi, pelo traço, e corrigir a leitura que errou; o que o traço não decide fica fora do JSON e vai em `itens_para_conferir`. O banco só compara o valor: unidade, cultura e pendência são conferidas a olho. Sem ferramenta de agente não há segunda leitura: reler cada valor em recorte de 300 dpi.
 
 Para saber se tem texto: `uv run python -c "import pymupdf,sys; print(sum(len(p.get_text()) for p in pymupdf.open(sys.argv[1])))" <laudo.pdf>`. Zero ou quase zero é escaneado.
 

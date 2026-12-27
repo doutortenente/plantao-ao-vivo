@@ -19,7 +19,10 @@ sources:
           - unique:
               name: erro_hora_repetida_nos_sinais_vitais  # aqui, porque preparado_sinais_vitais já separa os oito sinais
               arguments:
-                column_name: "'L' || leito || ': sinais_vitais.json tem mais de uma linha das ' || hora || ' h'"
+                column_name: >-  # a macro minuto_escrito, que o yml também não alcança
+                  'L' || leito || ': sinais_vitais.json tem mais de uma linha das ' || hora
+                  || coalesce(':' || lpad(cast(nullif(minuto, 0) as varchar), 2, '0'), '')
+                  || ' h. Aferição fora da hora cheia: preencher `minuto`'
               config:
                 where: >-  # o mesmo recorte da macro linhas_da_ultima_carga, que o yml não alcança
                   _dlt_load_id = (
@@ -41,11 +44,13 @@ sources:
       - name: alertas_do_plantao
       - name: admissoes
       - name: textos_da_admissao
-      # segunda leitura às cegas das folhas de controle (leitura/segunda-leitura/), só para comparar com a primeira
+      # segunda leitura às cegas, da folha de controle e do laudo escaneado (leitura/segunda-leitura/), só para comparar
+      # com a primeira
       - name: segunda_leitura_sinais_vitais
       - name: segunda_leitura_balanco_celulas
       - name: segunda_leitura_rodape_do_balanco
       - name: segunda_leitura_vazoes_das_bombas
+      - name: segunda_leitura_exames_de_laboratorio
       # gravadas pelo pipeline
       - name: arquivos_de_entrada
         description: Arquivos de inputs/, com as páginas contadas. Mesma carga da leitura.

@@ -18,13 +18,21 @@ models:
     description: >
       Cada valor das folhas de controle nas duas leituras. coluna já vem sem acento, minúscula e com espaço simples. Só
       erro_segunda_leitura_diverge e o aviso folha_sem_segunda_leitura leem daqui; as contas usam a primeira leitura.
+  - name: preparado_leituras_dos_laudos
+    description: >
+      Cada valor dos laudos escaneados nas duas leituras. Só erro_segunda_leitura_diverge lê daqui; as contas usam a primeira
+      leitura.
   - name: preparado_vazoes_da_folha
-    description: Todas as vazões escritas na folha; as contas leem preparado_vazoes.
+    description: >
+      Todas as vazões escritas na folha; as contas leem preparado_vazoes. Com duas colunas da mesma droga, contas_bombas soma
+      as vazões da mesma hora.
     data_tests:
       - unique:
           name: erro_vazao_de_bomba_repetida
           arguments:
-            column_name: "'L' || leito || ': vazoes_das_bombas.json repete ' || droga || ' das ' || hora || ' h'"
+            column_name: >-
+              'L' || leito || ': vazoes_das_bombas.json repete ' || droga || coalesce(' (' || coluna || ')', '') || ' das '
+              || hora || ' h. Duas colunas da mesma droga na folha: preencher `coluna` nas duas'
   - name: preparado_prescricao
     data_tests:
       - unique:
@@ -34,7 +42,8 @@ models:
   - name: preparado_leituras_do_paciente
     description: >
       vale_desde é a data mais antiga entre a internação e a UTI, e só vem na leitura com outro número de atendimento; nula,
-      a leitura vale inteira.
+      a leitura vale inteira; 'infinity', sem as duas datas, nada dela vale. O que fica de fora é contado no aviso
+      historico_de_outro_atendimento.
     data_tests:
       - unique:
           arguments:

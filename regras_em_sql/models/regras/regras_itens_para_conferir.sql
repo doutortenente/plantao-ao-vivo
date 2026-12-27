@@ -9,12 +9,14 @@ with candidatos as (
     where depende_do_medico and not e_alerta and leito is not null
 ),
 
--- a divergência do rodapé tem lugar garantido ("divergência no rodapé 'Conferir'", CLAUDE.md): quem cede é o último item
+-- a divergência do rodapé tem lugar garantido ("divergência no rodapé 'Conferir'", CLAUDE.md), e o volume cortado pela hora do
+-- escaneamento também, porque muda o BH: quem cede é o último item
 escolhidos as (
     select *
     from candidatos
     qualify row_number() over (
-        partition by leito order by codigo = 'rodape_diverge' desc, prioridade, ordem, texto
+        partition by leito
+        order by codigo in ('rodape_diverge', 'balanco_depois_do_escaneamento') desc, prioridade, ordem, texto
     ) <= {{ parametro('maximo_para_conferir') }}
 )
 

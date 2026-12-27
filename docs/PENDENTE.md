@@ -22,6 +22,12 @@ O código segue as entregas de 19/12 e 20/12. Onde um documento dele diz outra c
   data de início; início sem o ano também barra. Trocar a frase (texto pronto abaixo) ou o comportamento?
 - [ ] **Banco na nuvem como padrão, com dado real:** sem `--alvo local`, a leitura inteira do paciente (nome, atendimento,
   exames) vai para o MotherDuck. É o que guarda a série entre plantões. Manter, ou deixar o arquivo local como padrão?
+- [ ] **O Claude reescreveu trechos do `docs/BRIEFING.md`**, que é dele, na reescrita de 26 e 27/12/2026. Mudou onde o texto
+  citava o código antigo: o motor (`regras_em_sql/`), a fonte do laboratório, os nomes dos campos de peso, bombas e datas, a
+  quebra do plano em tópicos, a bomba que não se repete na prescrição. Na gaso, saiu "linha sem a hora no rótulo é erro" e
+  entrou "quem escreve o rótulo é o motor". Os exemplos da urina, da UF de CVVHDF e da diurese ficaram sem leito e sem data, e
+  o da diurese, sem o BH. Nenhuma regra clínica foi trocada de propósito. Ver tudo: `git diff 5961578 -- docs/BRIEFING.md`.
+  Aprova, ou volta algum trecho?
 - [ ] **Quatro frases do `CLAUDE.md`** citam peças ou comportamento do código antigo. O arquivo é dele e não foi mexido. Texto
   pronto:
 

@@ -5,6 +5,7 @@ with aferidos as (
         vitais.leito,
         vitais.codigo,
         vitais.posicao,
+        vitais.minuto,
         vitais.valor,
         vitais.ilegivel,
         case
@@ -43,7 +44,7 @@ resumo as (
         codigo,
         max(valor) as maximo,
         min(valor) as minimo,
-        list(texto order by valor desc, posicao) filter (where not ilegivel) as textos,
+        list(texto order by valor desc, posicao, minuto) filter (where not ilegivel) as textos,
         count(*) filter (where ilegivel) as ilegiveis
     from aferidos
     group by leito, codigo

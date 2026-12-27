@@ -57,7 +57,7 @@ Copiar e marcar:
 
    `pacientes.<leito>.json` tem uma linha só, com o que saiu de todas as fontes: de onde vem cada campo está na seção "O paciente". Alergia contra prescrição ou outro achado de risco imediato vai para o chat na hora, sem esperar os arquivos.
 
-4. **Segunda leitura.** Outro agente transcreve de novo as folhas de controle em `P/leitura/segunda-leitura/`, sem ver a primeira. O banco compara as duas, e `gerar` sai com 2 enquanto houver valor diferente. Como decidir está em `ler-folha-de-controle`.
+4. **Segunda leitura.** Outro agente transcreve de novo as folhas de controle em `P/leitura/segunda-leitura/`, sem ver a primeira. O banco compara as duas, e `gerar` sai com 2 enquanto houver valor diferente. Como decidir está em `ler-folha-de-controle`. O laudo escaneado também se lê duas vezes, como diz `ler-exames-do-laboratorio`.
 
    **Sem ferramenta de agente**, não criar `segunda-leitura/`: quem já leu não lê às cegas, e uma cópia da primeira leitura passaria por conferência que não houve. Reler em recorte de 300 dpi as células de "O que olhar primeiro" daquela skill. `gerar` vai avisar `folha_sem_segunda_leitura` em cada leito, e a mensagem ao médico leva uma linha, fora do Conferir: "As folhas de controle foram lidas uma vez só, sem segunda leitura."
 
@@ -80,7 +80,8 @@ Copiar e marcar:
    | A mensagem do código 2 fala de | O que fazer |
    |---|---|
    | Arquivo, linha e campo; leito ("L02: …") | Corrigir a leitura no papel. A linha conta a partir de 1 |
-   | "as duas leituras divergem" | Decidir no recorte e corrigir a leitura que errou, por `ler-folha-de-controle` |
+   | "as duas leituras divergem" | Decidir no recorte e corrigir a leitura que errou, por `ler-folha-de-controle` ou, no laudo, `ler-exames-do-laboratorio` |
+   | "a pasta … não existe" | Conferir o caminho de `P` |
    | "falta MOTHERDUCK_TOKEN", "recusou o MOTHERDUCK_TOKEN" | Pegar outro token ou usar `--alvo local` (seção do banco) |
    | "falta o LibreOffice" | Instalar o LibreOffice nesta máquina e repetir |
    | "a entrega real é só lida" | Tirar o `--saida` que aponta para `P/outputs/` |

@@ -119,6 +119,23 @@ seeds:
               arguments:
                 to: ref('drogas_em_bomba')
                 field: droga
+  - name: apelidos_das_bombas
+    description: >
+      Nome curto e outras grafias da droga em bomba nos textos do leitor ("Nora"), para achar a dose citada
+      (regras_doses_citadas). Escrita pelo Claude na onda 16 (decisão 107).
+    config:
+      column_types:
+        apelido: varchar
+        droga: varchar
+    columns:
+      - name: apelido
+        data_tests: [unique, not_null]
+      - name: droga
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('drogas_em_bomba')
+                field: droga
   - name: farmacos
     description: >
       Genérico → classe. Transcrita de DROGAS, checagens.py l.31-104, mais rabeprazol, ranitidina, famotidina

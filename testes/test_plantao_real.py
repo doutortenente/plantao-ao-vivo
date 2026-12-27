@@ -11,10 +11,11 @@ from pathlib import Path
 import duckdb
 import pymupdf
 import pytest
+from typer.testing import CliRunner
 
 from pipeline_do_plantao.calcular_regras_com_dbt import DEPOIS_DE_GERAR, calcular
 from pipeline_do_plantao.carregar_leitura_no_banco import carregar
-from pipeline_do_plantao.comandos import gerar_documentos
+from pipeline_do_plantao.comandos import app, gerar_documentos
 from pipeline_do_plantao.conferir_leitura import ler_pasta
 from pipeline_do_plantao.converter_word_em_pdf import FaltaLibreOffice, converter
 from pipeline_do_plantao.escolher_banco import PASTA_DOS_DADOS, abrir_pipeline
@@ -194,14 +195,17 @@ def test_historico_de_exames_junta_os_plantoes(banco_novo: Path, pasta_dos_plant
 def test_linha_repetida_ou_de_leito_sem_paciente_barra(banco_novo: Path, pasta_dos_plantoes: Path) -> None:
     copia = shutil.copytree(pasta_dos_plantoes / P20, banco_novo.parent / "plantao",
                             ignore=shutil.ignore_patterns("outputs"))
-    for arquivos in ("balanco_celulas*.json", "sinais_vitais*.json", "vazoes_das_bombas*.json", "prescricao*.json"):
-        arquivo = next((copia / "leitura").glob(arquivos))
+    # o exame igual ao que já está lá não faz mal: o que barra é um segundo valor
+    arquivos = {"balanco_celulas": {}, "sinais_vitais": {}, "vazoes_das_bombas": {}, "prescricao": {},
+                "exames_de_laboratorio": {"valor": "999"}}
+    for nome, troca in arquivos.items():
+        arquivo = next((copia / "leitura").glob(f"{nome}*.json"))
         linhas = json.loads(arquivo.read_bytes())
-        arquivo.write_text(json.dumps([*linhas, linhas[0], linhas[0] | {"leito": "99"}]), encoding="utf-8")
+        arquivo.write_text(json.dumps([*linhas, linhas[0] | troca, linhas[0] | {"leito": "99"}]), encoding="utf-8")
     rodada = gerar_documentos(copia, banco_novo.parent / "saida")
     assert rodada.codigo == 2
     assert not rodada.arquivos
-    for arquivo in ("balanco_celulas", "sinais_vitais", "vazoes_das_bombas", "prescricao"):
+    for arquivo in arquivos:
         do_arquivo = [erro for erro in rodada.erros if f"{arquivo}.json" in erro]
         assert len(do_arquivo) == 2, arquivo  # a linha repetida e a do leito 99
         assert sum(erro.startswith("L99: ") for erro in do_arquivo) == 1, arquivo
@@ -233,39 +237,126 @@ def test_segunda_leitura_que_diverge_barra(banco_novo: Path, pasta_dos_plantoes:
     saida = banco_novo.parent / "saida"
     copia = shutil.copytree(pasta_dos_plantoes / P20, banco_novo.parent / "plantao",
                             ignore=shutil.ignore_patterns("outputs"))
+    das_13_30 = {"leito": "02", "hora": 13, "minuto": 30, "pas": "101"}  # a das 13 h continua sendo outra linha
+    _acrescentar(copia, "sinais_vitais", das_13_30)
+    escaneado = {"leito": "02", "coletado_em": "2026-12-18 05:55", "analito": "ldh", "identificador_do_laudo": "escaneado"}
+    _acrescentar(copia, "exames_de_laboratorio", escaneado | {"valor": "310"})
     segunda = copia / "leitura" / "segunda-leitura"
     segunda.mkdir()
     for nome in ("sinais_vitais", "balanco_celulas", "rodape_do_balanco", "vazoes_das_bombas"):
         for arquivo in (copia / "leitura").glob(f"{nome}*.json"):
             shutil.copy(arquivo, segunda)
+    # do laudo só se compara o que foi lido duas vezes: os outros exames da primeira leitura não contam
+    laudo = segunda / "exames_de_laboratorio.json"
+    laudo.write_text(json.dumps([escaneado | {"valor": "310,0"}]), encoding="utf-8")
     _carregar_e_calcular(copia, saida)  # iguais: não reprova nem avisa
     with duckdb.connect(banco_novo) as banco:
         assert banco.sql("select 1 from regras.regras_avisos where codigo = 'folha_sem_segunda_leitura'").fetchall() == []
 
-    arquivo = next(segunda.glob("sinais_vitais*.json"))
+    laudo.write_text(json.dumps([escaneado | {"valor": "370"}]), encoding="utf-8")
+    (segunda / "sinais_vitais.extra.json").write_text(json.dumps([das_13_30 | {"pas": "107"}]), encoding="utf-8")
+    arquivo = next(arquivo for arquivo in segunda.glob("sinais_vitais*.json") if "extra" not in arquivo.name)
     linhas = json.loads(arquivo.read_bytes())
     trocada = next(linha for linha in linhas if linha.get("fc") not in (None, "?"))
     celula, trocada["fc"] = f"{trocada['hora']} h {trocada['fc']} × ?", "?"
     arquivo.write_text(json.dumps(linhas), encoding="utf-8")
     rodada = gerar_documentos(copia, saida)
     assert (rodada.codigo, rodada.arquivos) == (2, [])
-    assert rodada.erros == [
-        f"L{trocada['leito']}: as duas leituras divergem em sinais_vitais.json, fc (primeira × segunda): {celula}"]
+    assert sorted(rodada.erros) == sorted([
+        f"L{trocada['leito']}: as duas leituras divergem em sinais_vitais.json, fc (primeira × segunda): {celula}",
+        "L02: as duas leituras divergem em sinais_vitais.json, pas (primeira × segunda): 13:30 h 101 × 107",
+        "L02: as duas leituras divergem em exames_de_laboratorio.json, ldh (primeira × segunda): 18/12 05:55: 310 × 370"])
 
 
-def test_conferir_cheio_ainda_traz_a_divergencia_do_rodape(banco_novo: Path, pasta_dos_plantoes: Path) -> None:
+def test_historico_nao_volta_atras_nem_corta_calado(banco_novo: Path, pasta_dos_plantoes: Path) -> None:
+    antigo, novo = (shutil.copytree(pasta_dos_plantoes / plantao, banco_novo.parent / f"plantao-{numero}",
+                                    ignore=shutil.ignore_patterns("outputs", "20-12-26-uti2-diurno"))
+                    for numero, plantao in enumerate((P19, P20)))
+    coleta = {"leito": "13", "coletado_em": "2026-12-18 05:55"}
+    _acrescentar(antigo, "exames_de_laboratorio", coleta | {"analito": "ldh", "valor": "990"},
+                 {"leito": "13", "coletado_em": "2026-12-18", "analito": "ferro", "valor": "33"})
+    _acrescentar(antigo, "exames_pendentes", {"leito": "13", "solicitado_em": "2026-12-18 05:55", "exames": "UROCULTURA"},
+                 {"leito": "13", "solicitado_em": "2026-12-18 05:56", "exames": "GASOMETRIA STAT"})
+    _acrescentar(novo, "exames_de_laboratorio", coleta | {"analito": "ldh", "valor": "310"},
+                 coleta | {"analito": "ferro", "valor": "33"},
+                 {"leito": "13", "coletado_em": "2026-12-18 05:56", "analito": "gaso_ph", "valor": "7,38"})
+    saida = banco_novo.parent / "saida"
+    chave_plantao = _carregar_e_calcular(novo, saida, O_HISTORICO)
+    _carregar_e_calcular(antigo, saida, O_HISTORICO)  # o plantão antigo refeito depois
+    assert calcular(chave_plantao, O_HISTORICO).ok
+    with duckdb.connect(banco_novo) as banco:
+        assert banco.sql("""
+            select analito, valor, coleta_com_hora from preparado.preparado_exames
+            where analito in ('ldh', 'ferro') and cast(coletado_em as date) = '2026-12-18'
+            order by analito""").fetchall() == [("ferro", "33", True), ("ldh", "310", True)]
+        assert banco.sql("""
+            select exames from preparado.preparado_exames_pendentes
+            where leito = '13' and cast(solicitado_em as date) = '2026-12-18'""").fetchall() == [("UROCULTURA",)]
+
+    # outro atendimento, sem a data desta internação: o que só o plantão antigo leu não entra, e o aviso conta
+    for arquivo in (novo / "leitura").glob("pacientes*.json"):
+        pacientes = [paciente | ({"numero_de_atendimento": "1", "internado_em": None, "admitido_na_uti_em": None}
+                                 if paciente["leito"] == "13" else {}) for paciente in json.loads(arquivo.read_bytes())]
+        arquivo.write_text(json.dumps(pacientes), encoding="utf-8")
+    _tirar_da_leitura(novo, "13", "exames_*.json")
+    _tirar_da_leitura(novo, "13", "culturas*.json")
+    _carregar_e_calcular(novo, saida)
+    with duckdb.connect(banco_novo) as banco:
+        assert banco.sql("""
+            select 1 from preparado.preparado_exames as exames
+            inner join preparado.preparado_pacientes as pacientes using (chave_paciente)
+            where pacientes.leito = '13'""").fetchall() == []
+        (aviso,), = banco.sql(
+            "select texto from regras.regras_avisos where codigo = 'historico_de_outro_atendimento'").fetchall()
+    assert re.match(r"[1-9]\d* coleta\(s\) de .*Preencher a data$", aviso)
+
+
+def test_numero_citado_no_texto_e_comparado_com_a_folha(banco_novo: Path, pasta_dos_plantoes: Path) -> None:
+    copia = shutil.copytree(pasta_dos_plantoes / P20, banco_novo.parent / "plantao",
+                            ignore=shutil.ignore_patterns("outputs"))
+    # duas bombas da mesma droga: contam as duas vazões da mesma hora
+    for arquivo in (copia / "leitura").glob("vazoes_das_bombas*.json"):
+        linhas = json.loads(arquivo.read_bytes())
+        arquivo.write_text(json.dumps([
+            *linhas, *(linha | {"coluna": "Nora 2", "ml_por_hora": "2"} for linha in linhas if linha["droga"] == "noradrenalina")
+        ]), encoding="utf-8")
+    citados = {"02": ("Diurese 9,9 L.", "Diurese em CN 2 L/min."),
+               "13": ("Nora 9,9 mcg/kg/min.", "Nora a 14 ml/h.", "Desmame se nora < 0,05 mcg/kg/min.")}
+    _acrescentar(copia, "textos_da_evolucao", *(
+        {"leito": leito, "secao": "impressao", "ordem": 90 + ordem, "texto": texto}
+        for leito, textos in citados.items() for ordem, texto in enumerate(textos)))
+    _carregar_e_calcular(copia, banco_novo.parent / "saida")
+    with duckdb.connect(banco_novo) as banco:
+        assert banco.sql("""
+            select vazoes, colunas_na_folha from contas.contas_bombas
+            where droga = 'noradrenalina'""").fetchall() == [("8 => 12 => 14", 2)]
+        avisos = [texto for texto, in banco.sql("""
+            select texto from regras.regras_avisos
+            where codigo in ('dose_citada_diverge', 'impressao_diverge_do_balanco')""").fetchall()]
+        assert banco.sql("select 1 from regras.regras_avisos where codigo = 'bomba_em_duas_colunas'").fetchall() == [(1,)]
+    assert sum("Diurese 9,9 L e o balanço dá" in aviso for aviso in avisos) == 1
+    assert sum("Noradrenalina 9,9 mcg/kg/min e a folha dá" in aviso for aviso in avisos) == 1
+    assert not any("ml/h" in aviso or "0,05" in aviso or "Diurese 2 L" in aviso for aviso in avisos)
+
+
+def test_conferir_cheio_ainda_traz_o_que_muda_o_balanco(banco_novo: Path, pasta_dos_plantoes: Path) -> None:
     copia = shutil.copytree(pasta_dos_plantoes / P20, banco_novo.parent / "plantao",
                             ignore=shutil.ignore_patterns("outputs"))
     do_leito = [linha for linha in ler_pasta(copia).linhas["quadros_da_ficha"] if linha.leito == "02"]
     (copia / "leitura" / "itens_para_conferir.json").write_text(json.dumps([
         {"leito": "02", "ordem": ordem, "texto": f"{linha.texto}."} for ordem, linha in enumerate(do_leito, 1)]), encoding="utf-8")
     assert len(do_leito) > 5
+    for arquivo in (copia / "leitura").glob("pacientes*.json"):
+        pacientes = [paciente | ({"folha_escaneada_em": "2026-12-19 22:30"} if paciente["leito"] == "02" else {})
+                     for paciente in json.loads(arquivo.read_bytes())]
+        arquivo.write_text(json.dumps(pacientes), encoding="utf-8")
     assert calcular(_carregar_e_calcular(copia, banco_novo.parent / "saida"), DEPOIS_DE_GERAR).ok
     with duckdb.connect(banco_novo) as banco:
         itens = banco.sql("select texto from regras.regras_itens_para_conferir where leito = '02' order by ordem").fetchall()
         (na_mensagem,), = banco.sql(
             "select texto from documentos.documento_mensagem where bloco = 'conferir' and leito = '02'").fetchall()
     assert len(itens) == 5
+    assert " das 23 h em diante (" in itens[-2][0]
     assert itens[-1][0].startswith("CONFERÊNCIA — ")
     assert ".;" not in na_mensagem
 
@@ -305,6 +396,14 @@ def test_leitura_invalida_sai_em_portugues(pasta_dos_plantoes: Path, tmp_path: P
         f"{prescricao.stem}, linha 2, leito: tem de ser texto, entre aspas",
         f"{prescricao.stem}, linha 2, nome: campo obrigatório que falta",
         "sinais_vitais: arquivo obrigatório; precisa de ao menos 1 linha e tem 0"])
+    (leitura / "sinais_vitais.json").write_text('[{"leito": "02", "hora": NaN}]', encoding="utf-8")
+    assert "sinais_vitais, linha 1, hora: tem de ser um número comum, e não NaN nem Infinity" in ler_pasta(tmp_path).erros
+
+
+def test_pasta_que_nao_existe_sai_em_portugues(tmp_path: Path) -> None:
+    for comando in ("gerar", "conferir-leitura"):
+        resultado = CliRunner().invoke(app, [comando, str(tmp_path / "nenhuma")])
+        assert (resultado.exit_code, resultado.output) == (2, f"a pasta {tmp_path / 'nenhuma'} não existe\n")
 
 
 def test_sem_libreoffice_diz_o_que_falta(
@@ -355,6 +454,10 @@ def _sha256_por_arquivo(pasta: Path) -> dict[str, str]:
         with arquivo.open("rb") as aberto:
             impressoes[str(arquivo.relative_to(pasta))] = file_digest(aberto, "sha256").hexdigest()
     return impressoes
+
+
+def _acrescentar(copia_do_plantao: Path, nome: str, *linhas: dict) -> None:
+    (copia_do_plantao / "leitura" / f"{nome}.extra.json").write_text(json.dumps(linhas), encoding="utf-8")
 
 
 def _tirar_da_leitura(copia_do_plantao: Path, leito: str, arquivos: str) -> None:

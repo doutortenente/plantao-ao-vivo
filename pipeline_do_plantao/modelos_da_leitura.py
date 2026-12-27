@@ -32,6 +32,7 @@ NumeroDaAdmissao = Annotated[str, Field(
     description="Número da admissão como escrito ('≥ 38' vale). Ilegível fica nulo e vai para itens_para_conferir.")]
 Leito = Annotated[str, Field(pattern=r"^\d{2}$", description="Leito de saída, o da evolução, com 2 dígitos.")]
 Hora = Annotated[int, Field(ge=0, le=23, description="Hora da coluna da folha; 24 vira 0.")]
+Minuto = Annotated[int, Field(ge=0, le=59, description="30 na aferição das 13:30; vazio na hora cheia.")]
 DataHora = Annotated[str, Field(
     pattern=r"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])( ([01]\d|2[0-3]):[0-5]\d)?$",
     description="'AAAA-MM-DD HH:MM', ou 'AAAA-MM-DD' quando o laudo não traz a hora."), AfterValidator(_data_que_existe)]
@@ -134,9 +135,10 @@ class Alergia(LinhaDoLeito):
 
 
 class SinalVital(LinhaDoLeito):
-    """Uma linha por leito e por hora da folha. Hora em branco não vira linha."""
+    """Uma linha por leito e por horário escrito na folha. Hora em branco não vira linha."""
 
     hora: Hora
+    minuto: Minuto | None = None
     pas: NumeroLido | None = None
     pad: NumeroLido | None = None
     pam: NumeroLido | None = None
@@ -200,6 +202,8 @@ class BombaDeInfusao(LinhaDoLeito):
 
 class VazaoDaBomba(LinhaDoLeito):
     droga: str
+    coluna: str | None = None
+    """Só quando a droga tem mais de uma coluna na folha: como escrita em cada uma ('Nora 2'), ou '1' e '2'."""
     hora: Hora
     ml_por_hora: NumeroLido
 
@@ -377,12 +381,13 @@ ARQUIVOS_DA_LEITURA: dict[str, type[BaseModel]] = {
     "admissoes": Admissao,
     "textos_da_admissao": TextoDaAdmissao,
 }
-# as folhas de controle transcritas de novo, às cegas: o mesmo formulário, em tabelas próprias do banco, que as compara
+# folha de controle e laudo escaneado transcritos de novo, às cegas: o mesmo formulário, em tabelas próprias do banco, que
+# as compara
 PASTA_DA_SEGUNDA_LEITURA = "segunda-leitura"
 PREFIXO_DA_SEGUNDA_LEITURA = "segunda_leitura_"
 ARQUIVOS_DA_SEGUNDA_LEITURA: dict[str, type[BaseModel]] = {
     PREFIXO_DA_SEGUNDA_LEITURA + nome: ARQUIVOS_DA_LEITURA[nome]
-    for nome in ("sinais_vitais", "balanco_celulas", "rodape_do_balanco", "vazoes_das_bombas")}
+    for nome in ("sinais_vitais", "balanco_celulas", "rodape_do_balanco", "vazoes_das_bombas", "exames_de_laboratorio")}
 QUANTAS_LINHAS: dict[str, FieldInfo] = {
     "plantao": Field(min_length=1, max_length=1),
     "pacientes": Field(min_length=1),

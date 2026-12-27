@@ -45,17 +45,25 @@ Entrega: ramo + PR em rascunho. Nada da tentativa anterior é reaproveitado.
   - Leitura de prova guardada no OneDrive, na subpasta `leitura/` de cada um dos 3 plantões.
   - Os revisores acharam defeitos no código, e um agente sem contexto que rodou o plantão só pelas skills parou em 12 pontos.
     Lista: relatório final da sessão.
-- [ ] Onda 15, os consertos desses achados: feitos na árvore de trabalho, ainda sem commit. Decisões do Claude 65 em diante, no
-  plano.
+- [x] Onda 15, os consertos desses achados: commit 053f779. Decisões do Claude 65 a 96, no plano.
   - Dados: linha repetida e leito órfão barram; plantões se ligam por atendimento ou prontuário; data impossível é recusada.
   - Contas e avisos: buraco na folha, amostra inteira por coleta, hora do escaneamento, Impressão comparada com o balanço.
   - Python: erros em português, falhas de rede e de instalação com código 2, conferência dos Word em modelo do dbt.
   - Textos: as skills respondem aos 12 pontos; a segunda leitura entra pelo dlt e o banco a compara com a primeira.
+- [ ] Onda 16, os casos vizinhos que a segunda conferência achou (três conferentes: geral, dados e QA): feitos na árvore de
+  trabalho, ainda sem commit. Decisões do Claude 97 a 108, no plano.
+  - Folha: pressão de meia em meia hora não barra mais (`minuto`); duas bombas da mesma droga na mesma hora (`coluna`).
+  - Laboratório: segunda leitura do laudo escaneado comparada pelo banco; dois valores para o mesmo exame barram; refazer um
+    plantão antigo não traz de volta o valor corrigido; pendente não some porque outro exame da coleta voltou.
+  - Histórico: sem as datas desta internação, nada de outro atendimento entra, e o que fica de fora sai contado.
+  - Textos: Impressão em litros e dose de bomba citada comparadas com a folha; Conferir sem repetir a glicemia do alerta.
+  - Comandos: pasta que não existe e NaN no JSON respondem em português.
+  - Prova: `plantao gerar` com código 0 nos 3 plantões; `uv run pytest testes -q`: 30 passed; um caso forçado por item, numa cópia.
 
 ## O que segue
 
-1. Commit da onda 15.
-2. Nova conferência independente: outro agente sem contexto roda um plantão pelas skills novas, o que ainda não foi feito.
+1. Commit da onda 16.
+2. Nova conferência independente dela; e outro agente sem contexto roda um plantão pelas skills novas, o que ainda não foi feito.
 3. PR em rascunho. Merge só com o "prosseguir" dele.
 4. Levar a ele a seção A de `docs/PENDENTE.md`.
 

@@ -3,7 +3,8 @@
 -- maior_dose é a do pico, a dos alertas. Já arredondadas: sem_zeros(numero_br(x, 3)) escreve qualquer uma delas.
 -- Droga com mais de uma diluição prescrita fica numa linha só, com todas escritas; se a concentração não é a mesma, a
 -- dose sai nula, porque a folha não diz qual bolsa corria em cada hora. Droga que corre na folha sem diluição na
--- prescrição também entra, com a vazão e sem dose (sem_diluicao).
+-- prescrição também entra, com a vazão e sem dose (sem_diluicao). Droga com mais de uma coluna na folha tem as vazões
+-- da mesma hora somadas, e uma delas ilegível deixa a hora ilegível (colunas_na_folha conta quantas são).
 with vazoes as (
     select folha.*
     from {{ ref('preparado_vazoes') }} as folha
@@ -93,10 +94,16 @@ por_droga as (
     where vazoes.ilegivel or vazoes.ml_por_hora > 0
 ),
 
+somadas as (
+    select leito, droga, posicao, cast(sum(ml_por_hora) as decimal(12, 3)) as ml_por_hora
+    from vazoes
+    group by leito, droga, posicao
+    having not bool_or(ilegivel)
+),
+
 mudancas as (
     select leito, droga, posicao, ml_por_hora
-    from vazoes
-    where not ilegivel
+    from somadas
     qualify ml_por_hora is distinct from lag(ml_por_hora) over (partition by leito, droga order by posicao)
 ),
 
@@ -135,6 +142,7 @@ sequencias as (
         string_agg({{ sem_zeros(numero_br('ml_por_hora', 1)) }}, ' => ' order by posicao) as vazoes,
         string_agg({{ sem_zeros(numero_br('dose', 3)) }}, ' => ' order by posicao) as doses,
         arg_max(ml_por_hora, posicao) as ultima_vazao,
+        max(ml_por_hora) as maior_vazao,
         arg_max(dose, posicao) as ultima_dose,
         max(dose) as maior_dose
     from arredondadas
@@ -147,7 +155,8 @@ da_folha as (
         droga,
         min(posicao) filter (where ilegivel or ml_por_hora > 0) as corre_desde,
         max(posicao) filter (where ilegivel or ml_por_hora > 0) as corre_ate,
-        count_if(ilegivel) as vazoes_ilegiveis
+        count_if(ilegivel) as vazoes_ilegiveis,
+        count(distinct coalesce(coluna, '')) as colunas_na_folha
     from vazoes
     group by leito, droga
 )
@@ -169,13 +178,15 @@ select
     sequencias.doses,
     por_droga.unidade_da_dose,
     sequencias.ultima_vazao,
+    sequencias.maior_vazao,
     sequencias.ultima_dose,
     sequencias.maior_dose,
     da_folha.corre_desde,
     da_folha.corre_ate,
     sequencias.leito is null as sem_vazao,
     sequencias.leito is not null and sequencias.ultima_dose is null and por_droga.por_ml is not null as sem_peso,
-    coalesce(da_folha.vazoes_ilegiveis, 0) as vazoes_ilegiveis
+    coalesce(da_folha.vazoes_ilegiveis, 0) as vazoes_ilegiveis,
+    coalesce(da_folha.colunas_na_folha, 0) as colunas_na_folha
 from por_droga
 left join sequencias on sequencias.leito = por_droga.leito and sequencias.droga = por_droga.droga
 left join da_folha on da_folha.leito = por_droga.leito and da_folha.droga = por_droga.droga

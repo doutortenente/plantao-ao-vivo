@@ -20,6 +20,7 @@
   "Input should be a valid date in the format YYYY-MM-DD, {}": "data que não existe ou fora do formato AAAA-MM-DD",
   "Input should be a valid date": "tem de ser data, no formato AAAA-MM-DD",
   "Datetimes provided to dates should have zero time - e.g. be exact dates": "só a data, sem a hora: AAAA-MM-DD",
+  "Input should be a finite number": "tem de ser um número comum, e não NaN nem Infinity",
   "Input should be {} or {}": "tem de ser {} ou {}",
   "Input should be {}": "tem de ser {}",
   "Value error, {}": "{}"

@@ -49,8 +49,22 @@ SO_O_NECESSARIO_PARA = "+{} --indirect-selection cautious"  # dbt: o modelo, o q
 O_QUE_BARRA = (FaltaTokenDoMotherDuck, MotherDuckNaoAbriu, FaltaLibreOffice, FaltaCredencialDoSite, FaltaCampoDoLogin,
                LoginRecusadoPeloSite, SiteNaoRespondeu, RegraReprovouABusca)
 
-PastaDoPlantao = Annotated[Path, typer.Argument(
-    metavar="PASTA", exists=True, file_okay=False, help="Pasta do plantão, com inputs/ e leitura/.")]
+
+
+def _pasta_que_existe(pasta: Path) -> Path:
+    if not pasta.is_dir():
+        _parar(f"{pasta} não é uma pasta" if pasta.exists() else f"a pasta {pasta} não existe")
+    return pasta
+
+
+def _arquivo_que_existe(arquivo: Path) -> Path:
+    if not arquivo.is_file():
+        _parar(f"o arquivo {arquivo} não existe")
+    return arquivo
+
+
+PastaDoPlantao = Annotated[Path, typer.Argument(  # `exists=True` do typer responde em inglês
+    metavar="PASTA", callback=_pasta_que_existe, help="Pasta do plantão, com inputs/ e leitura/.")]
 Alvo = Annotated[Literal["nuvem", "local"], typer.Option(
     envvar="ALVO_DO_BANCO", help="MotherDuck (nuvem) ou arquivo DuckDB (local).")]
 
@@ -86,7 +100,7 @@ def conferir_leitura(pasta: PastaDoPlantao) -> None:
 
 @app.command()
 def paginas(
-    pdf: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+    pdf: Annotated[Path, typer.Argument(callback=_arquivo_que_existe)],
     destino: Path,
     dpi: int = 150,
     pagina: Annotated[list[int] | None, typer.Option(help="Página, a partir de 1; pode repetir. Padrão: todas.")] = None,

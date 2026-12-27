@@ -20,3 +20,4 @@ dias_da_pendencia_antiga,7,"docs/reescrita-plano.md, seção 5 (aviso pendencia_
 maximo_para_conferir,5,"CLAUDE.md, Conferir curto"
 maximo_de_alertas_do_leitor,3,5961578:gerador/validar.py (alertas do leito)
 dias_de_antibiotico_que_avisa,60,5961578:skills/sasi-ingest-export/scripts/build_passagem.py l.894-898
+tolerancia_da_dose_citada,0.1,"docs/reescrita-plano.md, decisão 107 (do Claude)"

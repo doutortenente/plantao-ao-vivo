@@ -20,11 +20,20 @@ models:
         data_tests: [not_null]
   - name: regras_medidas_da_impressao
     description: >
-      medida 'Diurese' (ml), 'Débito urinário' (ml/kg/h) ou 'BH' (ml). casas são as do texto. calculado nulo: o balanço não
-      calcula a medida (sem célula, ilegível, com buraco), e o número da Impressão também diverge.
+      medida 'Diurese' (ml), 'Débito urinário' (ml/kg/h) ou 'BH' (ml). citado e calculado estão nessas unidades; casas são as
+      do texto, e escala 1000 é o texto em litros. calculado nulo: o balanço não calcula a medida (sem célula, ilegível, com
+      buraco), e o número da Impressão também diverge.
     columns:
       - name: citado
         data_tests: [not_null]
+      - name: diverge
+        data_tests: [not_null]
+  - name: regras_doses_citadas
+    description: >
+      Dose ou vazão de bomba citada na Impressão, no Plano ou nas pendências. citado é como está no texto; ultima e na_folha
+      (a sequência inteira) são as de contas_bombas, na mesma unidade. Texto sem número com unidade, ou droga sem dose
+      calculada, não entra.
+    columns:
       - name: diverge
         data_tests: [not_null]
   - name: regras_avisos
@@ -43,8 +52,8 @@ models:
         data_tests: [not_null]
   - name: regras_itens_para_conferir
     description: >
-      No máximo maximo_para_conferir itens por leito; os que passam disso continuam em regras_avisos. rodape_diverge tem lugar
-      garantido: quando ficaria de fora, quem sai é o último dos outros.
+      No máximo maximo_para_conferir itens por leito; os que passam disso continuam em regras_avisos. rodape_diverge e
+      balanco_depois_do_escaneamento têm lugar garantido: quando ficariam de fora, quem sai é o último dos outros.
     data_tests:
       - unique:
           arguments:

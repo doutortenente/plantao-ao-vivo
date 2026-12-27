@@ -24,10 +24,10 @@ Modelo da folha: Beneficência Portuguesa, Mod. 0120-01, 2 páginas por leito. C
 
 | Arquivo (`.<leito>.json`) | Uma linha por | Regra |
 |---|---|---|
-| `sinais_vitais` | hora com algum dado | Pressão anotada em :30 vai em outra linha, com a mesma hora |
+| `sinais_vitais` | horário com algum dado | Pressão anotada em :30 vai em outra linha, com a mesma `hora` e `minuto` 30. Na hora cheia, `minuto` fica vazio |
 | `balanco_celulas` | célula preenchida | `item` como está no cabeçalho manuscrito da coluna; `lado` é o da coluna |
 | `rodape_do_balanco` | folha | Os totais escritos, sem corrigir, mesmo quando não fecham |
-| `vazoes_das_bombas` | bomba e hora | A vazão da folha, sempre transcrita aqui, ainda que a mesma célula já esteja no balanço |
+| `vazoes_das_bombas` | bomba e hora | A vazão da folha, sempre transcrita aqui, ainda que a mesma célula já esteja no balanço. Droga com duas colunas na folha: preencher `coluna` nas duas, como no cabeçalho ("Nora 1", "Nora 2") |
 | `linhas_extras_do_balanco` | dado sem célula | O que a folha diz e não entra na soma, como a UF programada |
 | `situacoes_da_alergia` | folha | O campo "Alergias": `nega`, `tem` ou `sem_registro` |
 | `alergias` | alergia escrita | Só quando a situação é `tem` |
@@ -62,11 +62,13 @@ Modelo da folha: Beneficência Portuguesa, Mod. 0120-01, 2 páginas por leito. C
 
 **Bomba na folha.** Em `vazoes_das_bombas` entra só droga da tabela `regras_em_sql/seeds/drogas_em_bomba.csv`, pelo código (`noradrenalina`). "Reposição", soro e o resto ficam só no balanço. Se corre sem diluição prescrita, gravar a vazão assim mesmo: o banco avisa. Rótulo ilegível não vira nome de droga.
 
+**Duas colunas da mesma droga.** O banco soma as vazões da mesma hora e avisa. Transcrever as duas, sem escolher. Se parece troca de bolsa, com a mesma hora escrita nas duas, a dose dessa hora sai em dobro: pôr uma linha em `itens_para_conferir`.
+
 **Dose e unidade.** A folha não traz dose. Nunca escrever mcg/kg/min.
 
 ## Segunda leitura às cegas
 
-Outro agente transcreve as mesmas folhas sem abrir a primeira leitura e grava em `P/leitura/segunda-leitura/`, com os mesmos nomes de arquivo: `sinais_vitais`, `balanco_celulas`, `rodape_do_balanco` e `vazoes_das_bombas`, e só esses quatro. O leito que entra na segunda leitura entra inteiro.
+Outro agente transcreve as mesmas folhas sem abrir a primeira leitura e grava em `P/leitura/segunda-leitura/`, com os mesmos nomes de arquivo: `sinais_vitais`, `balanco_celulas`, `rodape_do_balanco` e `vazoes_das_bombas`. Da folha, só esses quatro; o laudo escaneado também tem segunda leitura, em `ler-exames-do-laboratorio`. O leito que entra na segunda leitura entra inteiro.
 
 A comparação é do banco. As duas leituras são carregadas, e `gerar` sai com 2 enquanto houver valor diferente:
 
