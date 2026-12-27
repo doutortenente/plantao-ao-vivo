@@ -1,5 +1,6 @@
 -- Leito × ordem: um item da prescrição por linha. `rotulo_impresso` é o quadro em que ele sai: SN, ACM e suspenso pela
--- situação; protetor gástrico (IBP e anti-H2) sempre em PROFILAXIA; o resto, no rótulo que o leitor deu.
+-- situação, menos o "se necessário" da pele, que fica em PELE; protetor gástrico (IBP e anti-H2) sempre em PROFILAXIA;
+-- o resto, no rótulo que o leitor deu.
 with itens as (
     select
         * exclude (farmacos),
@@ -18,7 +19,7 @@ select
     itens.ordem,
     itens.rotulo,
     case
-        when itens.situacao = 'se_necessario' then 'sn'
+        when itens.situacao = 'se_necessario' and itens.rotulo <> 'pele' then 'sn'
         when itens.situacao = 'acm' then 'acm'
         when itens.situacao = 'suspenso' then 'suspenso'
         when list_has_any(itens.farmacos, protetores.farmacos) then 'profilaxia'

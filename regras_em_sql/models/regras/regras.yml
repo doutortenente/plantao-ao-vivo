@@ -41,3 +41,34 @@ models:
     columns:
       - name: texto
         data_tests: [not_null]
+  - name: regras_alertas_novos
+    description: >
+      Todos os alertas da rodada, sem "ALERTA: " na frente. ja_dado compara o texto inteiro com o da última entrega
+      registrada do plantão: valor que mudou é alerta novo. A mensagem mostra os que não são ja_dado e conta os outros.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || texto"
+    columns:
+      - name: ordem
+        data_tests: [not_null, unique]
+      - name: texto
+        data_tests: [not_null]
+      - name: ja_dado
+        data_tests: [not_null]
+  - name: regras_mudancas_desde_a_entrega
+    description: Quantas linhas de cada seção da evolução mudaram desde a última entrega registrada do plantão.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "leito || '-' || secao"
+    columns:
+      - name: linhas
+        data_tests: [not_null]
+  - name: regras_pacientes_a_pesquisar_no_site
+    description: >
+      O pedido de `plantao buscar-laudos`. Sem nome completo ou sem data, a busca recusa o paciente antes de falar com o
+      site.
+    columns:
+      - name: leito
+        data_tests: [not_null, unique]

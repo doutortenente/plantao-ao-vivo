@@ -122,7 +122,10 @@ class SinalVital(LinhaDoLeito):
 
 
 class CelulaDoBalanco(LinhaDoLeito):
-    """Uma linha por célula preenchida. Texto como 'jejum' ou '-' não vira linha; '++P' vai para `evacuacao`."""
+    """Uma linha por célula preenchida. Texto como 'jejum' ou '-' não vira linha; '++P' vai para `evacuacao`.
+
+    Coluna de perda que só tem '-' no período inteiro: cada '-' vira uma célula '0'.
+    """
 
     lado: Literal["ganho", "perda"]
     item: str

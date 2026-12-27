@@ -120,7 +120,7 @@ models:
                 to: ref('documento_ficha_cabecalho')
                 field: leito
       - name: bloco
-        description: "Onde sai: 'infusoes' e 'sistemas' na coluna 2, 'direita' na 3, 'esquerda' embaixo do laboratório"
+        description: "Onde sai: 'infusoes' e 'sistemas' na coluna 2, 'direita' na 3; 'esquerda', embaixo do laboratório, está sem uso"
         data_tests:
           - not_null
           - accepted_values:

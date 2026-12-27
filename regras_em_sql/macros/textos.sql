@@ -4,6 +4,12 @@ struct_pack(texto := {{ texto }}, negrito := {{ negrito }}, caixa := {{ caixa }}
 {%- endmacro %}
 
 
+{# O texto de uma lista de `parte`, sem o negrito. #}
+{% macro texto_das_partes(partes) -%}
+array_to_string([trecho.texto for trecho in {{ partes }}], '')
+{%- endmacro %}
+
+
 {# Junta expressões de texto com o separador, sem as nulas; nenhuma → nulo. #}
 {% macro juntar(textos, separador) -%}
 nullif(array_to_string([{{ textos | join(', ') }}], '{{ separador }}'), '')
@@ -27,6 +33,12 @@ contains(
 {# sem_acento, com espaço no lugar de tudo que não é letra nem número: "Crestor® (20 mg)" → "crestor 20 mg". #}
 {% macro so_palavras(texto) -%}
 trim(regexp_replace({{ sem_acento(texto) }}, '[^a-z0-9]+', ' ', 'g'))
+{%- endmacro %}
+
+
+{# Fecha a frase com o sinal (";" ou "."), menos a que acaba em ":", que anuncia a linha seguinte. #}
+{% macro fechar_frase(texto, sinal) -%}
+{{ texto }} || case when ends_with({{ texto }}, ':') then '' else {{ sinal }} end
 {%- endmacro %}
 
 

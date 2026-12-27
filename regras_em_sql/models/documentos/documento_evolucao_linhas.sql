@@ -198,7 +198,8 @@ plano as (
         min(ordem) over do_tema as comeco,
         row_number() over (partition by leito, numero_do_tema, tema order by ordem) as posicao,
         count(*) over do_tema as quantas,
-        quantas = 1 or starts_with({{ sem_acento('tema') }}, 'profilaxia') as numa_linha
+        quantas = 1 or starts_with({{ sem_acento('tema') }}, 'profilaxia') as numa_linha,
+        {{ fechar_frase('sem_ponto', "case when posicao = quantas then '.' else ';' end") }} as ordem_fechada
     from textos
     where secao = 'plano'
     window do_tema as (partition by leito, numero_do_tema, tema)
@@ -239,7 +240,7 @@ linhas as (
             {{ parte("case
                 when not bool_and(numa_linha) then ''
                 when count(*) = 1 then ' ' || max(texto)
-                else ' ' || string_agg(sem_ponto, '; ' order by ordem) || '.'
+                else ' ' || string_agg(ordem_fechada, ' ' order by ordem)
             end") }}
         ]
     from plano
@@ -248,7 +249,7 @@ linhas as (
     union all
     select
         leito, 'plano', comeco, posicao, 'item_do_plano',
-        [{{ parte("'- ' || upper(sem_ponto[1]) || sem_ponto[2:] || case when posicao = quantas then '.' else ';' end") }}]
+        [{{ parte("'- ' || upper(ordem_fechada[1]) || ordem_fechada[2:]") }}]
     from plano
     where tema is not null and not numa_linha
     union all

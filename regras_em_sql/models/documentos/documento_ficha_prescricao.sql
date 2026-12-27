@@ -1,7 +1,7 @@
 -- Leito × bloco × rótulo × ordem: a prescrição INTEIRA, uma linha por item, com o nome do remédio em negrito. O bloco é o da
--- seed `rotulos_da_prescricao`: 'infusoes' e 'sistemas' na coluna 2, 'direita' na coluna 3, 'esquerda' (os cuidados de
--- enfermagem) embaixo do laboratório, onde sobra espaço. O SN sai em dois blocos, e `se_necessario_na_direita` diz em qual
--- variante cada um vale. Fora: aferição de glicemia e escala de correção.
+-- seed `rotulos_da_prescricao`: 'infusoes' e 'sistemas' na coluna 2, 'direita' na coluna 3. O SN sai em dois blocos, e
+-- `se_necessario_na_direita` diz em qual variante cada um vale. Fora: aferição de glicemia, escala de correção e cuidado de
+-- enfermagem, que nenhuma ficha entregue traz (decisão 53; sem 'cuidado' na lista de fora, eles saem no bloco 'esquerda').
 with pacientes as (
     select leito
     from {{ ref('documento_ficha_cabecalho') }}
@@ -34,7 +34,7 @@ prescritos as (
     from {{ ref('preparado_prescricao') }} as itens
     inner join pacientes on pacientes.leito = itens.leito
     cross join {{ ref('preparado_plantao') }} as plantao
-    where itens.tipo not in ('afericao_de_glicemia', 'correcao_de_glicemia')
+    where itens.tipo not in ('afericao_de_glicemia', 'correcao_de_glicemia', 'cuidado')
 ),
 
 linhas as (

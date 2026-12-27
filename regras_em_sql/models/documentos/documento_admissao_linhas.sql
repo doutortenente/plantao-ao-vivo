@@ -131,7 +131,7 @@ linhas as (
     union all
     select
         leito, 'plano', numero_do_tema, comeco, ordem,
-        [{{ parte("'- ' || conduta || case when ordem = max(ordem) over do_tema then '.' else ';' end") }}]
+        [{{ parte("'- ' || " ~ fechar_frase('conduta', "case when ordem = max(ordem) over do_tema then '.' else ';' end")) }}]
     from plano
     where conduta is not null and not na_linha_do_tema
     window do_tema as (partition by leito, numero_do_tema, titulo)

@@ -1,0 +1,61 @@
+models:
+  - name: documento_textos_finais
+    description: "Documento × leito × seção × ordem: todo parágrafo com texto da evolução, da ficha e das admissões. A ordem 0 é o título da seção"
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "documento || '-' || leito || '-' || secao || '-' || ordem"
+    columns:
+      - name: documento
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [evolucao, ficha, admissao]
+      - name: leito
+        data_tests: [not_null]
+      - name: texto
+        data_tests: [not_null]
+
+  - name: documento_mensagem
+    description: "O rascunho da mensagem do chat, uma linha pronta por linha. O modelo Jinja só põe o título de cada bloco e o travessão da lista"
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "bloco || '-' || ordem"
+    columns:
+      - name: bloco
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [abertura, mudancas, alertas, conferir, conduta]
+      - name: titulo
+        description: "Nulo nas linhas soltas do começo"
+      - name: leito
+        description: "Nulo na linha que não é de um leito"
+      - name: texto
+        data_tests: [not_null]
+
+  - name: documento_avisos
+    description: "Os avisos que o comando mostra ao Claude e a mensagem não leva: os que não dependem do médico e os que passaram de `maximo_para_conferir`"
+    columns:
+      - name: leito
+        description: "Nulo é aviso da entrada"
+      - name: texto
+        data_tests: [not_null, unique]
+
+  - name: documento_textos_a_registrar
+    description: "As linhas que `plantao registrar-entrega` copia para `bruto.textos_entregues`. Vazio até a rodada sair conferida (código 0) e de novo depois de cada carga da leitura"
+    columns:
+      - name: versao
+        description: "A da evolução; plantão sem evolução, a maior entre os documentos"
+        data_tests: [not_null]
+      - name: tipo
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [alerta, evolucao]
+      - name: texto
+        data_tests: [not_null]

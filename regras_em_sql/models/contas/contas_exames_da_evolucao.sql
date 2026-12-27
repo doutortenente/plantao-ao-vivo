@@ -62,7 +62,7 @@ select
     || coalesce(' ' || unidade_na_evolucao, '')
     || case
         when analito = 'leucocitos' and segmentados is not null and bastoes is not null
-            then ' (seg ' || segmentados || ' % / bast ' || bastoes || ' %)'
+            then ' (seg ' || segmentados || '% / bast ' || bastoes || '%)'
         else ''
     end as texto_da_serie
 from atuais

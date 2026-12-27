@@ -1,4 +1,4 @@
--- O que as outras contas perguntam do paciente. Suporte próprio (VM e VNI) sai em linha própria, não junto da SpO2.
+-- O que as outras contas perguntam do paciente. Suporte próprio (VM, VNI e CNAF) sai em linha própria, não junto da SpO2.
 with em_dialise as (
     select leito from {{ ref('preparado_balanco') }} where categoria = 'dialise'
     union
@@ -13,7 +13,7 @@ select
     pacientes.peso_kg,
     pacientes.altura_cm,
     coalesce(pacientes.tipo_de_suporte = 'vm', false) as em_vm,
-    coalesce(pacientes.tipo_de_suporte in ('vm', 'vni'), false) as em_suporte_proprio,
+    coalesce(pacientes.tipo_de_suporte in ('vm', 'vni', 'cnaf'), false) as em_suporte_proprio,
     em_dialise.leito is not null as em_dialise,
     pacientes.peso_kg / power(pacientes.altura_cm / 100, 2) as imc
 from {{ ref('preparado_pacientes') }} as pacientes
