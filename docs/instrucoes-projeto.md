@@ -14,7 +14,7 @@ Roteamento (quem decide é o pedido, não o tipo de arquivo):
 
 3. Sinais vitais da folha / "controles-labs-prescrição": skills/controles-vitais-janela/SKILL.md.
 
-4. Eco: skills/analise-ecott/SKILL.md. Hemodinâmica por eco: skills/hemodinamica-calculada/SKILL.md.
+4. Eco e hemodinâmica por eco: sem skill neste repositório.
 
 5. sasi-ingest-export só com pedido explícito de ingest, "deploy" ou "salvar no Supabase". Foto de folha de enfermagem não é esse pedido.
 

@@ -1,6 +1,6 @@
 ---
 name: exames-lab
-description: Labs da internação (Banco de Resultados) via n8n
+description: Busca os exames da internação no Banco de Resultados pelo fluxo n8n do Tijolão. Use quando o Dr. Nicolas pedir os exames de laboratório de um leito ("puxa os labs", o passo de laboratório do plantão) e o n8n do Tijolão estiver ao alcance; sem o n8n, use exames-navegador.
 ---
 
 # Exames da internação

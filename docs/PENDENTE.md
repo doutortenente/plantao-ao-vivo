@@ -103,7 +103,7 @@ Feito: o fluxo "Exames - Banco de Resultados" (detalhes em `n8n/exames/README.md
 - Está publicado; aceita chamada do PC e de fora.
 - Guarda tudo nas tabelas do n8n e lê só laudo novo.
 - O Hermes chama pela skill `skills/exames-lab/SKILL.md`.
-- O leitor foi calibrado em 227 laudos reais. O plano do resto está em `docs/PLANO-N8N.md`.
+- O leitor foi calibrado em 227 laudos reais.
 
 - [x] Ligar o fluxo no passo a passo do plantão (29/11/2026): passo 2 da `skills/plantao`. Os exames vêm do site
   (exames-navegador no Chrome, exames-lab no Tijolão); o `labs.py` continua para o PDF que chegar em `entrada/`.

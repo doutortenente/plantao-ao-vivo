@@ -57,13 +57,12 @@ docs/
   DECISOES.md                   decisões do operador e correções feitas neste repo
   PENDENTE.md                   o que ficou em aberto entre sessões (ler antes de continuar)
   instrucoes-projeto.md         texto das instruções do projeto no claude.ai (versionado)
+.claude/skills/                 entradas curtas que fazem o Claude Code achar as skills abaixo
 skills/
   plantao/                      orquestrador do plantão
   controles-vitais-janela/      transcrição das folhas de controle (+ referências e amostras)
   sasi-ingest-export/           ingest SASI, templates e o MOTOR (scripts/build_passagem.py)
-  hemodinamica-calculada/       calculadora hemodinâmica por eco (scripts/calc_hemo.py)
   admissao-uti/                 nota de admissão
-  analise-ecott/                leitura de ecocardiograma
   exames-lab/                   Hermes chama o fluxo n8n de exames (labs da internação, presos à data da coleta)
   exames-navegador/             o mesmo fluxo na aba do Chrome dele (Claude in Chrome), sem n8n e sem PDF baixado
 n8n/
@@ -86,7 +85,6 @@ gerador/
 extracao-web/                   página-artefato que lê os scans no navegador e exporta o JSON (ver README dela)
 sync/                           OneDrive ↔ Tijolão pelo rclone, rodado pelo Claude sob demanda (ver README dela)
 .github/workflows/              testes.yml (a cada push e PR)
-docs/superpowers/               desenhos e planos de implementação
 tests/                          motor, checagens, dias, janela, validar, conferir, gerador, página, doutrina…
 ```
 
