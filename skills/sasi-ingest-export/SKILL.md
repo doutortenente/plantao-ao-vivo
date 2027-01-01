@@ -82,7 +82,7 @@ decorativo em qualquer lugar** (Impressão, Conduta, passagem, pendência, nota�
 > confirmada).
 
 **A. Payload de ingest** (padrão quando ele subiu foto/PDF sem comando extra):
-Leia `references/01-schema-eventos-clinicos.md` para o schema exato. **Banco mudou em 10-ago-2026** (tabelas novas de ATB, culturas, dispositivos e janelas de vitais): leia também `references/08-p0-banco-10ago.md` antes de gravar. Devolve JSON validado (`sasi-ocr-ingest/v1`). O Dr.
+**Banco mudou em 10-ago-2026** (tabelas novas de ATB, culturas, dispositivos e janelas de vitais). Devolve JSON validado (`sasi-ocr-ingest/v1`). O Dr.
 Nicolas revisa; gravação no Supabase só com **“deploy”** / **“salvar no Supabase”** via MCP.
 
 **Pendências/tarefas vão no array próprio `pendencias: [{tarefa, prioridade}]`** (prioridade `1`=alta/tempo-sensível,
@@ -91,11 +91,11 @@ Nicolas revisa; gravação no Supabase só com **“deploy”** / **“salvar no
 Passagem de Turno e a ficha do paciente. Regra de detecção em `references/02-extraction-dictionary.md`.
 
 **B. Exportar Evolução** (quando pedir "exportar evolução" ou "gerar nota de prontuário"):
-Leia `references/04-export-evolucao-template.md` (modo D2+ / TEMPLATE-BASE v2). Saída é **texto puro em Markdown**,
+Saída é **texto puro em Markdown**,
 copiar-e-colar direto na evolução oficial. (O template v1 SOAP legado não veio para este repositório.)
 
 **C. Exportar Turno** (quando pedir "passagem", "exportar turno", "passagem de plantão"):
-Leia `references/05-export-passagem-turno.md`. Saída é **1 página A4**, condensada, por paciente ou bloco de leitos. **O
+Saída é **1 página A4**, condensada, por paciente ou bloco de leitos. **O
 cálculo é do script, não do LLM.** Balanço hídrico, Máx–Mín dos vitais e flags saem do motor determinístico
 `scripts/build_passagem.py` — o LLM extrai os números **crus** por leito, o motor calcula e monta o `.md`. Ver «🧮 Motor
 de cálculo» abaixo. Motivo: LLM erra aritmética/classificação (contava diurese como ingesta, somava balanço errado).
@@ -207,8 +207,7 @@ O **cálculo** do escore (0–4 por componente) é feito a jusante, no banco (vi
 ## 🗄️ Banco P0 (10-ago-2026) — o que mudou na gravação
 
 O banco ganhou tabelas novas e regras novas. O `sasi_deploy_ingest` v1 cobre só eventos/evolução/pendências —
-**o resto grava-se via MCP Supabase**, sempre depois do "deploy" do Dr. Detalhe completo e exemplos:
-`references/08-p0-banco-10ago.md`. O essencial:
+**o resto grava-se via MCP Supabase**, sempre depois do "deploy" do Dr. O essencial:
 
 1. **Janela de vitais → tabela `janelas_24h`**, não mais eventos `pam_min`/`pas_min` (viraram legado).
    Max/min + contagem de excursões saem do `build_passagem.py` (o LLM não conta). Reprocessar a mesma folha
@@ -257,22 +256,15 @@ Realtime**
 Claude já é multimodal — lê a folha direto, audita, monta o payload. Não existe cascata Gemini/AppSheet/iOS Shortcut nem
 Edge Function `ocr-ingest` no dia a dia.
 
-`references/06-api-automation-prompts.md` é **legado arquivado** — não usar.
-
 ---
 
 ## 📁 Referências (leia só a que for relevante pra tarefa)
 
 - `references/00-estilo-texto-clinico.md` — **OBRIGATÓRIA antes de redigir qualquer texto** (acentuação, CAPS, setas,
   zero didática, conduta com fonte)
-- `references/01-schema-eventos-clinicos.md` — DDL + dicionário de campos da tabela `eventos_clinicos` e `evolucoes`
 - `references/02-extraction-dictionary.md` — O que extrair de cada tipo de documento
 - `references/03-clinical-sanity-checks.md` — Ranges fisiológicos + regras de incompatibilidade
-- `references/04-export-evolucao-template.md` — Template de evolução médica (SOAP adaptado SASI)
-- `references/05-export-passagem-turno.md` — Template de passagem de plantão 1 página
-- `references/08-p0-banco-10ago.md` — **OBRIGATÓRIA antes de gravar no banco** (tabelas novas de 10-ago)
 - `references/07-export-prescricao-ordenada.md` — Ordenador de prescrição por sistema (7 blocos) + safety check
-- `references/06-api-automation-prompts.md` — **LEGADO** (não usar)
 
 ---
 

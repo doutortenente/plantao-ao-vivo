@@ -36,7 +36,7 @@ description: >
 - Laboratório: direto do Banco de Resultados (passo 2), sem ele baixar PDF. Laudo em PDF só se ele mandar.
 
 Atalhos (servem de base, não dispensam a leitura nem a conta do motor):
-- **JSON da página `extracao-web`:** se ele colar o "JSON do plantão", usar os vitais, as células, o laboratório e as
+- **JSON do plantão:** se ele colar o "JSON do plantão", usar os vitais, as células, o laboratório e as
   pendências (`avisos`). Montar o bloco `ficha` a partir de `prescricao_lida` e completar evolução e plano.
 
 ## Passo a passo
